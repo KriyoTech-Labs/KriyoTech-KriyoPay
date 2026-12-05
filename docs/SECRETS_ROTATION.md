@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the process for rotating secrets in the KriyoPay platform. Regular rotation reduces the blast radius of credential leaks and is a security best practice.
+This document describes the process for rotating secrets in the KriyoConnect platform. Regular rotation reduces the blast radius of credential leaks and is a security best practice.
 
 ## Secret Categories
 

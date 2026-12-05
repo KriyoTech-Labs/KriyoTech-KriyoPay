@@ -91,7 +91,7 @@ export default function EmailIntakePage() {
     setNotice("");
     let redirecting = false;
     try {
-      if (action === "disconnect" && !await requestConfirmation("Disconnect this Gmail inbox from the workspace? Previously imported invoices will stay in KriyoPay.")) return;
+      if (action === "disconnect" && !await requestConfirmation("Disconnect this Gmail inbox from the workspace? Previously imported invoices will stay in KriyoConnect.")) return;
       if (action === "connect") {
         const response = await apiFetch("/google/gmail", { method: "POST", body: "{}" });
         const result = await readResponse<{ authorization_url: string }>(response, "Could not start Gmail authorization.");

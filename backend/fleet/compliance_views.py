@@ -1,5 +1,5 @@
 """
-Compliance Dashboard API Views for KriyoPay Fleet module.
+Compliance Dashboard API Views for KriyoConnect Fleet module.
 
 Provides endpoints for:
 - E-Way Bill monitoring

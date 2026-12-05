@@ -1,8 +1,8 @@
-# KriyoPay Transport Fleet Module Architecture
+# KriyoConnect Transport Fleet Module Architecture
 
 ## 1. Design goal
 
-Add truck, trip, trip-cost, driver-ledger, settlement, and follow-up workflows as a bounded domain in the existing KriyoPay application. Reuse authentication, tenant isolation, document storage, audit, notifications, approval policy, and reporting infrastructure. Keep fleet records and driver liabilities separate from supplier invoices and vendor payment allocations.
+Add truck, trip, trip-cost, driver-ledger, settlement, and follow-up workflows as a bounded domain in the existing KriyoConnect application. Reuse authentication, tenant isolation, document storage, audit, notifications, approval policy, and reporting infrastructure. Keep fleet records and driver liabilities separate from supplier invoices and vendor payment allocations.
 
 This is a target design for phased implementation. It does not describe functionality already present in the current product.
 
@@ -12,7 +12,7 @@ This is a target design for phased implementation. It does not describe function
 flowchart LR
   Staff[Owner / Finance / Dispatcher / Approver / Auditor]
   Driver[Driver]
-  Web[Next.js KriyoPay UI]
+  Web[Next.js KriyoConnect UI]
   API[Django REST API]
   Auth[Accounts + tenant membership]
   Fleet[Fleet domain services]
@@ -43,7 +43,7 @@ The first release is staff-operated. A driver portal or app is a later client of
 
 ```mermaid
 flowchart TB
-  subgraph Existing[Existing KriyoPay platform]
+  subgraph Existing[Existing KriyoConnect platform]
     Tenants[Tenants / memberships / roles]
     Audit[Append-only audit]
     Docs[Document metadata + private storage]
@@ -145,7 +145,7 @@ erDiagram
 | Entity | Owner and purpose |
 | --- | --- |
 | `FleetVehicle` | Fleet directory; registration identity, active state, and optional ownership/capacity details. |
-| `FleetDriver` | Driver directory; contact/reference details and optional link to a KriyoPay user if a secure driver login is later introduced. |
+| `FleetDriver` | Driver directory; contact/reference details and optional link to a KriyoConnect user if a secure driver login is later introduced. |
 | `DriverPayPolicy` | Effective-dated agreed pay basis and rate. A calculation stores the policy/version and input snapshot used. |
 | `FleetTrip` | Truck/driver assignment, route, dates, customer reference, odometer readings, review state, and trip totals/projection inputs. |
 | `TripRevenueLine` | Evidence-backed trip revenue components; actual, estimated, and review state remain explicit. |

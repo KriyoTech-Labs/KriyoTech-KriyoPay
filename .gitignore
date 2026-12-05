@@ -11,6 +11,8 @@ node_modules/
 .next/
 Frontend/.next-*/
 Frontend/.provider-models/
+Frontend/public/sw.js
+Frontend/public/workbox-*.js
 dist/
 coverage/
 *.sqlite3

@@ -44,8 +44,17 @@ export const test = base.extend<{ api: FixtureApi }>({
     await page.route('https://fonts.googleapis.com/**', route => route.abort());
     const reads: Record<string, unknown> = {
       '/auth/workspaces': [workspace],
-      '/auth/me': { ...workspace, email: ownerEmail, name: 'Example Owner', entitlements: { features } },
+      '/auth/me': { ...workspace, id: "owner-fixture", email: ownerEmail, name: 'Example Owner', entitlements: { features }, workspace_writable: true },
+      '/search/workspace': { results: [] },
+      '/approvals/pending': [],
+      '/notifications': [],
       '/dashboard/summary': { by_status: {}, monthly_volume: 0, pending_approvals: 0, exceptions: 0 },
+      '/analytics/overview': {
+        organization: workspace.tenant, workspace: workspace.workspace_key, role: workspace.role, branch: null, branches,
+        as_of: new Date().toISOString(), start: "2026-01-01", end: "2026-01-30", previous: null,
+        timezone: "Asia/Kolkata", currency: "INR", granularity: "day", sections: [], alerts: [], insights: [],
+        forecast: null, aging: null, export_allowed: true,
+      },
       '/branches': { branches },
       '/users': [],
       '/invoices': { count: 0, results: [] },
@@ -64,6 +73,13 @@ export const test = base.extend<{ api: FixtureApi }>({
         companies: 1, active: 1, trial: 0, past_due: 0, suspended: 0, financial_access: true,
         mrr_paise: 0, paid_this_month_paise: 0, failed_payments: 0, two_factor_enforced: true,
       },
+      '/admin/dashboard/attention': {
+        groups: ['past_due', 'payments', 'trials', 'invitations'].map(category => ({ category, total: 0, page: 1, pages: 1, items: [] })),
+      },
+      '/admin/operations/system-health': {
+        checks: [{ key: 'background_jobs', status: 'unavailable', detail: 'No background worker responded.', checked_at: '2026-12-05T08:00:00Z', last_activity_at: null }],
+      },
+      '/admin/operations/system-health/alerts': { unread: 0, alerts: [] },
       '/admin/companies': companies,
       '/admin/plans': [],
       '/admin/features': { features: [], plan_entitlements: [] },
@@ -95,6 +111,12 @@ export const test = base.extend<{ api: FixtureApi }>({
       const override = replies.get(`${method} ${path}`);
       const respond = (data: unknown, status = 200) => route.fulfill({ json: data, status, headers });
       if (override) return respond(override.data, override.status);
+      if (path === '/approvals/pending' && method === 'GET' && new URL(request.url()).searchParams.get('preview') === '1') {
+        return respond({ count: 0, results: [] });
+      }
+      if (path === '/notifications' && method === 'GET' && new URL(request.url()).searchParams.get('preview') === '1') {
+        return respond({ results: [], has_more: false });
+      }
       if (path === '/auth/login' && method === 'POST') {
         const body = request.postDataJSON();
         if (body.password !== password) return respond({ detail: 'Invalid credentials.' }, 401);
@@ -134,7 +156,8 @@ export async function signIn(page: Page, as: 'owner' | 'staff' = 'owner') {
     await page.getByRole('button', { name: 'Verify and continue' }).click();
     await expect(page.getByRole('heading', { name: 'Your business, at a glance.' })).toBeVisible();
   } else {
-    await expect(page.getByRole('heading', { name: 'Workspace overview' })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('navigation', { name: 'Page location' }).getByText('Overview', { exact: true })).toBeVisible();
   }
 }
 

@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Sum, Q
+from django.db.models import Exists, OuterRef, Sum, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.response import Response
@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import HasTenantMembership
 from audit.models import AuditLog
+from config.branch_scope import selected_branch_ids, scope_to_selected_branch
 from invoices.models import DuplicateCheck, Invoice
 from matching.models import MatchingSetting
 from payments.models import CreditDebitNote, Payment, PaymentAllocation
@@ -25,7 +26,8 @@ class DuplicateReview(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
-        qs = DuplicateCheck.objects.filter(tenant=request.tenant).select_related("invoice", "candidate_invoice")
+        visible_invoices = scope_to_selected_branch(Invoice.objects.filter(tenant=request.tenant), request)
+        qs = DuplicateCheck.objects.filter(tenant=request.tenant, invoice__in=visible_invoices).select_related("invoice", "candidate_invoice")
         decision = request.query_params.get("decision")
         if decision:
             qs = qs.filter(decision=decision)
@@ -40,7 +42,7 @@ class DuplicateReview(APIView):
             return Response({"error": {"code": "METHOD_NOT_ALLOWED", "message": "Use the decision endpoint for a duplicate review"}}, status=405)
         if not finance_role(request):
             return Response({"error": {"code": "PERMISSION_DENIED", "message": "Finance role required"}}, status=403)
-        check = get_object_or_404(DuplicateCheck, id=check_id, tenant=request.tenant)
+        check = get_object_or_404(DuplicateCheck, id=check_id, tenant=request.tenant, invoice__in=scope_to_selected_branch(Invoice.objects.filter(tenant=request.tenant), request))
         decision = request.data.get("decision")
         if decision not in (DuplicateCheck.Decision.CONFIRM_DUPLICATE, DuplicateCheck.Decision.NOT_DUPLICATE):
             return Response({"error": {"code": "VALIDATION_ERROR", "message": "Choose CONFIRM_DUPLICATE or NOT_DUPLICATE"}}, status=400)
@@ -130,11 +132,17 @@ class PaymentRegister(APIView):
 
     def get(self, request):
         qs = Payment.objects.filter(tenant=request.tenant).prefetch_related("allocations").order_by("-paid_at", "-created_at")
+        branches = selected_branch_ids(request)
+        if branches is not None:
+            allocations = PaymentAllocation.objects.filter(payment_id=OuterRef("pk"))
+            mismatches = allocations.filter(
+                Q(invoice__branch_id__isnull=True) | ~Q(invoice__branch_id=OuterRef("branch_id"))
+            )
+            qs = qs.filter(branch_id__in=branches).filter(Exists(allocations), ~Exists(mismatches))
         if request.query_params.get("paginated") == "1":
             from datetime import date
-            from rest_framework.exceptions import ValidationError, PermissionDenied
+            from rest_framework.exceptions import ValidationError
             from phase3.reconciliation import identifier
-            if request.membership.branch_scope_enabled: raise PermissionDenied("Workspace-wide finance access is required for the payment register.")
             qs = qs.filter(cancelled_at__isnull=True).select_related("vendor")
             search = request.query_params.get("search", "").strip()
             if len(search) > 120: raise ValidationError("Search is limited to 120 characters.")
@@ -168,7 +176,10 @@ class PaymentRegister(APIView):
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         allocations = data.pop("allocations")
-        payment, created = record_payment(tenant=request.tenant, actor=request.user, data=data, allocations=allocations)
+        payment, created = record_payment(
+            tenant=request.tenant, actor=request.user, data=data, allocations=allocations,
+            branch_ids=selected_branch_ids(request),
+        )
         return Response(PaymentSerializer(payment).data, status=201 if created else 200)
 
 
@@ -176,12 +187,20 @@ class CreditDebitNoteCollection(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
-        return Response(CreditDebitNoteSerializer(CreditDebitNote.objects.filter(tenant=request.tenant).order_by("-created_at")[:200], many=True).data)
+        qs = CreditDebitNote.objects.filter(tenant=request.tenant)
+        branches = selected_branch_ids(request)
+        if branches is not None:
+            qs = qs.filter(
+                Q(invoice__branch_id__in=branches) |
+                Q(grn__branch_id__in=branches) |
+                Q(invoice__isnull=True, grn__isnull=True, branch_id__in=branches)
+            )
+        return Response(CreditDebitNoteSerializer(qs.order_by("-created_at")[:200], many=True).data)
 
     def post(self, request):
         if not finance_role(request):
             return Response({"error": {"code": "PERMISSION_DENIED", "message": "Finance role required"}}, status=403)
-        serializer = CreditDebitNoteSerializer(data=request.data)
+        serializer = CreditDebitNoteSerializer(data=request.data, context={"request": request})
         if not serializer.is_valid():
             return Response(serializer.errors, status=400)
         data = serializer.validated_data
@@ -189,6 +208,14 @@ class CreditDebitNoteCollection(APIView):
             return Response({"error": {"code": "VALIDATION_ERROR", "message": "Choose exactly one related invoice or GRN"}}, status=400)
         if data.get("invoice") and data["invoice"].tenant_id != request.tenant.id or data.get("grn") and data["grn"].tenant_id != request.tenant.id:
             return Response({"error": {"code": "NOT_FOUND", "message": "Related record not found"}}, status=404)
+        branches = selected_branch_ids(request)
+        if branches is not None:
+            related_branch = data["invoice"].branch_id if data.get("invoice") else data["grn"].branch_id
+            if related_branch not in branches:
+                return Response({"error": {"code": "PERMISSION_DENIED", "message": "You do not have access to this branch"}}, status=403)
+            data["branch_id"] = related_branch
+        else:
+            data["branch_id"] = data["invoice"].branch_id if data.get("invoice") else data["grn"].branch_id
         note = CreditDebitNote.objects.create(tenant=request.tenant, created_by=request.user, **data)
         AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="FINANCIAL_NOTE_CREATED", object_type="CreditDebitNote", object_id=str(note.id), metadata={"kind": note.kind, "amount": str(note.amount)})
         return Response(CreditDebitNoteSerializer(note).data, status=201)
@@ -202,6 +229,11 @@ class CreditDebitNoteDecision(APIView):
         if not finance_role(request):
             return Response({"error": {"code": "PERMISSION_DENIED", "message": "Finance role required"}}, status=403)
         note = get_object_or_404(CreditDebitNote.objects.select_for_update(), id=note_id, tenant=request.tenant)
+        branches = selected_branch_ids(request)
+        if branches is not None:
+            related_branch = note.invoice.branch_id if note.invoice_id else (note.grn.branch_id if note.grn_id else note.branch_id)
+            if related_branch not in branches:
+                return Response({"error": {"code": "PERMISSION_DENIED", "message": "You do not have access to this branch"}}, status=403)
         if note.invoice_id:
             note.invoice = get_object_or_404(Invoice.objects.select_for_update(), pk=note.invoice_id, tenant=request.tenant)
         if note.status != CreditDebitNote.Status.PENDING:

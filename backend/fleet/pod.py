@@ -134,7 +134,7 @@ def render_pdf(trip, receiver, shortage, damage, signature, photos):
         image = Image.new("RGB", PAGE, "white")
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, 0, PAGE[0], 205), fill=INK)
-        draw.text((76, 45), "KRIYOPAY  /  DELIVERY EVIDENCE", font=heading, fill="#d1fae5")
+        draw.text((76, 45), "KriyoConnect  /  DELIVERY EVIDENCE", font=heading, fill="#d1fae5")
         draw.text((76, 93), label, font=title, fill="white")
         draw.text((76, 1664), f"Trip {trip.trip_number}  |  Proof of delivery", font=body, fill=INK)
         return image, draw
@@ -196,7 +196,7 @@ def render_pdf_enhanced(trip, proof, photos, signature=None):
         image = Image.new("RGB", PAGE, "white")
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, 0, PAGE[0], 205), fill=INK)
-        draw.text((76, 45), "KRIYOPAY  /  ENHANCED DELIVERY EVIDENCE", font=heading, fill="#d1fae5")
+        draw.text((76, 45), "KriyoConnect  /  ENHANCED DELIVERY EVIDENCE", font=heading, fill="#d1fae5")
         draw.text((76, 93), label, font=title, fill="white")
         draw.text((76, 1664), f"Trip {trip.trip_number}  |  e-POD Document", font=body, fill=INK)
         return image, draw
@@ -679,7 +679,7 @@ def render_pdf_no_signature(trip, receiver, shortage, damage, photos):
         image = Image.new("RGB", PAGE, "white")
         draw = ImageDraw.Draw(image)
         draw.rectangle((0, 0, PAGE[0], 205), fill=INK)
-        draw.text((76, 45), "KRIYOPAY  /  DELIVERY EVIDENCE", font=heading, fill="#d1fae5")
+        draw.text((76, 45), "KriyoConnect  /  DELIVERY EVIDENCE", font=heading, fill="#d1fae5")
         draw.text((76, 93), label, font=title, fill="white")
         draw.text((76, 1664), f"Trip {trip.trip_number}  |  Proof of delivery", font=body, fill=INK)
         return image, draw

@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api";
 import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
+import { FleetOperatingKPIs } from "@/features/fleet/operating-kpis";
 
 type Vehicle = { vehicle_id: string; registration_number: string; maintenance_cost: string; cost_per_km: string | null; downtime_hours: number; failure_counts: Record<string, number>; assignment_risk_reasons: string[]; basis: string; fuel_efficiency: { fill_record_count: number; undated_fill_count: number; interval_count: number; latest_efficiency_km_per_litre: string | null; status: "CALCULATED" | "REVIEW_REQUIRED" | "INSUFFICIENT_DATA"; intervals: { from_date: string; to_date: string; distance_km: string | null; fuel_litres: string | null; efficiency_km_per_litre: string | null; status: string }[]; basis: string }; odometer_integrity: { status: "CONSISTENT" | "REVIEW_REQUIRED" | "INSUFFICIENT_DATA"; event_count: number; latest_reading_km: string | null; issues: { evidence: string; previous_evidence: string; reading_km: string; previous_reading_km: string; message: string }[] } };
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -112,6 +113,8 @@ export default function Reliability() {
         {loading && loaded ? t("Refreshing…") : t("Refresh")}
       </Button>
     </Box>
+
+    <FleetOperatingKPIs />
 
     <Box role="group" aria-label={t("Truck health filters")} sx={{
       display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },

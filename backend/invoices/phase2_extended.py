@@ -8,12 +8,14 @@ import io
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
+from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from django.http import HttpResponse
 from rest_framework.views import APIView
 
@@ -21,11 +23,13 @@ from accounts.models import Membership, User
 from accounts.permissions import HasTenantMembership
 from approvals.models import Approval, ApprovalDelegation, ApprovalRule, ApprovalStep, AutoApprovalRule
 from audit.models import AuditLog
+from config.branch_scope import get_user_assigned_branches, scope_to_selected_branch
 from documents.models import Document
 from exceptions_app.models import ExceptionEscalation, ExceptionSLA, InvoiceException
 from inbound_email.models import EmailIngestionLog
 from invoices.models import CustomFieldDefinition, DuplicateCheck, Invoice, InvoiceCustomFieldValue, VendorFollowUpDraft
 from notifications.models import Notification, NotificationPreference
+from notifications.inbox import visible_notification_payload
 from operations.models import BulkJob
 from payments.models import PaymentAllocation, CreditDebitNote
 from payments.services import with_invoice_balances
@@ -73,6 +77,8 @@ class IntakeToken(APIView):
 class EmailIngestionWebhook(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "email_ingestion_webhook"
 
     def post(self, request, workspace_key):
         tenant = Tenant.objects.filter(workspace_key=workspace_key).first()
@@ -286,22 +292,41 @@ class ApprovalStepHistory(APIView):
 class PendingApprovalQueue(APIView):
     permission_classes = [HasTenantMembership]
     def get(self, request):
-        from django.db.models import Q
+        from django.db.models import Exists, OuterRef, Subquery
+
         now = timezone.now()
         role = request.membership.role
-        steps = ApprovalStep.objects.filter(tenant=request.tenant, status=ApprovalStep.Status.PENDING).select_related("invoice", "approver")
-        eligible = []
-        for step in steps.order_by("-workflow_version", "sequence"):
-            earlier = ApprovalStep.objects.filter(tenant=request.tenant, invoice=step.invoice, workflow_version=step.workflow_version, status=ApprovalStep.Status.PENDING, sequence__lt=step.sequence).exists()
-            if earlier: continue
-            is_assigned = step.approver_id == request.user.id or bool(step.approver_role and step.approver_role == role)
-            if step.approver_id and ApprovalDelegation.objects.filter(tenant=request.tenant, delegator_id=step.approver_id, delegate=request.user, active=True, starts_at__lte=now, ends_at__gt=now).exists(): is_assigned = True
-            if is_assigned and step.invoice.uploaded_by_id != request.user.id: eligible.append(step.invoice)
-        step_invoice_ids = set(ApprovalStep.objects.filter(tenant=request.tenant, status=ApprovalStep.Status.PENDING).values_list("invoice_id", flat=True))
-        legacy = Invoice.objects.filter(tenant=request.tenant, status=Invoice.Status.APPROVAL_PENDING).exclude(id__in=step_invoice_ids).exclude(uploaded_by=request.user) if role in {"OWNER", "FINANCE", "APPROVER"} else Invoice.objects.none()
-        records = list({x.id: x for x in [*eligible, *legacy]}.values())
+        pending = ApprovalStep.objects.filter(tenant=request.tenant, status=ApprovalStep.Status.PENDING)
+        earlier = pending.filter(
+            invoice_id=OuterRef("invoice_id"), workflow_version=OuterRef("workflow_version"), sequence__lt=OuterRef("sequence"),
+        )
+        delegates = ApprovalDelegation.objects.filter(
+            tenant=request.tenant, delegate=request.user, active=True, starts_at__lte=now, ends_at__gt=now,
+        ).values("delegator_id")
+        assigned = pending.filter(invoice_id=OuterRef("pk")).filter(~Exists(earlier)).filter(
+            Q(approver=request.user) | Q(approver_role=role) | Q(approver_id__in=delegates),
+        )
+        eligible = Q(Exists(assigned))
+        if role in {"OWNER", "FINANCE", "APPROVER"}:
+            eligible |= Q(status=Invoice.Status.APPROVAL_PENDING) & ~Q(Exists(pending.filter(invoice_id=OuterRef("pk"))))
+        records = scope_to_selected_branch(Invoice.objects.filter(tenant=request.tenant), request).exclude(
+            uploaded_by=request.user,
+        ).filter(eligible).order_by("-updated_at", "pk")
+        if request.query_params.get("preview") == "1":
+            next_step = assigned.order_by("-workflow_version", "sequence")
+            preview = records.annotate(
+                deadline=Subquery(next_step.values("due_at")[:1]),
+                requested_at=Subquery(next_step.values("requested_at")[:1]),
+            ).values(
+                "id", "invoice_number", "supplier_name", "deadline", "requested_at", "uploaded_by__first_name", "uploaded_by__last_name",
+            )[:6]
+            return Response({"count": records.count(), "results": [{
+                **{key: item[key] for key in ("id", "invoice_number", "supplier_name", "deadline", "requested_at")},
+                "requested_by": " ".join(filter(None, (item["uploaded_by__first_name"], item["uploaded_by__last_name"]))),
+            } for item in preview]})
         from .serializers import InvoiceSerializer
-        return Response(InvoiceSerializer(records, many=True, context={"request": request}).data)
+        return Response(InvoiceSerializer(records.select_related("vendor", "document", "branch").prefetch_related("lines", "exceptions"),
+                                          many=True, context={"request": request}).data)
 
 
 class AutoApprovalRules(APIView):
@@ -495,12 +520,42 @@ def _valid_iso_date(value):
 
 class Notifications(APIView):
     permission_classes = [HasTenantMembership]
+
+    def inbox(self, request):
+        rows = Notification.objects.filter(tenant=request.tenant, recipient=request.user)
+        assigned = get_user_assigned_branches(request)
+        if assigned is not None:
+            rows = rows.filter(payload__branch_id__in=[str(branch_id) for branch_id in assigned])
+        return rows
+
     def get(self, request):
-        rows = Notification.objects.filter(tenant=request.tenant, recipient=request.user).order_by("-created_at")[:200]
-        return Response([{"id": str(x.id), "status": x.status, "payload": x.payload, "created_at": x.created_at, "read_at": x.read_at} for x in rows])
+        from admin_console.services import entitlements_for
+
+        preview = request.query_params.get("preview") == "1"
+        limit = serializers.IntegerField(min_value=1, max_value=200).run_validation(request.query_params.get("limit", 30)) if preview else 200
+        features = entitlements_for(request.tenant)["features"]
+        results = []
+        rows = self.inbox(request).order_by("-created_at", "-id")[:200 + int(preview)]
+        for row in rows.iterator(chunk_size=30):
+            payload = visible_notification_payload(row.payload, request.membership.role, features, preview=preview)
+            if payload is None:
+                continue
+            results.append({"id": str(row.id), "status": row.status, "payload": payload, "created_at": row.created_at, "read_at": row.read_at})
+            if len(results) == limit + int(preview):
+                break
+        return Response({"results": results[:limit], "has_more": len(results) > limit} if preview else results)
+
     def patch(self, request, notification_id=None):
-        if notification_id is None: return err("METHOD_NOT_ALLOWED", "Use a notification read endpoint", 405)
-        row = get_object_or_404(Notification, tenant=request.tenant, recipient=request.user, id=notification_id)
+        if notification_id is None:
+            class DisplayedNotifications(serializers.Serializer):
+                ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=200)
+
+            payload = DisplayedNotifications(data=request.data)
+            payload.is_valid(raise_exception=True)
+            read_at = timezone.now()
+            self.inbox(request).filter(pk__in=payload.validated_data["ids"], read_at__isnull=True).update(status="READ", read_at=read_at)
+            return Response({"read_at": read_at})
+        row = get_object_or_404(self.inbox(request), id=notification_id)
         row.read_at = timezone.now(); row.status = "READ"; row.save(update_fields=["read_at", "status"])
         return Response({"id": str(row.id), "status": row.status, "read_at": row.read_at})
 
@@ -521,7 +576,13 @@ class NotificationPreferences(APIView):
 class Reports(APIView):
     permission_classes = [HasTenantMembership]
     def get(self, request, report_name):
-        invoices = Invoice.objects.filter(tenant=request.tenant)
+        invoices = scope_to_selected_branch(Invoice.objects.filter(tenant=request.tenant), request)
+        exceptions = InvoiceException.objects.filter(tenant=request.tenant, invoice__in=invoices)
+        duplicates = DuplicateCheck.objects.filter(tenant=request.tenant, invoice__in=invoices)
+        receipts = scope_to_selected_branch(GRN.objects.filter(tenant=request.tenant), request)
+        notes = CreditDebitNote.objects.filter(tenant=request.tenant).filter(
+            Q(invoice__in=invoices) | Q(invoice__isnull=True, grn__in=receipts)
+        )
         for key, lookup in (("from", "created_at__date__gte"), ("to", "created_at__date__lte")):
             value = request.query_params.get(key)
             if value:
@@ -546,7 +607,7 @@ class Reports(APIView):
                 item["invoice_count"] += 1; item["outstanding"] += max(due, Decimal("0"))
             return self._response(request, sorted(totals.values(), key=lambda x: x["vendor"]))
         if report_name == "exception-summary":
-            return self._response(request, list(InvoiceException.objects.filter(tenant=request.tenant).values("code", "priority", "status").annotate(count=Count("id")).order_by("code")))
+            return self._response(request, list(exceptions.values("code", "priority", "status").annotate(count=Count("id")).order_by("code")))
         if report_name == "payment-forecast":
             totals = {}
             for invoice in with_invoice_balances(invoices.exclude(payment_status="CANCELLED").filter(due_date__isnull=False)).filter(outstanding_balance__gt=0):
@@ -554,9 +615,9 @@ class Reports(APIView):
                 key = str(invoice.due_date); item = totals.setdefault(key, {"due_date": key, "invoice_count": 0, "amount": Decimal("0")}); item["invoice_count"] += 1; item["amount"] += max(due, Decimal("0"))
             return self._response(request, sorted(totals.values(), key=lambda x: x["due_date"]))
         if report_name == "month-end-readiness":
-            open_exceptions = InvoiceException.objects.filter(tenant=request.tenant, status__in=["OPEN", "ASSIGNED"], blocking=True).count()
-            pending_dupes = DuplicateCheck.objects.filter(tenant=request.tenant, decision="PENDING").count()
-            pending_notes = CreditDebitNote.objects.filter(tenant=request.tenant, status="PENDING").count()
+            open_exceptions = exceptions.filter(status__in=["OPEN", "ASSIGNED"], blocking=True).count()
+            pending_dupes = duplicates.filter(decision="PENDING").count()
+            pending_notes = notes.filter(status="PENDING").count()
             approvals = invoices.filter(status="APPROVAL_PENDING").count()
             result = {"unresolved_blocking_exceptions": open_exceptions, "pending_duplicate_reviews": pending_dupes,
                 "pending_financial_notes": pending_notes, "invoices_awaiting_approval": approvals,

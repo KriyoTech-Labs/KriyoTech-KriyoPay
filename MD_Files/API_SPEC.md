@@ -1,4 +1,4 @@
-# KriyoPay REST API Specification
+# KriyoConnect REST API Specification
 
 Base path: `/api/v1/`. JSON requests/responses except multipart uploads and CSV downloads. Authentication uses secure session cookies or JWT configured for the deployment. The server derives tenant scope from authenticated membership; clients do not choose arbitrary tenant IDs. UUIDs identify resources but every lookup is tenant-scoped.
 
@@ -117,7 +117,6 @@ This is the first Phase 3 vertical slice. It does not yet implement one-time app
 | `POST /invoices/{id}/submit-for-approval` | Submit eligible invoice version |
 | `POST /invoices/{id}/approve` | Approver decision `{comments, invoice_version}` |
 | `POST /invoices/{id}/reject` | Approver decision `{comments, invoice_version}` |
-| `POST /invoices/{id}/export` | Queue eligible invoice for Tally CSV export |
 | `POST /purchase-orders/import` | Multipart CSV upload; returns import job/row diagnostics |
 | `GET /purchase-orders` | Paginated; filters vendor, status, unmatched, date range |
 | `GET /purchase-orders/{id}` | Header and lines |
@@ -130,7 +129,6 @@ This is the first Phase 3 vertical slice. It does not yet implement one-time app
 | `POST /exceptions/{id}/assign` | `{assigned_to_id}`; allowed operational roles |
 | `POST /exceptions/{id}/resolve` | `{resolution_note, override_reason?}`; override reason required for override action |
 | `GET /dashboard/summary` | Counts, values, aging, monthly volume, exception breakdown |
-| `GET /exports/tally-csv` | Download completed export artifact or select export by job ID |
 | `GET /audit-logs` | Read-only paginated audit records with actor/action/object/date filters |
 
 ## Representative schemas
@@ -170,6 +168,4 @@ Each endpoint has role/action checks. All nested resource references are verifie
 - `GET/POST/DELETE /api/v1/google/gmail` reads connection state, starts OAuth, or disconnects and erases the stored refresh token. `POST /api/v1/google/gmail/sync` reads up to 25 messages matching `newer_than:30d has:attachment`, imports supported PDF/image files into invoice review, and deduplicates by Gmail message ID. Finance/owner only; the integration uses Gmail read-only scope and does not change mailbox state.
 - `GET /api/v1/bank-reconciliation?suggestions_for={transaction_id}` returns up to five tenant-scoped payment candidates with exact amount and date/reference evidence. Suggestions never create a match; `PATCH /api/v1/bank-reconciliation` with `action: "match"` remains a separate finance-user decision, followed by a separate `action: "reconcile"` confirmation.
 - `PATCH /api/v1/matching/settings` accepts `over_receipt_tolerance_percent` from 0 to 100 (default 0). `GET /api/v1/purchase-orders` returns per-line ordered, received, remaining, and maximum receivable quantities. `POST /api/v1/grns` and `POST /api/v1/grns/import` enforce that cumulative receipts stay within the configured ceiling; imports report an over-limit row as rejected.
-- `GET/POST /api/v1/tally-mappings` lists and upserts tenant-scoped voucher, vendor, category, GST-rate, TDS-section, and cost-center mappings. `PATCH/DELETE /api/v1/tally-mappings/{id}` updates or removes a mapping. Owner/finance only can mutate; export uses mappings and keeps the current balanced-voucher/payment-ready guards.
 - `GET/POST /api/v1/webhooks` lists/creates subscriptions (owner only); the signing secret is returned once. `GET /api/v1/webhooks/{id}` returns recent delivery history, `PATCH` pauses/reactivates, and `POST /api/v1/webhooks/{id}/test` queues a test event if subscribed. Finance or owners can retry a failed delivery with `POST /api/v1/webhooks/deliveries/{delivery_id}/retry`, at most three times per event; the original event ID and payload are retained for receiver-side deduplication. Signatures use `X-KriyoPay-Signature-256: sha256=<HMAC-SHA256>` over the exact request body. Automatic delivery still requires the `deliver_webhooks` management command to run on a scheduler.
-

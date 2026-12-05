@@ -20,7 +20,9 @@ from rest_framework.views import APIView
 from accounts.models import Membership
 from accounts.permissions import HasTenantMembership
 from audit.models import AuditLog
+from config.branch_scope import scope_to_selected_branch
 from .compatibility import canonical_unit
+from .delivery_attempts import attempts_for, delivered as record_delivery_success, earlier_pending, retry_guard
 from .models import (
     FleetDispatchPlan, FleetDispatchRouteAttempt, FleetDriver, FleetDriverSchedule, FleetMaintenanceRecord,
     FleetResourceReservation, FleetTrip, FleetTripManifestItem, FleetTripStop,
@@ -202,7 +204,7 @@ def _route_for_vehicle(orders, quantities, vehicle, starts_at, ends_at, speed_km
     }, None
 
 
-def _resource_conflict(tenant, vehicle, driver, starts_at, ends_at):
+def _resource_conflict(tenant, vehicle, driver, starts_at, ends_at, *, excluding_trip=None):
     from .maintenance_availability import maintenance_conflict
 
     maintenance = maintenance_conflict(tenant, vehicle.pk, starts_at, ends_at)
@@ -210,12 +212,16 @@ def _resource_conflict(tenant, vehicle, driver, starts_at, ends_at):
         return maintenance
     reservations = FleetResourceReservation.objects.filter(tenant=tenant, released_at__isnull=True,
         starts_at__lt=ends_at, ends_at__gt=starts_at)
+    if excluding_trip:
+        reservations = reservations.exclude(trip_id=excluding_trip)
     if reservations.filter(vehicle=vehicle).exists():
         return "Truck has a confirmed dispatch reservation during this planning window."
     if reservations.filter(driver=driver).exists():
         return "Driver has a confirmed dispatch reservation during this planning window."
     trips = FleetTrip.objects.filter(tenant=tenant, status__in=ACTIVE_TRIP_STATES).filter(
         Q(vehicle=vehicle) | Q(driver=driver))
+    if excluding_trip:
+        trips = trips.exclude(pk=excluding_trip)
     for trip in trips.only("vehicle_id", "driver_id", "status", "starts_at", "ends_at"):
         if trip.status in {FleetTrip.Status.IN_PROGRESS, FleetTrip.Status.SUBMITTED}:
             if trip.vehicle_id == vehicle.id or trip.driver_id == driver.id:
@@ -1198,7 +1204,8 @@ class FleetTripStopAction(APIView):
     def post(self, request, trip_id, stop_id, action):
         if action not in {"arrive", "complete"}:
             return Response({"error": "Choose arrive or complete for a stop."}, status=404)
-        trip = FleetTrip.objects.select_for_update().filter(tenant=request.tenant, id=trip_id).first()
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = trips.select_for_update().filter(id=trip_id).first()
         if not trip:
             return Response({"error": "Trip not found."}, status=404)
         is_assigned_driver = request.membership.role == Membership.Role.DRIVER and trip.driver.user_id == request.user.id
@@ -1207,19 +1214,21 @@ class FleetTripStopAction(APIView):
         if trip.status != FleetTrip.Status.IN_PROGRESS:
             return Response({"error": "Start the trip before updating route stops."}, status=409)
         stop = FleetTripStop.objects.select_for_update().select_related("order").filter(
-            tenant=request.tenant, trip=trip, id=stop_id).first()
+            tenant=request.tenant, trip=trip, id=stop_id, order__tenant=request.tenant).first()
         if not stop:
             return Response({"error": "Stop not found on this trip."}, status=404)
+        now = timezone.now()
         if action == "arrive":
             if stop.status == FleetTripStop.Status.ARRIVED:
                 return Response({"id": str(stop.id), "status": stop.status, "actual_at": stop.actual_at.isoformat()})
             if stop.status != FleetTripStop.Status.PLANNED:
                 return Response({"error": "Only a planned stop can be marked arrived."}, status=409)
-            if FleetTripStop.objects.filter(tenant=request.tenant, trip=trip, sequence__lt=stop.sequence).exclude(
-                status__in=[FleetTripStop.Status.COMPLETED, FleetTripStop.Status.SKIPPED]).exists():
+            if earlier_pending(trip, stop):
                 return Response({"error": "Complete the earlier route stop first."}, status=409)
+            if stop.kind == FleetTripStop.Kind.DELIVERY:
+                retry_guard(attempts_for(trip, stop).first(), now)
             stop.status = FleetTripStop.Status.ARRIVED
-            stop.actual_at = timezone.now()
+            stop.actual_at = now
             stop.save(update_fields=["status", "actual_at"])
             if stop.kind == FleetTripStop.Kind.PICKUP and stop.order.status in {TransportOrder.Status.ASSIGNED, TransportOrder.Status.PARTIALLY_ASSIGNED}:
                 stop.order.status = TransportOrder.Status.LOADING
@@ -1227,6 +1236,8 @@ class FleetTripStopAction(APIView):
         else:
             if stop.status != FleetTripStop.Status.ARRIVED:
                 return Response({"error": "Mark the stop arrived before completing it."}, status=409)
+            if stop.kind == FleetTripStop.Kind.DELIVERY:
+                record_delivery_success(trip, request.user, now, stop)
             stop.status = FleetTripStop.Status.COMPLETED
             stop.save(update_fields=["status"])
             if stop.kind == FleetTripStop.Kind.PICKUP:
@@ -1254,6 +1265,8 @@ class FleetTripStopAction(APIView):
                 stop.order.status = (TransportOrder.Status.DELIVERED if delivered >= total else
                     TransportOrder.Status.PARTIALLY_DELIVERED if delivered > 0 else TransportOrder.Status.PARTIALLY_ASSIGNED)
                 stop.order.save(update_fields=["status", "updated_at"])
+        trip.eta_refresh_requested_at = now
+        trip.save(update_fields=["eta_refresh_requested_at", "updated_at"])
         return Response({"id": str(stop.id), "status": stop.status,
             "actual_at": stop.actual_at.isoformat() if stop.actual_at else None,
             "next_stop_id": (str(next_stop.id) if (next_stop := FleetTripStop.objects.filter(

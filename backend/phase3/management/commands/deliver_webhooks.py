@@ -3,7 +3,7 @@ from phase3.services import count_due_webhooks, deliver_due_webhooks
 
 
 class Command(BaseCommand):
-    help = "Deliver due KriyoPay webhook events and schedule bounded retries."
+    help = "Deliver due KriyoConnect webhook events and schedule bounded retries."
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=100)

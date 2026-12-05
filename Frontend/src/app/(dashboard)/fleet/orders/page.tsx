@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 
@@ -9,6 +10,7 @@ import { useListPagination } from "@/components/list-pagination";
 import { FormEvent, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import NextLink from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { canQuickCreate } from "@/lib/workspace-navigation";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { commercialRequest, useCommercialWriteAccess, type QuoteDetail } from "@/features/commercial/workspace";
 import { apiFetch } from "@/lib/api";
@@ -77,6 +79,8 @@ function TransportOrders() {
     const params = useSearchParams();
     const quotationId = params.get("quotation") ?? "";
     const selectedOrder = params.get("order") ?? "";
+    const createRequested = params.get("create") === "1" && !quotationId;
+    const canStartCreate = canQuickCreate("/fleet/orders", access);
     const canConvert = useCommercialWriteAccess();
     const canCreate = Boolean(access?.role && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access.role));
     const mobileDialog = useMediaQuery("(max-width: 639px)");
@@ -125,6 +129,15 @@ function TransportOrders() {
         void refresh();
         return () => registerRequest.current?.abort();
     }, [refresh]);
+
+    useEffect(() => {
+        if (!createRequested || !loaded || !canStartCreate) return;
+        setQuotation(null);
+        setCreateError("");
+        setCreated(false);
+        setCreateOpen(true);
+        window.history.replaceState(null, "", "/fleet/orders");
+    }, [canStartCreate, createRequested, loaded]);
 
     useEffect(() => {
         setQuotation(null);
@@ -253,28 +266,13 @@ function TransportOrders() {
         px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
         containerType: "inline-size", containerName: "order-workspace",
     }}>
-        <Box component="header" sx={{
-            display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" },
-            justifyContent: "space-between", gap: 1.5, minHeight: { sm: 110 }, borderRadius: 2.5,
-            px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Box sx={{ minWidth: 0 }}>
-                <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Transport orders")}</Typography>
-                <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Create customer bookings and track pickup, delivery, and agreed freight.")}</Typography>
-            </Box>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            {canConvert && <Button component={NextLink} href="/quotations?status=ACCEPTED" variant="outlined" sx={{ color: "#FFFFFF", borderColor: "#A7C5B3" }}>
+        <EnterpriseHeading title="Transport orders" description="Create customer bookings and track pickup, delivery, and agreed freight." actions={<>
+            {canConvert && <Button component={NextLink} href="/quotations?status=ACCEPTED" variant="outlined">
                 {t("Create from quotation")}
             </Button>}
-            {canCreate && <Button type="button" onClick={openCreate} variant="contained" disabled={!loaded || saving} startIcon={<Plus size={17} aria-hidden />}
-                sx={{
-                    flexShrink: 0, minHeight: 42, bgcolor: "#ECF4E9", color: "#193B2B",
-                    "&:hover": { bgcolor: "#D7EBDD" }, "&.Mui-focusVisible": { outlineColor: "#FFFFFF" },
-                    "&.Mui-disabled": { bgcolor: "#D7E9DC", color: "#395849" },
-                }}>{t("Create order")}</Button>}
-            </Box>
-        </Box>
+            {canCreate && <Button type="button" onClick={openCreate} variant="contained" disabled={!loaded || saving}
+              startIcon={<Plus size={17} aria-hidden />}>{t("Create order")}</Button>}
+        </>} />
 
         <Box component="section" aria-label={t("Filter orders by stage")} sx={{
             display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },

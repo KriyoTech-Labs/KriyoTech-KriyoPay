@@ -1,15 +1,16 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
-import { useState, useMemo } from "react";
+import Image from "next/image";
+import { useState, useMemo, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAdminIdentity } from "@/components/admin/admin-context";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CircleDollarSign, Search, ChevronDown, ChevronUp, Info, AlertTriangle, CheckCircle, XCircle, HelpCircle, Tag, Zap, Shield, Truck, UserCheck, CreditCard, Package, Brain, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-export const solutionNames = ["InvoiceFlow", "Procure", "Reconcile", "SettleView", "Transport", "DriverFinance", "Finance", "Other"] as const;
+import { iconProducts, productIconUrl } from "@/lib/icon-products";
+import { workspacePageFeatureKeys } from "@/lib/navigation-access";
 
 export type CatalogFeature = {
   key: string;
@@ -22,15 +23,12 @@ export type CatalogFeature = {
   tags?: string[];
 };
 
-export const featurePrice = (price?: number | null) =>
-  price == null ? "Not priced" : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(price / 100);
-
-export function groupFeatures<T extends { solution_name?: string }>(features: T[]) {
-  return [...solutionNames].map(name => ({
-    name,
-    features: features.filter(feature => (feature.solution_name || "Other") === name)
-  })).filter(g => g.features.length > 0);
-}
+export const featurePrice = (price?: number | null, priceBasis?: string) => {
+  if (price == null) return "Not priced";
+  const formatted = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(price / 100);
+  const basis = priceBasis === "VEHICLE" ? "/vehicle/mo" : "/company/mo";
+  return `${formatted} ${basis}`;
+};
 
 const SOLUTION_ICONS: Record<string, React.ElementType> = {
   InvoiceFlow: FileText,
@@ -52,6 +50,55 @@ const SOLUTION_DESCRIPTIONS: Record<string, string> = {
   DriverFinance: "Driver & freight finance — salaries, advances, customer billing, freight reconciliation.",
   Finance: "Payments & banking — FASTag, fuel cards, UPI virtual accounts, bank payouts, reconciliation.",
 };
+
+const catalogCategories = {
+  InvoiceFlow: "Supplier invoice operations",
+  Procure: "Procurement",
+  Reconcile: "Payment reconciliation",
+  SettleView: "Settlement review",
+  Transport: "Fleet operations",
+  DriverFinance: "Driver and freight finance",
+  Finance: "Payments and banking",
+  Other: "Other features",
+} as const;
+
+const editableCategories = ["InvoiceFlow", "Procure", "Reconcile", "SettleView", "Transport", "DriverFinance"] as const;
+const productGroups = iconProducts.map(product => ({
+  name: product.slug,
+  label: product.name,
+  description: product.description,
+  iconSrc: productIconUrl(product.slug),
+  featureKeys: new Set(product.workflows.flatMap(workflow => workspacePageFeatureKeys(workflow.href))),
+}));
+const productFeatureKeys = new Set(productGroups.flatMap(group => [...group.featureKeys]));
+
+type FeatureGroup<T> = {
+  name: string;
+  label: string;
+  description?: string;
+  iconSrc?: string;
+  features: T[];
+};
+
+export function groupFeatures<T extends Pick<CatalogFeature, "key" | "solution_name">>(features: T[]): FeatureGroup<T>[] {
+  const groups: FeatureGroup<T>[] = productGroups.map(({ featureKeys, ...group }) => ({
+    ...group,
+    features: features.filter(feature => featureKeys.has(feature.key)),
+  }));
+  const remaining = features.filter(feature => !productFeatureKeys.has(feature.key));
+  for (const [name, label] of Object.entries(catalogCategories)) {
+    const members = remaining.filter(({ solution_name }) => {
+      const category = solution_name && Object.hasOwn(catalogCategories, solution_name) ? solution_name : "Other";
+      return category === name;
+    });
+    if (members.length) groups.push({ name, label, description: SOLUTION_DESCRIPTIONS[name], features: members });
+  }
+  return groups;
+}
+
+function catalogCategoryLabel(value: string) {
+  return Object.hasOwn(catalogCategories, value) ? catalogCategories[value as keyof typeof catalogCategories] : value;
+}
 
 export const FEATURE_DETAILS: Record<string, { description: string; useCase: string; dependencies?: string[]; tags?: string[]; solution_name?: string }> = {
   // InvoiceFlow
@@ -79,7 +126,7 @@ export const FEATURE_DETAILS: Record<string, { description: string; useCase: str
   gstr2b_matcher: { description: "Auto-match purchase invoices against GSTR-2B for ITC claims.", useCase: "Maximize input tax credit; reduce manual reconciliation." },
   vahan_sarathi: { description: "Verify vehicle RC and driver license via VAHAN/SARATHI APIs.", useCase: "Compliance for fleet onboarding and trip authorization." },
   erp: { description: "Pre-built connectors for Tally, SAP, Oracle, NetSuite, Zoho Books.", useCase: "Sync invoices, payments, and vendor data to ERP." },
-  whitelabel: { description: "Custom domain, branding, email templates, and white-label mobile app.", useCase: "Offer CollectFlow as your own branded product." },
+  whitelabel: { description: "Custom domain, branding, email templates, and white-label mobile app.", useCase: "Offer KriyoConnect as your own branded product." },
   approvals: { description: "Approval engine with rules, delegation, and escalation timers.", useCase: "Governance for spend approvals across departments." },
   approvals_rules: { description: "Rule builder for auto-routing based on amount, vendor, project, or custom fields.", useCase: "Dynamic approval paths without code changes." },
   exports: { description: "Scheduled CSV/Excel/PDF exports of invoices, payments, and reports.", useCase: "Feed data to BI tools or external auditors." },
@@ -158,33 +205,36 @@ export const FEATURE_DETAILS: Record<string, { description: string; useCase: str
   settlement_review: { description: "Collaborative settlement workspace: shared docs, comments, approval chain.", useCase: "Resolve payment disputes with vendors transparently." },
 };
 
+function matchesFeatureSearch(feature: CatalogFeature, query: string) {
+  const details = FEATURE_DETAILS[feature.key];
+  return [feature.name, feature.key, feature.description, details?.description, details?.useCase]
+    .some(value => value?.toLowerCase().includes(query));
+}
+
 export function GroupedFeatureAccess({
   features,
   busy,
   onToggle,
+  onEditPrice,
 }: {
   features: (CatalogFeature & { enabled: boolean; source?: string })[];
   busy: boolean;
   onToggle: (key: string, enabled: boolean) => void;
+  onEditPrice?: (feature: CatalogFeature) => void;
 }) {
   const { t } = useLanguage();
   const [search, setSearch] = useState("");
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(["Transport", "DriverFinance"]));
-
-  const filteredFeatures = useMemo(() => {
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set(["kriyobill", "Transport", "DriverFinance"]));
+  const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return features;
-    return features.filter(f =>
-      f.name.toLowerCase().includes(q) ||
-      f.key.toLowerCase().includes(q) ||
-      f.description.toLowerCase().includes(q) ||
-      FEATURE_DETAILS[f.key]?.description.toLowerCase().includes(q) ||
-      FEATURE_DETAILS[f.key]?.useCase.toLowerCase().includes(q) ||
-      f.solution_name?.toLowerCase().includes(q)
-    );
+    return groupFeatures(features).map(group => ({
+      ...group,
+      features: q && ![group.label, group.name].some(name => name.toLowerCase().includes(q))
+        ? group.features.filter(feature => matchesFeatureSearch(feature, q))
+        : group.features,
+    })).filter(group => group.features.length > 0);
   }, [features, search]);
-
-  const grouped = groupFeatures(filteredFeatures);
+  const matchedCount = new Set(grouped.flatMap(group => group.features.map(feature => feature.key))).size;
 
   const toggleGroup = (name: string) => {
     setExpandedGroups(prev => {
@@ -195,6 +245,8 @@ export function GroupedFeatureAccess({
     });
   };
 
+  const isVehicleBased = (priceBasis?: string) => priceBasis === "VEHICLE";
+
   return (
     <div className="mt-5 space-y-4">
       <div className="flex items-center gap-3 mb-4">
@@ -202,13 +254,15 @@ export function GroupedFeatureAccess({
         <input
           type="text"
           aria-label={t("Search features")}
-          placeholder={t("Search features by name, description, or solution...")}
+          placeholder={t("Search by product, feature, or description…")}
           value={search}
           onChange={e => setSearch(e.target.value)}
           className="flex-1 max-w-md rounded-lg border border-line bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
         />
-        <span className="text-xs text-slate-500">{filteredFeatures.length} {t("features")}</span>
+        <span className="text-xs text-slate-500">{matchedCount} {t("features")}</span>
       </div>
+      <p className="text-xs text-slate-500">{t("Changes to a shared feature apply to every product that uses it.")}</p>
+      {search.trim() && !matchedCount && <p className="py-3 text-sm text-slate-500">{t("No features match your search.")}</p>}
 
       {grouped.map(group => {
         const Icon = SOLUTION_ICONS[group.name] || Tag;
@@ -216,7 +270,7 @@ export function GroupedFeatureAccess({
         const total = enabled.reduce((sum, f) => sum + (f.monthly_price || 0), 0);
         const unpriced = enabled.filter(f => f.monthly_price == null).length;
         const isExpanded = expandedGroups.has(group.name);
-        const details = SOLUTION_DESCRIPTIONS[group.name];
+        const details = group.description;
 
         return (
           <details key={group.name} open={isExpanded} className="overflow-hidden rounded-xl border border-line bg-white">
@@ -225,16 +279,16 @@ export function GroupedFeatureAccess({
               className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest"
             >
               <div className="flex items-center gap-3">
-                <Icon size={18} className="text-forest" />
+                {group.iconSrc ? <Image src={group.iconSrc} alt="" width={20} height={20} className="shrink-0" /> : <Icon size={18} className="text-forest" aria-hidden />}
                 <div>
-                  <h3 className="text-sm font-semibold">{group.name}</h3>
-                  {details && <p className="text-[11px] text-slate-500 max-w-[400px]">{details}</p>}
+                  <h3 className="text-sm font-semibold">{t(group.label)}</h3>
+                  {details && <p className="text-[11px] text-slate-500 max-w-[400px]">{t(details)}</p>}
                   <p className="text-[11px] text-slate-500">{enabled.length}{t(" of ")}{group.features.length}{t(" enabled")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <p className="text-right text-xs font-medium">
-                  {featurePrice(total)} / month
+                  {featurePrice(total)}
                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
                     {t("Catalog estimate")}
                     {unpriced && t(" · {value1} unpriced", { value1: String(unpriced) })}
@@ -249,6 +303,7 @@ export function GroupedFeatureAccess({
                 const deps = detail?.dependencies || feature.dependencies || [];
                 const depMissing = deps.some(d => !features.find(f => f.key === d)?.enabled);
                 const tags = detail?.tags || feature.tags || [];
+                const vehicleBased = isVehicleBased(feature.price_basis);
 
                 return (
                   <div
@@ -279,13 +334,24 @@ export function GroupedFeatureAccess({
                         <p className="text-sm font-medium">{feature.name}</p>
                         {feature.monthly_price != null && (
                           <span className="shrink-0 px-2 py-0.5 text-[10px] font-medium bg-forest/10 text-forest rounded">
-                            {featurePrice(feature.monthly_price)}/mo
+                            {featurePrice(feature.monthly_price, feature.price_basis)}
                           </span>
                         )}
                         {feature.monthly_price == null && (
                           <span className="shrink-0 px-2 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-500 rounded">
                             {t("Free")}
                           </span>
+                        )}
+                        {vehicleBased && onEditPrice && (
+                          <button
+                            type="button"
+                            onClick={() => onEditPrice(feature)}
+                            disabled={busy}
+                            className="shrink-0 px-2 py-0.5 text-[10px] font-medium bg-amber/10 text-amber-700 rounded hover:bg-amber/20"
+                            title={t("Edit per-vehicle price")}
+                          >
+                            {t("Edit /vehicle/mo")}
+                          </button>
                         )}
                       </div>
                       <p className="mt-1 text-xs text-slate-600 leading-5">
@@ -314,7 +380,7 @@ export function GroupedFeatureAccess({
                     </div>
                     <div className="shrink-0 sm:w-40 text-right">
                       {feature.monthly_price != null && (
-                        <p className="text-xs tabular-nums text-slate-600">{featurePrice(feature.monthly_price)}</p>
+                        <p className="text-xs tabular-nums text-slate-600">{featurePrice(feature.monthly_price, feature.price_basis)}</p>
                       )}
                       {feature.monthly_price == null && (
                         <p className="text-xs tabular-nums text-slate-400">—</p>
@@ -343,12 +409,29 @@ export function FeatureCatalogPricing({
   const [editing, setEditing] = useState<CatalogFeature | null>(null);
   const [price, setPrice] = useState("");
   const [solution, setSolution] = useState("");
+  const [priceBasis, setPriceBasis] = useState<"COMPANY" | "VEHICLE">("COMPANY");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [active, setActive] = useState("Transport");
+  const [active, setActive] = useState<string>(iconProducts[0].slug);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+
+  // Listen for external requests to open feature pricing editor
+  useEffect(() => {
+    const handleOpenPricing = (event: CustomEvent<{ feature: CatalogFeature }>) => {
+      if (event.detail?.feature) {
+        setEditing(event.detail.feature);
+        setPrice(event.detail.feature.monthly_price != null ? (event.detail.feature.monthly_price / 100).toFixed(2) : "");
+        setSolution(event.detail.feature.solution_name ?? "");
+        setPriceBasis((event.detail.feature.price_basis as "COMPANY" | "VEHICLE") ?? "COMPANY");
+        setReason("");
+        setOpen(true);
+      }
+    };
+    window.addEventListener("open-feature-pricing", handleOpenPricing as EventListener);
+    return () => window.removeEventListener("open-feature-pricing", handleOpenPricing as EventListener);
+  }, []);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -365,7 +448,10 @@ export function FeatureCatalogPricing({
     try {
       const response = await apiFetch(`/admin/features/${editing.key}/pricing`, {
         method: "PATCH",
-        body: JSON.stringify({ solution_name: solution, monthly_price: paise, price_basis: "COMPANY", reason }),
+        body: JSON.stringify({
+          ...(solution !== (editing.solution_name ?? "") ? { solution_name: solution } : {}),
+          monthly_price: paise, price_basis: priceBasis, reason,
+        }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || JSON.stringify(body));
@@ -379,28 +465,30 @@ export function FeatureCatalogPricing({
     }
   }
 
-  const filteredFeatures = useMemo(() => {
-    if (!search) return features.filter(f => f.solution_name === active);
-    const q = search.toLowerCase();
-    return features.filter(f =>
-      f.solution_name === active &&
-      (f.name.toLowerCase().includes(q) || f.key.toLowerCase().includes(q) || f.description.toLowerCase().includes(q))
-    );
-  }, [features, active, search]);
+  const groups = useMemo(() => groupFeatures(features), [features]);
+  const activeGroup = groups.find(group => group.name === active) ?? groups[0];
+  const query = search.trim().toLowerCase();
+  const filteredFeatures = activeGroup.features.filter(feature => !query || matchesFeatureSearch(feature, query));
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-forest shadow-sm transition hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
-      >
-        <CircleDollarSign size={15} />{t("Solution & feature pricing")}
-      </button>
+      <div role="group" aria-label={t("Open product pricing")} className="mt-3 flex flex-wrap items-center gap-2">
+        {productGroups.map(product => (
+          <button key={product.name} type="button"
+            onClick={() => { setActive(product.name); setSearch(""); setOpen(true); }}
+            className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
+            <Image src={product.iconSrc} alt="" width={18} height={18} />{product.label}
+          </button>
+        ))}
+        <button type="button" onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-forest hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest">
+          <CircleDollarSign size={15} aria-hidden />{t("Product & feature pricing")}
+        </button>
+      </div>
       <Dialog open={open} onOpenChange={next => { setOpen(next); if (!next) setEditing(null); }}>
         <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b border-line px-5 py-4 pr-12 text-left">
-            <DialogTitle>{t("Solution & feature pricing")}</DialogTitle>
+            <DialogTitle>{t("Product & feature pricing")}</DialogTitle>
             <DialogDescription className="mt-1 text-xs leading-5">{t("Monthly catalog estimates per company. Configure access separately; customer checkout uses the subscription plan price.")}</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
@@ -408,34 +496,36 @@ export function FeatureCatalogPricing({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold">{t("Monthly catalog prices")}</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{t("Choose a solution to view and manage its feature prices.")}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">{t("Choose a product or category to manage feature prices. A feature shared by multiple products has one catalog price.")}</p>
                 </div>
-                <span className="rounded-full bg-mint px-3 py-1 text-xs font-medium text-forest">{t("8 solutions · INR / company / month")}</span>
+                <span className="rounded-full bg-mint px-3 py-1 text-xs font-medium text-forest">{t("INR / company / month")}</span>
               </div>
               {message && <p role="status" className="mt-3 rounded-lg border border-line p-3 text-sm"><ProviderMessage message={message} /></p>}
-              <div role="tablist" aria-label={t("Solution pricing")} className="my-4 flex flex-wrap gap-2">
-                {solutionNames.map(name => (
+              <div role="tablist" aria-label={t("Product pricing")} className="my-4 flex flex-wrap gap-2">
+                {groups.map(group => (
                   <button
-                    key={name}
+                    key={group.name}
                     type="button"
                     role="tab"
-                    aria-selected={active === name}
-                    onClick={() => { setActive(name); setSearch(""); }}
+                    aria-selected={activeGroup.name === group.name}
+                    onClick={() => { setActive(group.name); setSearch(""); }}
                     className={cn(
-                      "rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
-                      active === name ? "border-forest bg-forest text-white" : "border-line text-slate-600 hover:bg-slate-50"
+                      "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+                      activeGroup.name === group.name ? "border-forest bg-forest text-white" : "border-line text-slate-600 hover:bg-slate-50"
                     )}
                   >
-                    {name}
-                    <span className="ml-2 opacity-70">{features.filter(f => f.solution_name === name).length}</span>
+                    {group.iconSrc && <Image src={group.iconSrc} alt="" width={16} height={16} />}
+                    {t(group.label)}
+                    <span className="opacity-70">{group.features.length}</span>
                   </button>
                 ))}
               </div>
-              <div className="mb-3">
+              <div className="relative mb-3">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder={t("Search features in this solution...")}
+                  aria-label={t("Search catalog prices")}
+                  placeholder={t("Search features in this group…")}
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 rounded-lg border border-line bg-white text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
@@ -452,7 +542,7 @@ export function FeatureCatalogPricing({
                         {detail?.useCase && <p className="mt-1 text-[10px] text-slate-400 italic">{detail.useCase}</p>}
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold tabular-nums">{featurePrice(feature.monthly_price)}</p>
+                        <p className="text-sm font-semibold tabular-nums">{featurePrice(feature.monthly_price, feature.price_basis)}</p>
                         <p className="text-[10px] text-slate-500">{t("per company / month")}</p>
                       </div>
                       {identity?.role === "SUPER_ADMIN" && (
@@ -462,7 +552,7 @@ export function FeatureCatalogPricing({
                           onClick={() => {
                             setEditing(feature);
                             setPrice(feature.monthly_price == null ? "" : (feature.monthly_price / 100).toFixed(2));
-                            setSolution(feature.solution_name || active);
+                            setSolution(feature.solution_name ?? "");
                             setReason("");
                           }}
                           className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-forest hover:bg-mint disabled:opacity-50"
@@ -485,7 +575,11 @@ export function FeatureCatalogPricing({
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader className="pr-8 text-left">
             <DialogTitle>{t("Update feature pricing")}</DialogTitle>
-            <DialogDescription>{t("Review the feature, choose its solution, and enter the new catalog price.")}</DialogDescription>
+            <DialogDescription>
+              {editing?.price_basis === "VEHICLE" || priceBasis === "VEHICLE"
+                ? t("Review the feature, its catalog category, and its per-vehicle monthly price.")
+                : t("Review the feature, its catalog category, and its monthly price.")}
+            </DialogDescription>
           </DialogHeader>
           {editing && (
             <form onSubmit={event => void save(event)} className="space-y-4">
@@ -500,24 +594,31 @@ export function FeatureCatalogPricing({
                   </p>
                 )}
                 <p className="mt-2 border-t border-line pt-2 text-xs text-slate-600">
-                  {t("Current price: ")}<span className="font-semibold tabular-nums">{featurePrice(editing.monthly_price)}</span>{t(" per company / month")}
+                  {t("Current price: ")}<span className="font-semibold tabular-nums">{featurePrice(editing.monthly_price, editing.price_basis)}</span>{editing.price_basis === "VEHICLE" ? t(" per vehicle / month") : t(" per company / month")}
                 </p>
               </div>
               <label className="block text-xs font-medium">
-                {t("Solution")}
+                {t("Catalog category")}
                 <select value={solution} onChange={e => setSolution(e.target.value)} className="mt-1.5 w-full rounded-lg border border-line bg-white p-2.5 text-sm">
-                  {solutionNames.map(name => <option key={name}>{name}</option>)}
+                  <option value="">{t("Unassigned")}</option>
+                  {editing.solution_name && !editableCategories.some(name => name === editing.solution_name) && (
+                    <option value={editing.solution_name}>{t(catalogCategoryLabel(editing.solution_name))}</option>
+                  )}
+                  {editableCategories.map(name => <option key={name} value={name}>{t(catalogCategoryLabel(name))}</option>)}
                 </select>
               </label>
               <label className="block text-xs font-medium">
                 {t("Pricing basis")}
-                <select value="COMPANY" disabled className="mt-1.5 w-full rounded-lg border border-line bg-slate-100 p-2.5 text-sm text-slate-600">
+                <select value={priceBasis} onChange={e => setPriceBasis(e.target.value as "COMPANY" | "VEHICLE")} className="mt-1.5 w-full rounded-lg border border-line bg-white p-2.5 text-sm">
                   <option value="COMPANY">{t("Per company / month")}</option>
+                  <option value="VEHICLE">{t("Per vehicle / month")}</option>
                 </select>
-                <span className="mt-1 block text-[10px] font-normal text-slate-500">{t("This catalog currently supports company-based pricing.")}</span>
+                <span className="mt-1 block text-[10px] font-normal text-slate-500">
+                  {priceBasis === "VEHICLE" ? t("Price is per vehicle per month.") : t("Price is per company per month.")}
+                </span>
               </label>
               <label className="block text-xs font-medium">
-                {t("New monthly price (₹ / company)")}
+                {priceBasis === "VEHICLE" ? t("New monthly price (₹ / vehicle)") : t("New monthly price (₹ / company)")}
                 <input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder={t("Leave blank for not priced")} className="mt-1.5 w-full rounded-lg border border-line bg-white p-2.5 text-sm" />
                 <span className="mt-1 block text-[10px] font-normal text-slate-500">{t("Enter a rupee amount with up to two decimal places, or leave blank to remove pricing.")}</span>
               </label>

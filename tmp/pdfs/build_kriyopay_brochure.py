@@ -11,7 +11,7 @@ from reportlab.lib.styles import ParagraphStyle
 from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'output' / 'pdf' / 'KriyoPay_Pricing_and_Features.pdf'
+OUT = ROOT / 'output' / 'pdf' / 'KriyoConnect_Pricing_and_Features.pdf'
 OUT.parent.mkdir(parents=True, exist_ok=True)
 for name, file in [('Arial','arial.ttf'),('Arial-Bold','arialbd.ttf'),('Arial-Italic','ariali.ttf')]:
     pdfmetrics.registerFont(TTFont(name, 'C:/Windows/Fonts/' + file))
@@ -23,10 +23,10 @@ CW=W-2*M
 INK=HexColor('#172b27'); GREEN=HexColor('#166b55'); MINT=HexColor('#e5f3ed')
 BG=HexColor('#f5f7f5'); LINE=HexColor('#dce5df'); GRAY=HexColor('#52665f'); GOLD=HexColor('#b97b25')
 C=canvas.Canvas(str(OUT),pagesize=A4)
-C.setTitle('KriyoPay | Pricing & Features | Client Proposal')
-C.setAuthor('KriyoPay')
+C.setTitle('KriyoConnect | Pricing & Features | Client Proposal')
+C.setAuthor('KriyoConnect')
 C.setSubject('Basic, Pro and Enterprise pricing, product features and implementation scope')
-C.setKeywords('KriyoPay, invoice automation, accounts payable, pricing, Tally, fleet')
+C.setKeywords('KriyoConnect, invoice automation, accounts payable, pricing, Tally, fleet')
 checks=[]
 
 def box(x,y,w,h,fill=BG,stroke=None,r=10):
@@ -55,13 +55,13 @@ def rule(y):
 
 def footer(n):
     rule(H-43)
-    txt('KriyoPay  |  Commercial proposal  |  23 October 2026',M,H-32,7.2,color=GRAY)
+    txt('KriyoConnect  |  Commercial proposal  |  23 October 2026',M,H-32,7.2,color=GRAY)
     C.setFont('Arial',7.2);C.drawRightString(W-M,25,f'{n:02d} / 08')
 
 def brand(y=25):
     box(M,y,22,22,GREEN,r=6)
     txt('K',M+5,y+1,15,True,white)
-    txt('KriyoPay',M+31,y-1,20,True)
+    txt('KriyoConnect',M+31,y-1,20,True)
 
 def page(n,kicker,title,sub):
     C.setFillColor(white);C.rect(0,0,W,H,stroke=0,fill=1)
@@ -107,6 +107,7 @@ brand(35)
 txt('INVOICE-TO-PAYMENT CONTROL FOR INDIAN BUSINESSES',M,101,8.5,True,GREEN)
 para('Every invoice.<br/>A clearer path to approval.',M,130,CW,35,41,INK,True)
 para('Capture supplier invoices, match purchases and receipts, route approvals and prepare a reviewed accounting handoff.',M,232,445,12,18)
+txt('Manage trips, invoices, and payments in one place.',M,275,11,True,GREEN)
 box(M,303,CW,192,GREEN,r=14)
 txt('FROM DOCUMENT TO DECISION',M+20,323,8,True,HexColor('#b9e6d2'))
 steps=[('01','Capture'),('02','Match'),('03','Approve'),('04','Export')]
@@ -292,8 +293,8 @@ y=bullets([
 ('Feature acceptance.','Proposed packaging is not a declaration that every capability is available in production. Connection and fleet activation require validation.')],M,522,CW,9.5,8)
 para('SSO, consolidated multi-company reporting, verified GST checks, advanced bank matching and dedicated hosting are future or separately scoped options unless expressly confirmed. Operational tax checks do not constitute statutory filings.',M,y+4,CW,8.8,12.5)
 box(M,706,CW,65,GREEN)
-txt('Let\'s map KriyoPay to your business.',M+16,719,18,True,white)
-para('Ask your KriyoPay representative for a workflow demonstration and a written proposal.',M+16,749,CW-32,9,12,white)
+txt('Let\'s map KriyoConnect to your business.',M+16,719,18,True,white)
+para('Ask your KriyoConnect representative for a workflow demonstration and a written proposal.',M+16,749,CW-32,9,12,white)
 C.showPage();C.save()
 
 reader=PdfReader(OUT)

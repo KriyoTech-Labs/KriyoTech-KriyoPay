@@ -4,6 +4,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import base64
+import jwt
 from pathlib import Path
 
 from django.conf import settings
@@ -13,6 +14,7 @@ GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 OPENID_SCOPES = ("openid", "email", "profile")
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+GOOGLE_KEYS = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=5)
 
 
 def _read_oauth_client(file_setting, redirect_setting, label):
@@ -61,21 +63,26 @@ def authorization_url(state):
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
 
 
-def signin_authorization_url(state):
+def signin_authorization_url(state, *, challenge="", nonce=""):
     client = signin_oauth_client()
     params = {"client_id": client["client_id"], "redirect_uri": client["redirect_uri"],
         "response_type": "code", "scope": " ".join(OPENID_SCOPES), "state": state}
+    if challenge:
+        params.update(code_challenge=challenge, code_challenge_method="S256", nonce=nonce)
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
 
 
-def _exchange_code(code, client, required_scope=None):
-    body = urllib.parse.urlencode({
+def _exchange_code(code, client, required_scope=None, verifier=""):
+    params = {
         "code": code,
         "client_id": client["client_id"],
         "client_secret": client["client_secret"],
         "redirect_uri": client["redirect_uri"],
         "grant_type": "authorization_code",
-    }).encode("utf-8")
+    }
+    if verifier:
+        params["code_verifier"] = verifier
+    body = urllib.parse.urlencode(params).encode("utf-8")
     request = urllib.request.Request(TOKEN_URL, data=body, method="POST", headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
@@ -96,8 +103,31 @@ def exchange_code(code):
     return _exchange_code(code, oauth_client(), GMAIL_READONLY_SCOPE)
 
 
-def exchange_signin_code(code):
-    return _exchange_code(code, signin_oauth_client())
+def exchange_signin_code(code, *, verifier=""):
+    return _exchange_code(code, signin_oauth_client(), verifier=verifier)
+
+
+def verify_browser_signin(id_token, nonce):
+    from django.utils.crypto import constant_time_compare
+    if not isinstance(id_token, str) or not 1 <= len(id_token) <= 8192:
+        raise RuntimeError("Google identity could not be verified.")
+    client_id = signin_oauth_client()["client_id"]
+    try:
+        key = GOOGLE_KEYS.get_signing_key_from_jwt(id_token)
+        claims = jwt.decode(id_token, key.key, algorithms=["RS256"], audience=client_id,
+                            options={"verify_iss": False, "require": ["iss", "aud", "sub", "iat", "exp", "nonce"]})
+    except jwt.PyJWTError:
+        raise RuntimeError("Google identity could not be verified.") from None
+    email = claims.get("email")
+    if (claims["iss"] not in ("https://accounts.google.com", "accounts.google.com")
+            or not constant_time_compare(str(claims["nonce"]), nonce) or claims.get("email_verified") is not True
+            or claims.get("azp", client_id) != client_id or not isinstance(email, str) or not email.strip()):
+        raise RuntimeError("Google identity could not be verified.")
+    email = email.strip().lower()
+    domain = email.rpartition("@")[2]
+    if domain != "gmail.com" and (not domain or claims.get("hd") != domain):
+        raise RuntimeError("Google identity could not be verified.")
+    return email
 
 
 def refresh_access_token(refresh_token):

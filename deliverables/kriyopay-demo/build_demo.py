@@ -8,15 +8,16 @@ sys.path.insert(0, str(ROOT.parents[1] / '.dev-runtime' / 'video-libs'))
 import imageio_ffmpeg
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 W, H = 1920, 1080
+TAGLINE = "Manage trips, invoices, and payments in one place."
 INK, GREEN, MINT, BG, MUTED = '#172b27', '#166b55', '#e5f3ed', '#f5f7f5', '#64766f'
 FONT = Path('C:/Windows/Fonts')
 def font(n, bold=False): return ImageFont.truetype(str(FONT / ('segoeuib.ttf' if bold else 'segoeui.ttf')), n)
 
 SCENES = [
- dict(title='One connected\noperation.', section='MEET KRIYOPAY', subtitle='Finance + fleet + control', kind='hero',
+ dict(title='One connected\noperation.', section='MEET KriyoConnect', subtitle='Finance + fleet + control', kind='hero',
       items=['Capture & review invoices','Plan & track transport','Settle & reconcile payments','Report with accountability'],
       tags=['Finance teams','Transport operators','Business owners'],
-      voice='Meet KriyoPay. Connect invoice processing, transport operations, driver settlements, and financial controls in one organized workspace.'),
+      voice=f'Meet KriyoConnect. {TAGLINE}'),
  dict(title='Know what\nneeds action.', section='01 / DAILY WORK', subtitle='Overview & Needs attention', kind='table',
       headers=['Priority','Action needed','Owner'], rows=[['High','Invoice extraction failed','Finance'],['High','Approval overdue','Approver'],['Today','Delivery proof missing','Fleet'],['Today','Salary balance due','Finance']],
       items=['One attention inbox','Clear ownership','Follow-ups & notifications'], tags=['Invoice review','Exceptions','Approvals','Overdue payments','Fleet follow-ups'],
@@ -59,9 +60,9 @@ SCENES = [
       headers=['Workspace','Internal admin','Control'], rows=[['Users & roles','Company onboarding','Access'],['Branches & settings','Plans & feature access','Setup'],['Billing & plan','Subscriptions & usage','Billing'],['Role permissions','Security & audit logs','History']],
       items=['View, edit, approve, pay & export','Fleet feature access','Company & subscription setup'], tags=['Staff roles','Payment records','Feature overrides'],
       voice='Control workspace roles, branches, settings, and billing. Internal admins manage companies, fleet access, plans, subscriptions, usage, payment records, and security.'),
- dict(title='Less chasing.\nMore visibility.', section='KRIYOPAY', subtitle='See the workflow that matters to your team.', kind='hero',
+ dict(title='Less chasing.\nMore visibility.', section='KriyoConnect', subtitle='See the workflow that matters to your team.', kind='hero',
       items=['Invoices to reviewed records','Orders to completed trips','Earnings to settled balances','Operations to useful reports'], tags=['Book a guided walkthrough','Explore your own workflow'],
-      voice='KriyoPay brings finance and transport workflows together. Explore a guided walkthrough tailored to your team, your operations, and your next stage of growth.'),
+      voice=f'KriyoConnect. {TAGLINE} Book a guided walkthrough.'),
 ]
 
 def draw_scene(index):
@@ -81,7 +82,7 @@ def draw_scene(index):
  def chip(x,y,t):
   w=int(d.textlength(t,font=font(20)))+32; rect((x,y,x+w,y+42),MINT,21); txt(x+16,y+6,t,20,GREEN); return w
  rect((64,48,112,96),GREEN,13); txt(76,50,'K',30,'white',True)
- txt(126,48,'KriyoPay',32,INK,True); txt(1535,60,'PRODUCT SHOWCASE',18,MUTED,True)
+ txt(126,48,'KriyoConnect',32,INK,True); txt(1535,60,'PRODUCT SHOWCASE',18,MUTED,True)
  txt(70,177,s['section'],20,GREEN,True)
  txt(66,232,s['title'],60,INK,True)
  if s['kind'] not in ['hero']:
@@ -90,13 +91,13 @@ def draw_scene(index):
    d.ellipse((73,y+10,82,y+19),fill=GREEN)
    y+=wrapped(101,y,item,25,490,MUTED)+24
  else:
-  wrapped(72,448,'Connected finance and fleet workflows, with people in control.',29,490,MUTED)
+  wrapped(72,448,TAGLINE,29,490,MUTED)
  # App-style illustrative product canvas. Not a recording of the production UI.
  rect((640,174,1850,884),'#dfe8e2',30)
  rect((630,164,1840,874),'white',30)
  rect((630,164,1840,229),INK,25)
  d.rectangle((630,201,1840,229),fill=INK)
- txt(661,182,'KriyoPay / '+ ('Workspace' if index!=13 else 'Administration'),20,'white',True)
+ txt(661,182,'KriyoConnect / '+ ('Workspace' if index!=13 else 'Administration'),20,'white',True)
  txt(1533,185,'ILLUSTRATIVE VIEW',16,'#b9d8ca',True)
  txt(672,267,s['subtitle'],30,INK,True)
  txt(672,316,'Sample workspace · Demo data',18,MUTED)
@@ -156,7 +157,7 @@ def draw_scene(index):
   width=int(d.textlength(t,font=font(20)))+32
   if x+width>1840: x=70; y+=48
   x+=chip(x,y,t)+12
- txt(70,1022,'KRIYOPAY  /  FINANCE & FLEET',17,MUTED,True)
+ txt(70,1022,'KriyoConnect  /  FINANCE & FLEET',17,MUTED,True)
  txt(1370,1022,'Illustrative screens · Sample data',17,MUTED)
  txt(1765,1018,f'{index+1:02d} / 15',19,GREEN,True)
  d.rectangle((0,1072,W,1080),fill='#e4e9e5')
@@ -168,7 +169,7 @@ def prepare():
  for i in range(15): draw_scene(i).save(ROOT/'frames'/f'{i:02}.png')
  (ROOT/'scenes.json').write_text(json.dumps(SCENES,ensure_ascii=False,indent=2),encoding='utf-8')
  # Full transcript and an accurate disclosure travel with the client asset.
- lines=['# KriyoPay — 90-second product showcase','','Format: 1920 × 1080, 24 fps, 90 seconds, English narration and burned-in captions.','','This is an animated feature overview using illustrative screens and sample data, not a live product recording. Feature groups are summarized; this is not a detailed demonstration of every interaction. External integrations require configuration. Payment records and reconciliation do not imply execution of bank transfers.','']
+ lines=['# KriyoConnect — 90-second product showcase','','Format: 1920 × 1080, 24 fps, 90 seconds, English narration and burned-in captions.','','This is an animated feature overview using illustrative screens and sample data, not a live product recording. Feature groups are summarized; this is not a detailed demonstration of every interaction. External integrations require configuration. Payment records and reconciliation do not imply execution of bank transfers.','']
  for i,s in enumerate(SCENES):
   lines += [f'## {i*6:02d}–{(i+1)*6:02d}s — {s["section"]}', '',s['voice'],'','Coverage: '+ '; '.join(s['items']+s['tags'])+'.','']
  (ROOT/'STORYBOARD.md').write_text('\n'.join(lines),encoding='utf-8')
@@ -194,7 +195,7 @@ def render():
   cmd=[FFMPEG,'-y','-loglevel','error','-loop','1','-framerate','24','-i',str(ROOT/'frames'/f'{i:02}.png'),'-i',str(wav),'-vf',vf,'-af',f'atempo={tempo:.5f},apad,atrim=0:6,afade=t=out:st=5.85:d=0.15','-t','6','-r','24','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2',str(clips/f'{i:02}.mp4')]
   subprocess.run(cmd,cwd=ROOT,check=True); print(f'Rendered scene {i+1}/15',flush=True)
  listing=clips/'concat.txt'; listing.write_text('\n'.join(f"file '{i:02}.mp4'" for i in range(15)))
- subprocess.run([FFMPEG,'-y','-loglevel','error','-f','concat','-safe','0','-i',str(listing),'-c','copy','-t','90','-movflags','+faststart',str(ROOT/'KriyoPay-90-Second-Showcase.mp4')],check=True)
+ subprocess.run([FFMPEG,'-y','-loglevel','error','-f','concat','-safe','0','-i',str(listing),'-c','copy','-t','90','-movflags','+faststart',str(ROOT/'KriyoConnect-90-Second-Showcase.mp4')],check=True)
  print('Finished 90-second showcase.',flush=True)
 
 if __name__=='__main__':

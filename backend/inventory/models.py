@@ -137,6 +137,11 @@ class StockLocation(models.Model):
     
     class LocationType(models.TextChoices):
         WAREHOUSE = "WAREHOUSE", "Main Warehouse"
+        ZONE = "ZONE", "Zone"
+        RECEIVING = "RECEIVING", "Receiving dock"
+        PACKING = "PACKING", "Packing area"
+        STAGING = "STAGING", "Dispatch staging"
+        QUARANTINE = "QUARANTINE", "Quarantine"
         SUB_STORE = "SUB_STORE", "Sub Store"
         BIN = "BIN", "Bin/Rack"
         VEHICLE = "VEHICLE", "Vehicle Mounted"
@@ -231,6 +236,7 @@ class StockMovement(models.Model):
     
     # Source/Destination
     stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="inventory_movements")
+    client = models.ForeignKey("fleet.FleetCustomer", null=True, blank=True, on_delete=models.PROTECT)
     from_location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_movements_out")
     to_location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_movements_in")
     from_branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_stock_movements_out")
@@ -329,6 +335,7 @@ class StockBalance(models.Model):
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name="stock_balances")
     
     stock_item = models.ForeignKey(StockItem, on_delete=models.CASCADE, related_name="balances")
+    client = models.ForeignKey("fleet.FleetCustomer", null=True, blank=True, on_delete=models.PROTECT)
     location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="stock_balances")
     
     # Quantities
@@ -358,7 +365,10 @@ class StockBalance(models.Model):
     
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["tenant", "branch", "stock_item", "location"], name="uniq_tenant_branch_item_location_balance"),
+            models.UniqueConstraint(fields=["tenant", "branch", "stock_item", "location"],
+                                    condition=models.Q(client__isnull=True), name="uniq_tenant_branch_item_location_balance"),
+            models.UniqueConstraint(fields=["tenant", "branch", "stock_item", "location", "client"],
+                                    name="uniq_client_stock_balance"),
         ]
         indexes = [
             models.Index(fields=["tenant", "branch", "stock_item", "location"]),
@@ -466,3 +476,7 @@ class StockTakeLine(models.Model):
         self.variance_quantity = self.counted_quantity - self.system_quantity
         self.variance_value = self.variance_quantity * self.unit_cost
         super().save(*args, **kwargs)
+
+
+# Register the warehouse workflow models with the inventory application.
+from .warehouse_models import WarehouseLine, WarehouseLot, WarehouseWork  # noqa: E402, F401

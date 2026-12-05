@@ -59,7 +59,12 @@ def verify_webhook_signature(raw_body, signature):
 
 
 def add_cycle(start, cycle):
-    months = {Subscription.Cycle.MONTHLY: 1, Subscription.Cycle.QUARTERLY: 3, Subscription.Cycle.ANNUAL: 12}.get(cycle, 1)
+    months = {
+        Subscription.Cycle.MONTHLY: 1,
+        Subscription.Cycle.QUARTERLY: 3,
+        Subscription.Cycle.SEMI_ANNUAL: 6,
+        Subscription.Cycle.ANNUAL: 12,
+    }.get(cycle, 1)
     index = start.month - 1 + months
     year, month = start.year + index // 12, index % 12 + 1
     import calendar

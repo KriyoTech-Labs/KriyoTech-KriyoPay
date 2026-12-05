@@ -2,6 +2,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { RootState, AppDispatch } from '../store';
 import { useCallback } from 'react';
 import { apiFetch } from '../services/api';
+import type { Trip } from '../store/slices/tripsSlice';
 import {
   setTrips,
   addTrip,
@@ -22,14 +23,29 @@ export function useTrips() {
     (state: RootState) => state.trips
   );
 
+  const role = useSelector((state: RootState) => state.auth.user?.role);
+
   const loadTrips = useCallback(async (params?: Record<string, string>) => {
     dispatch(setLoading(true));
+    dispatch(setError(null));
     try {
       const query = new URLSearchParams(params).toString();
-      const response = await apiFetch(`/fleet/trips?${query}`);
+      const response = await apiFetch(role === 'DRIVER' ? '/fleet/my-trips' : `/fleet/trips?${query}`);
       if (response.ok) {
         const data = await response.json();
-        dispatch(setTrips(data.results || []));
+        const rows = Array.isArray(data) ? data : data.results || [];
+        const trips: Trip[] = rows.map((row: {
+          id: string; trip_number: string; origin: string; destination: string; status: string;
+          vehicle?: { registration_number: string }; driver?: { name: string };
+          starts_at?: string; ends_at?: string; created_at: string; updated_at: string;
+          stops?: Trip['stops'];
+        }) => ({
+          id: row.id, tripNumber: row.trip_number, origin: row.origin, destination: row.destination,
+          status: row.status, vehicleReg: row.vehicle?.registration_number, driverName: row.driver?.name,
+          startsAt: row.starts_at, endsAt: row.ends_at, createdAt: row.created_at, updatedAt: row.updated_at,
+          stops: row.stops || [],
+        }));
+        dispatch(setTrips(trips.filter(trip => !params?.status || trip.status === params.status)));
       } else {
         dispatch(setError('Failed to load trips'));
       }
@@ -38,7 +54,7 @@ export function useTrips() {
     } finally {
       dispatch(setLoading(false));
     }
-  }, [dispatch]);
+  }, [dispatch, role]);
 
   const createTrip = useCallback(async (tripData: any) => {
     try {
@@ -147,8 +163,8 @@ export function useTrips() {
   }, [dispatch]);
 
   const completeStop = useCallback(async (tripId: string, stopId: string, podMediaId?: string) => {
-    return updateStop({ tripId, stop: { id: stopId, status: 'COMPLETED', podReceived: true, podMediaId } });
-  }, [updateStop]);
+    return updateTripStop(tripId, { id: stopId, status: 'COMPLETED', podReceived: true, podMediaId });
+  }, [updateTripStop]);
 
   const setFiltersData = useCallback((filters: any) => {
     dispatch(setFilters(filters));

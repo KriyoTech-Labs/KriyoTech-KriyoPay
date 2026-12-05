@@ -8,16 +8,16 @@ from collections.abc import Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import Q, Count
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 from audit.models import AuditLog
 from tenants.models import Tenant
-from payments.models import Payment
+from payments.models import Payment, PaymentAllocation
 from fleet.models import TransportCollection, DriverSalaryPayment
 from settlements.models import SourceAccount
-from .models import (BankTransaction, ReconciliationRun, ReconciliationCandidate,
+from .models import (BankStatement, BankTransaction, ReconciliationRun, ReconciliationCandidate,
     ReconciliationReview, ReconciliationGroup, ReconciliationGroupTarget, ReconciliationGroupBank)
 from .services import queue_webhook_event
 
@@ -43,11 +43,37 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
 
 
+def scoped_statements(tenant, branches):
+    rows = BankStatement.objects.filter(tenant=tenant)
+    if branches is not None:
+        rows = rows.filter(branch_id__in=branches, source_account__tenant=tenant,
+            source_account__branch_dedicated=True, source_account__branch_id=F("branch_id"))
+    return rows
+
+
+def scoped_bank_rows(tenant, branches):
+    rows = BankTransaction.objects.filter(tenant=tenant)
+    if branches is not None:
+        rows = rows.filter(statement__in=scoped_statements(tenant, branches), branch_id=F("statement__branch_id"))
+    return rows
+
+
+def scoped_groups(tenant, branches):
+    rows = ReconciliationGroup.objects.filter(tenant=tenant)
+    if branches is not None:
+        rows = rows.filter(branch_id__in=branches, source_account__tenant=tenant,
+            source_account__branch_dedicated=True, source_account__branch_id=F("branch_id"))
+    return rows
+
+
 def account_for(row, tenant):
     account = row.statement.source_account
     if (not account or not account.active or account.kind != "BANK" or account.scope != "TENANT"
             or account.tenant_id != tenant.pk or row.statement.currency != account.currency):
         raise Conflict("Verify this statement's active workspace bank account and source currency before matching.")
+    if account.branch_dedicated and (not account.branch_id or row.branch_id != account.branch_id
+                                     or row.statement.branch_id != account.branch_id):
+        raise Conflict("The bank account, statement and transaction must belong to the same branch.")
     return account
 
 
@@ -72,6 +98,20 @@ def targets(tenant, kind):
         return DriverSalaryPayment.objects.filter(tenant=tenant, salary_record__tenant=tenant,
             salary_record__status__in=["APPROVED", "PARTIALLY_PAID", "PAID", "SETTLED"]).exclude(reversals__status="APPROVED")
     raise ValidationError("Select a supported internal record type.")
+
+
+def account_targets(tenant, kind, account):
+    rows = targets(tenant, kind)
+    if not account.branch_dedicated:
+        return rows
+    if kind == "VENDOR_PAYMENT":
+        allocations = PaymentAllocation.objects.filter(payment_id=OuterRef("pk"))
+        mismatches = allocations.filter(Q(invoice__branch_id__isnull=True) | ~Q(invoice__branch_id=account.branch_id))
+        return rows.filter(branch_id=account.branch_id).filter(Exists(allocations), ~Exists(mismatches))
+    if kind == "CUSTOMER_COLLECTION":
+        return rows.filter(invoice__branch_id=account.branch_id)
+    # Salary payments represent a payroll period and have no stable branch of their own.
+    return rows.none()
 
 
 def target_snapshot(kind, item):
@@ -104,7 +144,7 @@ def candidate_input(tenant, row):
         group_blocked = ReconciliationGroupTarget.objects.filter(group__tenant=tenant, active=True).values_list(relation+"_id", flat=True).exclude(**{relation+"__isnull": True})
         day_field = {"VENDOR_PAYMENT": "paid_at", "CUSTOMER_COLLECTION": "received_date", "DRIVER_SALARY_PAYMENT": "payment_date"}[kind]
         related = {"VENDOR_PAYMENT": "vendor", "CUSTOMER_COLLECTION": "invoice__customer", "DRIVER_SALARY_PAYMENT": "salary_record__driver"}[kind]
-        items = list(targets(tenant, kind).filter(source_account=account, currency=account.currency, amount=abs(row.amount),
+        items = list(account_targets(tenant, kind, account).filter(source_account=account, currency=account.currency, amount=abs(row.amount),
             **{day_field+"__range": (row.transaction_date-timedelta(days=7), row.transaction_date+timedelta(days=7))})
             .exclude(pk__in=blocked).exclude(pk__in=group_blocked).select_related(related).order_by(day_field, "id")[:101])
         limited = limited or len(items) > 100
@@ -131,9 +171,9 @@ def candidate_input(tenant, row):
 
 
 @transaction.atomic
-def suggestions(tenant, bank_id):
+def suggestions(tenant, bank_id, *, branches=None):
     Tenant.objects.select_for_update().get(pk=tenant.pk)
-    row = get_object_or_404(BankTransaction.objects.select_related("statement__source_account"), tenant=tenant, pk=identifier(bank_id))
+    row = get_object_or_404(scoped_bank_rows(tenant, branches).select_related("statement__source_account"), pk=identifier(bank_id))
     lock_accounts([row])
     try: source, evidence, limited, fingerprint = candidate_input(tenant, row)
     except Conflict:
@@ -165,8 +205,8 @@ def bank_data(row, tenant):
         "source_verified": verified, **{relation+"_id": str(getattr(row, relation+"_id")) if getattr(row, relation+"_id") else None for relation in RELATIONS.values()}}
 
 
-def list_bank(tenant, query):
-    base = BankTransaction.objects.filter(tenant=tenant)
+def list_bank(tenant, query, *, branches=None):
+    base = scoped_bank_rows(tenant, branches)
     counts = {key: 0 for key, _ in BankTransaction.Status.choices}
     counts.update({row["status"]: row["total"] for row in base.values("status").annotate(total=Count("id"))})
     rows = base
@@ -210,8 +250,8 @@ def list_bank(tenant, query):
         "page": page, "page_size": size, "has_next": page*size < total}
 
 
-def history(tenant, bank_id, query):
-    row = get_object_or_404(BankTransaction, tenant=tenant, pk=identifier(bank_id))
+def history(tenant, bank_id, query, *, branches=None):
+    row = get_object_or_404(scoped_bank_rows(tenant, branches), pk=identifier(bank_id))
     events = ReconciliationReview.objects.filter(tenant=tenant).filter(Q(transaction=row)|Q(group__bank_members__transaction=row)).distinct()
     try: page = int(query.get("history_page", 1))
     except (TypeError, ValueError): raise ValidationError("Invalid history page.") from None
@@ -223,10 +263,15 @@ def history(tenant, bank_id, query):
         for item in events.select_related("actor").order_by("-created_at", "-id")[(page-1)*25:page*25]]}
 
 
-def request_identity(tenant, data):
+def request_identity(tenant, data, *, branches=None):
     key = identifier(data["request_key"], "Request key") if data.get("request_key") else None
     hashed = digest(dict(data))
     prior = ReconciliationReview.objects.filter(tenant=tenant, request_key=key).first() if key else None
+    if prior and branches is not None and not (
+        scoped_bank_rows(tenant, branches).filter(pk=prior.transaction_id).exists()
+        or scoped_groups(tenant, branches).filter(pk=prior.group_id).exists()
+    ):
+        raise Conflict("This request key is unavailable.")
     if prior and prior.request_hash != hashed: raise Conflict("This request key was already used for different evidence.")
     return key, hashed, prior.result if prior else None
 
@@ -251,12 +296,13 @@ def check_revision(row, data, key="expected_revision"):
 
 
 @transaction.atomic
-def single_action(tenant, actor, data):
+def single_action(tenant, actor, data, *, branches=None):
     if not isinstance(data, Mapping): raise ValidationError("Send an object with named fields.")
     Tenant.objects.select_for_update().get(pk=tenant.pk)  # Same lock order as group operations; no remote calls under lock.
-    _, _, replay = request_identity(tenant, data)
+    row = get_object_or_404(scoped_bank_rows(tenant, branches).select_for_update(of=("self",)),
+        pk=identifier(data.get("transaction_id"), "Transaction"))
+    _, _, replay = request_identity(tenant, data, branches=branches)
     if replay is not None: return replay
-    row = get_object_or_404(BankTransaction.objects.select_for_update(), tenant=tenant, pk=identifier(data.get("transaction_id"), "Transaction"))
     lock_accounts([row])
     action = data.get("action")
     if not isinstance(action, str) or action not in {"match", "reconcile", "unmatch", "reject_candidate"}: raise ValidationError("Invalid reconciliation action.")
@@ -287,7 +333,7 @@ def single_action(tenant, actor, data):
             if not isinstance(target_kind, str) or target_kind not in RELATIONS: raise ValidationError("Select a supported transaction type.")
             target_id = data.get("target_id") or data.get("payment_id")
         target_id = identifier(target_id, "Target")
-        target = get_object_or_404(targets(tenant, target_kind).select_for_update(of=("self",)), pk=target_id)
+        target = get_object_or_404(account_targets(tenant, target_kind, account).select_for_update(of=("self",)), pk=target_id)
         if candidate and (candidate.target_type != target_kind or candidate.target_id != target.pk): raise Conflict("The selected candidate does not describe this target.")
         if candidate and any(candidate.evidence.get(key) != value for key, value in target_snapshot(target_kind, target).items()): raise Conflict("The target evidence changed. Find candidates again.")
         if candidate and candidate.reviews.filter(action="REJECT").exists(): raise Conflict("This candidate was rejected. Review the record manually or regenerate changed evidence.")
@@ -351,7 +397,7 @@ def validate_group(tenant, banks, target_specs, components, group=None):
         pk = identifier(spec.get("target_id"), "Target")
         if (kind, pk) in seen: raise ValidationError("Repeated target IDs are not allowed.")
         seen.add((kind, pk))
-        item = get_object_or_404(targets(tenant, kind).select_for_update(of=("self",)), pk=pk)
+        item = get_object_or_404(account_targets(tenant, kind, account).select_for_update(of=("self",)), pk=pk)
         snapshot = target_snapshot(kind, item)
         if item.source_account_id != account.pk or item.currency != account.currency or (kind == "CUSTOMER_COLLECTION") != positive or item.amount <= 0:
             raise Conflict("Group targets must share bank account, currency and direction.")
@@ -368,11 +414,11 @@ def validate_group(tenant, banks, target_specs, components, group=None):
 
 
 @transaction.atomic
-def group_action(tenant, actor, data):
+def group_action(tenant, actor, data, *, branches=None):
     if not isinstance(data, Mapping): raise ValidationError("Send a named-field object.")
     Tenant.objects.select_for_update().get(pk=tenant.pk)
     if not data.get("request_key"): raise ValidationError("A stable request_key UUID is required for group actions.")
-    _, _, replay = request_identity(tenant, data)
+    _, _, replay = request_identity(tenant, data, branches=branches)
     if replay is not None: return replay
     reason = reason_for(data, required=True)
     action = data.get("action")
@@ -382,21 +428,21 @@ def group_action(tenant, actor, data):
         if not isinstance(ids, list) or not 1 <= len(ids) <= 10 or not isinstance(specs, list) or not 1 <= len(specs) <= 10: raise ValidationError("Choose up to ten bank rows and targets.")
         ids = [identifier(value, "Bank row") for value in ids]
         if len(set(ids)) != len(ids): raise ValidationError("Repeated bank IDs are not allowed.")
-        banks = list(BankTransaction.objects.select_for_update().filter(tenant=tenant, pk__in=ids).order_by("id"))
+        banks = list(scoped_bank_rows(tenant, branches).select_for_update(of=("self",)).filter(pk__in=ids).order_by("id"))
         if len(banks) != len(ids): raise ValidationError("A bank row is unavailable in this workspace.")
         lock_accounts(banks)
         account, items, evidence = validate_group(tenant, banks, specs, data.get("components"))
         evidence_hash = digest(evidence)
         if action == "group_preview": return {"preview": evidence, "evidence_hash": evidence_hash, "currency": account.currency}
         if data.get("expected_evidence_hash") and data["expected_evidence_hash"] != evidence_hash: raise Conflict("Group evidence changed since preview. Preview it again.")
-        group = ReconciliationGroup.objects.create(tenant=tenant, source_account=account, currency=account.currency,
+        group = ReconciliationGroup.objects.create(tenant=tenant, branch_id=account.branch_id if account.branch_dedicated else None, source_account=account, currency=account.currency,
             reference=banks[0].reference, evidence=evidence, created_by=actor)
         ReconciliationGroupBank.objects.bulk_create([ReconciliationGroupBank(group=group, transaction=row) for row in banks])
         ReconciliationGroupTarget.objects.bulk_create([ReconciliationGroupTarget(group=group, snapshot=snapshot, **{RELATIONS[kind]: item}) for kind, item, snapshot in items])
         for row in banks:
             row.reconciliation_group = group; row.status = "MATCHED"; row.reviewed_by = actor; row.revision += 1; row.save()
     elif action in {"group_confirm", "group_clear"}:
-        group = get_object_or_404(ReconciliationGroup.objects.select_for_update(), tenant=tenant, pk=identifier(data.get("group_id"), "Group"))
+        group = get_object_or_404(scoped_groups(tenant, branches).select_for_update(of=("self",)), pk=identifier(data.get("group_id"), "Group"))
         if "expected_revision" not in data: raise ValidationError("Group revision is required.")
         check_revision(group, data)
         banks = list(BankTransaction.objects.select_for_update().filter(tenant=tenant, reconciliation_group=group).order_by("id"))

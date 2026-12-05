@@ -15,6 +15,7 @@ class SourceAccount(models.Model):
     scope = models.CharField(max_length=8, choices=Scope.choices)
     tenant = models.ForeignKey("tenants.Tenant", null=True, blank=True, on_delete=models.PROTECT)
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name="source_accounts")
+    branch_dedicated = models.BooleanField(default=False)
     name = models.CharField(max_length=100)
     kind = models.CharField(max_length=8, choices=[("BANK", "Bank"), ("GATEWAY", "Gateway")])
     provider = models.CharField(max_length=20, choices=[("BANK", "Bank"), ("RAZORPAY", "Razorpay"), ("OTHER", "Other")])
@@ -26,6 +27,8 @@ class SourceAccount(models.Model):
     # No credentials or provider API execution in the import-only release.
     class Meta:
         constraints = [
+            models.CheckConstraint(condition=models.Q(branch_dedicated=False) | models.Q(
+                scope="TENANT", kind="BANK", branch__isnull=False), name="dedicated_bank_account_has_branch"),
             models.CheckConstraint(condition=(models.Q(scope="PLATFORM", tenant__isnull=True) |
                                               models.Q(scope="TENANT", tenant__isnull=False)), name="settlement_account_owner"),
             models.UniqueConstraint(fields=["tenant", "kind", "provider", "external_reference", "currency"],

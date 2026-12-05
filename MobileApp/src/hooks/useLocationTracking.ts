@@ -44,9 +44,7 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
       {
         accuracy: options.accuracy || Location.Accuracy.High,
         timeInterval: options.interval || 30000, // 30 seconds
-        distanceFilter: options.distanceFilter || 10, // 10 meters
-        enablesBackgroundLocationUpdates: options.enableBackground ?? true,
-        showsBackgroundLocationIndicator: true,
+        distanceInterval: options.distanceFilter || 10, // 10 meters
       },
       handleLocationUpdate
     );

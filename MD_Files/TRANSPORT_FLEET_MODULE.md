@@ -1,10 +1,10 @@
-# KriyoPay Transport Fleet and Driver Finance Module
+# KriyoConnect Transport Fleet and Driver Finance Module
 
 ## 1. Purpose
 
-This document proposes an adjacent KriyoPay module for small and mid-sized transport companies that operate multiple trucks. It gives owners and finance teams a controlled view of trip income and cost, driver salary or trip pay, money advanced and paid, outstanding balances, and follow-up work.
+This document proposes an adjacent KriyoConnect module for small and mid-sized transport companies that operate multiple trucks. It gives owners and finance teams a controlled view of trip income and cost, driver salary or trip pay, money advanced and paid, outstanding balances, and follow-up work.
 
-The module extends KriyoPay's financial-control approach into fleet operations. It is not part of the current invoice-to-payment workflow and is not a full fleet-management or logistics platform.
+The module extends KriyoConnect's financial-control approach into fleet operations. It is not part of the current invoice-to-payment workflow and is not a full fleet-management or logistics platform.
 
 ## 2. Problem to solve
 
@@ -21,7 +21,7 @@ Transport operators commonly track trucks, trips, driver advances, fuel, tolls, 
 
 ## 3. Product fit and boundary
 
-### Reuse from KriyoPay
+### Reuse from KriyoConnect
 
 - Tenant and membership isolation, UUID identifiers, and workspace selection.
 - Existing user roles, with server-side permission checks.
@@ -57,7 +57,7 @@ All authorization is tenant-scoped and enforced by the API. A driver should only
 1. Finance registers a truck and driver and records the driver's agreed pay basis (monthly salary, per-trip amount, per-kilometre rate, or another explicitly configured basis).
 2. A dispatcher or finance user creates a trip, assigns one truck and one driver, and captures origin, destination, dates, customer/reference, and expected revenue or freight charge.
 3. During or after the trip, staff records revenue evidence and itemized expenses such as fuel, tolls, loading/unloading, permits, repairs, and miscellaneous spend. Receipts can be attached.
-4. KriyoPay calculates trip totals and configurable variance indicators. It flags missing evidence and policy exceptions but does not declare fraud or infer a cause.
+4. KriyoConnect calculates trip totals and configurable variance indicators. It flags missing evidence and policy exceptions but does not declare fraud or infer a cause.
 5. Authorized users review and approve the trip financials. Corrections after approval require a reason and are audited; finalized financial rows are not silently overwritten.
 6. Driver earnings accrue under the selected pay policy. Advances and approved payments are allocated to a driver and, where appropriate, a trip or pay period. The driver ledger shows accrued, paid/advanced, deductions, and remaining payable.
 7. Follow-up items track missing documents, confirmations, or settlements with owner, due date, status, reminders, and resolution evidence.
@@ -120,7 +120,7 @@ All authorization is tenant-scoped and enforced by the API. A driver should only
 
 ## 7. Proposed data model
 
-Follow KriyoPay conventions: UUID primary keys, tenant FK on every tenant-owned table, INR `NUMERIC(18,2)` amounts, UTC timestamps, service-layer same-tenant validation, indexes for common tenant/status/date queries, and append-only audit evidence for material actions.
+Follow KriyoConnect conventions: UUID primary keys, tenant FK on every tenant-owned table, INR `NUMERIC(18,2)` amounts, UTC timestamps, service-layer same-tenant validation, indexes for common tenant/status/date queries, and append-only audit evidence for material actions.
 
 | Entity | Main fields and constraints |
 | --- | --- |
@@ -219,4 +219,4 @@ Resolve these with the pilot customer before finalizing implementation:
 
 ## 14. Recommendation
 
-Treat this as a validated adjacent vertical module for transport customers, not as a change to KriyoPay's core AP workflow. Start with trip income/expense visibility and evidence-backed exception handling, then add the driver ledger and settlement workflow after the customer confirms its pay rules. This keeps the first release useful while avoiding a premature payroll or fleet-management system.
+Treat this as a validated adjacent vertical module for transport customers, not as a change to KriyoConnect's core AP workflow. Start with trip income/expense visibility and evidence-backed exception handling, then add the driver ledger and settlement workflow after the customer confirms its pay rules. This keeps the first release useful while avoiding a premature payroll or fleet-management system.

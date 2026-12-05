@@ -7,6 +7,7 @@ import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogCont
 import { AlertTriangle, CheckCircle2, ChevronDown, ClipboardList, Clock3, Download, ScanSearch, Search, UserRound } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { ContentSkeleton } from "@/components/content-skeleton";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { EmptyState } from "@/components/empty-state";
 import { UiSelect } from "@/components/product-ui";
 
@@ -18,10 +19,10 @@ type Case = {
 type History = { action: string; actor: string | null; at: string; details: { note?: string; previous_note?: string } };
 type Owner = { id: string; email: string };
 const queues = [
-  { value: "active", label: "Needs attention", icon: AlertTriangle, bgcolor: "#F8ECD9", color: "#794310" },
-  { value: "overdue", label: "Overdue", icon: Clock3, bgcolor: "#F9E7E6", color: "#932F36" },
-  { value: "unassigned", label: "Unassigned", icon: UserRound, bgcolor: "#E9F0F4", color: "#31586A" },
-  { value: "closed", label: "Closed", icon: CheckCircle2, bgcolor: "#E2F0E5", color: "#174C35" },
+  { value: "active", label: "Needs attention", icon: AlertTriangle, bgcolor: "var(--brand-overdue-bg)", color: "var(--brand-overdue-text)" },
+  { value: "overdue", label: "Overdue", icon: Clock3, bgcolor: "var(--brand-overdue-bg)", color: "var(--brand-overdue-text)" },
+  { value: "unassigned", label: "Unassigned", icon: UserRound, bgcolor: "var(--brand-pending-bg)", color: "var(--brand-pending-text)" },
+  { value: "closed", label: "Closed", icon: CheckCircle2, bgcolor: "var(--brand-paid-bg)", color: "var(--brand-paid-text)" },
 ] as const;
 const decisions = { assign: "Assign owner", confirm: "Confirm issue", dismiss: "Dismiss case", resolve: "Resolve case", reopen: "Reopen case" } as const;
 type Decision = keyof typeof decisions;
@@ -41,19 +42,18 @@ const decisionLabel = (action: Decision, row: Case) => action === "confirm" && r
 
 const number = new Intl.NumberFormat("en-IN");
 const panel = {
-  minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 2.5,
-  boxShadow: "0 2px 6px #20372B08",
+  minWidth: 0, bgcolor: "var(--brand-surface)", border: "1px solid", borderColor: "divider", borderRadius: 2.5,
 };
-const muted = { color: "#53685C", fontSize: ".8125rem", lineHeight: 1.45 };
+const muted = { color: "var(--brand-muted)", fontSize: ".8125rem", lineHeight: 1.45 };
 const iconTile = {
   width: 36, height: 36, display: "grid", placeItems: "center", flexShrink: 0,
-  borderRadius: 2, bgcolor: "#E5EFE6", color: "#214735",
+  borderRadius: 2, bgcolor: "var(--brand-selected)", color: "var(--brand-text)",
 };
 const statusTones: Record<string, { bgcolor: string; color: string }> = {
-  OPEN: { bgcolor: "#F8ECD9", color: "#794310" },
-  CONFIRMED: { bgcolor: "#E9F0F4", color: "#31586A" },
-  DISMISSED: { bgcolor: "#EEF0ED", color: "#48564D" },
-  RESOLVED: { bgcolor: "#E2F0E5", color: "#174C35" },
+  OPEN: { bgcolor: "var(--brand-overdue-bg)", color: "var(--brand-overdue-text)" },
+  CONFIRMED: { bgcolor: "var(--brand-pending-bg)", color: "var(--brand-pending-text)" },
+  DISMISSED: { bgcolor: "var(--brand-cancelled-bg)", color: "var(--brand-cancelled-text)" },
+  RESOLVED: { bgcolor: "var(--brand-paid-bg)", color: "var(--brand-paid-text)" },
 };
 const wide = "@container exception-center (min-width: 990px)";
 const registerRow = {
@@ -214,27 +214,17 @@ export default function ExceptionCenter() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "var(--brand-canvas)", color: "var(--brand-text)",
     containerType: "inline-size", containerName: "exception-center",
   }}>
-    <Box component="header" sx={{
-      display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
-      minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-      background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-    }}>
-      <Box>
-        <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Exception Center")}</Typography>
-        <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Review trip, fuel, billing, and delivery issues and track them through resolution.")}</Typography>
-      </Box>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-        <Button variant="outlined" startIcon={<Download size={16} aria-hidden />} onClick={() => void download()}
-          sx={{ color: "#FFFFFF", borderColor: "#86A592", "&:hover": { bgcolor: "#FFFFFF18" } }}>{t("Export all cases")}</Button>
+    <EnterpriseHeading className="control-tower-heading" title="Exception Center"
+      description="Review trip, fuel, billing, and delivery issues and track them through resolution." actions={<>
+        <Button variant="outlined" startIcon={<Download size={16} aria-hidden />} onClick={() => void download()}>{t("Export all cases")}</Button>
         <Button variant="contained" disableElevation startIcon={<ScanSearch size={16} aria-hidden />} disabled={controlsDisabled || loading}
-          onClick={() => void sync()} sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" }, "&.Mui-disabled": { bgcolor: "#FFFFFF20", color: "#CADAD0" } }}>
+          onClick={() => void sync()}>
           {scanning ? t("Scanning…") : t("Find new exceptions")}
         </Button>
-      </Box>
-    </Box>
+      </>} />
 
     <Box role="group" aria-label={t("Exception queues")} sx={{
       display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
@@ -243,9 +233,9 @@ export default function ExceptionCenter() {
       {queues.map(({ value, label, icon: Icon, bgcolor, color }) => <ButtonBase key={value} type="button"
         aria-pressed={queue === value} disabled={controlsDisabled} onClick={() => changeQueue(queue === value ? "" : value)} sx={{
           ...panel, minHeight: 62, justifyContent: "flex-start", gap: 1, p: { xs: 1, sm: 1.5 }, textAlign: "left",
-          "&:hover": { bgcolor: "#F4F7F0" },
-          "&[aria-pressed=true]": { bgcolor: "#F0F7EF", borderColor: "#ABCBB5", boxShadow: "inset 0 -2px #16734A" },
-          "&.Mui-focusVisible": { outline: "2px solid #16734A", outlineOffset: -2 },
+          "&:hover": { bgcolor: "var(--brand-subtle)" },
+          "&[aria-pressed=true]": { bgcolor: "var(--brand-selected)", borderColor: "var(--brand-control-border)", boxShadow: "inset 0 -2px var(--brand-green)" },
+          "&.Mui-focusVisible": { outline: "2px solid var(--brand-green)", outlineOffset: -2 },
         }}>
         <Box component="span" sx={{ ...iconTile, width: { xs: 28, sm: 36 }, height: { xs: 28, sm: 36 }, bgcolor, color }}><Icon size={17} aria-hidden /></Box>
         <Box component="span" sx={{ minWidth: 0 }}>
@@ -288,7 +278,7 @@ export default function ExceptionCenter() {
             position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)",
             [wide]: { position: "static", width: "auto", height: "auto", clipPath: "none" },
           }}>
-            <Box role="row" sx={{ ...registerRow, py: .9, bgcolor: "#F4F7F1", color: "#53685C", fontSize: ".8125rem", fontWeight: 700 }}>
+            <Box role="row" sx={{ ...registerRow, py: .9, bgcolor: "var(--brand-subtle)", color: "var(--brand-muted)", fontSize: ".8125rem", fontWeight: 700 }}>
               {["Case and shipment", "Status", "Owner", "Deadline", "Actions"].map(label => <Box key={label} role="columnheader">{label}</Box>)}
             </Box>
           </Box>
@@ -304,12 +294,12 @@ export default function ExceptionCenter() {
     </Box>
 
     <Dialog open={Boolean(selected)} onClose={() => { if (!saving) closeReview(); }} fullWidth maxWidth="lg" aria-labelledby="exception-review-title">
-      <DialogTitle id="exception-review-title" sx={{ display: "flex", alignItems: "center", gap: 1.25, bgcolor: "#F4F7F1", color: "#20372B", fontWeight: 750 }}>
+      <DialogTitle id="exception-review-title" sx={{ display: "flex", alignItems: "center", gap: 1.25, bgcolor: "var(--brand-subtle)", color: "var(--brand-text)", fontWeight: 750 }}>
         <Box component="span" sx={iconTile}><ClipboardList size={18} aria-hidden /></Box>{selected ? label(selected.category) : t("Review exception")}
       </DialogTitle>
       <DialogContent dividers>
         {selected && <Box sx={{ display: "grid", gap: 1.5, overflowWrap: "anywhere" }}>
-          <Box sx={{ bgcolor: "#F6F8F3", p: 1.25, borderRadius: 1.75, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: .75 }}>
+          <Box sx={{ bgcolor: "var(--brand-subtle)", p: 1.25, borderRadius: 1.75, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: .75 }}>
             <Box>
               <Typography sx={{ fontSize: ".875rem", fontWeight: 650 }}>{translateLabel(selected.evidence.message, t) || t("Review the case details and choose a next step.")}</Typography>
               {selected.review_note && <Typography sx={{ ...muted, mt: .5 }}>{t("Last review note · ")}{selected.review_note}</Typography>}
@@ -322,7 +312,7 @@ export default function ExceptionCenter() {
             <Box sx={{ display: "grid", gap: 1 }}>
               <ReviewDisclosure title={t("Case evidence")} open>
                 <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: { sm: "repeat(2, minmax(0, 1fr))" }, gap: .75 }}>
-                  {Object.entries(selected.evidence).filter(([key]) => evidenceFields.includes(key)).map(([key, value]) => <Box key={key} sx={{ p: .875, bgcolor: "#F6F8F3", borderRadius: 1.5 }}>
+                  {Object.entries(selected.evidence).filter(([key]) => evidenceFields.includes(key)).map(([key, value]) => <Box key={key} sx={{ p: .875, bgcolor: "var(--brand-subtle)", borderRadius: 1.5 }}>
                     <Typography component="dt" sx={muted}>{label(key)}</Typography>
                     <Typography component="dd" sx={{ m: 0, fontSize: ".875rem" }}>{Array.isArray(value) ? value.join(" · ") : String(value ?? "Not recorded")}</Typography>
                   </Box>)}
@@ -400,13 +390,13 @@ function ExceptionRow({ row, disabled, onOpen }: { row: Case; disabled: boolean;
       </Box>
       <Box role="cell">
         <Typography aria-hidden sx={mobileLabel}>{t("Owner")}</Typography>
-        <Typography sx={{ fontSize: ".875rem", fontWeight: 650, color: row.owner ? "inherit" : "#53685C" }}>{row.owner || t("Unassigned")}</Typography>
+        <Typography sx={{ fontSize: ".875rem", fontWeight: 650, color: row.owner ? "inherit" : "var(--brand-muted)" }}>{row.owner || t("Unassigned")}</Typography>
       </Box>
       <Box role="cell">
         <Typography aria-hidden sx={mobileLabel}>{t("Deadline")}</Typography>
-        {row.due_at ? <Typography component="time" dateTime={row.due_at} sx={{ ...muted, display: "block", color: row.overdue ? "#932F36" : muted.color }}>{date(row.due_at)}</Typography>
+        {row.due_at ? <Typography component="time" dateTime={row.due_at} sx={{ ...muted, display: "block", color: row.overdue ? "var(--brand-overdue-text)" : muted.color }}>{date(row.due_at)}</Typography>
           : <Typography sx={muted}>{t("No deadline")}</Typography>}
-        {row.overdue && <Chip size="small" label={t("Overdue")} sx={{ mt: .35, bgcolor: "#F9E7E6", color: "#932F36", fontWeight: 700 }} />}
+        {row.overdue && <Chip size="small" label={t("Overdue")} sx={{ mt: .35, bgcolor: "var(--brand-overdue-bg)", color: "var(--brand-overdue-text)", fontWeight: 700 }} />}
       </Box>
       <Box role="cell">
         <Button variant="outlined" size="small" aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
@@ -415,7 +405,7 @@ function ExceptionRow({ row, disabled, onOpen }: { row: Case; disabled: boolean;
       </Box>
     </Box>
     {activeCase(row) && row.evidence.next_action && <Box role="row" sx={{ px: { xs: 1.5, sm: 2 }, pb: 1 }}>
-      <Typography role="cell" aria-colspan={5} sx={{ ...muted, px: 1, py: .6, borderRadius: 1.5, bgcolor: "#F6F8F3" }}>
+      <Typography role="cell" aria-colspan={5} sx={{ ...muted, px: 1, py: .6, borderRadius: 1.5, bgcolor: "var(--brand-subtle)" }}>
         <strong>{t("Suggested next step")}</strong> · {row.evidence.next_action}
       </Typography>
     </Box>}
@@ -426,9 +416,9 @@ function ReviewDisclosure({ title, open, children }: { title: string; open?: boo
   return <Box component="details" open={open} sx={{ ...panel, boxShadow: "none", overflow: "hidden", "&[open] summary svg": { transform: "rotate(180deg)" } }}>
     <Box component="summary" sx={{
       display: "flex", alignItems: "center", justifyContent: "space-between", gap: .75, listStyle: "none",
-      px: 1.25, py: .9, color: "#214735", fontSize: ".875rem", fontWeight: 750, cursor: "pointer",
-      "&::-webkit-details-marker": { display: "none" }, "&:hover": { bgcolor: "#F4F7F1" },
-      "&:focus-visible": { outline: "2px solid #16734A", outlineOffset: -2 },
+      px: 1.25, py: .9, color: "var(--brand-text)", fontSize: ".875rem", fontWeight: 750, cursor: "pointer",
+      "&::-webkit-details-marker": { display: "none" }, "&:hover": { bgcolor: "var(--brand-subtle)" },
+      "&:focus-visible": { outline: "2px solid var(--brand-green)", outlineOffset: -2 },
     }}>
       {title}<ChevronDown size={16} aria-hidden />
     </Box>

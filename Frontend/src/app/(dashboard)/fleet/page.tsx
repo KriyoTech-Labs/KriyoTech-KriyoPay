@@ -7,7 +7,7 @@ import { PageSkeleton } from "@/components/content-skeleton";
 import { AppLink as Link, UiAlert, UiArticle, UiBox, UiButton, UiForm, UiH1, UiH2, UiH3, UiInput, UiLabel, UiMain, UiSection, UiSelect, UiSpan, UiStrong, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/product-ui";
 import { requestInput } from "@/components/product-dialogs";
 import { TripPodDialog } from "@/components/trip-pod-dialog";
-import { useListPagination } from "@/components/list-pagination";
+import { ListPagination, useListPagination } from "@/components/list-pagination";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import type { FleetMapVehicle } from "./live-tracking/fleet-live-map";
 import { FleetControlCenter, type FleetControlSnapshot } from "./fleet-control-center";
@@ -21,8 +21,9 @@ import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import { usePathname } from "next/navigation";
-import { apiFetch } from "@/lib/api";
-import { canShowNavigation, type NavigationAccess } from "@/lib/navigation-access";
+import { activeBranchId, apiFetch } from "@/lib/api";
+import { canOpenWorkspacePage, canShowNavigation, isProductEnabled, type NavigationAccess } from "@/lib/navigation-access";
+import { tripBillingHref, tripTrackingHref } from "@/lib/fleet-workflow-links";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { useBranchFilter } from "@/hooks/use-branch-filter";
 type TrackingTrip = FleetMapVehicle & { trip_number: string; driver: string; origin: string; destination: string; age_seconds: number | null };
@@ -90,7 +91,7 @@ type Trip = {
     expense_lines: Line[];
     review_note: string;
 };
-const nextRouteStop = (trip: Trip) => trip.stops?.find(stop => !["COMPLETED", "SKIPPED"].includes(stop.status));
+const nextRouteStop = (trip: Trip) => trip.stops?.find(stop => ["PLANNED", "ARRIVED"].includes(stop.status));
 const tripNextStep = (trip: Trip) => {
     if (trip.status === "DRAFT") return "Next: confirm the truck has arrived at pickup.";
     if (trip.status === "IN_PROGRESS" && nextRouteStop(trip)) return "Record arrival and completion for each route stop.";
@@ -121,7 +122,6 @@ type SalaryRecord = {
 };
 type TripFilters = {
     search: string;
-    status: string;
     vehicle_id: string;
     driver_id: string;
     date_from: string;
@@ -148,22 +148,25 @@ type TripReport = {
     income: string;
     costs: string;
     margin: string;
-    budget_overrun_total: string;
+    budget_overrun_total?: string;
     by_driver: ReportGroup[];
+    by_route?: ReportGroup[];
     by_truck: ReportGroup[];
     by_month: ReportGroup[];
-    by_cost_category: CostCategoryReport[];
+    by_cost_category?: CostCategoryReport[];
 };
 const inputClass = "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest";
 const cardClass = "rounded-xl border border-line bg-white p-5 shadow-sm";
 const lineStatusLabel: Record<string, string> = { DRAFT: "Not checked yet", SUBMITTED: "Waiting for approval", APPROVED: "Approved", REJECTED: "Needs changes" };
 const localToday = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; };
-const emptyTripFilters: TripFilters = { search: "", status: "", vehicle_id: "", driver_id: "", date_from: "", date_to: "" };
+const emptyTripFilters: TripFilters = { search: "", vehicle_id: "", driver_id: "", date_from: "", date_to: "" };
 export default function FleetPage() {
     const { t } = useLanguage();
     const [initialLoading, setInitialLoading] = useState(true);
     const pathname = usePathname();
     const workspaceAccess = useContext(WorkspaceAccessContext);
+    const showRouteProfitability = isProductEnabled(workspaceAccess, "kriyoroute");
+    const showBudgets = isProductEnabled(workspaceAccess, "kriyobudget");
     const featureSections: Record<string, string> = { trucks: "fleet-setup", drivers: "fleet-setup", "create-trip": "trip-create", "trip-reports": "trip-reports", "driver-salaries": "driver-salaries", trips: "trips" };
     // Fleet subpages should fetch only the data shown on that page. The root is a compact overview.
     const focusSection = featureSections[pathname.split("/")[2]] || "overview";
@@ -183,16 +186,61 @@ export default function FleetPage() {
     const [members, setMembers] = useState<Member[]>([]);
     const [alerts, setAlerts] = useState<FleetAlert[]>([]);
     const [trips, setTrips] = useState<Trip[]>([]);
+    const [tripCount, setTripCount] = useState(0);
+    const [tripCounts, setTripCounts] = useState<Record<string, number>>({});
+    const [tripLoading, setTripLoading] = useState(true);
+    const [tripError, setTripError] = useState("");
+    const [tripPage, setTripPage] = useState(0);
+    const [tripPageSize, setTripPageSize] = useState(10);
+    const [linkedTrip, setLinkedTrip] = useState("");
+    const [tripFiltersReady, setTripFiltersReady] = useState(false);
     const [dashboard, setDashboard] = useState<FleetControlSnapshot | null>(null);
     const [salaryRecords, setSalaryRecords] = useState<SalaryRecord[]>([]);
     const [filterInputs, setFilterInputs] = useState<TripFilters>(emptyTripFilters);
-    const [filters, setFilters] = useState<TripFilters>(emptyTripFilters);
     const [tripSearch, setTripSearch] = useState("");
-    useEffect(() => {
-        if (focusSection === "trips") setTripSearch(new URLSearchParams(window.location.search).get("q") || "");
-    }, [focusSection]);
+    const [appliedTripSearch, setAppliedTripSearch] = useState("");
     const [tripStatusFilter, setTripStatusFilter] = useState("");
+    useEffect(() => {
+        if (focusSection !== "trips") return;
+        function readLink() {
+            const params = new URLSearchParams(window.location.search);
+            const query = (params.get("q") || "").slice(0, 200);
+            const trip = params.get("trip") || "";
+            const status = params.get("status") || "";
+            setTripSearch(query);
+            setAppliedTripSearch(query);
+            setTripStatusFilter(status === "NEEDS_ACTION" || Object.hasOwn(tripStatusLabel, status) ? status : "");
+            setLinkedTrip(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(trip) ? trip : "");
+            setTripPage(0);
+            setTripFiltersReady(true);
+        }
+        readLink();
+        window.addEventListener("popstate", readLink);
+        return () => window.removeEventListener("popstate", readLink);
+    }, [focusSection]);
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            const query = tripSearch.trim();
+            if (query !== appliedTripSearch) {
+                setTripPage(0);
+                setAppliedTripSearch(query);
+            }
+        }, 260);
+        return () => window.clearTimeout(timer);
+    }, [tripSearch, appliedTripSearch]);
+    useEffect(() => {
+        if (focusSection !== "trips" || !tripFiltersReady) return;
+        const url = new URL(window.location.href);
+        for (const [key, value] of Object.entries({ q: appliedTripSearch, status: tripStatusFilter, trip: linkedTrip })) {
+            if (value) url.searchParams.set(key, value);
+            else url.searchParams.delete(key);
+        }
+        if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+    }, [focusSection, tripFiltersReady, appliedTripSearch, tripStatusFilter, linkedTrip]);
     const [tripReport, setTripReport] = useState<TripReport | null>(null);
+    const [reportFilters, setReportFilters] = useState(emptyTripFilters);
+    const [reportBranch, setReportBranch] = useState<string | null>(() => activeBranchId() || null);
+    const [reportLoading, setReportLoading] = useState(true);
     const [reportError, setReportError] = useState("");
     const [message, setMessage] = useState("");
     const [alertsError, setAlertsError] = useState("");
@@ -201,40 +249,67 @@ export default function FleetPage() {
     const [podTripId, setPodTripId] = useState<string | null>(null);
     const [moneyTripId, setMoneyTripId] = useState<string | null>(null);
     const idempotencyKeys = useRef(new WeakMap<HTMLFormElement, string>());
+    const tripRequest = useRef<AbortController | null>(null);
     
     const refresh = useCallback(async () => {
-        const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
-        // Add branch filter to params
-        if (selectedBranchId) {
-            params.append("branch_id", selectedBranchId);
+        if (focusSection === "trips") {
+            if (!tripFiltersReady) return;
+            tripRequest.current?.abort();
+            const controller = new AbortController();
+            tripRequest.current = controller;
+            setTripLoading(true);
+            setTripError("");
+            const params = new URLSearchParams({
+                view: "register", page: String(tripPage + 1), page_size: String(tripPageSize),
+                search: appliedTripSearch, register_status: tripStatusFilter,
+            });
+            if (linkedTrip) params.set("trip_id", linkedTrip);
+            try {
+                const response = await apiFetch(`/fleet/trips?${params}`, { signal: controller.signal });
+                if (response.status === 404 && tripPage > 0) {
+                    if (!controller.signal.aborted) setTripPage(0);
+                    return;
+                }
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !Array.isArray(result?.results)) throw new Error("Could not load the trip register. Retry to continue.");
+                if (!controller.signal.aborted) {
+                    setTrips(result.results);
+                    setTripCount(result.count);
+                    setTripCounts(result.status_counts ?? {});
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    setTripError("Could not load the trip register. Retry to continue.");
+                    throw error;
+                }
+            } finally {
+                if (!controller.signal.aborted) setTripLoading(false);
+            }
+            return;
         }
         const overview = focusSection === "overview";
-        const needVehicles = ["fleet-setup", "trip-create", "trip-reports", "trips"].includes(focusSection);
+        const needVehicles = ["fleet-setup", "trip-create", "trip-reports"].includes(focusSection);
         const needDrivers = needVehicles;
-        const needTrips = focusSection === "trips";
         const needMembers = focusSection === "fleet-setup";
         const needDashboard = overview;
         const needSalaries = focusSection === "driver-salaries";
         const needAlerts = overview;
         const needOrders = focusSection === "trip-create";
         const needAccess = overview;
-        const [v, d, t, membersResponse, summary, salariesResponse, alertsResponse, ordersResponse, accessResponse] = await Promise.all([
+        const [v, d, membersResponse, summary, salariesResponse, alertsResponse, ordersResponse, accessResponse] = await Promise.all([
             needVehicles ? apiFetch(buildUrlWithBranch("/fleet/vehicles")) : Promise.resolve(null),
             needDrivers ? apiFetch(buildUrlWithBranch("/fleet/drivers")) : Promise.resolve(null),
-            needTrips ? apiFetch(buildUrlWithBranch(`/fleet/trips${params.size ? `?${params}` : ""}`)) : Promise.resolve(null),
             needMembers ? apiFetch("/users") : Promise.resolve(null),
             needDashboard ? apiFetch(buildUrlWithBranch("/fleet/dashboard")) : Promise.resolve(null),
             needSalaries ? apiFetch(buildUrlWithBranch("/fleet/driver-salaries")) : Promise.resolve(null),
             needAlerts ? apiFetch(buildUrlWithBranch("/fleet/alerts")) : Promise.resolve(null),
-            needOrders ? apiFetch(buildUrlWithBranch("/fleet/orders?status=OPEN")) : Promise.resolve(null),
+            needOrders ? apiFetch(buildUrlWithBranch("/fleet/orders", { status: "OPEN" })) : Promise.resolve(null),
             needAccess ? apiFetch("/auth/me") : Promise.resolve(null),
         ]);
         if (v?.ok)
             setVehicles(await v.json());
         if (d?.ok)
             setDrivers(await d.json());
-        if (t?.ok)
-            setTrips(await t.json());
         if (membersResponse?.ok)
             setMembers(await membersResponse.json());
         if (summary?.ok)
@@ -278,10 +353,15 @@ export default function FleetPage() {
             setTrackingTrips([]);
             setTrackingMessage("Could not verify live tracking access.");
         }
-        if ([v, d, t, summary, salariesResponse, alertsResponse, ordersResponse].some(response => response !== null && !response.ok))
+        if ([v, d, summary, salariesResponse, alertsResponse, ordersResponse].some(response => response !== null && !response.ok))
             throw new Error("Some fleet data could not refresh.");
-    }, [filters, focusSection]);
-    useEffect(() => { void refresh().catch(() => setMessage("Could not load fleet data. Check the API connection and workspace.")).finally(() => setInitialLoading(false)); }, [refresh]);
+    }, [buildUrlWithBranch, focusSection, tripFiltersReady, tripPage, tripPageSize, appliedTripSearch, tripStatusFilter, linkedTrip]);
+    useEffect(() => {
+        void refresh().catch(() => {
+            if (focusSection !== "trips") setMessage("Could not load fleet data. Check the API connection and workspace.");
+        }).finally(() => setInitialLoading(false));
+        return () => tripRequest.current?.abort();
+    }, [refresh, focusSection]);
     async function send(path: string, method: string, data: unknown) {
         const response = await apiFetch(path, { method, body: JSON.stringify(data) });
         const payload = response.status === 204 ? null : await response.json().catch(() => null);
@@ -466,35 +546,65 @@ export default function FleetPage() {
             setBusy(false);
         }
     }
-    async function loadTripReport(activeFilters: TripFilters) {
-        setReportError("");
-        const params = new URLSearchParams(Object.entries(activeFilters).filter(([, value]) => value));
-        try {
-            const response = await apiFetch(`/fleet/trips/report${params.size ? `?${params}` : ""}`);
-            const payload = await response.json().catch(() => null);
-            if (!response.ok)
-                throw new Error(payload?.detail || payload?.error || "Could not load the trip report.");
-            setTripReport(payload);
-        }
-        catch (error) {
-            setReportError(error instanceof Error ? error.message : "Could not load the trip report.");
-        }
-    }
+    useEffect(() => {
+        if (focusSection !== "trip-reports") return;
+        const onBranchChange = (event: Event) => {
+            const selection = (event as CustomEvent<string | null | { branchId: string | null }>).detail;
+            setReportBranch(typeof selection === "object" ? selection?.branchId ?? null : selection);
+        };
+        window.addEventListener("kriyopay:branch-change", onBranchChange);
+        return () => window.removeEventListener("kriyopay:branch-change", onBranchChange);
+    }, [focusSection]);
+
+    useEffect(() => {
+        if (focusSection !== "trip-reports" || branchesLoading) return;
+        const controller = new AbortController();
+        const load = async () => {
+            setReportLoading(true);
+            setReportError("");
+            setTripReport(null);
+            const params = new URLSearchParams(Object.entries(reportFilters).filter(([, value]) => value));
+            const branch = reportBranch || selectedBranchId;
+            if (branch) params.set("branch", branch);
+            try {
+                const response = await apiFetch(`/fleet/trips/report${params.size ? `?${params}` : ""}`, { signal: controller.signal });
+                const payload = await response.json().catch(() => null);
+                if (!response.ok || !payload) throw new Error(payload?.detail || payload?.error || "Could not load the trip report.");
+                if (!controller.signal.aborted) setTripReport(payload);
+            } catch (error) {
+                if (!controller.signal.aborted) setReportError(error instanceof Error ? error.message : "Could not load the trip report.");
+            } finally {
+                if (!controller.signal.aborted) setReportLoading(false);
+            }
+        };
+        void load();
+        return () => controller.abort();
+    }, [focusSection, branchesLoading, reportFilters, reportBranch, selectedBranchId]);
     function updateTripFilter(field: keyof TripFilters, value: string) {
         setFilterInputs(current => ({ ...current, [field]: value }));
     }
     function applyTripFilters(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setFilters(filterInputs);
-        void loadTripReport(filterInputs);
+        setReportFilters({ ...filterInputs });
     }
     function clearTripFilters() {
         setFilterInputs(emptyTripFilters);
-        setFilters(emptyTripFilters);
-        void loadTripReport(emptyTripFilters);
+        setReportFilters({ ...emptyTripFilters });
     }
+    function refreshTripReport() {
+        setReportFilters(current => ({ ...current }));
+    }
+    const hasTripReport = Boolean(tripReport);
+    useEffect(() => {
+        if (focusSection !== "trip-reports" || initialLoading || !hasTripReport) return;
+        const target = window.location.hash.slice(1);
+        if (target === "route-profitability" || target === "trip-budget-variances") {
+            document.getElementById(target)?.scrollIntoView();
+        }
+    }, [focusSection, initialLoading, hasTripReport]);
+
     function reportTable(title: string, groups: ReportGroup[]) {
-        return <UiBox className="overflow-hidden rounded-lg border border-line"><UiH3 className="border-b border-line bg-slate-50 px-3 py-2 text-sm font-semibold">{title}</UiH3>{groups.length === 0 ? <EmptyState description={t("No approved trip data for this selection.")} onAction={()=>void refresh()} actionLabel={t("Refresh data")} /> : <UiBox className="overflow-x-auto"><UiTable className="w-full min-w-[520px] text-left text-xs"><UiTableHead className="text-slate-500"><UiTableRow><UiTh className="px-3 py-2">{title === "By month" ? t("Month") : t("Name")}</UiTh><UiTh className="px-3 py-2">{t("Trips")}</UiTh><UiTh className="px-3 py-2">{t("Income")}</UiTh><UiTh className="px-3 py-2">{t("Costs")}</UiTh><UiTh className="px-3 py-2">{t("Margin")}</UiTh></UiTableRow></UiTableHead><UiTableBody>{groups.map(group => <UiTableRow className="border-t border-line" key={group.id}><UiTd className="px-3 py-2 font-medium">{group.name}</UiTd><UiTd className="px-3 py-2">{group.trips}</UiTd><UiTd className="px-3 py-2">₹{group.income}</UiTd><UiTd className="px-3 py-2">₹{group.costs}</UiTd><UiTd className="px-3 py-2">₹{group.margin}</UiTd></UiTableRow>)}</UiTableBody></UiTable></UiBox>}</UiBox>;
+        return <UiBox className="overflow-hidden rounded-lg border border-line"><UiH3 className="border-b border-line bg-slate-50 px-3 py-2 text-sm font-semibold">{title}</UiH3>{groups.length === 0 ? <EmptyState description={t("No approved trip data for this selection.")} onAction={refreshTripReport} actionLabel={t("Refresh data")} /> : <UiBox className="overflow-x-auto"><UiTable className="w-full min-w-[520px] text-left text-xs"><UiTableHead className="text-slate-500"><UiTableRow><UiTh className="px-3 py-2">{title === "By month" ? t("Month") : t("Name")}</UiTh><UiTh className="px-3 py-2">{t("Trips")}</UiTh><UiTh className="px-3 py-2">{t("Income")}</UiTh><UiTh className="px-3 py-2">{t("Costs")}</UiTh><UiTh className="px-3 py-2">{t("Margin")}</UiTh></UiTableRow></UiTableHead><UiTableBody>{groups.map(group => <UiTableRow className="border-t border-line" key={group.id}><UiTd className="px-3 py-2 font-medium">{group.name}</UiTd><UiTd className="px-3 py-2">{group.trips}</UiTd><UiTd className="px-3 py-2">₹{group.income}</UiTd><UiTd className="px-3 py-2">₹{group.costs}</UiTd><UiTd className="px-3 py-2">₹{group.margin}</UiTd></UiTableRow>)}</UiTableBody></UiTable></UiBox>}</UiBox>;
     }
     const pageMeta: Record<string, { eyebrow: string; title: string; description: string }> = {
         overview: { eyebrow: "Operations", title: "Fleet control center", description: "A live view of vehicles, trips, and the work that needs attention." },
@@ -502,16 +612,13 @@ export default function FleetPage() {
         "driver-salaries": { eyebrow: "Finance", title: "Driver settlements", description: "Review driver earnings, approved payments, and outstanding balances." },
     };
     const currentPage = pageMeta[focusSection] || pageMeta.overview;
-    const tripRegisterRows = trips.filter(trip => {
-        const search = tripSearch.trim().toLowerCase();
-        const matchesSearch = !search || [trip.trip_number, trip.vehicle.registration_number, trip.driver.name, trip.origin, trip.destination, trip.transport_order?.order_number, trip.transport_order?.customer_name].some(value => value?.toLowerCase().includes(search));
-        const matchesStatus = !tripStatusFilter || (tripStatusFilter === "NEEDS_ACTION" ? ["COMPLETED", "REJECTED"].includes(trip.status) : trip.status === tripStatusFilter);
-        return matchesSearch && matchesStatus;
-    });
-    const tripPage = useListPagination(tripRegisterRows, `${JSON.stringify(filters)}:${focusSection}:${tripSearch}:${tripStatusFilter}`);
     const etaEvaluations = trips.filter(trip => trip.eta_error_minutes !== null && trip.eta_error_minutes !== undefined);
     const averageEtaError = etaEvaluations.length ? etaEvaluations.reduce((total, trip) => total + Math.abs(trip.eta_error_minutes || 0), 0) / etaEvaluations.length : null;
     const salaryPage = useListPagination(salaryRecords);
+    const canEditTrip = workspaceAccess?.workspace_writable !== false &&
+        ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(workspaceAccess?.role || "");
+    const canReviewTrip = workspaceAccess?.workspace_writable !== false &&
+        ["OWNER", "FINANCE", "APPROVER"].includes(workspaceAccess?.role || "");
     if (focusSection === "fleet-setup") {
         return <FleetAssetsWorkspace
             key={pathname} initialView={pathname === "/fleet/drivers" ? "drivers" : "vehicles"}
@@ -540,35 +647,35 @@ export default function FleetPage() {
         />;
     }
     if (focusSection === "trips") {
-        const registerRows = tripRegisterRows.map((trip, index) => ({
-            id: trip.id, number: index + 1, trip: trip.trip_number, truck: trip.vehicle.registration_number,
+        const registerRows = trips.map((trip, index) => ({
+            id: trip.id, number: tripPage * tripPageSize + index + 1, trip: trip.trip_number, truck: trip.vehicle.registration_number,
             driver: trip.driver.name, pickup: trip.origin, delivery: trip.destination,
             status: tripStatusLabel[trip.status] || trip.status,
-            approved_earnings_INR: Number(trip.revenue_total), approved_costs_INR: Number(trip.expense_total),
-            approved_balance_INR: trip.margin === null ? null : Number(trip.margin),
+            approved_earnings_INR: trip.revenue_total, approved_costs_INR: trip.expense_total,
+            approved_balance_INR: trip.margin,
         }));
         return <TripRegisterWorkspace
-            statuses={trips.map(trip => trip.status)} rows={registerRows} query={tripSearch} status={tripStatusFilter}
-            filtered={Boolean(tripSearch.trim() || tripStatusFilter || Object.values(filters).some(Boolean))}
-            loading={initialLoading} busy={busy} message={message} etaDifference={averageEtaError} etaSamples={etaEvaluations.length}
-            onQuery={setTripSearch} onStatus={setTripStatusFilter}
+            statusCounts={tripCounts} count={tripCount} rows={registerRows} query={tripSearch} status={tripStatusFilter}
+            filtered={Boolean(appliedTripSearch || tripStatusFilter || linkedTrip)} linked={Boolean(linkedTrip)}
+            loading={tripLoading} error={tripError} busy={busy} message={message} etaDifference={averageEtaError} etaSamples={etaEvaluations.length}
+            onQuery={setTripSearch} onStatus={value => { setTripStatusFilter(value); setLinkedTrip(""); setTripPage(0); }}
             onClear={() => {
                 setTripSearch("");
+                setAppliedTripSearch("");
                 setTripStatusFilter("");
-                setFilters(emptyTripFilters);
-                setFilterInputs(emptyTripFilters);
+                setLinkedTrip("");
+                setTripPage(0);
             }}
             onRefresh={async () => { await refresh(); setMessage(""); }}
-            onOpen={id => {
-                const index = tripRegisterRows.findIndex(trip => trip.id === id);
-                if (index >= 0) tripPage.reveal(index);
-            }}
+            pagination={<ListPagination count={tripCount} page={tripPage} pageSize={tripPageSize}
+                disabled={tripLoading || busy} label={t("Trip register pagination")} onPageChange={setTripPage}
+                onPageSizeChange={value => { setTripPageSize(value); setTripPage(0); }} />}
         >
-            {tripPage.rows.map(trip => <TripRegisterCard key={trip.id} trip={trip}
+            {trips.map(trip => <TripRegisterCard key={trip.id} trip={trip}
                 nextStep={trip.status === "APPROVED" ? undefined : tripNextStep(trip)}
                 actions={<>
-                    {trip.status === "DRAFT" && <UiButton onClick={() => void tripAction(trip, "start")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Truck arrived at pickup")}</UiButton>}
-                    {trip.status === "IN_PROGRESS" && (() => {
+                    {canEditTrip && trip.status === "DRAFT" && <UiButton disabled={busy} onClick={() => void tripAction(trip, "start")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Truck arrived at pickup")}</UiButton>}
+                    {canEditTrip && trip.status === "IN_PROGRESS" && (() => {
                         const stop = nextRouteStop(trip);
                         if (stop) return <UiBox className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-[#FAF9F5] p-3">
                             <UiText>{t("Stop ")}{stop.sequence} · {stop.kind === "PICKUP" ? t("Pickup") : t("Delivery")} · {stop.address}</UiText>
@@ -577,18 +684,20 @@ export default function FleetPage() {
                             </UiButton>
                         </UiBox>;
                         return !trip.loaded_at && !trip.stops?.length
-                            ? <UiButton onClick={() => void tripAction(trip, "load")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Confirm goods loaded")}</UiButton>
-                            : <UiButton onClick={() => setPodTripId(trip.id)} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Finish delivery & capture POD")}</UiButton>;
+                            ? <UiButton disabled={busy} onClick={() => void tripAction(trip, "load")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Confirm goods loaded")}</UiButton>
+                            : <UiButton disabled={busy} onClick={() => setPodTripId(trip.id)} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Finish delivery & capture POD")}</UiButton>;
                     })()}
-                    {["COMPLETED", "REJECTED"].includes(trip.status) && <UiButton onClick={() => void tripAction(trip, "submit")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Send trip for approval")}</UiButton>}
-                    {trip.status === "SUBMITTED" && <>
-                        <UiButton onClick={() => void tripAction(trip, "approve")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Approve trip")}</UiButton>
-                        <UiButton onClick={() => void tripAction(trip, "reject")} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">{t("Ask for changes")}</UiButton>
+                    {canEditTrip && ["COMPLETED", "REJECTED"].includes(trip.status) && <UiButton disabled={busy} onClick={() => void tripAction(trip, "submit")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Send trip for approval")}</UiButton>}
+                    {canReviewTrip && trip.status === "SUBMITTED" && <>
+                        <UiButton disabled={busy} onClick={() => void tripAction(trip, "approve")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Approve trip")}</UiButton>
+                        <UiButton disabled={busy} onClick={() => void tripAction(trip, "reject")} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">{t("Ask for changes")}</UiButton>
                     </>}
-                    {["DRAFT", "IN_PROGRESS"].includes(trip.status) && trip.transport_order && canShowNavigation("/fleet/ar-automation", workspaceAccess) &&
+                    {canEditTrip && ["DRAFT", "IN_PROGRESS"].includes(trip.status) && trip.transport_order && canOpenWorkspacePage("/fleet/ar-automation", workspaceAccess) &&
                         <Link href={`/fleet/ar-automation?trip=${trip.id}&order=${trip.transport_order.id}#trip-services`} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Record billable services")}</Link>}
-                    {trip.delivery_at && canShowNavigation("/fleet/ready-to-bill", workspaceAccess) &&
-                        <Link href={`/fleet/ready-to-bill?billing_search=${encodeURIComponent(trip.trip_number)}`} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Check billing")}</Link>}
+                    {trip.status === "IN_PROGRESS" && canOpenWorkspacePage("/fleet/live-tracking", workspaceAccess) &&
+                        <Link href={tripTrackingHref(trip.id)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Track trip")}</Link>}
+                    {trip.delivery_at && canOpenWorkspacePage("/fleet/ready-to-bill", workspaceAccess) &&
+                        <Link href={tripBillingHref(trip.id)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Check billing")}</Link>}
                     {trip.pod_available && <UiButton type="button" onClick={() => void downloadTripPod(trip)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Download POD PDF")}</UiButton>}
                     {podTripId === trip.id && <TripPodDialog tripId={trip.id} tripNumber={trip.trip_number} onClose={() => setPodTripId(null)} onSaved={message => {
                         setPodTripId(null);
@@ -636,7 +745,6 @@ export default function FleetPage() {
         </UiBox></DialogContent><DialogActions><UiButton onClick={() => setMoneyTripId(null)} className="mr-2 rounded-lg border border-line px-4 py-2 text-sm">{t("Close")}</UiButton></DialogActions></Dialog></>}
                     </UiBox>}
             </TripRegisterCard>)}
-            {tripPage.controls}
         </TripRegisterWorkspace>;
     }
 if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading fleet operations")} />;
@@ -660,7 +768,7 @@ if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading fleet
           {branches.length > 1 && (
             <UiSelect
               aria-label={t("Filter by branch")}
-              value={selectedBranchId || ""}
+              value={(focusSection === "trip-reports" ? reportBranch || selectedBranchId : selectedBranchId) || ""}
               onChange={(event) => selectBranch(event.target.value)}
               className="min-w-[180px] rounded-lg border border-line px-3 py-2 text-sm"
             >
@@ -673,7 +781,7 @@ if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading fleet
             </UiSelect>
           )}
 
-          <UiButton type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw size={14}/>{busy ? t("Refreshing") : t("Refresh data")}</UiButton>
+          <UiButton type="button" onClick={focusSection === "trip-reports" ? refreshTripReport : () => void refresh()} disabled={busy || (focusSection === "trip-reports" && reportLoading)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw size={14}/>{busy ? t("Refreshing") : t("Refresh data")}</UiButton>
         </UiBox>
       </UiBox>
       {message && <UiBox role="status" className="mb-5 rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-700"><ProviderMessage message={message} /></UiBox>}
@@ -686,8 +794,8 @@ if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading fleet
     </>}
 
     {(!focusSection || focusSection === 'trip-reports') && <>
-    <UiSection id="trip-reports" className="mb-7"><UiBox className="mb-3"><UiH2 className="text-lg font-semibold">{t("Trip reports")}</UiH2><UiText className="mt-1 text-sm text-slate-500">{t("Income, costs, and margin from approved actual amounts only.")}</UiText></UiBox><UiForm className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4`} onSubmit={applyTripFilters}><UiLabel className="text-xs text-slate-500">{t("From date")}<UiInput className={inputClass} type="date" value={filterInputs.date_from} onChange={e => updateTripFilter("date_from", e.target.value)}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("To date")}<UiInput className={inputClass} type="date" value={filterInputs.date_to} onChange={e => updateTripFilter("date_to", e.target.value)}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("Truck")}<UiSelect aria-label="Filter truck" className={inputClass} value={filterInputs.vehicle_id} onChange={e => updateTripFilter("vehicle_id", e.target.value)}><option value="">{t("All trucks")}</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration_number}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Driver")}<UiSelect aria-label="Filter driver" className={inputClass} value={filterInputs.driver_id} onChange={e => updateTripFilter("driver_id", e.target.value)}><option value="">{t("All drivers")}</option>{drivers.map(driver => <option key={driver.id} value={driver.id}>{driver.name}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Search trip, route, or customer")}<UiInput className={inputClass} value={filterInputs.search} onChange={e => updateTripFilter("search", e.target.value)} placeholder={t("Trip no., route, customer")}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("Trip status")}<UiSelect className={inputClass} value={filterInputs.status} onChange={e => updateTripFilter("status", e.target.value)}><option value="">{t("All statuses")}</option><option value="DRAFT">{t("Draft")}</option><option value="IN_PROGRESS">{t("In progress")}</option><option value="COMPLETED">{t("Completed")}</option><option value="SUBMITTED">{t("Waiting for review")}</option><option value="APPROVED">{t("Approved")}</option><option value="REJECTED">{t("Changes requested")}</option></UiSelect></UiLabel><UiBox className="flex items-end gap-2"><UiButton className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white">{t("Apply filters")}</UiButton><UiButton className="rounded-lg border border-line px-4 py-2 text-sm" type="button" onClick={clearTripFilters}>{t("Clear")}</UiButton></UiBox></UiForm>
-      {reportError && <UiAlert role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"><ProviderMessage message={reportError} /></UiAlert>}{tripReport && <><UiBox className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[["Approved trips", tripReport.trip_count], ["Approved earnings", `₹${tripReport.income}`], ["Approved costs", `₹${tripReport.costs}`], ["Approved margin", `₹${tripReport.margin}`], ["Budget overruns", `₹${tripReport.budget_overrun_total}`]].map(([label, value]) => <UiBox className={cardClass} key={label}><UiText className="text-xs text-slate-500">{label}</UiText><UiText className="mt-2 text-xl font-bold text-ink">{value}</UiText>{label === "Budget overruns" && <UiText className="mt-1 text-[11px] text-slate-500">{t("Budgeted lines only")}</UiText>}</UiBox>)}</UiBox><UiBox className="grid gap-4 lg:grid-cols-3">{reportTable("By driver", tripReport.by_driver)}{reportTable("By truck", tripReport.by_truck)}{reportTable("By month", tripReport.by_month)}</UiBox><UiBox className="mt-4 overflow-hidden rounded-lg border border-line"><UiBox className="border-b border-line bg-slate-50 px-3 py-2"><UiH3 className="text-sm font-semibold">{t("Approved costs by category")}</UiH3><UiText className="mt-1 text-xs text-slate-500">{t("Budgeted totals include only costs with a budget. Overrun is the positive difference on each budgeted cost line.")}</UiText></UiBox>{tripReport.by_cost_category.length === 0 ? <EmptyState description={t("No approved cost lines for this selection.")} onAction={()=>void refresh()} actionLabel={t("Refresh data")} /> : <UiBox className="overflow-x-auto"><UiTable className="w-full min-w-[650px] text-left text-xs"><UiTableHead className="text-slate-500"><UiTableRow><UiTh className="px-3 py-2">{t("Category")}</UiTh><UiTh className="px-3 py-2">{t("Trips")}</UiTh><UiTh className="px-3 py-2">{t("Actual costs")}</UiTh><UiTh className="px-3 py-2">{t("Budgeted costs")}</UiTh><UiTh className="px-3 py-2">{t("Over budget")}</UiTh></UiTableRow></UiTableHead><UiTableBody>{tripReport.by_cost_category.map(row => <UiTableRow key={row.id} className="border-t border-line"><UiTd className="px-3 py-2 font-medium">{row.name}</UiTd><UiTd className="px-3 py-2">{row.trips}</UiTd><UiTd className="px-3 py-2">₹{row.actual}</UiTd><UiTd className="px-3 py-2">₹{row.budgeted}</UiTd><UiTd className="px-3 py-2">₹{row.over_budget}</UiTd></UiTableRow>)}</UiTableBody></UiTable></UiBox>}</UiBox></>}</UiSection>
+    <UiSection id="trip-reports" className="mb-7"><UiBox className="mb-3"><UiH2 className="text-lg font-semibold">{t("Trip reports")}</UiH2><UiText className="mt-1 text-sm text-slate-500">{t("Income, costs, and margin from approved actual amounts only.")}</UiText></UiBox><UiForm className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4`} onSubmit={applyTripFilters}><UiLabel className="text-xs text-slate-500">{t("From date")}<UiInput className={inputClass} type="date" value={filterInputs.date_from} onChange={e => updateTripFilter("date_from", e.target.value)}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("To date")}<UiInput className={inputClass} type="date" value={filterInputs.date_to} onChange={e => updateTripFilter("date_to", e.target.value)}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("Truck")}<UiSelect aria-label="Filter truck" className={inputClass} value={filterInputs.vehicle_id} onChange={e => updateTripFilter("vehicle_id", e.target.value)}><option value="">{t("All trucks")}</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration_number}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Driver")}<UiSelect aria-label="Filter driver" className={inputClass} value={filterInputs.driver_id} onChange={e => updateTripFilter("driver_id", e.target.value)}><option value="">{t("All drivers")}</option>{drivers.map(driver => <option key={driver.id} value={driver.id}>{driver.name}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Search trip, route, or customer")}<UiInput className={inputClass} value={filterInputs.search} onChange={e => updateTripFilter("search", e.target.value)} placeholder={t("Trip no., route, customer")}/></UiLabel><UiBox className="flex items-end gap-2"><UiButton className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white">{t("Apply filters")}</UiButton><UiButton className="rounded-lg border border-line px-4 py-2 text-sm" type="button" onClick={clearTripFilters}>{t("Clear")}</UiButton></UiBox></UiForm>
+      {reportLoading && <p role="status" className="mb-3 text-sm text-slate-600">{t("Loading trip report…")}</p>}{reportError && <UiAlert role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"><ProviderMessage message={reportError} /></UiAlert>}{tripReport && <><UiBox className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[["Approved trips", tripReport.trip_count], ["Approved earnings", `₹${tripReport.income}`], ["Approved costs", `₹${tripReport.costs}`], ["Approved margin", `₹${tripReport.margin}`], ...(showBudgets && tripReport.budget_overrun_total != null ? [["Budget overruns", `₹${tripReport.budget_overrun_total}`]] : [])].map(([label, value]) => <UiBox className={cardClass} key={label}><UiText className="text-xs text-slate-500">{label}</UiText><UiText className="mt-2 text-xl font-bold text-ink">{value}</UiText>{label === "Budget overruns" && <UiText className="mt-1 text-[11px] text-slate-500">{t("Budgeted lines only")}</UiText>}</UiBox>)}</UiBox>{showRouteProfitability && tripReport.by_route && <UiSection id="route-profitability" className="mb-4 scroll-mt-24">{reportTable(t("By route"), tripReport.by_route)}</UiSection>}<UiBox className="grid gap-4 lg:grid-cols-3">{reportTable("By driver", tripReport.by_driver)}{reportTable("By truck", tripReport.by_truck)}{reportTable("By month", tripReport.by_month)}</UiBox>{showBudgets && tripReport.by_cost_category && <UiBox id="trip-budget-variances" className="mt-4 scroll-mt-24 overflow-hidden rounded-lg border border-line"><UiBox className="border-b border-line bg-slate-50 px-3 py-2"><UiH3 className="text-sm font-semibold">{t("Approved costs by category")}</UiH3><UiText className="mt-1 text-xs text-slate-500">{t("Budgeted totals include only costs with a budget. Overrun is the positive difference on each budgeted cost line.")}</UiText></UiBox>{tripReport.by_cost_category.length === 0 ? <EmptyState description={t("No approved cost lines for this selection.")} onAction={refreshTripReport} actionLabel={t("Refresh data")} /> : <UiBox className="overflow-x-auto"><UiTable className="w-full min-w-[650px] text-left text-xs"><UiTableHead className="text-slate-500"><UiTableRow><UiTh className="px-3 py-2">{t("Category")}</UiTh><UiTh className="px-3 py-2">{t("Trips")}</UiTh><UiTh className="px-3 py-2">{t("Actual costs")}</UiTh><UiTh className="px-3 py-2">{t("Budgeted costs")}</UiTh><UiTh className="px-3 py-2">{t("Over budget")}</UiTh></UiTableRow></UiTableHead><UiTableBody>{tripReport.by_cost_category.map(row => <UiTableRow key={row.id} className="border-t border-line"><UiTd className="px-3 py-2 font-medium">{row.name}</UiTd><UiTd className="px-3 py-2">{row.trips}</UiTd><UiTd className="px-3 py-2">₹{row.actual}</UiTd><UiTd className="px-3 py-2">₹{row.budgeted}</UiTd><UiTd className="px-3 py-2">₹{row.over_budget}</UiTd></UiTableRow>)}</UiTableBody></UiTable></UiBox>}</UiBox>}</>}</UiSection>
     </>}
 
   </UiMain>;

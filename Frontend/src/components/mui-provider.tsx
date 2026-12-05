@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { financeTokens } from "@/lib/finance-design";
-import { brandColors } from "@/lib/brand-colors";
+import { brandColors, paymentStatusColors } from "@/lib/brand-colors";
 import { usePartnerBrand } from "@/components/partner-brand";
 import { useLanguage } from "@/components/language-provider";
 
@@ -19,11 +19,14 @@ export const productTheme = createTheme({
   breakpoints: { values: { xs: 0, sm: 640, md: 768, lg: 1024, xl: 1280 } },
   palette: {
     primary: { main: brandColors.green, light: brandColors.greenScale[500], dark: brandColors.greenScale[800], contrastText: "#FFFFFF" },
-    secondary: { main: "#EDF3EE", light: brandColors.canvas, dark: "#DCE5E0", contrastText: brandColors.green },
+    secondary: { main: brandColors.subtle, light: brandColors.canvas, dark: brandColors.selected, contrastText: brandColors.ink },
     success: { main: financeTokens.success }, warning: { main: financeTokens.warning }, error: { main: financeTokens.error }, info: { main: financeTokens.info },
     background: { default: financeTokens.background, paper: financeTokens.surface },
     text: { primary: financeTokens.ink, secondary: financeTokens.muted }, divider: financeTokens.border,
-    action: { hover: "rgba(0,0,0,.04)", selected: "rgba(0,0,0,.08)", focus: "rgba(0,0,0,.12)" },
+    action: {
+      hover: brandColors.subtle, selected: brandColors.selected, focus: brandColors.selected,
+      disabled: brandColors.muted, disabledBackground: brandColors.disabled,
+    },
   },
   typography: {
     fontFamily: "Arial, Helvetica, sans-serif",
@@ -36,13 +39,40 @@ export const productTheme = createTheme({
   },
   shape: { borderRadius: financeTokens.radius },
   components: {
-    MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: ({ theme }) => ({ minHeight: financeTokens.controlHeight, gap: 6,"&.Mui-focusVisible":{outline:`2px solid ${theme.palette.primary.main}`,outlineOffset:2} }) } },
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: ({ theme }) => ({
+          minHeight: financeTokens.controlHeight,
+          gap: 6,
+          "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+          "&.MuiButton-contained.MuiButton-colorPrimary:not(.Mui-disabled)": {
+            "&:active": { backgroundColor: brandColors.greenScale[900] },
+          },
+        }),
+      },
+    },
     MuiCssBaseline:{styleOverrides:{"@media (prefers-reduced-motion: reduce)":{"*, *::before, *::after":{animationDuration:"0.01ms !important",transitionDuration:"0.01ms !important"}}}},
     MuiTextField: { defaultProps: { size: "small", variant: "outlined" } },
     MuiInputBase: { styleOverrides: { root: { fontSize: 13 }, input: { minWidth: 0 } } },
     MuiPaper: { styleOverrides: { outlined: { borderColor: financeTokens.border } } },
-    MuiDrawer: { styleOverrides: { paper: { backgroundColor: "#FFFFFF", borderColor: brandColors.border } } },
-    MuiOutlinedInput: { styleOverrides: { root: { backgroundColor: brandColors.surface, "& .MuiOutlinedInput-notchedOutline": { borderColor: brandColors.border } } } },
+    MuiDrawer: { styleOverrides: { paper: { backgroundColor: brandColors.surface, borderColor: brandColors.border } } },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { backgroundColor: brandColors.surface },
+        notchedOutline: { borderColor: brandColors.controlBorder },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        standard: {
+          "&.MuiAlert-colorSuccess": { backgroundColor: paymentStatusColors.paid.bgcolor, color: paymentStatusColors.paid.color },
+          "&.MuiAlert-colorWarning": { backgroundColor: paymentStatusColors.overdue.bgcolor, color: paymentStatusColors.overdue.color },
+          "&.MuiAlert-colorError": { backgroundColor: paymentStatusColors.failed.bgcolor, color: paymentStatusColors.failed.color },
+          "&.MuiAlert-colorInfo": { backgroundColor: paymentStatusColors.pending.bgcolor, color: paymentStatusColors.pending.color },
+        },
+      },
+    },
     MuiTableCell: { styleOverrides: { root: { fontSize: 12, borderColor: brandColors.border }, head: { fontWeight: 700, background: brandColors.subtle } } },
     MuiDialog: { styleOverrides: { paper: { borderRadius: 16 } } },
     MuiLink: { defaultProps: { underline: "hover" } },

@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import { apiError } from "@/lib/finance";
+import { EnterprisePage, RegisterState } from "@/components/enterprise-page";
 
 export const leadStages = {
   NEW: "New", QUALIFIED: "Qualified", PROPOSAL: "Proposal", WON: "Won", LOST: "Lost",
@@ -80,7 +81,7 @@ export function useCommercialList<T>(endpoint: string, filters: string) {
 
 export function useCommercialWriteAccess() {
   const access = useContext(WorkspaceAccessContext);
-  return ["OWNER", "FINANCE", "FLEET"].includes(access?.role ?? "");
+  return access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET"].includes(access?.role ?? "");
 }
 
 export function useCloseOnBranchChange(close: () => void) {
@@ -93,48 +94,37 @@ export function useCloseOnBranchChange(close: () => void) {
 export function CommercialPage({ title, description, actions, children }: {
   title: string; description: string; actions?: ReactNode; children: ReactNode;
 }) {
-  const { t } = useLanguage();
-  return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t(title)}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t(description)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">{actions}</div>
-      </header>
-      {children}
-    </main>
-  );
+  return <EnterprisePage title={title} description={description} actions={actions}>{children}</EnterprisePage>;
 }
 
-export function CommercialSearch({ onSearch, children }: { onSearch: (value: string) => void; children?: ReactNode }) {
+export function CommercialSearch({ onSearch, onClear, children }: { onSearch: (value: string) => void; onClear?: () => void; children?: ReactNode }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
   function submit(event: FormEvent) {
     event.preventDefault();
     onSearch(query.trim());
   }
-  return <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+  return <form onSubmit={submit} className="enterprise-toolbar enterprise-panel">
     <Input type="search" aria-label={t("Search records")} placeholder={t("Search records")} value={query} onChange={event => setQuery(event.target.value)} className="w-full sm:max-w-xs" maxLength={200} />
     <Button type="submit" variant="outline">{t("Search")}</Button>
     {children}
+    {(query || onClear) && <Button type="button" variant="ghost" onClick={() => { setQuery(""); onSearch(""); onClear?.(); }}>{t("Clear filters")}</Button>}
   </form>;
 }
 
-export function CommercialResults<T>({ data, error, refresh, setPage, children }: ReturnType<typeof useCommercialList<T>> & { children: (items: T[]) => ReactNode }) {
-  const { t } = useLanguage();
-  if (error) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm"><span>{t(error)}</span><Button type="button" variant="outline" onClick={refresh}>{t("Retry")}</Button></div>;
-  if (!data) return <p role="status" className="text-sm text-muted-foreground">{t("Loading records…")}</p>;
-  if (!data.results.length) return <p role="status" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">{t("No matching records")}</p>;
+export function CommercialResults<T>({ data, error, refresh, setPage, filtered, children }: ReturnType<typeof useCommercialList<T>> & { filtered?: boolean; children: (items: T[]) => ReactNode }) {
+  const { t, locale } = useLanguage();
+  if (!data || !data.results.length) return <div className="enterprise-panel">
+    <RegisterState loading={!data && !error} error={error} empty={true} filtered={filtered} onRetry={refresh}>{null}</RegisterState>
+  </div>;
   return <>
     {children(data.results)}
-    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span>{t("{value1} records", { value1: String(data.count) })}</span>
+    <nav aria-label={t("Register pagination")} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <span role="status">{t("{value1} records", { value1: new Intl.NumberFormat(locale).format(data.count) })}</span>
       <div className="flex gap-2">
         <Button type="button" variant="outline" disabled={!data.previous} onClick={() => setPage(page => page - 1)}>{t("Previous")}</Button>
         <Button type="button" variant="outline" disabled={!data.next} onClick={() => setPage(page => page + 1)}>{t("Next")}</Button>
       </div>
-    </div>
+    </nav>
   </>;
 }

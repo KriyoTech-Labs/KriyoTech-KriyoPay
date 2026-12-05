@@ -27,7 +27,7 @@ import {
 } from "@/components/product-ui";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
     Truck,
@@ -126,31 +126,7 @@ export default function ComplianceDashboard() {
     const [drivers, setDrivers] = useState<DriverLicenseRow[]>([]);
     const [driverLoading, setDriverLoading] = useState(false);
 
-    useEffect(() => {
-        loadTabData(activeTab);
-    }, [activeTab, gstr2bPeriod]);
-
-    async function loadTabData(tab: string) {
-        switch (tab) {
-            case "eway":
-                await loadEwayBills();
-                break;
-            case "einvoice":
-                await loadEinvoices();
-                break;
-            case "gstr2b":
-                await loadGSTR2B();
-                break;
-            case "vehicle":
-                await loadVehicles();
-                break;
-            case "driver":
-                await loadDrivers();
-                break;
-        }
-    }
-
-    async function loadEwayBills() {
+    const loadEwayBills = useCallback(async () => {
         setEwayLoading(true);
         try {
             const res = await apiFetch("/compliance/eway-bills");
@@ -163,9 +139,9 @@ export default function ComplianceDashboard() {
         } finally {
             setEwayLoading(false);
         }
-    }
+    }, []);
 
-    async function loadEinvoices() {
+    const loadEinvoices = useCallback(async () => {
         setEinvoiceLoading(true);
         try {
             const res = await apiFetch("/compliance/einvoices");
@@ -178,9 +154,9 @@ export default function ComplianceDashboard() {
         } finally {
             setEinvoiceLoading(false);
         }
-    }
+    }, []);
 
-    async function loadGSTR2B() {
+    const loadGSTR2B = useCallback(async () => {
         setGstr2bLoading(true);
         try {
             const res = await apiFetch(`/compliance/gstr2b?period=${gstr2bPeriod}`);
@@ -193,9 +169,9 @@ export default function ComplianceDashboard() {
         } finally {
             setGstr2bLoading(false);
         }
-    }
+    }, [gstr2bPeriod]);
 
-    async function loadVehicles() {
+    const loadVehicles = useCallback(async () => {
         setVehicleLoading(true);
         try {
             const res = await apiFetch("/compliance/vehicles");
@@ -208,9 +184,9 @@ export default function ComplianceDashboard() {
         } finally {
             setVehicleLoading(false);
         }
-    }
+    }, []);
 
-    async function loadDrivers() {
+    const loadDrivers = useCallback(async () => {
         setDriverLoading(true);
         try {
             const res = await apiFetch("/compliance/drivers");
@@ -223,7 +199,27 @@ export default function ComplianceDashboard() {
         } finally {
             setDriverLoading(false);
         }
-    }
+    }, []);
+
+    useEffect(() => {
+        switch (activeTab) {
+            case "eway":
+                void loadEwayBills();
+                break;
+            case "einvoice":
+                void loadEinvoices();
+                break;
+            case "gstr2b":
+                void loadGSTR2B();
+                break;
+            case "vehicle":
+                void loadVehicles();
+                break;
+            case "driver":
+                void loadDrivers();
+                break;
+        }
+    }, [activeTab, loadEwayBills, loadEinvoices, loadGSTR2B, loadVehicles, loadDrivers]);
 
     async function verifyVehicle(registrationNumber: string) {
         try {

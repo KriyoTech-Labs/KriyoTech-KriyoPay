@@ -65,10 +65,8 @@
 | E-invoice (IRN) generation | — | ✓ | ✓ | ✓ | 199 |
 | GSTR-2B ITC matcher | — | ✓ | ✓ | ✓ | 299 |
 | VAHAN & SARATHI verification | — | ✓ | ✓ | ✓ | 149 |
-| ERP integrations | — | — | ✓ | ✓ | 499 |
 | White-label configuration | — | — | ✓ | ✓ | 799 |
 | Phase 3 features | — | — | ✓ | ✓ | 0 |
-| Tally CSV/XML export | — | — | — | ✓ | 49 |
 
 ---
 
@@ -179,7 +177,7 @@
 | **Driver scorecards & incentives** | — | — | ✓ |
 | **Multi-level approvals & auto-approval** | — | ✓ | ✓ |
 | **SSO & priority support** | — | ✓ | ✓ |
-| **White-label & ERP integrations** | — | — | ✓ |
+| **White-label configuration** | — | — | ✓ |
 
 ---
 

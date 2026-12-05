@@ -569,7 +569,8 @@ class TransportInvoice(models.Model):
         db_table = 'fleet_transportinvoice'
         app_label = 'fleet_billing'
         constraints = [models.UniqueConstraint(fields=["tenant", "invoice_number"], name="uniq_transport_invoice_number")]
-        indexes = [models.Index(fields=["tenant", "status", "due_date"])]
+        indexes = [models.Index(fields=["tenant", "status", "due_date"]),
+                   models.Index(fields=["tenant", "invoice_date"], name="billing_analytics_date_idx")]
 
 
 class TransportCollection(models.Model):

@@ -6,6 +6,8 @@ test.describe('Authentication Flow', () => {
   });
 
   test('displays the full login form without horizontal clipping', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Sign in to KriyoConnect' })).toBeVisible();
+    await expect(page.getByText('Manage trips, invoices, and payments in one place.')).toBeVisible();
     const formControls = [
       page.getByLabel('Work email'),
       page.getByLabel('Password', { exact: true }),

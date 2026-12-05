@@ -2,19 +2,24 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, IconButton, InputAdornment, InputLabel, MenuItem, Select, TextField, Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { CheckCircle2, CircleOff, Download, FilePlus2, FileText, Printer, RefreshCw, Search, X } from "lucide-react";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { useListPagination } from "@/components/list-pagination";
+import { ListPagination } from "@/components/list-pagination";
+import { EnterpriseHeading } from "@/components/enterprise-page";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import { apiError, formatMoney } from "@/lib/finance";
+import { tripRegisterHref } from "@/lib/fleet-workflow-links";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
 
 type Order = { id: string; order_number: string; customer: { id: string; name: string }; origin: string; destination: string; cargo_description: string; agreed_amount: string | null; status: string };
 type LorryReceipt = {
   id: string; lr_number: string; lr_date: string; status: "ISSUED" | "CANCELLED"; order_id: string; order_number: string;
-  customer: string; origin: string; destination: string; trip_number: string | null; vehicle: string | null; driver: string | null;
+  customer: string; origin: string; destination: string; trip_id: string | null; trip_number: string | null; vehicle: string | null; driver: string | null;
   consignor_name: string; consignor_address: string; consignee_name: string; consignee_address: string;
   goods_description: string; package_count: number; weight_kg: string | null; freight_amount: string;
   payment_type: string; eway_bill_number: string; invoice_reference: string; delivery_instructions: string; cancellation_reason: string;
@@ -38,6 +43,9 @@ const localToday = () => { const date = new Date(); return new Date(date.getTime
 
 export default function LorryReceiptsPage() {
   const { t } = useLanguage();
+  const access = useContext(WorkspaceAccessContext);
+  const canIssue = access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access?.role || "");
+  const canOpenTrip = canOpenWorkspacePage("/fleet/trips", access);
   const mobile = useMediaQuery("(max-width: 639px)");
   const [orders, setOrders] = useState<Order[]>([]);
   const [receipts, setReceipts] = useState<LorryReceipt[]>([]);
@@ -48,6 +56,13 @@ export default function LorryReceiptsPage() {
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [revision, setRevision] = useState(0);
+  const activeRequest = useRef<AbortController | null>(null);
   const [statusFilter, setStatusFilter] = useState<LorryReceipt["status"] | "">("");
   const [showForm, setShowForm] = useState(false);
   const [preview, setPreview] = useState<LorryReceipt | null>(null);
@@ -105,42 +120,56 @@ export default function LorryReceiptsPage() {
   }
 
   const load = useCallback(async () => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setLoading(true);
     setLoadError("");
     try {
-      const [orderResponse, lrResponse] = await Promise.all([apiFetch("/fleet/orders"), apiFetch("/fleet/lorry-receipts")]);
-      const [orderData, lrData] = await Promise.all([orderResponse.json(), lrResponse.json()]);
-      if (!orderResponse.ok || !lrResponse.ok) throw new Error(apiError(lrData, apiError(orderData, "Could not load lorry receipts.")));
-      setOrders(Array.isArray(orderData) ? orderData : []);
-      setReceipts(Array.isArray(lrData) ? lrData : []);
+      const params = new URLSearchParams({ page: String(page + 1), page_size: String(pageSize), search: query, status: statusFilter });
+      const response = await apiFetch(`/fleet/lorry-receipts?${params}`, { signal: controller.signal });
+      const data = await response.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!response.ok || !Array.isArray(data?.results)) throw new Error(apiError(data, "Could not load lorry receipts."));
+      if (page && page >= data.total_pages) { setPage(Math.max(0, data.total_pages - 1)); return; }
+      setReceipts(data.results);
+      setTotal(data.total);
+      setCounts(data.status_counts ?? {});
       setLoaded(true);
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause.message : "Could not load lorry receipts.");
+      if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : "Could not load lorry receipts.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [page, pageSize, query, statusFilter]);
 
-  useEffect(() => { void load(); }, [load]);
-
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return receipts.filter(item => (!statusFilter || item.status === statusFilter) && (!needle ||
-      [item.lr_number, item.order_number, item.customer, item.consignor_name, item.consignee_name, item.eway_bill_number, item.origin, item.destination]
-        .some(value => value?.toLowerCase().includes(needle))));
-  }, [receipts, search, statusFilter]);
-  const pagination = useListPagination(filtered, statusFilter + ":" + search, "Lorry receipt pagination");
+  useEffect(() => { void load(); return () => activeRequest.current?.abort(); }, [load, revision]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (search.trim() !== query) { setPage(0); setQuery(search.trim()); }
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [search, query]);
   const eligibleOrders = orders.filter(order => order.status !== "CANCELLED");
   const hasFilters = Boolean(search.trim() || statusFilter);
   const metrics = [
-    { label: "All receipts", value: receipts.length, filter: "" as const, icon: FileText },
-    { label: "Issued", value: receipts.filter(item => item.status === "ISSUED").length, filter: "ISSUED" as const, icon: CheckCircle2 },
-    { label: "Cancelled", value: receipts.filter(item => item.status === "CANCELLED").length, filter: "CANCELLED" as const, icon: CircleOff },
+    { label: "All receipts", value: Object.values(counts).reduce((sum, value) => sum + value, 0), filter: "" as const, icon: FileText },
+    { label: "Issued", value: counts.ISSUED ?? 0, filter: "ISSUED" as const, icon: CheckCircle2 },
+    { label: "Cancelled", value: counts.CANCELLED ?? 0, filter: "CANCELLED" as const, icon: CircleOff },
   ];
 
-  function openIssue() {
+  async function openIssue() {
     setActionError("");
-    setShowForm(true);
+    setBusy(true);
+    try {
+      const response = await apiFetch("/fleet/orders");
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(data)) throw new Error(apiError(data, "Could not load transport orders."));
+      setOrders(data);
+      setShowForm(true);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Could not load transport orders.");
+    } finally { setBusy(false); }
   }
 
   async function createReceipt(event: FormEvent<HTMLFormElement>) {
@@ -155,7 +184,7 @@ export default function LorryReceiptsPage() {
       const response = await apiFetch("/fleet/lorry-receipts", { method: "POST", body: JSON.stringify(values) });
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : Object.values(data || {}).flat().join(" ") || "Could not issue the lorry receipt.");
-      setReceipts(current => [data as LorryReceipt, ...current]);
+      setRevision(value => value + 1);
       setPreview(data as LorryReceipt);
       setNotice(`Lorry receipt ${data.lr_number} issued.`);
       form.reset(); setShowForm(false);
@@ -179,7 +208,7 @@ export default function LorryReceiptsPage() {
       const response = await apiFetch(`/fleet/lorry-receipts/${cancelTarget.id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });
       const data = await response.json();
       if (!response.ok) throw new Error(apiError(data, "Could not cancel the lorry receipt."));
-      setReceipts(current => current.map(item => item.id === cancelTarget.id ? { ...item, status: "CANCELLED", cancellation_reason: reason } : item));
+      setRevision(value => value + 1);
       if (preview?.id === cancelTarget.id) setPreview({ ...preview, status: "CANCELLED", cancellation_reason: reason });
       setNotice(`Lorry receipt ${cancelTarget.lr_number} cancelled and recorded in the audit log.`);
       setCancelTarget(null);
@@ -195,28 +224,15 @@ export default function LorryReceiptsPage() {
     px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
     containerType: "inline-size", containerName: "lr-register",
   }}>
-    <Box component="header" sx={{
-      display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" },
-      justifyContent: "space-between", gap: 1.5, minHeight: { sm: 110 }, borderRadius: 2.5,
-      px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-      background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-    }}>
-      <Box>
-        <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("LR management")}</Typography>
-        <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Issue, review, and print lorry receipts linked to transport orders.")}</Typography>
-      </Box>
-      <Button type="button" variant="contained" startIcon={<FilePlus2 size={17} aria-hidden />} onClick={openIssue} disabled={!loaded || busy}
-        sx={{
-          minHeight: 42, flexShrink: 0, bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#D7EBDD" },
-          "&.Mui-focusVisible": { outlineColor: "#FFFFFF" }, "&.Mui-disabled": { bgcolor: "#D7E9DC", color: "#395849" },
-        }}>{t("Issue lorry receipt")}</Button>
-    </Box>
+    <EnterpriseHeading title="LR management" description="Issue, review, and print lorry receipts linked to transport orders."
+      actions={canIssue && <Button type="button" variant="contained" startIcon={<FilePlus2 size={17} aria-hidden />}
+        onClick={() => void openIssue()} disabled={!loaded || busy}>{t("Issue lorry receipt")}</Button>} />
 
     <Box component="section" aria-label={t("Filter receipts by status")} sx={{
       display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: { xs: .75, sm: 1.5 },
     }}>
       {metrics.map(({ label, value, filter, icon: Icon }) => <ButtonBase key={filter} type="button" aria-pressed={statusFilter === filter}
-        disabled={!loaded} onClick={() => setStatusFilter(filter)} sx={{
+        disabled={!loaded} onClick={() => { setStatusFilter(filter); setPage(0); }} sx={{
           ...panel, minHeight: 68, justifyContent: "flex-start", gap: 1, p: { xs: 1, sm: 1.5 }, textAlign: "left",
           "&:hover": { bgcolor: "#F4F7F0" },
           "&[aria-pressed=true]": { bgcolor: "#F0F7EF", borderColor: "#ABCBB5", boxShadow: "inset 0 -2px #16734A" },
@@ -243,10 +259,10 @@ export default function LorryReceiptsPage() {
           <Box>
             <Typography id="lr-register-heading" component="h2" sx={{ fontSize: "1.0625rem", fontWeight: 750 }}>{t("Receipt register")}</Typography>
             {loaded && <Typography variant="caption" color="text.secondary">
-              {number.format(filtered.length)} {filtered.length === 1 ? t("receipt") : t("receipts")}{t(" · Most recent first")}</Typography>}
+              {number.format(total)} {total === 1 ? t("receipt") : t("receipts")}{t(" · Most recent first")}</Typography>}
           </Box>
           <Box sx={{ display: "flex", gap: .5 }}>
-            {hasFilters && <Button size="small" onClick={() => { setSearch(""); setStatusFilter(""); }}>{t("Clear filters")}</Button>}
+            {hasFilters && <Button size="small" onClick={() => { setSearch(""); setQuery(""); setStatusFilter(""); setPage(0); }}>{t("Clear filters")}</Button>}
             <Button type="button" size="small" disabled={loading || busy} onClick={() => void load()} startIcon={<RefreshCw size={15} aria-hidden />}>
               {loading ? t("Refreshing…") : t("Refresh")}
             </Button>
@@ -254,9 +270,9 @@ export default function LorryReceiptsPage() {
         </Box>
         <TextField fullWidth size="small" value={search} onChange={event => setSearch(event.target.value)}
           placeholder={t("LR number, order, customer, route, or e-way bill")} sx={{ ...inputSx, mt: 1.25 }}
-          slotProps={{ htmlInput: { "aria-label": "Search lorry receipts" }, input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> } }} />
+          slotProps={{ htmlInput: { "aria-label": t("Search lorry receipts"), maxLength: 200 }, input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> } }} />
       </Box>
-      {loading && !loaded ? <ContentSkeleton variant="table" rows={4} label={t("Loading lorry receipts")} /> : pagination.rows.length ? <>
+      {loading ? <ContentSkeleton variant="table" rows={4} label={t("Loading lorry receipts")} /> : receipts.length ? <>
         <Box sx={{
           ...rowGrid, display: "none", py: .75, bgcolor: "#F6F8F2", borderTop: "1px solid", borderColor: "divider",
           color: "#53685C", fontSize: ".75rem", fontWeight: 700, [wideRegister]: { ...rowGrid[wideRegister], display: "grid" },
@@ -265,7 +281,7 @@ export default function LorryReceiptsPage() {
           <Box component="span" sx={{ textAlign: "right" }}>{t("Actions")}</Box>
         </Box>
         <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
-          {pagination.rows.map(item => <Box component="li" key={item.id} sx={{
+          {receipts.map(item => <Box component="li" key={item.id} sx={{
             ...rowGrid, py: 1.25, borderTop: "1px solid", borderColor: "divider", "&:hover, &:focus-within": { bgcolor: "#FAFCF8" },
           }}>
             <Box sx={{ minWidth: 0, display: "flex", alignItems: "flex-start", gap: 1 }}>
@@ -281,6 +297,7 @@ export default function LorryReceiptsPage() {
               <Typography variant="body2" sx={{ fontWeight: 700 }}>{item.customer}</Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{item.origin} → {item.destination}</Typography>
               <Typography variant="caption" color="text.secondary">{t("Order ")}{item.order_number}</Typography>
+              {item.trip_id && canOpenTrip && <Box><Link className="text-xs font-semibold text-forest underline" href={tripRegisterHref(item.trip_id)}>{item.trip_number || t("Open trip")}</Link></Box>}
             </Box>
             <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", [wideRegister]: { display: "none" } }}>{t("Consignor → consignee")}</Typography>
@@ -303,16 +320,17 @@ export default function LorryReceiptsPage() {
               </Button>
               <Button size="small" startIcon={<Printer size={14} aria-hidden />} onClick={() => setPreview(item)} aria-label={"View or print " + item.lr_number}
                 sx={{ bgcolor: "#F0F5ED", color: "#174C35", whiteSpace: "nowrap" }}>{t("View / print")}</Button>
-              {item.status === "ISSUED" && <Button size="small" color="error" aria-label={"Cancel " + item.lr_number}
+              {canIssue && item.status === "ISSUED" && <Button size="small" color="error" aria-label={"Cancel " + item.lr_number}
                 onClick={() => { setActionError(""); setCancelTarget(item); }}>{t("Cancel")}</Button>}
             </Box>
           </Box>)}
         </Box>
-        {pagination.controls}
+        <ListPagination count={total} page={page} pageSize={pageSize} disabled={loading || busy}
+          label={t("Lorry receipt pagination")} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(0); }} />
       </> : <Box sx={{ textAlign: "center", px: 2, py: { xs: 3, sm: 4 }, borderTop: "1px solid", borderColor: "divider" }}>
         <Box sx={{ ...iconTile, mx: "auto", width: 44, height: 44, borderRadius: 1.5 }}><FileText size={21} aria-hidden /></Box>
         <Typography component="h3" sx={{ mt: 1, fontWeight: 700 }}>{!loaded ? t("Receipts unavailable") : hasFilters ? t("No matching receipts") : t("No lorry receipts yet")}</Typography>
-        {loaded && (hasFilters ? <Button size="small" onClick={() => { setSearch(""); setStatusFilter(""); }} sx={{ mt: .5 }}>{t("Show all receipts")}</Button>
+        {loaded && (hasFilters ? <Button size="small" onClick={() => { setSearch(""); setQuery(""); setStatusFilter(""); setPage(0); }} sx={{ mt: .5 }}>{t("Show all receipts")}</Button>
           : <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t("Issue a receipt from a transport order to get started.")}</Typography>)}
       </Box>}
     </Box>
@@ -410,7 +428,7 @@ export default function LorryReceiptsPage() {
         </DialogTitle>
         <DialogContent dividers>
           <Box className="lr-print-root" sx={{ p: { xs: 1, sm: 3 }, color: "#16231c", bgcolor: "#fff" }}>
-            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, borderBottom: "2px solid #16734A", pb: 2 }}><Box><Typography variant="overline" sx={{ color: "#16734A", fontWeight: 700, letterSpacing: ".12em" }}>{t("KriyoPay · Transport document")}</Typography><Typography component="h2" sx={{ mt: .5, fontSize: 25, fontWeight: 700 }}>{t("Lorry Receipt")}</Typography></Box><Box sx={{ textAlign: "right" }}><Typography variant="body2" sx={{ fontWeight: 650 }}>{preview.lr_number}</Typography><Typography variant="body2" color="text.secondary">{new Date(`${preview.lr_date}T12:00:00`).toLocaleDateString("en-IN", { dateStyle: "long" })}</Typography><Chip size="small" label={preview.status} color={preview.status === "ISSUED" ? "success" : "default"} sx={{ mt: 1 }}/></Box></Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, borderBottom: "2px solid #16734A", pb: 2 }}><Box><Typography variant="overline" sx={{ color: "#16734A", fontWeight: 700, letterSpacing: ".12em" }}>{t("KriyoConnect · Transport document")}</Typography><Typography component="h2" sx={{ mt: .5, fontSize: 25, fontWeight: 700 }}>{t("Lorry Receipt")}</Typography></Box><Box sx={{ textAlign: "right" }}><Typography variant="body2" sx={{ fontWeight: 650 }}>{preview.lr_number}</Typography><Typography variant="body2" color="text.secondary">{new Date(`${preview.lr_date}T12:00:00`).toLocaleDateString("en-IN", { dateStyle: "long" })}</Typography><Chip size="small" label={preview.status} color={preview.status === "ISSUED" ? "success" : "default"} sx={{ mt: 1 }}/></Box></Box>
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, py: 2 }}><Box><Typography variant="caption" color="text.secondary">CONSIGNOR</Typography><Typography sx={{ mt: .5, fontWeight: 650 }}>{preview.consignor_name}</Typography><Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{preview.consignor_address || "—"}</Typography></Box><Box><Typography variant="caption" color="text.secondary">CONSIGNEE</Typography><Typography sx={{ mt: .5, fontWeight: 650 }}>{preview.consignee_name}</Typography><Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{preview.consignee_address || "—"}</Typography></Box></Box>
             <Divider/>
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, py: 2 }}><Box><Typography variant="caption" color="text.secondary">ORIGIN</Typography><Typography variant="body2">{preview.origin}</Typography></Box><Box><Typography variant="caption" color="text.secondary">DESTINATION</Typography><Typography variant="body2">{preview.destination}</Typography></Box><Box><Typography variant="caption" color="text.secondary">{t("TRANSPORT ORDER")}</Typography><Typography variant="body2">{preview.order_number} · {preview.customer}</Typography></Box><Box><Typography variant="caption" color="text.secondary">{t("VEHICLE / DRIVER")}</Typography><Typography variant="body2">{preview.vehicle || t("Not assigned")} · {preview.driver || t("Not assigned")}</Typography></Box></Box>

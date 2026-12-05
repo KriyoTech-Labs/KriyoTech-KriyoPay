@@ -17,7 +17,8 @@ import { useListPagination } from "@/components/list-pagination";
 import NextLink from "next/link";
 import TextField from "@mui/material/TextField";
 import { DateField } from "@/components/date-field";
-import { UiBox, UiButton, UiForm, UiH1, UiH2, UiMain, UiSection, UiText } from "@/components/product-ui";
+import { UiBox, UiButton, UiForm, UiH2, UiSection, UiText } from "@/components/product-ui";
+import { EnterprisePage } from "@/components/enterprise-page";
 import { LiveData } from "@/components/live-data";
 import dynamic from "next/dynamic";
 import { FormEvent, useEffect, useRef, useState } from "react";
@@ -26,6 +27,7 @@ const PaymentRegisterGrid = dynamic(() => import("@/components/payment-register-
 type Invoice = {
     id: string;
     invoice_number: string;
+    branch?: string | null;
     vendor: string | null;
     status: string;
     vendor_name?: string;
@@ -82,6 +84,8 @@ export default function PaymentsPage() {
     const [paidAt, setPaidAt] = useState("");
     const [reference, setReference] = useState("");
     const [mode, setMode] = useState("BANK_TRANSFER");
+    const [sourceAccount, setSourceAccount] = useState("");
+    const [bankAccounts, setBankAccounts] = useState<{id: string; name: string; currency: string; branch_id: string | null; branch_dedicated: boolean}[]>([]);
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
     const paymentKeys = useRef(new Map<string, string>());
@@ -90,6 +94,7 @@ export default function PaymentsPage() {
     const [supplierId,setSupplierId]=useState("");
     const [supplierReason,setSupplierReason]=useState("");
     const selectedInvoice = invoices.find(row => row.id === invoiceId);
+    const invoiceBankAccounts = bankAccounts.filter(account => !account.branch_dedicated || account.branch_id === selectedInvoice?.branch);
     const supplierName = (invoice: Invoice) => invoice.vendor_name || vendors.find(vendor => vendor.id === invoice.vendor)?.name || invoice.supplier_name || "Supplier missing";
     const invoiceNumber = (invoice: Invoice) => invoice.invoice_number || invoice.id.slice(0, 8);
     const search = query.trim().toLowerCase();
@@ -104,6 +109,7 @@ export default function PaymentsPage() {
         setPaidAt(dayjs().format("YYYY-MM-DD"));
         setReference("");
         setMode("BANK_TRANSFER");
+        setSourceAccount("");
         setDialogError("");
     }
     useEffect(()=>{setSupplierId("");setSupplierReason("");},[invoiceId]);
@@ -124,17 +130,19 @@ export default function PaymentsPage() {
     async function load(silent = false) {
         const version = ++loadVersion.current;
         try {
-            const [queue, vr, profileResponse, payoutResponse] = await Promise.all([
-                loadPaymentQueue(!silent), apiFetch("/vendors"), apiFetch("/auth/me"), apiFetch("/payments/instructions"),
+            const [queue, vr, profileResponse, payoutResponse, accountResponse] = await Promise.all([
+                loadPaymentQueue(!silent), apiFetch("/vendors"), apiFetch("/auth/me"), apiFetch("/payments/instructions"), apiFetch("/bank-reconciliation?accounts=1"),
             ]);
             if (!vr.ok) throw new Error("Could not load suppliers.");
-            const [supplierRows, profile, instructions] = await Promise.all([
+            const [supplierRows, profile, instructions, banks] = await Promise.all([
                 vr.json(), profileResponse.ok ? profileResponse.json() : null, payoutResponse.ok ? payoutResponse.json() : null,
+                accountResponse.ok ? accountResponse.json() : null,
             ]);
             if (version !== loadVersion.current) return;
             setInvoices(queue);
             setLoadError("");
             setVendors(supplierRows);
+            setBankAccounts((banks?.accounts || []).filter((account: {currency: string}) => account.currency === "INR"));
             if(instructions) setPayouts(instructions.results || []);
             setRefreshVersion(value=>value+1);
             setCurrentUserId(profile?.id || "");
@@ -175,7 +183,7 @@ export default function PaymentsPage() {
         setDialogError("");
         try {
             if (!await requestConfirmation(`Record ${currency.format(Number(amount))} paid to ${supplierName(invoice)} for invoice ${invoiceNumber(invoice)}?`)) return;
-            const payload = { vendor: invoice.vendor, amount, paid_at: paidAt, reference_number: reference, mode, allocations: [{ invoice: invoice.id, amount }] };
+            const payload = { vendor: invoice.vendor, amount, paid_at: paidAt, reference_number: reference, mode, ...(mode !== "CASH" && sourceAccount ? { source_account: sourceAccount } : {}), allocations: [{ invoice: invoice.id, amount }] };
             const signature = JSON.stringify(payload);
             const key = paymentKeys.current.get(signature) ?? crypto.randomUUID();
             paymentKeys.current.set(signature, key);
@@ -197,14 +205,8 @@ export default function PaymentsPage() {
 
     if (initialLoading) return <PageSkeleton variant="table" label={t("Loading payment workspace")} />;
 
-    return <UiMain className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <UiH1 className="text-3xl font-bold tracking-tight text-slate-900">{t("Payments")}</UiH1>
-                <UiText className="mt-1 text-sm text-slate-600">{t("See what’s due and record payments you’ve already made.")}</UiText>
-            </div>
-            <LiveData compact onRefresh={() => load(true)} paused={busy || Boolean(invoiceId)} />
-        </header>
+    return <EnterprisePage title="Payments" description="See what’s due and record payments you’ve already made."
+        actions={<LiveData compact onRefresh={() => load(true)} paused={busy || Boolean(invoiceId)} />}>
         {message && <WorkflowFeedback message={message} onRefresh={() => load()} />}
         {loadError && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" onClick={() => void load()}>{t("Retry")}</Button>}><ProviderMessage message={loadError} /></Alert>}
         <UiSection className="overflow-hidden rounded-xl border border-line bg-white shadow-card" aria-labelledby="payment-queue">
@@ -283,6 +285,10 @@ export default function PaymentsPage() {
                             <TextField select label={t("Payment method")} size="small" value={mode} onChange={event => setMode(event.target.value)} slotProps={{ select: { native: true } }}>
                                 {Object.entries(paymentModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                             </TextField>
+                            {mode !== "CASH" && invoiceBankAccounts.length > 0 && <TextField select label={t("Bank account (optional)")} size="small" value={sourceAccount} onChange={event => setSourceAccount(event.target.value)} slotProps={{ select: { native: true } }}>
+                                <option value="">{t("Choose an account")}</option>
+                                {invoiceBankAccounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+                            </TextField>}
                             <TextField name="reference_number" label={t("Reference (optional)")} placeholder={t("Bank UTR or cheque number")} size="small" value={reference} onChange={event => setReference(event.target.value)} />
                         </fieldset>
                     </> : <>
@@ -306,5 +312,5 @@ export default function PaymentsPage() {
         </Dialog>
         <UiSection className="mt-6 overflow-hidden rounded-xl border border-line bg-white"><UiBox className="border-b border-line px-5 py-4"><UiH2 className="text-sm font-bold">{t("Recorded payments")}</UiH2></UiBox><PaymentRegisterGrid refreshVersion={refreshVersion} vendors={vendors}/></UiSection>
         <UiSection className="mt-6 rounded-xl border border-line bg-white p-5"><UiH2 className="text-sm font-bold">{t("Supplier payout instructions")}</UiH2><UiText className="mt-1 text-sm text-slate-500">{t("Request a separate approval for a ready invoice. Approval is internal only; no bank or PSP transfer is connected yet.")}</UiText>{canRecord&&<UiForm onSubmit={requestPayout} className="mt-4 grid gap-3 md:grid-cols-[minmax(260px,2fr)_1fr_auto]"><Autocomplete options={invoices.filter(invoice => !invoice.payment_hold)} value={invoices.find(invoice=>invoice.id===payoutInvoiceId)||null} isOptionEqualToValue={(a,b)=>a.id===b.id} getOptionLabel={invoice=>`${invoice.invoice_number||invoice.id.slice(0,8)} · ${invoice.vendor_name||vendors.find(vendor=>vendor.id===invoice.vendor)?.name||"Supplier"}`} onChange={(_,invoice)=>{setPayoutInvoiceId(invoice?.id||"");setPayoutAmount("");}} renderInput={params=><TextField {...params} label={t("Approved invoice")} size="small" helperText={t("Choose an invoice with an approved supplier; enter the amount to request.")}/>}/><TextField label={t("Amount (INR)")} required type="number" slotProps={{htmlInput:{min:"0.01",step:"0.01"}}} value={payoutAmount} onChange={event=>setPayoutAmount(event.target.value)} size="small"/><UiButton disabled={busy||!payoutInvoiceId||!payoutAmount} className="bg-forest px-4 text-white">{t("Request approval")}</UiButton></UiForm>}{payouts.length>0&&<UiBox className="mt-5 space-y-2">{payouts.map(row=><UiBox key={row.id} className="flex flex-col gap-3 rounded-lg border border-line p-3 md:flex-row md:items-center md:justify-between"><UiBox><UiText className="text-sm font-semibold">{row.invoice_number} · {row.vendor_name} · {row.currency} {row.amount}</UiText><UiText className="mt-1 text-xs text-slate-500">{row.status.replaceAll("_"," ")}{t(" · requested by ")}{row.requested_by} · {row.execution}</UiText>{row.review_note&&<UiText className="mt-1 text-xs">{t("Review note: ")}{row.review_note}</UiText>}</UiBox>{canReviewPayout&&row.status==="AWAITING_APPROVAL"&&row.requested_by_id!==currentUserId&&<UiBox className="flex gap-2"><UiButton type="button" disabled={busy} onClick={()=>void decidePayout(row,"APPROVE")} className="bg-forest px-3 text-white">{t("Approve")}</UiButton><UiButton type="button" disabled={busy} onClick={()=>void decidePayout(row,"REJECT")} className="border border-line px-3">{t("Reject")}</UiButton></UiBox>}</UiBox>)}</UiBox>}</UiSection>
-    </UiMain>;
+    </EnterprisePage>;
 }

@@ -1,6 +1,6 @@
 # Control Tower Module
 
-A comprehensive Logistics Control Tower for the KriyoPay ERP system, providing real-time visibility, monitoring, coordination, and decision-making across logistics and transportation operations.
+A comprehensive Logistics Control Tower for the KriyoConnect ERP system, providing real-time visibility, monitoring, coordination, and decision-making across logistics and transportation operations.
 
 ## Features Implemented
 

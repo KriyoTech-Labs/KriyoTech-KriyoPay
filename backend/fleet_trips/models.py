@@ -43,6 +43,9 @@ class FleetTrip(models.Model):
     delay_reason = models.CharField(max_length=500, blank=True)
     route_refreshed_at = models.DateTimeField(null=True, blank=True)
     route_attempted_at = models.DateTimeField(null=True, blank=True)
+    eta_refresh_requested_at = models.DateTimeField(null=True, blank=True)
+    next_stop_eta_at = models.DateTimeField(null=True, blank=True)
+    next_stop_eta_updated_at = models.DateTimeField(null=True, blank=True)
     route_distance_m = models.PositiveIntegerField(null=True, blank=True)
     route_error = models.CharField(max_length=200, blank=True)
     odometer_start = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
@@ -63,7 +66,8 @@ class FleetTrip(models.Model):
         db_table = 'fleet_fleettrip'
         app_label = 'fleet_trips'
         constraints = [models.UniqueConstraint(fields=["tenant", "trip_number"], name="uniq_fleet_trip_number")]
-        indexes = [models.Index(fields=["tenant", "status", "starts_at"]), models.Index(fields=["tenant", "vehicle", "starts_at"]), models.Index(fields=["tenant", "driver", "starts_at"])]
+        indexes = [models.Index(fields=["tenant", "status", "starts_at"]), models.Index(fields=["tenant", "vehicle", "starts_at"]), models.Index(fields=["tenant", "driver", "starts_at"]),
+                   models.Index(fields=["tenant", "delivery_at"], name="trip_analytics_delivery_idx")]
 
     def save(self, *args, **kwargs):
         if self.branch_id and self.tenant_id:
@@ -112,6 +116,7 @@ class FleetTripStop(models.Model):
         PLANNED = "PLANNED", "Planned"
         ARRIVED = "ARRIVED", "Arrived"
         COMPLETED = "COMPLETED", "Completed"
+        FAILED = "FAILED", "Delivery failed"
         SKIPPED = "SKIPPED", "Skipped"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -141,6 +146,80 @@ class FleetTripStop(models.Model):
         ]
         indexes = [models.Index(fields=["tenant", "trip", "sequence"]), models.Index(fields=["tenant", "order", "kind"])]
         ordering = ['sequence']
+
+
+class DriverTripCapture(models.Model):
+    class Kind(models.TextChoices):
+        FUEL = "FUEL", "Fuel"
+        TOLL = "TOLL", "Toll"
+        POD = "POD", "Delivery photos"
+        INCIDENT = "INCIDENT", "Incident"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    trip = models.ForeignKey(FleetTrip, on_delete=models.CASCADE, related_name="driver_captures")
+    stop = models.ForeignKey(FleetTripStop, null=True, blank=True, on_delete=models.PROTECT, related_name="driver_captures")
+    event_id = models.UUIDField()
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    fingerprint = models.CharField(max_length=64)
+    result_id = models.UUIDField(null=True)
+    documents = models.ManyToManyField("documents.Document", related_name="driver_trip_captures", blank=True)
+    captured_at = models.DateTimeField()
+    created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["trip", "event_id"], name="uniq_driver_trip_capture_event")]
+        indexes = [models.Index(fields=["trip", "kind", "stop"], name="driver_trip_capture_kind_idx")]
+
+
+class FleetDeliveryAttempt(models.Model):
+    class Outcome(models.TextChoices):
+        DELIVERED = "DELIVERED", "Delivered"
+        FAILED = "FAILED", "Failed"
+
+    class Reason(models.TextChoices):
+        RECIPIENT_UNAVAILABLE = "RECIPIENT_UNAVAILABLE", "Recipient unavailable"
+        ADDRESS_INCORRECT = "ADDRESS_INCORRECT", "Incorrect or incomplete address"
+        ACCESS_BLOCKED = "ACCESS_BLOCKED", "Access blocked or site closed"
+        RECIPIENT_REFUSED = "RECIPIENT_REFUSED", "Recipient refused delivery"
+        DAMAGED_OR_SHORT = "DAMAGED_OR_SHORT", "Damaged or incomplete shipment"
+        PAYMENT_UNAVAILABLE = "PAYMENT_UNAVAILABLE", "Payment unavailable"
+        OTHER = "OTHER", "Other"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="+")
+    trip = models.ForeignKey(FleetTrip, on_delete=models.CASCADE, related_name="delivery_attempts")
+    stop = models.ForeignKey(FleetTripStop, null=True, blank=True, on_delete=models.CASCADE, related_name="attempts")
+    order = models.ForeignKey("fleet_billing.TransportOrder", on_delete=models.PROTECT, related_name="delivery_attempts")
+    number = models.PositiveIntegerField()
+    outcome = models.CharField(max_length=12, choices=Outcome.choices)
+    reason = models.CharField(max_length=30, blank=True, choices=Reason.choices)
+    note = models.CharField(max_length=500, blank=True)
+    occurred_at = models.DateTimeField()
+    recorded_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    retry_starts_at = models.DateTimeField(null=True, blank=True)
+    retry_ends_at = models.DateTimeField(null=True, blank=True)
+    retry_scheduled_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    retry_revision = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["stop", "number"], name="uniq_stop_delivery_attempt"),
+            models.UniqueConstraint(fields=["trip", "number"], condition=Q(stop__isnull=True), name="uniq_direct_delivery_attempt"),
+            models.CheckConstraint(condition=Q(number__gte=1), name="delivery_attempt_number_positive"),
+            models.CheckConstraint(
+                condition=Q(outcome="FAILED", reason__in=["RECIPIENT_UNAVAILABLE", "ADDRESS_INCORRECT", "ACCESS_BLOCKED",
+                            "RECIPIENT_REFUSED", "DAMAGED_OR_SHORT", "PAYMENT_UNAVAILABLE", "OTHER"]) |
+                          Q(outcome="DELIVERED", reason=""),
+                name="delivery_attempt_outcome_reason",
+            ),
+            models.CheckConstraint(
+                condition=Q(retry_starts_at__isnull=True, retry_ends_at__isnull=True) |
+                          Q(outcome="FAILED", retry_starts_at__isnull=False, retry_ends_at__isnull=False,
+                            retry_ends_at__gt=models.F("retry_starts_at")),
+                name="delivery_attempt_retry_window",
+            ),
+        ]
+        indexes = [models.Index(fields=["tenant", "occurred_at", "number"], name="delivery_attempt_summary_idx")]
 
 
 class FleetResourceReservation(models.Model):
@@ -249,6 +328,7 @@ class ShipmentAccessLink(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE)
     trip = models.ForeignKey(FleetTrip, on_delete=models.PROTECT, related_name="shipment_links")
+    order = models.ForeignKey("fleet_billing.TransportOrder", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     token_hash = models.CharField(max_length=64, unique=True)
     notify_email = models.EmailField(blank=True)
     notify_phone = models.CharField(max_length=20, blank=True)
@@ -266,6 +346,7 @@ class ShipmentAccessLink(models.Model):
 class ShipmentNotice(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     link = models.ForeignKey(ShipmentAccessLink, on_delete=models.CASCADE, related_name="notices")
+    delivery_attempt = models.ForeignKey(FleetDeliveryAttempt, null=True, blank=True, on_delete=models.SET_NULL, related_name="customer_notices")
     event_key = models.CharField(max_length=100)
     delivery_key = models.CharField(max_length=64, unique=True)
     channel = models.CharField(max_length=12)

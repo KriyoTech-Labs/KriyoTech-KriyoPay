@@ -8,6 +8,7 @@ import { useContext, useEffect, useState, type FormEvent, type ReactNode, type S
 import { ArrowRight, ChevronDown, ClipboardCheck, FileText, Plus, Route } from "lucide-react";
 import { ReadyToBillQueue } from "@/components/ready-to-bill-queue";
 import { apiFetch } from "@/lib/api";
+import { isProductEnabled } from "@/lib/navigation-access";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -77,7 +78,12 @@ export default function ArAutomationPage() {
   const pathname = usePathname();
   const [section, setSection] = useState<Section>(pathname === "/fleet/contracts" ? "contracts" : "billing");
   const access = useContext(WorkspaceAccessContext);
-  const canManageContracts = access?.role === "OWNER" || access?.role === "FINANCE";
+  const billingEnabled = isProductEnabled(access, "kriyobill");
+  const contractsEnabled = isProductEnabled(access, "kriyoverify");
+  const collectionsEnabled = isProductEnabled(access, "kriyocollect");
+  const allowedTabs = tabs.filter(tab => tab.id === "contracts" ? contractsEnabled : tab.id === "billing" ? billingEnabled : billingEnabled || collectionsEnabled);
+  const activeSection = allowedTabs.find(tab => tab.id === section)?.id ?? allowedTabs[0]?.id;
+  const canManageContracts = contractsEnabled && (access?.role === "OWNER" || access?.role === "FINANCE");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -194,16 +200,16 @@ export default function ArAutomationPage() {
         <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("AR Automation")}</Typography>
         <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Set contract rates, record trip services, and review delivered trips for billing.")}</Typography>
       </Box>
-      <Button component={Link} href="/fleet/customer-invoices" variant="contained" disableElevation endIcon={<ArrowRight size={16} aria-hidden />}
-        sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" } }}>{t("Customer invoices")}</Button>
+      {(billingEnabled || collectionsEnabled) && <Button component={Link} href="/fleet/customer-invoices" variant="contained" disableElevation endIcon={<ArrowRight size={16} aria-hidden />}
+        sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" } }}>{t("Customer invoices")}</Button>}
     </Box>
 
     <Box component="nav" aria-label={t("AR Automation sections")} sx={{
       ...panel, display: "grid", gap: .5, p: .5,
       "@container ar-automation (min-width: 460px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
     }}>
-      {tabs.map(({ id, label, icon: Icon }) => <ButtonBase key={id} type="button"
-        aria-pressed={section === id} aria-controls={`ar-section-${id}`} onClick={() => { setSection(id); setWriteError(""); }}
+      {allowedTabs.map(({ id, label, icon: Icon }) => <ButtonBase key={id} type="button"
+        aria-pressed={activeSection === id} aria-controls={`ar-section-${id}`} onClick={() => { setSection(id); setWriteError(""); }}
         sx={{
           minHeight: 42, px: 1.25, py: .75, gap: .75, borderRadius: 1.5, color: "#53685C", fontSize: ".875rem", fontWeight: 700,
           justifyContent: "flex-start", textAlign: "left",
@@ -218,13 +224,13 @@ export default function ArAutomationPage() {
     {message && <Alert severity="success" onClose={() => setMessage("")}><ProviderMessage message={message} /></Alert>}
     {error && <Alert severity="error" onClose={() => setError("")}><ProviderMessage message={error} /></Alert>}
     {writeError && !editor && <Alert severity="error" onClose={() => setWriteError("")}><ProviderMessage message={writeError} /></Alert>}
-    {loading && section !== "billing" && <Box sx={panel}><ContentSkeleton variant="table" rows={4} label={t("Loading billing records")} /></Box>}
+    {loading && activeSection !== "billing" && <Box sx={panel}><ContentSkeleton variant="table" rows={4} label={t("Loading billing records")} /></Box>}
 
-    <Box id="ar-section-billing" hidden={section !== "billing"}>
-      {section === "billing" && <ReadyToBillQueue revision={billingRevision} />}
+    <Box id="ar-section-billing" hidden={activeSection !== "billing"}>
+      {activeSection === "billing" && <ReadyToBillQueue revision={billingRevision} />}
     </Box>
 
-    <Box id="ar-section-contracts" hidden={section !== "contracts" || loading}>
+    <Box id="ar-section-contracts" hidden={activeSection !== "contracts" || loading}>
       <Box component="section" id="contracts" aria-labelledby="ar-contracts-heading" sx={{ ...panel, overflow: "hidden" }}>
         <PanelHeader id="ar-contracts-heading" title={t("Customer contracts")} icon={<FileText size={18} aria-hidden />}
           description={t("Review freight prices, payment terms, and service rates by contract.")}>
@@ -242,7 +248,7 @@ export default function ArAutomationPage() {
       </Box>
     </Box>
 
-    <Box id="ar-section-services" hidden={section !== "services" || loading}>
+    <Box id="ar-section-services" hidden={activeSection !== "services" || loading}>
       <Box id="trip-services" sx={{ display: "grid", alignItems: "start", gap: 1.5, [wide]: { gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)" } }}>
         <Box component="section" aria-labelledby="ar-service-form-heading" sx={panel}>
           <PanelHeader id="ar-service-form-heading" title={t("Record trip services")} icon={<Route size={18} aria-hidden />}

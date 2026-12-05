@@ -27,7 +27,7 @@ import {
 } from "@/components/product-ui";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
     CreditCard,
@@ -120,28 +120,7 @@ export default function BankingDashboard() {
     const [upiAccounts, setUpiAccounts] = useState<UPIRow[]>([]);
     const [upiLoading, setUpiLoading] = useState(false);
 
-    useEffect(() => {
-        loadTabData(activeTab);
-    }, [activeTab, payoutsFilter]);
-
-    async function loadTabData(tab: string) {
-        switch (tab) {
-            case "payouts":
-                await loadPayouts();
-                break;
-            case "fastag":
-                await loadFastagAccounts();
-                break;
-            case "fuel":
-                await loadFuelCards();
-                break;
-            case "upi":
-                await loadUpiAccounts();
-                break;
-        }
-    }
-
-    async function loadPayouts() {
+    const loadPayouts = useCallback(async () => {
         setPayoutsLoading(true);
         try {
             const res = await apiFetch(`/banking/payouts?status=${payoutsFilter}`);
@@ -154,9 +133,9 @@ export default function BankingDashboard() {
         } finally {
             setPayoutsLoading(false);
         }
-    }
+    }, [payoutsFilter]);
 
-    async function loadFastagAccounts() {
+    const loadFastagAccounts = useCallback(async () => {
         setFastagLoading(true);
         try {
             const res = await apiFetch("/banking/fastag/accounts");
@@ -169,9 +148,9 @@ export default function BankingDashboard() {
         } finally {
             setFastagLoading(false);
         }
-    }
+    }, []);
 
-    async function loadFuelCards() {
+    const loadFuelCards = useCallback(async () => {
         setFuelLoading(true);
         try {
             const res = await apiFetch("/banking/fuel-cards");
@@ -184,9 +163,9 @@ export default function BankingDashboard() {
         } finally {
             setFuelLoading(false);
         }
-    }
+    }, []);
 
-    async function loadUpiAccounts() {
+    const loadUpiAccounts = useCallback(async () => {
         setUpiLoading(true);
         try {
             const res = await apiFetch("/banking/upi/accounts");
@@ -199,7 +178,24 @@ export default function BankingDashboard() {
         } finally {
             setUpiLoading(false);
         }
-    }
+    }, []);
+
+    useEffect(() => {
+        switch (activeTab) {
+            case "payouts":
+                void loadPayouts();
+                break;
+            case "fastag":
+                void loadFastagAccounts();
+                break;
+            case "fuel":
+                void loadFuelCards();
+                break;
+            case "upi":
+                void loadUpiAccounts();
+                break;
+        }
+    }, [activeTab, loadPayouts, loadFastagAccounts, loadFuelCards, loadUpiAccounts]);
 
     async function triggerPayout(instructionId: string) {
         try {

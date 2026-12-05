@@ -21,7 +21,7 @@ Prepare UTF-8 CSV files with a header row. PO headers/lines require PO number, v
 - [ ] Review extraction confidence and corrections; ensure manual invoice entry is usable.
 - [ ] Resolve/override exceptions with notes/reasons and inspect audit records.
 - [ ] Complete approval and rejection paths with the correct approver role.
-- [ ] Reconcile Tally CSV voucher count and totals with the pilot accountant.
+- [ ] Review sample payment records and reconcile totals with the pilot accountant.
 - [ ] Record review-time and line-match metrics, defects, and customer acceptance.
 
-The admin company detail page tracks workspace evidence for owner activation, finance/approver membership, approved vendors, sample PO/GRN volume, invoice volume, exception coverage, and an invoice decision. It does not certify external setup, customer acceptance, or Tally reconciliation; those still require operator confirmation.
+The admin company detail page tracks workspace evidence for owner activation, finance/approver membership, approved vendors, sample PO/GRN volume, invoice volume, exception coverage, and an invoice decision. The operator confirms external setup and customer acceptance separately.

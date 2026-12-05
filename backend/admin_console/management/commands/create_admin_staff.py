@@ -6,7 +6,7 @@ from admin_console.models import AdminAuditLog, AdminStaff
 
 
 class Command(BaseCommand):
-    help = "Create a local KriyoPay internal staff account with a separate admin role."
+    help = "Create a local KriyoConnect internal staff account with a separate admin role."
 
     def add_arguments(self, parser):
         parser.add_argument("email")

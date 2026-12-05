@@ -3,6 +3,7 @@ import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 
 import { DateField } from "@/components/date-field";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { UiMain, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiTh } from "@/components/product-ui";
 import { useListPagination } from "@/components/list-pagination";
 import { useCallback, useEffect, useState } from "react";
@@ -98,12 +99,9 @@ export default function FleetOperationalReportsPage() {
   const range = result?.filters;
   const rangeLabel = range?.from && range.to ? `${range.from} to ${range.to}` : range?.from ? `From ${range.from}` : range?.to ? `Through ${range.to}` : "All dates";
 
-  return <UiMain className="w-full min-w-0 space-y-5 px-4 py-7 sm:px-6 lg:px-8">
-    <Box component="header">
-      <Typography variant="overline" color="primary" sx={{ fontWeight: 700 }}>{t("Fleet · Finance")}</Typography>
-      <Typography component="h1" variant="h4" sx={{ fontWeight: 750 }}>{t("Operational reports")}</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: .75 }}>{t("See trip costs and fuel spend, or switch to a salary, invoice, or payment report.")}</Typography>
-    </Box>
+  return <UiMain className="enterprise-page bg-[var(--brand-canvas)]">
+    <EnterpriseHeading className="control-tower-heading" title="Operational reports"
+      description="See trip costs and fuel spend, or switch to a salary, invoice, or payment report." />
 
     <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
       <Stack component="form" direction={{ xs: "column", sm: "row" }} useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: { sm: "flex-start" } }}
@@ -126,7 +124,12 @@ export default function FleetOperationalReportsPage() {
         { label: "Net fuel spend", value: format(totals?.fuel_spend, "fuel_spend"), icon: Fuel, detail: "Fuel costs after refund credits" },
         { label: "Fuel used", value: format(totals?.fuel_litres, "fuel_litres"), icon: Truck, detail: "Litres recorded on fuel entries" },
       ].map(({ label, value, icon: Icon, detail }) => <Paper key={label} variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "primary.main" }}><Icon size={17} aria-hidden="true"/><Typography variant="subtitle2">{label}</Typography></Stack>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Box sx={{ display: "grid", placeItems: "center", width: 32, height: 32, borderRadius: 1.5, bgcolor: "action.selected", color: "primary.main" }}>
+            <Icon size={17} aria-hidden="true"/>
+          </Box>
+          <Typography variant="subtitle2">{label}</Typography>
+        </Stack>
         <Typography variant="h5" sx={{ mt: 1, fontWeight: 750, fontVariantNumeric: "tabular-nums" }}>{value}</Typography>
         <Typography variant="caption" color="text.secondary">{detail}</Typography>
       </Paper>)}
@@ -146,8 +149,8 @@ export default function FleetOperationalReportsPage() {
       </Stack>
       {filtered.length ? <div className="overflow-x-auto">
         <UiTable className="w-full min-w-[700px] text-left text-sm">
-          <UiTableHead className="bg-slate-50"><UiTableRow>{columns.map(([key, label]) => <UiTh key={key} scope="col" className="px-4 py-3 text-xs font-semibold capitalize text-slate-600">{label}</UiTh>)}</UiTableRow></UiTableHead>
-          <UiTableBody>{page.rows.map((row, index) => <UiTableRow key={index} className="border-t border-line">
+          <UiTableHead className="bg-[var(--brand-subtle)]"><UiTableRow>{columns.map(([key, label]) => <UiTh key={key} scope="col" className="px-4 py-3 text-xs font-semibold capitalize text-[var(--brand-muted)]">{label}</UiTh>)}</UiTableRow></UiTableHead>
+          <UiTableBody>{page.rows.map((row, index) => <UiTableRow key={index} className="border-t border-line hover:bg-[var(--brand-subtle)]">
             {columns.map(([key]) => <UiTd key={key} className={`px-4 py-3 ${moneyFields.has(key) ? "whitespace-nowrap font-semibold tabular-nums" : ""}`}>{format(row[key], key)}</UiTd>)}
           </UiTableRow>)}</UiTableBody>
         </UiTable>

@@ -1,5 +1,5 @@
 """
-Dynamic UPI Virtual Accounts for Receivables in KriyoPay Payments module.
+Dynamic UPI Virtual Accounts for Receivables in KriyoConnect Payments module.
 
 Provides integration with:
 - Razorpay UPI Virtual Accounts

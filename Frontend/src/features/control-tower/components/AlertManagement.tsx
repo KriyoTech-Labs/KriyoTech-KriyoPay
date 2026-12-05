@@ -357,7 +357,7 @@ function AlertFilters({ filters, onFiltersChange, unreadCount, onToggleUnread, s
 // ============================================
 
 interface AlertDetailModalProps {
-  alert: Alert | null
+  alert: Alert
   onClose: () => void
   onAcknowledge: (id: string) => void
   onDismiss: (id: string) => void
@@ -365,8 +365,6 @@ interface AlertDetailModalProps {
 }
 
 function AlertDetailModal({ alert, onClose, onAcknowledge, onDismiss, currentUserId }: AlertDetailModalProps) {
-  if (!alert) return null
-
   const acknowledgeMutation = useAcknowledgeAlert()
   const dismissMutation = useDismissAlert()
 
@@ -683,13 +681,16 @@ export function AlertManagementPage() {
       </div>
 
       {/* Alert Detail Modal */}
-      <AlertDetailModal
-        alert={selectedAlert}
-        onClose={() => setSelectedAlert(null)}
-        onAcknowledge={() => {}}
-        onDismiss={() => {}}
-        currentUserId={currentUserId}
-      />
+      {selectedAlert && (
+        <AlertDetailModal
+          key={selectedAlert.id}
+          alert={selectedAlert}
+          onClose={() => setSelectedAlert(null)}
+          onAcknowledge={() => {}}
+          onDismiss={() => {}}
+          currentUserId={currentUserId}
+        />
+      )}
     </div>
   )
 }

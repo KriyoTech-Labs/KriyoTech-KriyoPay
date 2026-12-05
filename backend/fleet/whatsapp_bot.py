@@ -535,7 +535,7 @@ class DriverCommandProcessor:
                     "• LOCATION - Share live location")
 
     def get_help_text(self) -> str:
-        return ("🤖 *KriyoPay Driver Bot*\n\n"
+        return ("🤖 *KriyoConnect Driver Bot*\n\n"
                 "*Commands:*\n"
                 "• `START TRIP <trip_id>` - Start a trip (send odometer photo)\n"
                 "• `END TRIP` - Complete current trip\n"
@@ -625,7 +625,7 @@ class VendorCommandProcessor:
         return "\n".join(lines)
 
     def get_help_text(self) -> str:
-        return ("🤖 *KriyoPay Vendor Bot*\n\n"
+        return ("🤖 *KriyoConnect Vendor Bot*\n\n"
                 "*Commands:*\n"
                 "• `INVOICE <number>` - Check invoice status\n"
                 "• `PAYMENT <reference>` - Check payment status\n"
@@ -714,7 +714,7 @@ class CustomerCommandProcessor:
         return "\n".join(lines)
 
     def get_help_text(self) -> str:
-        return ("🤖 *KriyoPay Customer Bot*\n\n"
+        return ("🤖 *KriyoConnect Customer Bot*\n\n"
                 "*Commands:*\n"
                 "• `LR <number>` - Track lorry receipt\n"
                 "• `TRIP <trip_id>` - Track trip\n"
@@ -796,7 +796,7 @@ class WhatsAppWebhookHandler:
 
         if not driver and not vendor and not customer:
             # Unknown number - send welcome message
-            self.client.send_text(from_number, "Welcome to KriyoPay! Please contact your administrator to register your WhatsApp number.")
+            self.client.send_text(from_number, "Welcome to KriyoConnect! Please contact your administrator to register your WhatsApp number.")
             return
 
         # Process based on user type

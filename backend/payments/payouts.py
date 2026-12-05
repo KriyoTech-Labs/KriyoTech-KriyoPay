@@ -1,5 +1,5 @@
 """
-Direct Bank Payouts for KriyoPay Payments module.
+Direct Bank Payouts for KriyoConnect Payments module.
 
 Provides integration with:
 - RazorpayX Payouts (instant NEFT/RTGS/IMPS/UPI)

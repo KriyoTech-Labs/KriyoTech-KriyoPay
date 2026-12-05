@@ -66,9 +66,10 @@ export default function CRMPage() {
         </button>
       ))}
     </section>
-    <CommercialSearch onSearch={value => { setSearch(value); list.setPage(1); }} />
+    <CommercialSearch onSearch={value => { setSearch(value); list.setPage(1); }}
+      onClear={stage ? () => { setStage(""); list.setPage(1); } : undefined} />
     {notice && <p role="status" className="text-sm text-forest">{t(notice)}</p>}
-    <CommercialResults {...list}>{leads => <div className="grid gap-3 sm:grid-cols-2">
+    <CommercialResults {...list} filtered={Boolean(stage || search)}>{leads => <div className="grid gap-3 sm:grid-cols-2">
       {leads.map(lead => <article key={lead.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 break-words"><h2 className="font-semibold">{lead.title}</h2><p className="text-sm text-muted-foreground">{lead.company_name} · {lead.branch_name}</p></div>

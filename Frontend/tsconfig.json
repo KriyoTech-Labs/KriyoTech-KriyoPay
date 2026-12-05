@@ -68,9 +68,11 @@
     "**/*.tsx",
     "**/*.d.ts",
     ".next/types/**/*.ts",
+    ".next-local/types/**/*.ts",
     ".next-preview/types/**/*.ts",
     ".next-admin-preview/types/**/*.ts",
-    ".next-ui-audit/types/**/*.ts"
+    ".next-ui-audit/types/**/*.ts",
+    ".next-analytics-verify/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

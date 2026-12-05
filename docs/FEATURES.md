@@ -1,4 +1,4 @@
-# KriyoPay Feature Inventory & Roadmap
+# KriyoConnect Feature Inventory & Roadmap
 
 **Last Updated:** 2026-11-27  
 **Total Features:** 120+  
@@ -194,7 +194,7 @@
 
 ---
 
-## 💰 Finance & Invoicing - 12 Features [GA]
+## 💰 Finance & Invoicing - 11 Features [GA]
 
 | # | Feature Key | Name | Category | Status | Owner | Target Release | Pricing Tier | Integration Deps | Description |
 |---|------------|------|----------|--------|-------|----------------|--------------|------------------|-------------|
@@ -208,14 +208,13 @@
 | 84 | `credit_debit_notes` | Credit/Debit Notes | Finance | GA | Finance Team | 2026-Q2 | Enterprise | Invoice/Finance APIs | CN/DN creation, approval, adjustment |
 | 85 | `financial_notes` | Financial Notes | Finance | GA | Finance Team | 2026-Q2 | Enterprise | Finance APIs | Credit/debit notes with approval workflow |
 | 86 | `exports` | Data Exports | Operations | GA | Ops Team | 2026-Q2 | All Tiers | Export APIs | CSV/Excel exports with filters |
-| 87 | `tally_export` | Tally Export | Finance | GA | Finance Team | 2026-Q2 | Professional+ | Tally API | Tally-compatible export format |
 | 88 | `razorpay_integration` | Razorpay Integration | Finance | GA | Finance Team | 2026-Q1 | Professional+ | Razorpay API | Payment links, webhooks, settlements |
 | 89 | `freight_rate_contracts` | Freight Rate Contracts | Planned | Finance Team | 2026-Q3 | Enterprise | Contract APIs | Lane/customer/vehicle-wise, fuel surcharge, detention terms, auto-apply |
 | 90 | `customer_credit_control` | Customer Credit Control | Planned | Finance Team | 2026-Q3 | Enterprise | Finance/Comms | Credit limit, ageing, promises, collection queue, dunning |
 
 ---
 
-## ⚙️ Operations & Tools - 15 Features [GA]
+## ⚙️ Operations & Tools - 14 Features [GA]
 
 | # | Feature Key | Name | Category | Status | Owner | Target Release | Pricing Tier | Integration Deps | Description |
 |---|------------|------|----------|--------|-------|----------------|--------------|------------------|-------------|
@@ -231,7 +230,6 @@
 | 95 | `notifications` | Notifications | Operations | GA | Comms Team | 2026-Q2 | All Tiers | Email/WhatsApp/SMS | In-app, email, WhatsApp notifications |
 | 96 | `communications` | Communications | Operations | GA | Comms Team | 2026-Q2 | All Tiers | Template APIs | WhatsApp, email, SMS templates |
 | 96 | `phase3` | Phase 3 Features | Operations | GA | Ops Team | 2026-Q2 | Enterprise | Various | Advanced operational features |
-| 97 | `erp` | ERP Integrations | Operations | GA | Integrations Team | 2026-Q2 | Enterprise | Tally/SAP/Custom | Tally, SAP, custom ERP connectors |
 | 97 | `settlements` | Settlements | Finance | GA | Finance Team | 2026-Q2 | Enterprise | Finance APIs | Driver/vendor settlements, reconciliation |
 | 98 | `whitelabel` | White Label Configuration | Admin | GA | Platform Team | 2026-Q2 | Enterprise | DNS/SSL/Branding | Branding, domains, SSL, custom SMTP |
 | 99 | `predictive_maintenance` | Predictive Maintenance | Planned | Fleet/AI Team | 2026-Q3 | Enterprise | AI/Telematics | Odometer, fuel, fault codes, service history → predict failures |

@@ -2,7 +2,8 @@ param(
     [ValidateSet("Development", "Production")]
     [string] $FrontendMode = "Development",
     [ValidateRange(1024, 65525)]
-    [int] $BackendPort = 8000
+    [int] $BackendPort = 8002,
+    [switch] $WebOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,6 +15,9 @@ $pythonExe = Join-Path $backendDir ".venv\Scripts\python.exe"
 $runtimeDir = Join-Path $repoRoot ".dev-runtime"
 $logDir = Join-Path $runtimeDir "logs"
 $statePath = Join-Path $runtimeDir "processes.json"
+$frontendPort = 3002
+
+if ($BackendPort -eq $frontendPort) { throw "Django and Next.js need separate ports. Port $frontendPort is reserved for the web app." }
 
 if (-not (Test-Path $pythonExe)) { throw "Backend virtual environment not found: $pythonExe" }
 if (-not (Test-Path (Join-Path $frontendDir "node_modules"))) { throw "Frontend dependencies are missing. Run 'npm ci' in the Frontend folder first." }
@@ -49,10 +53,14 @@ function Test-KriyoPayApi([int] $port) {
     } catch { return $false }
 }
 
+if ((Test-LocalPort $frontendPort) -and -not (Test-KriyoPayApi $frontendPort)) {
+    throw "Port $frontendPort is occupied and does not serve the KriyoConnect API. Free it before starting KriyoConnect."
+}
+
 $preferredBackendPort = $BackendPort
 if ((Test-LocalPort $BackendPort) -and -not (Test-KriyoPayApi $BackendPort)) {
     if ($PSBoundParameters.ContainsKey("BackendPort")) {
-        throw "Port $BackendPort belongs to another app or an older backend without KriyoPay's identity endpoint. Select a free port with -BackendPort."
+        throw "Port $BackendPort belongs to another app or an older backend without KriyoConnect's identity endpoint. Select a free port with -BackendPort."
     }
     $foundBackendPort = $false
     foreach ($candidatePort in (($preferredBackendPort + 1)..($preferredBackendPort + 10))) {
@@ -62,24 +70,29 @@ if ((Test-LocalPort $BackendPort) -and -not (Test-KriyoPayApi $BackendPort)) {
             break
         }
     }
-    if (-not $foundBackendPort) { throw "No available KriyoPay backend port was found. Select one with -BackendPort." }
-    Write-Host "Port $preferredBackendPort belongs to another app; KriyoPay will use $BackendPort."
+    if (-not $foundBackendPort) { throw "No available KriyoConnect backend port was found. Select one with -BackendPort." }
+    Write-Host "Port $preferredBackendPort belongs to another app; KriyoConnect will use $BackendPort."
 }
-$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:$BackendPort/api/v1"
+$env:NEXT_PUBLIC_API_URL = "/api/v1"
+$env:KRIYO_LOCAL_BACKEND_URL = "http://127.0.0.1:$BackendPort"
 # Next reads env files in Frontend, not the repository-root Django .env.
 $frontendEnvPath = Join-Path $frontendDir ".env.local"
 $frontendEnvText = if (Test-Path -LiteralPath $frontendEnvPath) { [IO.File]::ReadAllText($frontendEnvPath) } else { "" }
-$frontendApiLine = "NEXT_PUBLIC_API_URL=$($env:NEXT_PUBLIC_API_URL)"
-if ($frontendEnvText -match '(?m)^NEXT_PUBLIC_API_URL=.*$') {
-    $frontendEnvText = [regex]::Replace($frontendEnvText, '(?m)^NEXT_PUBLIC_API_URL=.*$', $frontendApiLine)
-} else {
-    $frontendEnvText = $frontendEnvText.TrimEnd() + [Environment]::NewLine + $frontendApiLine + [Environment]::NewLine
+foreach ($key in @("NEXT_PUBLIC_API_URL", "KRIYO_LOCAL_BACKEND_URL")) {
+    $line = "$key=$([Environment]::GetEnvironmentVariable($key))"
+    $pattern = "(?m)^${key}=.*$"
+    if ($frontendEnvText -match $pattern) {
+        $frontendEnvText = [regex]::Replace($frontendEnvText, $pattern, $line)
+    } else {
+        $frontendEnvText = ($frontendEnvText.TrimEnd(), $line | Where-Object { $_ }) -join [Environment]::NewLine
+        $frontendEnvText += [Environment]::NewLine
+    }
 }
 if (-not (Test-Path -LiteralPath $frontendEnvPath) -or [IO.File]::ReadAllText($frontendEnvPath) -ne $frontendEnvText) {
     [IO.File]::WriteAllText($frontendEnvPath, $frontendEnvText, [Text.UTF8Encoding]::new($false))
 }
 
-if (-not (Test-LocalPort 6379)) {
+if (-not $WebOnly -and -not (Test-LocalPort 6379)) {
     $docker = Get-Command docker.exe -ErrorAction SilentlyContinue
     if (-not $docker) { throw "Redis is not listening on port 6379 and Docker CLI was not found. Start Redis locally, then run this script again." }
 
@@ -150,35 +163,43 @@ function Start-DevProcess([string] $name, [string] $filePath, [string[]] $argume
 if (-not (Test-LocalPort $BackendPort)) {
     $trackedDjango = @($state.processes | Where-Object { $_.name -eq "django" }) | Select-Object -First 1
     if ($trackedDjango -and (Find-TrackedProcess $trackedDjango)) {
-        throw "A tracked KriyoPay backend is running on another port or is still starting. Check its logs before running start-dev.ps1 again."
+        throw "A tracked KriyoConnect backend is running on another port or is still starting. Check its logs before running start-dev.ps1 again."
     }
     Start-DevProcess "django" $pythonExe @("manage.py", "runserver", "127.0.0.1:$BackendPort") $backendDir
     $backendDeadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $backendDeadline -and -not (Test-KriyoPayApi $BackendPort)) { Start-Sleep -Milliseconds 500 }
-    if (-not (Test-KriyoPayApi $BackendPort)) { throw "KriyoPay did not become ready on port $BackendPort. Check $logDir\django.err.log." }
+    if (-not (Test-KriyoPayApi $BackendPort)) { throw "KriyoConnect did not become ready on port $BackendPort. Check $logDir\django.err.log." }
 } else {
-    Write-Host "KriyoPay API identity verified on port $BackendPort."
+    Write-Host "KriyoConnect API identity verified on port $BackendPort."
 }
 
-$existingWorker = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    $_.Name -in @("python.exe", "pythonw.exe") -and $_.CommandLine -match "celery.*worker" -and $_.CommandLine -like "*$backendDir*"
-} | Select-Object -First 1
-if ($existingWorker) {
-    Write-Host "Celery already running (PID $($existingWorker.ProcessId))."
-} else {
-    Start-DevProcess "celery" $pythonExe @("-m", "celery", "-A", "config", "worker", "-P", "solo", "-l", "info") $backendDir
+if (-not $WebOnly) {
+    $existingWorker = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -in @("python.exe", "pythonw.exe") -and $_.CommandLine -match "celery.*worker" -and $_.CommandLine -like "*$backendDir*"
+    } | Select-Object -First 1
+    if ($existingWorker) {
+        Write-Host "Celery already running (PID $($existingWorker.ProcessId))."
+    } else {
+        Start-DevProcess "celery" $pythonExe @("-m", "celery", "-A", "config", "worker", "-P", "solo", "-l", "info") $backendDir
+    }
+
+    $existingBeat = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -in @("python.exe", "pythonw.exe") -and $_.CommandLine -match "celery.*beat" -and $_.CommandLine -like "*$backendDir*"
+    } | Select-Object -First 1
+    if ($existingBeat) {
+        Write-Host "Celery Beat already running (PID $($existingBeat.ProcessId))."
+    } else {
+        Start-DevProcess "celery-beat" $pythonExe @("-m", "celery", "-A", "config", "beat", "-l", "info") $backendDir
+    }
 }
 
-$existingBeat = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    $_.Name -in @("python.exe", "pythonw.exe") -and $_.CommandLine -match "celery.*beat" -and $_.CommandLine -like "*$backendDir*"
-} | Select-Object -First 1
-if ($existingBeat) {
-    Write-Host "Celery Beat already running (PID $($existingBeat.ProcessId))."
-} else {
-    Start-DevProcess "celery-beat" $pythonExe @("-m", "celery", "-A", "config", "beat", "-l", "info") $backendDir
-}
+Start-DevProcess "system-health-monitor" $pythonExe @("manage.py", "monitor_system_health", "--api-url", "http://127.0.0.1:$BackendPort/api/v1/health/live") $backendDir
 
-if (-not (Test-LocalPort 3000)) {
+if (-not (Test-LocalPort $frontendPort)) {
+    $trackedFrontend = @($state.processes | Where-Object { $_.name -eq "frontend" }) | Select-Object -First 1
+    if ($trackedFrontend -and (Find-TrackedProcess $trackedFrontend)) {
+        throw "A tracked KriyoConnect frontend is running on another port or is still starting. Check $logDir\frontend.out.log."
+    }
     $npmPs1 = Get-Command npm -ErrorAction SilentlyContinue
     if (-not $npmPs1) { throw "npm was not found on PATH." }
     $npmCmd = Join-Path (Split-Path $npmPs1.Source) "npm.cmd"
@@ -196,22 +217,31 @@ if (-not (Test-LocalPort 3000)) {
                 & $npmCmd run build
                 if ($LASTEXITCODE -ne 0) { throw "Frontend build failed. The client preview was not started." }
             } finally { Pop-Location }
-            Start-DevProcess "frontend" $npmCmd @("run", "start") $frontendDir
+            Start-DevProcess "frontend" $npmCmd @("run", "start", "--", "--hostname", "127.0.0.1", "--port", "$frontendPort") $frontendDir
         } finally {
             $env:NEXT_DIST_DIR = $previousDist
             $env:NEXT_LOCAL_PREVIEW = $previousPreview
         }
     } else {
-        Start-DevProcess "frontend" $npmCmd @("run", "dev") $frontendDir
+        $previousDist = $env:NEXT_DIST_DIR
+        try {
+            $env:NEXT_DIST_DIR = ".next-local"
+            Start-DevProcess "frontend" $npmCmd @("run", "dev") $frontendDir
+        } finally {
+            $env:NEXT_DIST_DIR = $previousDist
+        }
     }
 } else {
-    Write-Host "Frontend already responds on port 3000; its current mode was kept. Stop that frontend before switching modes."
+    Write-Host "KriyoConnect already responds on port $frontendPort. Stop it before switching frontend modes or backend ports."
 }
 
-Write-Host "KriyoPay development services are starting."
-Write-Host "Frontend: http://localhost:3000"
-Write-Host "Backend:  http://localhost:$BackendPort"
-Write-Host "Redis:    localhost:6379"
-Write-Host "Celery Beat checks Fleet follow-ups hourly and prepares prior-month salary drafts on the first day of each month."
+Write-Host "KriyoConnect development services are starting."
+Write-Host "Frontend: http://localhost:$frontendPort"
+Write-Host "Web API:  http://localhost:$frontendPort/api/v1"
+Write-Host "Django:   http://127.0.0.1:$BackendPort"
+if (-not $WebOnly) {
+    Write-Host "Redis:    localhost:6379"
+    Write-Host "Celery Beat checks Fleet follow-ups hourly and prepares prior-month salary drafts on the first day of each month."
+}
 Write-Host "Logs:     $logDir"
 Write-Host "Stop app processes with .\stop-dev.ps1 (Redis stays available)."

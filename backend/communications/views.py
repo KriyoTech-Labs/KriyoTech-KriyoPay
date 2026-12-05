@@ -16,6 +16,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.permissions import HasTenantMembership
@@ -82,6 +83,8 @@ def _download_meta_media(media_id):
 class WhatsAppWebhook(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "whatsapp_webhook"
 
     def get(self, request):
         expected = os.getenv("WHATSAPP_VERIFY_TOKEN", "")

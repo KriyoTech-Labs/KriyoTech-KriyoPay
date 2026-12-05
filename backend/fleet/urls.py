@@ -5,11 +5,15 @@ from .shipment_portal import ShipmentLinks, PublicShipment
 from .enhanced_shipment_portal import PublicShipmentV2, PublicShipmentKML
 from .customer_notifications import CustomerNotificationStatus, WhatsAppDeliveryWebhook
 from .operations import DockDetentionAction, FuelManagement, MaintenanceReliability, MaintenanceReturnToService, ReturnLoadHistory, ReturnLoadCancel
+from .operating_kpis import FleetOperatingKPIs
 from .geofence_views import FleetGeofenceDetail, FleetGeofenceEvents, FleetGeofences
 from .gps_providers import FleetGpsDeviceDetail, FleetGpsDevices, FleetGpsProviderIntake
+from .fuel_monitoring import FleetFuelMonitoring
 from .traccar import FleetTraccarPositions
 from .dispatch import FleetDispatchRecommendations
 from .dispatch_planning import FleetDispatchPlanOptimize, FleetDispatchPlanConfirm, FleetDriverSchedules, FleetDriverScheduleDetail, FleetTripStopAction
+from .delivery_attempts import FleetDeliveryAttemptChange, FleetDeliveryOperations
+from .driver_captures import DriverTripCaptures
 from .lrs import LorryReceiptCancel, LorryReceipts, LorryReceiptPdfDownload, LorryReceiptGenerateEWayBill
 from .pod import (
     TripPodDownload, TripPodVerification,
@@ -42,6 +46,7 @@ from .whatsapp_views import WhatsAppWebhookView, WhatsAppTemplateView, whatsapp_
 
 from .ai_services import RouteCostEstimateView, FuelAnomalyDetectionView, OperationsCopilotView, DispatchCopilotView, CollectionsAgentView, DocumentExtractorView, ExceptionResolverView, MaintenanceAdvisorView, FreightNegotiationAssistantView
 from .assistant_chat import AssistantChat
+from .closeout_assistant import TripBillingAssistant
 from .money_saved_dashboard import MoneySavedDashboard
 from .customer_scorecard import (
     CustomerScoreCardListCreate, CustomerScoreCardDetail,
@@ -167,6 +172,7 @@ urlpatterns = [
     path("ready-to-bill", ReadyToBill.as_view()),
     path("ready-to-bill/<uuid:trip_id>/prepare", PrepareTripDrafts.as_view()),
     path("ready-to-bill/<uuid:trip_id>/correction", CloseoutCorrection.as_view()),
+    path("ready-to-bill/<uuid:trip_id>/assistant", TripBillingAssistant.as_view()),
     path("ar/contracts", Contracts.as_view()),
     path("ar/billing-readiness", BillingReadiness.as_view()),
     path("ar/contracts/<int:contract_id>/rates", ContractRates.as_view()),
@@ -181,20 +187,24 @@ urlpatterns = [
     path("driver-schedules", FleetDriverSchedules.as_view()),
     path("driver-schedules/<uuid:schedule_id>", FleetDriverScheduleDetail.as_view()),
     path("trips/<uuid:trip_id>/stops/<uuid:stop_id>/<str:action>", FleetTripStopAction.as_view()),
+    path("trips/<uuid:trip_id>/delivery-attempts", FleetDeliveryAttemptChange.as_view()),
+    path("trips/<uuid:trip_id>/driver-captures", DriverTripCaptures.as_view()),
+    path("delivery-operations", FleetDeliveryOperations.as_view()),
     path("gps-devices", FleetGpsDevices.as_view()),
     path("gps-devices/<uuid:device_id>", FleetGpsDeviceDetail.as_view()),
     path("gps-provider/events", FleetGpsProviderIntake.as_view()),
+    path("fuel-monitoring", FleetFuelMonitoring.as_view()),
     path("gps-provider/traccar/positions", FleetTraccarPositions.as_view()),
     path("trips/<uuid:trip_id>/refresh-route", RouteIntegration.as_view()),
     path("trips/<uuid:trip_id>/eta-history", RouteEtaHistory.as_view()),
     path("shipment-links", ShipmentLinks.as_view()),
-    path("public/shipment/<str:token>", PublicShipment.as_view()),
-    path("public/shipment/<str:token>/<str:download>", PublicShipment.as_view()),
-    # Enhanced Shipment Portal v2
     path("public/shipment/v2/<str:token>", PublicShipmentV2.as_view()),
     path("public/shipment/v2/<str:token>/<str:download>", PublicShipmentV2.as_view()),
+    path("public/shipment/<str:token>", PublicShipment.as_view()),
+    path("public/shipment/<str:token>/<str:download>", PublicShipment.as_view()),
     path("public/shipment/<str:token>/route.kml", PublicShipmentKML.as_view()),
     path("reliability", MaintenanceReliability.as_view()),
+    path("operating-kpis", FleetOperatingKPIs.as_view()),
     path("fuel", FuelManagement.as_view()),
     path("fuel/explanations", FuelCostExplanations.as_view()),
     path("maintenance/<uuid:record_id>/return-to-service", MaintenanceReturnToService.as_view()),

@@ -37,6 +37,8 @@ function Quotations() {
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const list = useCommercialList<Quotation>("quotations", new URLSearchParams({ search, status, lead: leadId }).toString());
 
+  const { setPage } = list;
+
   const close = useCallback(() => {
     setModal(null);
     setSelectedId("");
@@ -45,12 +47,12 @@ function Quotations() {
     setError("");
   }, []);
   useCloseOnBranchChange(close);
-  useEffect(() => { setStatus(requestedStatus); list.setPage(1); }, [requestedStatus, list.setPage]);
+  useEffect(() => { setStatus(requestedStatus); setPage(1); }, [requestedStatus, setPage]);
   useEffect(() => {
     if (canWrite && startNew) setModal("new");
     if (!startNew) close();
-    list.setPage(1);
-  }, [startNew, canWrite, leadId, close, list.setPage]);
+    setPage(1);
+  }, [startNew, canWrite, leadId, close, setPage]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -121,14 +123,15 @@ function Quotations() {
     <Button variant="outline" asChild><Link href="/crm">{t("CRM sales pipeline")}</Link></Button>
     {canWrite && <Button onClick={() => { setError(""); setNotice(""); setModal("new"); }}><Plus size={16} />{t("New quotation")}</Button>}
   </>}>
-    <CommercialSearch onSearch={value => { setSearch(value); list.setPage(1); }}>
-      <select aria-label={t("Quotation status")} value={status} onChange={event => { setStatus(event.target.value); list.setPage(1); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+    <CommercialSearch onSearch={value => { setSearch(value); setPage(1); }}
+      onClear={status ? () => { setStatus(""); setPage(1); } : undefined}>
+      <select aria-label={t("Quotation status")} value={status} onChange={event => { setStatus(event.target.value); setPage(1); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
         <option value="">{t("All statuses")}</option>{Object.entries(quoteStatuses).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
       </select>
       {leadId && <Button variant="outline" asChild><Link href="/quotations">{t("Show all quotations")}</Link></Button>}
     </CommercialSearch>
     {notice && <p role="status" className="text-sm text-forest">{t(notice)}</p>}
-    <CommercialResults {...list}>{items => <div className="divide-y overflow-hidden rounded-xl border bg-card">
+    <CommercialResults {...list} filtered={Boolean(search || status || leadId)}>{items => <div className="enterprise-panel divide-y overflow-hidden">
       {items.map(item => <article key={item.id} className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <div className="min-w-0 break-words"><h2 className="font-semibold">{item.title}</h2><p className="text-sm text-muted-foreground">{item.company_name} · {item.branch_name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{item.reference}</p></div>
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end"><Badge variant="secondary">{t(quoteStatuses[item.status])}</Badge><strong className="break-all text-sm tabular-nums">{formatMoney(item.total)}</strong></div>

@@ -1,5 +1,5 @@
 """
-GSTR-2B ITC Matcher for KriyoPay Fleet module.
+GSTR-2B ITC Matcher for KriyoConnect Fleet module.
 
 Automatically fetches monthly GSTR-2B data from the GST portal
 and compares against booked supplier invoices. Flags vendors whose

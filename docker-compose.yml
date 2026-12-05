@@ -50,6 +50,8 @@ services:
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings
       - DATABASE_URL=postgresql://kriyopay:${POSTGRES_PASSWORD}@postgres:5432/kriyopay
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=${SECRET_KEY}
       - ALLOWED_HOSTS=${ALLOWED_HOSTS}
@@ -163,6 +165,33 @@ services:
         condition: service_healthy
     command: >
       sh -c "celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler"
+    restart: unless-stopped
+    networks:
+      - kriyopay-network
+
+  system-health-monitor:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      - DJANGO_SETTINGS_MODULE=config.settings
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}
+      - SYSTEM_HEALTH_API_URL=${SYSTEM_HEALTH_API_URL:-http://backend:8000/api/v1/health/live}
+      - SYSTEM_HEALTH_API_HOST=${SYSTEM_HEALTH_API_HOST-localhost}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    command: ["python", "manage.py", "monitor_system_health"]
+    healthcheck:
+      disable: true
     restart: unless-stopped
     networks:
       - kriyopay-network

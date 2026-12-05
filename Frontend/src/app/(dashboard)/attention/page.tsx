@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
@@ -6,9 +7,11 @@ import { Alert, Box, Button, Chip, Typography } from "@mui/material";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
 import NextLink from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, ClipboardList, Clock3, FileText, RefreshCw, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canShowNavigation } from "@/lib/navigation-access";
 type QueueItem = {
     id: string;
     category: string;
@@ -108,24 +111,34 @@ function QueueRow({ item }: { item: QueueItem }) {
 
 export default function AttentionPage() {
     const { t } = useLanguage();
+    const access = useContext(WorkspaceAccessContext);
+    const canSeeBilling = canShowNavigation("/fleet/ready-to-bill", access);
     const [items, setItems] = useState<QueueItem[]>([]);
+    const [moreBilling, setMoreBilling] = useState(false);
     const [filter, setFilter] = useState("All");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const activeLoad = useRef<AbortController | null>(null);
     const load = useCallback(async (silent = false) => {
+        activeLoad.current?.abort();
+        const controller = new AbortController();
+        activeLoad.current = controller;
+        const fetchSource = (path: string) => apiFetch(path, { signal: controller.signal });
         if (!silent)
             setLoading(true);
         setError("");
         const results = await Promise.allSettled([
-            apiFetch("/invoices/"), apiFetch("/approvals/pending"), apiFetch("/exceptions"),
-            apiFetch("/fleet/follow-ups"), apiFetch("/fleet/driver-salaries"),
+            fetchSource("/invoices/"), fetchSource("/approvals/pending"), fetchSource("/exceptions"),
+            fetchSource("/fleet/follow-ups"), fetchSource("/fleet/driver-salaries"),
+            ...(canSeeBilling ? [fetchSource("/fleet/ready-to-bill?attention=1")] : []),
         ]);
         try {
+            if (controller.signal.aborted) return;
             if (results.every(result => result.status === "rejected" || !result.value.ok))
                 throw new Error("All attention sources are unavailable.");
             if (results.some(result => result.status === "rejected" || !result.value.ok))
                 setError("Some sources could not load, so this queue may be incomplete.");
-            const payloads = await Promise.all(results.map(async (result) => {
+            const payloads = await Promise.all(results.slice(0, 5).map(async (result) => {
                 if (result.status === "rejected")
                     return [];
                 if (!result.value.ok)
@@ -182,22 +195,49 @@ export default function AttentionPage() {
                 if (id)
                     next.push({ id: `salary-${id}`, category: "Driver salary balance", title: `${display((salary.driver as RecordRow | undefined)?.name) || "Driver"} · ${display(salary.period_start).slice(0, 7)}`, detail: `₹${remaining.toLocaleString("en-IN", { minimumFractionDigits: 2 })} remains to be paid.`, href: "/fleet/driver-salaries", priority: 2 });
             }
+            const billing = results[5];
+            const billingPage = billing?.status === "fulfilled" && billing.value.ok ? await billing.value.json() : null;
+            for (const trip of rows(billingPage?.results?.trips)) {
+                const id = display(trip.id);
+                if (!id || trip.state === "INVOICED") continue;
+                const blockers = Array.isArray(trip.blockers) ? trip.blockers : [];
+                const shipmentHold = rows(trip.shipments).find(order => Array.isArray(order.blockers) && order.blockers.length);
+                const shipmentBlockers = Array.isArray(shipmentHold?.blockers) ? shipmentHold.blockers : [];
+                next.push({ id: `billing-${id}`, category: "Trip billing", title: `${display(trip.trip_number)} · ${t("Billing review")}`,
+                    detail: display(blockers[0] ?? shipmentBlockers[0]) || t("Review or prepare the customer invoice draft."),
+                    href: `/fleet/ready-to-bill?trip=${encodeURIComponent(id)}`, priority: trip.state === "MISSING" ? 1 : 2 });
+            }
             next.sort((a, b) => a.priority - b.priority || (a.due || "9999").localeCompare(b.due || "9999"));
+            if (controller.signal.aborted) return;
             if (silent && results.some(result => result.status === "rejected" || !result.value.ok))
                 throw new Error("Some attention sources could not refresh.");
             setItems(next);
+            setMoreBilling(Boolean(billingPage?.next));
         }
         catch (error) {
+            if (controller.signal.aborted) return;
             if (silent)
                 throw error;
             setError("Could not load the attention queue. Refresh to try again.");
         }
         finally {
-            if (!silent)
+            if (!silent && !controller.signal.aborted)
                 setLoading(false);
         }
-    }, []);
-    useEffect(() => { void load(); }, [load]);
+    }, [canSeeBilling, t]);
+    useEffect(() => {
+        function refreshBranch() {
+            setItems([]);
+            setMoreBilling(false);
+            void load();
+        }
+        void load();
+        window.addEventListener("kriyopay:branch-change", refreshBranch);
+        return () => {
+            activeLoad.current?.abort();
+            window.removeEventListener("kriyopay:branch-change", refreshBranch);
+        };
+    }, [load]);
     const categoryCounts = useMemo(() => {
         const counts = new Map<string, number>([["All", items.length]]);
         for (const item of items) counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
@@ -216,14 +256,7 @@ export default function AttentionPage() {
         bgcolor: "#FAF9F5", color: "#20372B", px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 },
         display: "grid", alignContent: "start", gap: { xs: 1.5, sm: 2 },
     }}>
-        <Box component="header" sx={{
-            display: "flex", flexDirection: "column", justifyContent: "center", gap: .5, borderRadius: 2.5,
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-            color: "#FFFFFF", px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, minHeight: { sm: 110 },
-        }}>
-            <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Needs attention")}</Typography>
-            <Typography sx={{ fontSize: ".875rem", color: "#D7E9DC" }}>{t("Review invoice issues, approvals, payments, and fleet follow-ups.")}</Typography>
-        </Box>
+        <EnterpriseHeading title="Needs attention" description="Review invoice issues, trip billing, approvals, payments, and fleet follow-ups." />
 
         <Box component="section" aria-label={t("Queue summary")} sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 } }}>
             <QueueMetric label={t("Queue items")} count={countsAvailable ? items.length : null} icon={ClipboardList} />
@@ -277,6 +310,9 @@ export default function AttentionPage() {
                         {pagination.rows.map(item => <QueueRow key={item.id} item={item} />)}
                     </Box>
                     {pagination.controls}
+                    {moreBilling && (filter === "All" || filter === "Trip billing") && <Button component={NextLink} href="/fleet/ready-to-bill?billing_attention=1" sx={{ m: 1 }}>
+                        {t("View all trips needing billing review")}
+                    </Button>}
                 </> : <Box sx={{ textAlign: "center", px: 2, py: { xs: 3, sm: 4 }, borderTop: "1px solid", borderColor: "divider" }}>
                     <Box sx={{
                         mx: "auto", display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: 1.5,

@@ -2,7 +2,7 @@ import { expect, expectNoPageOverflow, test } from './fixtures';
 
 test('moves from signup to company setup and selects a plan', async ({ page, api }) => {
   api.reply('/onboarding/workspace', { workspace_key: 'example-logistics' }, { method: 'POST', status: 201 });
-  api.reply('/onboarding/plan', { plans: [{ id: 'starter', name: 'Starter', monthly_price: 249900, trial_days: 14, features: [] }] });
+  api.reply('/onboarding/plan', { plans: [{ id: 'starter', name: 'Starter', monthly_price: 399900, trial_days: 14, features: [] }] });
   api.reply('/onboarding/plan', {}, { method: 'POST' });
   api.reply('/onboarding/branch', { branches: [] });
 

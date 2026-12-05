@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import ReconciliationPage from "./page";
 import { apiFetch } from "@/lib/api";
 
-vi.mock("@/lib/api",()=>({apiFetch:vi.fn(),workspaceKey:()=>"test-workspace"}));
+vi.mock("@/lib/api",()=>({apiFetch:vi.fn(),workspaceKey:()=>"test-workspace",activeBranchId:()=>""}));
 vi.mock("next/navigation",()=>({usePathname:()=>"/bank-reconciliation"}));
 vi.mock("@mui/material/useMediaQuery",()=>({default:()=>true}));
 const row={id:"11111111-1111-4111-8111-111111111111",date:"2026-10-20",description:"Supplier transfer",reference:"BANK-125",amount:"-125.00",status:"MATCHED",payment_id:"22222222-2222-4222-8222-222222222222",transport_collection_id:null,driver_salary_payment_id:null,statement:"october.csv"};
@@ -26,6 +26,20 @@ describe("reconciliation financial safeguards",()=>{
     expect((screen.getByRole("button",{name:"Review & confirm reconciliation"}) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole("link",{name:"Verify source"}).getAttribute("href")).toContain("record_id=statement-1");
     expect((screen.getByRole("button",{name:"Clear match"}) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("loads eligible accounts for branch finance without showing workspace test tools", async () => {
+    vi.mocked(apiFetch).mockImplementation(async path => {
+      if (path === "/auth/me") return response({ role: "FINANCE", branch_scope_enabled: true });
+      if (path === "/bank-reconciliation?accounts=1") return response({ accounts: [] });
+      return response({ transactions: [row], count: 1, counts: { MATCHED: 1 } });
+    });
+    render(<ReconciliationPage />);
+    const openImport = await screen.findByRole("button", { name: "Import statement" });
+    expect(screen.queryByRole("button", { name: "Generate test bank feed" })).toBeNull();
+    fireEvent.click(openImport);
+    expect(screen.queryByRole("link", { name: "Manage source accounts" })).toBeNull();
+    await screen.findByText(/No eligible bank accounts/);
+    expect(apiFetch).toHaveBeenCalledWith("/bank-reconciliation?accounts=1");
   });
   it("provides a read-only auditor workspace",async()=>{
     vi.mocked(apiFetch).mockImplementation(async path=>path==="/auth/me"?await response({role:"AUDITOR"}):await response({transactions:[row],counts:{MATCHED:1}}));

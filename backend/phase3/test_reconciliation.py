@@ -173,7 +173,10 @@ def test_finance_scope_and_auditor_read_only_history(env):
     assert env["client"].get(URL+"?suggestions_for="+str(row.pk)).status_code == 403
     assert patch(env,action="match",transaction_id=str(row.pk)).status_code == 403
     env["member"].role="FINANCE";env["member"].branch_scope_enabled=True;env["member"].save()
-    assert env["client"].get(URL).status_code == 403
+    scoped=env["client"].get(URL)
+    assert scoped.status_code == 200
+    assert scoped.data["transactions"] == [] and scoped.data["count"] == 0
+    assert env["client"].get(URL+"?history_for="+str(row.pk)).status_code == 404
 
 
 def test_group_preview_detects_changed_evidence_before_posting(env):
@@ -195,7 +198,10 @@ def test_payment_register_uses_full_filtered_count_and_exact_totals(env):
     assert filtered["count"] == 1 and filtered["total_recorded_amount"] == "1.01"
     assert env["client"].get("/api/v1/payments?paginated=1&page_size=1000").status_code == 400
     env["member"].branch_scope_enabled=True;env["member"].save()
-    assert env["client"].get("/api/v1/payments?paginated=1").status_code == 403
+    scoped=env["client"].get("/api/v1/payments?paginated=1")
+    assert scoped.status_code == 200
+    assert scoped.data["results"] == [] and scoped.data["count"] == 0
+    assert scoped.data["total_recorded_amount"] == "0.00"
 
 
 def test_driver_group_reversal_blocks_confirmation(env):

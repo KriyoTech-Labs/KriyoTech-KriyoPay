@@ -5,13 +5,18 @@ import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { applyFieldErrors } from "@/components/form-validation";
-import { useListPagination } from "@/components/list-pagination";
+import { requestInput } from "@/components/product-dialogs";
+import { ListPagination } from "@/components/list-pagination";
+import { EnterpriseHeading } from "@/components/enterprise-page";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
+import { apiError, formatMoney } from "@/lib/finance";
 import { UiForm, UiInput, UiLabel, UiSelect, UiTextarea } from "@/components/product-ui";
 import { apiFetch } from "@/lib/api";
 import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField, Typography } from "@mui/material";
 import { AlertTriangle, ArrowRight, CalendarDays, ClipboardList, Plus, RefreshCw, Search, Truck, Wrench } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 type Vehicle = { id: string; registration_number: string; make_model?: string };
 type Work = {
@@ -32,11 +37,12 @@ type Work = {
     returned_to_service_at: string | null;
     downtime_hours: number | null;
     failure_code: string;
+    schedule_is_current?: boolean;
+    has_work_order?: boolean;
 };
 type HistoryFilter = "" | "breakdown" | "soon" | "overdue";
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
-const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const timestamp = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
 const panel = {
@@ -62,13 +68,12 @@ const categoryOptions = {
 };
 
 const isOffRoad = (work: Work) => Boolean(work.breakdown_at && !work.returned_to_service_at);
-const localDate = (value: Date) => [
-    value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0"),
-].join("-");
 const formatDate = (value: string) => date.format(new Date(value));
 
 export default function TruckMaintenancePage() {
     const { t } = useLanguage();
+    const access = useContext(WorkspaceAccessContext);
+    const canWrite = access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access?.role || "");
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [rows, setRows] = useState<Work[]>([]);
     const [loading, setLoading] = useState(true);
@@ -84,27 +89,62 @@ export default function TruckMaintenancePage() {
     const [vehicleFilter, setVehicleFilter] = useState("");
     const [serviceFilter, setServiceFilter] = useState("");
     const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("");
-    useEffect(() => { setServiceFilter(new URLSearchParams(window.location.search).get("service") || ""); }, []);
+    const [openBreakdowns, setOpenBreakdowns] = useState<Work[]>([]);
+    const [counts, setCounts] = useState({ total: 0, breakdown: 0, soon: 0, overdue: 0 });
+    const [total, setTotal] = useState(0);
+    const [page, setPage] = useState(0);
+    const [pageSize, setPageSize] = useState(25);
+    const [query, setQuery] = useState("");
+    const [today, setToday] = useState("");
+    const [dueSoonThrough, setDueSoonThrough] = useState("");
+    const [ready, setReady] = useState(false);
+    const request = useRef<AbortController | null>(null);
+    useEffect(() => {
+        const service = new URLSearchParams(window.location.search).get("service") || "";
+        if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(service)) setServiceFilter(service);
+        setReady(true);
+        const controller = new AbortController();
+        void apiFetch("/fleet/vehicles", { signal: controller.signal }).then(async response => {
+            if (response.ok && !controller.signal.aborted) setVehicles(await response.json());
+        }).catch(() => {});
+        return () => controller.abort();
+    }, []);
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            if (search.trim() !== query) { setQuery(search.trim()); setPage(0); }
+        }, 250);
+        return () => window.clearTimeout(timer);
+    }, [search, query]);
 
     const load = useCallback(async () => {
+        if (!ready) return;
+        request.current?.abort();
+        const controller = new AbortController();
+        request.current = controller;
         setLoading(true);
         setLoadError("");
         try {
-            const [vehicleResponse, maintenanceResponse] = await Promise.all([apiFetch("/fleet/vehicles"), apiFetch("/fleet/maintenance")]);
-            const [vehicleData, maintenanceData] = await Promise.all([vehicleResponse.json(), maintenanceResponse.json()]);
-            if (!vehicleResponse.ok || !maintenanceResponse.ok) {
-                throw new Error(vehicleData.error || maintenanceData.error || "Could not load maintenance records.");
-            }
-            setVehicles(vehicleData);
-            setRows(maintenanceData);
+            const params = new URLSearchParams({ view: "register", page: String(page + 1), page_size: String(pageSize),
+                q: query, bucket: historyFilter, vehicle_id: vehicleFilter, record: serviceFilter });
+            const response = await apiFetch(`/fleet/maintenance?${params}`, { signal: controller.signal });
+            const data = await response.json().catch(() => null);
+            if (controller.signal.aborted) return;
+            if (response.status === 404 && page > 0) { setPage(0); return; }
+            if (!response.ok || !Array.isArray(data?.results)) throw new Error(apiError(data, "Could not load maintenance records."));
+            setRows(data.results);
+            setOpenBreakdowns(data.breakdowns);
+            setCounts(data.counts);
+            setTotal(data.count);
+            setToday(data.today);
+            setDueSoonThrough(data.due_soon_through);
             setLoaded(true);
         } catch (error) {
-            setLoadError(error instanceof Error ? error.message : "Could not load maintenance records.");
+            if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : "Could not load maintenance records.");
         } finally {
-            setLoading(false);
+            if (!controller.signal.aborted) setLoading(false);
         }
-    }, []);
-    useEffect(() => { void load(); }, [load]);
+    }, [ready, page, pageSize, query, historyFilter, vehicleFilter, serviceFilter]);
+    useEffect(() => { void load(); return () => request.current?.abort(); }, [load]);
 
     function openServiceDialog() {
         setSaveError("");
@@ -157,38 +197,30 @@ export default function TruckMaintenancePage() {
         }
     }
 
-    const now = new Date();
-    const today = localDate(now);
-    now.setDate(now.getDate() + 30);
-    const dueSoonThrough = localDate(now);
     const dueStatus = (row: Work): "overdue" | "soon" | "" => {
-        if (!row.next_due_date) return "";
+        if (!row.next_due_date || !row.schedule_is_current || !today) return "";
         if (row.next_due_date < today) return "overdue";
         return row.next_due_date <= dueSoonThrough ? "soon" : "";
     };
-    const openBreakdowns = rows.filter(isOffRoad);
-    const query = search.trim().toLowerCase();
-    const filteredRows = rows.filter(row => (
-        (!serviceFilter || row.id === serviceFilter)
-        && (!vehicleFilter || row.vehicle_id === vehicleFilter)
-        && (!historyFilter || (historyFilter === "breakdown" ? isOffRoad(row) : dueStatus(row) === historyFilter))
-        && [row.registration_number, row.description, row.category_label, row.vendor, row.failure_code].join(" ").toLowerCase().includes(query)
-    )).sort((a, b) => b.service_date.localeCompare(a.service_date));
     const filtered = Boolean(query || vehicleFilter || historyFilter || serviceFilter);
-    const page = useListPagination(filteredRows, `${historyFilter}:${vehicleFilter}:${serviceFilter}:${query}`, "Maintenance history pagination");
     const busy = loading || saving || returning !== null;
     const metrics = [
-        { label: "Service records", filter: "", value: rows.length, icon: ClipboardList, tone: {} },
-        { label: "Open breakdowns", filter: "breakdown", value: openBreakdowns.length, icon: AlertTriangle, tone: danger },
-        { label: "Service due soon", filter: "soon", value: rows.filter(row => dueStatus(row) === "soon").length, icon: CalendarDays, tone: warning },
-        { label: "Overdue service", filter: "overdue", value: rows.filter(row => dueStatus(row) === "overdue").length, icon: Wrench, tone: danger },
+        { label: "Service records", filter: "", value: counts.total, icon: ClipboardList, tone: {} },
+        { label: "Open breakdowns", filter: "breakdown", value: counts.breakdown, icon: AlertTriangle, tone: danger },
+        { label: "Service due soon", filter: "soon", value: counts.soon, icon: CalendarDays, tone: warning },
+        { label: "Overdue service", filter: "overdue", value: counts.overdue, icon: Wrench, tone: danger },
     ] as const;
 
     function clearFilters() {
         setSearch("");
+        setQuery("");
+        setPage(0);
         setVehicleFilter("");
         setServiceFilter("");
         setHistoryFilter("");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("service");
+        window.history.replaceState(window.history.state, "", url);
     }
 
     return <Box component="main" sx={{
@@ -196,33 +228,20 @@ export default function TruckMaintenancePage() {
         px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
         containerType: "inline-size", containerName: "maintenance",
     }}>
-        <Box component="header" sx={{
-            display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
-            minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Box>
-                <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Maintenance")}</Typography>
-                <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Track repairs, service costs, and upcoming maintenance across your fleet.")}</Typography>
-            </Box>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                <Button onClick={() => void load()} disabled={busy} startIcon={<RefreshCw size={16} aria-hidden />}
-                    sx={{ color: "#D7E9DC", "&:hover": { bgcolor: "#FFFFFF18" }, "&.Mui-disabled": { color: "#B9D0C1" } }}>
+        <EnterpriseHeading title="Maintenance" description="Track repairs, service costs, and upcoming maintenance across your fleet." actions={<>
+                <Button onClick={() => void load()} disabled={busy} startIcon={<RefreshCw size={16} aria-hidden />}>
                     {loading && loaded ? t("Refreshing…") : t("Refresh")}
                 </Button>
-                <Button component={Link} href="/fleet/maintenance/work-orders" variant="outlined" endIcon={<ArrowRight size={16} aria-hidden />}
-                    sx={{ color: "#FFFFFF", borderColor: "#86A592", "&:hover": { bgcolor: "#FFFFFF18" } }}>{t("Work orders")}</Button>
-                <Button variant="contained" disableElevation disabled={busy} aria-haspopup="dialog" onClick={openServiceDialog} startIcon={<Plus size={17} aria-hidden />}
-                    sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" }, "&.Mui-disabled": { bgcolor: "#FFFFFF20", color: "#CADAD0" } }}>{t("Add service record")}</Button>
-            </Box>
-        </Box>
+                {canOpenWorkspacePage("/fleet/maintenance/work-orders", access) && <Button component={Link} href="/fleet/maintenance/work-orders" variant="outlined" endIcon={<ArrowRight size={16} aria-hidden />}>{t("Work orders")}</Button>}
+                {canWrite && <Button variant="contained" disabled={busy} aria-haspopup="dialog" onClick={openServiceDialog} startIcon={<Plus size={17} aria-hidden />}>{t("Add service record")}</Button>}
+        </>} />
 
         <Box component="section" aria-label={t("Filter service history")} sx={{
             display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
             "@container maintenance (min-width: 640px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
         }}>
             {metrics.map(({ label, filter, value, icon: Icon, tone }) => <ButtonBase key={label} type="button"
-                disabled={!loaded} aria-pressed={historyFilter === filter} onClick={() => { setHistoryFilter(filter); setServiceFilter(""); }}
+                disabled={!loaded} aria-pressed={historyFilter === filter} onClick={() => { clearFilters(); setHistoryFilter(filter); }}
                 sx={{
                     ...panel, minHeight: 62, gap: 1, p: { xs: 1, sm: 1.5 }, justifyContent: "flex-start", textAlign: "left",
                     "&:hover": { bgcolor: "#F4F7F0" },
@@ -248,7 +267,8 @@ export default function TruckMaintenancePage() {
                 <Typography component="h2" id="maintenance-breakdowns" sx={{ fontSize: "1rem", fontWeight: 750 }}>{t("Trucks awaiting repair")}</Typography>
             </Box>
             {repairError && <Alert severity="error" onClose={() => setRepairError("")}><ProviderMessage message={repairError} /></Alert>}
-            {openBreakdowns.map(row => <BreakdownRow key={row.id} row={row} busy={busy} returning={returning === row.id} onReturn={returnToService} />)}
+            {openBreakdowns.map(row => <BreakdownRow key={row.id} row={row} busy={busy} returning={returning === row.id} onReturn={canWrite ? returnToService : undefined} />)}
+            {counts.breakdown > openBreakdowns.length && <Button onClick={() => { clearFilters(); setHistoryFilter("breakdown"); }}>{t("Show all open breakdowns")}</Button>}
         </Box>}
 
         <Box component="section" aria-labelledby="maintenance-history" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
@@ -256,25 +276,26 @@ export default function TruckMaintenancePage() {
                 <Box>
                     <Typography component="h2" id="maintenance-history" sx={{ fontSize: "1.0625rem", fontWeight: 750 }}>{t("Service and repair history")}</Typography>
                     {loaded && <Typography aria-live="polite" sx={muted}>
-                        {filtered ? t("{value1} of {value2} records", { value1: String(number.format(filteredRows.length)), value2: String(number.format(rows.length)) })
-                            : `${number.format(rows.length)} ${rows.length === 1 ? "record" : "records"}`}
+                        {filtered ? t("{value1} of {value2} records", { value1: number.format(total), value2: number.format(counts.total) })
+                            : t("{value1} records", { value1: number.format(total) })}
                     </Typography>}
                 </Box>
                 <Box sx={{ flex: "1 1 390px", display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
                     <TextField size="small" value={search} onChange={event => setSearch(event.target.value)}
                         placeholder={t("Truck, repair, or workshop")}
-                        slotProps={{ htmlInput: { "aria-label": "Search maintenance" }, input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> } }}
+                        slotProps={{ htmlInput: { "aria-label": t("Search maintenance"), maxLength: 200 }, input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> } }}
                         sx={{ minWidth: 0, flex: "1 1 200px", [wide]: { flex: "0 1 290px" } }} />
-                    <UiSelect value={vehicleFilter} onChange={event => setVehicleFilter(event.target.value)} aria-label="Filter by truck">
+                    <UiSelect value={vehicleFilter} onChange={event => { setVehicleFilter(event.target.value); setPage(0); }} aria-label="Filter by truck">
                         <option value="">{t("All trucks")}</option>
                         {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration_number}</option>)}
                     </UiSelect>
                     {filtered && <Button size="small" onClick={clearFilters}>{t("Clear filters")}</Button>}
                 </Box>
             </Box>
-            {loading && !loaded ? <ContentSkeleton variant="table" rows={5} label={t("Loading maintenance records")} /> : page.rows.length > 0 ? <>
-                <MaintenanceRegister rows={page.rows} dueStatus={dueStatus} />
-                {filteredRows.length > 10 && page.controls}
+            {loading ? <ContentSkeleton variant="table" rows={5} label={t("Loading maintenance records")} /> : rows.length > 0 ? <>
+                <MaintenanceRegister rows={rows} dueStatus={dueStatus} busy={busy} onReturn={canWrite ? returnToService : undefined} />
+                <ListPagination count={total} page={page} pageSize={pageSize} disabled={busy} label={t("Maintenance history pagination")}
+                    onPageChange={setPage} onPageSizeChange={value => { setPageSize(value); setPage(0); }} />
             </> : <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
                 {!loaded ? <EmptyState kind="error" title={t("Could not load maintenance records")} actionLabel={t("Retry")} onAction={() => void load()} />
                     : filtered ? <EmptyState kind="search" title={t("No matching records")} description={t("Try another truck or clear the filters.")} />
@@ -290,7 +311,7 @@ function BreakdownRow({ row, busy, returning, onReturn }: {
     row: Work;
     busy: boolean;
     returning: boolean;
-    onReturn: (id: string, reason: string) => Promise<void>;
+    onReturn?: (id: string, reason: string) => Promise<void>;
 }) {
     const { t } = useLanguage();
     const [reason, setReason] = useState("");
@@ -312,7 +333,7 @@ function BreakdownRow({ row, busy, returning, onReturn }: {
                 {row.downtime_hours !== null && <Typography sx={muted}>{number.format(row.downtime_hours)}{t(" hr downtime")}</Typography>}
             </Box>
         </Box>
-        <Box component="form" onSubmit={event => {
+        {onReturn && <Box component="form" onSubmit={event => {
             event.preventDefault();
             if (!busy && reason.trim()) void onReturn(row.id, reason.trim());
         }} sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: .75 }}>
@@ -321,12 +342,16 @@ function BreakdownRow({ row, busy, returning, onReturn }: {
             <Button type="submit" variant="outlined" disabled={busy || !reason.trim()} sx={{ minHeight: 40 }}>
                 {returning ? t("Updating…") : t("Back in service")}
             </Button>
-        </Box>
+        </Box>}
     </Box>;
 }
 
-function MaintenanceRegister({ rows, dueStatus }: { rows: Work[]; dueStatus: (work: Work) => "overdue" | "soon" | "" }) {
+function MaintenanceRegister({ rows, dueStatus, busy, onReturn }: {
+    rows: Work[]; dueStatus: (work: Work) => "overdue" | "soon" | ""; busy: boolean;
+    onReturn?: (id: string, reason: string) => Promise<void>;
+}) {
     const { t } = useLanguage();
+    const access = useContext(WorkspaceAccessContext);
     return <Box role="table" aria-labelledby="maintenance-history" sx={{ borderTop: "1px solid", borderColor: "divider" }}>
         <Box role="rowgroup" sx={{
             position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)",
@@ -355,6 +380,12 @@ function MaintenanceRegister({ rows, dueStatus }: { rows: Work[]; dueStatus: (wo
                         {row.vendor && <Typography sx={muted}>{t("Workshop · ")}{row.vendor}</Typography>}
                         {row.receipt_filename && <Typography sx={muted}>{t("Receipt · ")}{row.receipt_filename}</Typography>}
                         {row.notes && <Typography sx={{ ...muted, whiteSpace: "pre-line" }}>{row.notes}</Typography>}
+                        {row.has_work_order && canOpenWorkspacePage("/fleet/maintenance/work-orders", access) &&
+                            <Link className="text-xs font-semibold text-forest underline" href={`/fleet/maintenance/work-orders?service=${encodeURIComponent(row.id)}`}>{t("Open work order")}</Link>}
+                        {onReturn && isOffRoad(row) && <Button size="small" disabled={busy} onClick={async () => {
+                            const reason = (await requestInput(t("Describe the repair or safety checks completed.")))?.trim();
+                            if (reason) void onReturn(row.id, reason);
+                        }}>{t("Back in service")}</Button>}
                     </Box>
                     <Box role="cell">
                         <Typography aria-hidden sx={cellLabel}>{t("Service date")}</Typography>
@@ -370,7 +401,7 @@ function MaintenanceRegister({ rows, dueStatus }: { rows: Work[]; dueStatus: (wo
                     </Box>
                     <Box role="cell">
                         <Typography aria-hidden sx={cellLabel}>{t("Cost")}</Typography>
-                        <Typography sx={{ fontSize: ".875rem", fontWeight: 750, fontVariantNumeric: "tabular-nums" }}>{currency.format(Number(row.cost))}</Typography>
+                        <Typography sx={{ fontSize: ".875rem", fontWeight: 750, fontVariantNumeric: "tabular-nums" }}>{formatMoney(row.cost)}</Typography>
                     </Box>
                 </Box>;
             })}

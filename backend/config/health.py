@@ -46,8 +46,13 @@ def check_celery():
     """Check Celery worker connectivity."""
     start = time.monotonic()
     try:
-        inspect: Inspect = current_app.control.inspect(timeout=2.0)
-        ping = inspect.ping()
+        with current_app.connection_for_write(
+            connect_timeout=2.0,
+            transport_options={"socket_connect_timeout": 2.0, "socket_timeout": 2.0, "retry_on_timeout": False},
+        ) as connection:
+            connection.ensure_connection(max_retries=0)
+            inspect: Inspect = current_app.control.inspect(connection=connection, timeout=2.0)
+            ping = inspect.ping()
         if not ping:
             raise ValueError("No Celery workers responded to ping")
         active_workers = list(ping.keys())

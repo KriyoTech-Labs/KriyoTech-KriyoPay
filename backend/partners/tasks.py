@@ -1,4 +1,4 @@
-"""Prevent queued work from retired reseller schemas running in KriyoPay."""
+"""Prevent queued work from retired reseller schemas running in KriyoConnect."""
 from celery import Task
 
 

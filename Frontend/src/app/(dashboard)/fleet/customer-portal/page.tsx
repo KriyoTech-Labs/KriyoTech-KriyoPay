@@ -11,7 +11,7 @@ import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 
 type ShipmentLink = { id: string; trip: string; expires_at: string; revoked: boolean };
-type ShipmentTrip = { id: string; trip_number: string };
+type ShipmentTrip = { id: string; trip_number: string; requires_order?: boolean; orders?: { id: string; number: string }[] };
 type CreatedLink = { id: string; url: string; trip: string; expires_at: string };
 const linkStatus = (link: ShipmentLink, now: number) => link.revoked ? "Revoked" : Date.parse(link.expires_at) <= now ? "Expired" : "Active";
 
@@ -51,6 +51,7 @@ export default function ShipmentLinksPage() {
   const [links, setLinks] = useState<ShipmentLink[]>([]);
   const [trips, setTrips] = useState<ShipmentTrip[]>([]);
   const [trip, setTrip] = useState("");
+  const [order, setOrder] = useState("");
   const [created, setCreated] = useState<CreatedLink | null>(null);
   const [dialog, setDialog] = useState<"create" | "share" | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<ShipmentLink | null>(null);
@@ -85,7 +86,8 @@ export default function ShipmentLinksPage() {
     if (busy || !trip || (hasContact && (!consent || !consentNote.trim()))) return;
     setBusy(true); setMessage(""); setDialogError("");
     try {
-      const response = await apiFetch("/fleet/shipment-links", { method: "POST", body: JSON.stringify({ trip_id: trip, notify_email: email, notify_phone: phone, customer_consented: consent, consent_note: consentNote }) });
+      const response = await apiFetch("/fleet/shipment-links", { method: "POST", body: JSON.stringify({ trip_id: trip,
+        ...(order ? { order_id: order } : {}), notify_email: email, notify_phone: phone, customer_consented: consent, consent_note: consentNote }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create shipment link.");
       const shipment = trips.find(item => item.id === trip)?.trip_number ?? "";
@@ -122,11 +124,13 @@ export default function ShipmentLinksPage() {
   const filtered = links.filter(link => (!filter || linkStatus(link, now) === filter) && link.trip.toLowerCase().includes(query));
   const page = useListPagination(filtered, `${filter}:${query}`, "Tracking links");
   const hasContact = Boolean(email.trim() || phone.trim());
+  const selectedTrip = trips.find(item => item.id === trip);
+  const chooseOrder = Boolean(selectedTrip?.requires_order || (selectedTrip?.orders?.length ?? 0) > 1);
 
   function openDialog(next: "create" | "share") {
     setDialogError(""); setMessage("");
     if (next === "create") {
-      setTrip(""); setEmail(""); setPhone(""); setConsent(false); setConsentNote("");
+      setTrip(""); setOrder(""); setEmail(""); setPhone(""); setConsent(false); setConsentNote("");
     }
     setDialog(next);
   }
@@ -267,9 +271,18 @@ export default function ShipmentLinksPage() {
         </Box> : dialog === "create" && <Box id="create-tracking-link" component="form" onSubmit={event => { event.preventDefault(); void create(); }}
           sx={{ display: "grid", gap: 1.5 }}>
           <Alert severity="info" icon={<ShieldCheck size={19} aria-hidden />}>{t("The link is valid for seven days. Share it only with the intended customer.")}</Alert>
-          <TextField select size="small" required label={t("Shipment")} value={trip} onChange={event => setTrip(event.target.value)}>
+          <TextField select size="small" required label={t("Shipment")} value={trip} onChange={event => {
+            const value = event.target.value;
+            const choice = trips.find(item => item.id === value);
+            setTrip(value);
+            setOrder(choice?.requires_order && choice.orders?.length === 1 ? choice.orders[0].id : "");
+          }}>
             {trips.map(item => <MenuItem key={item.id} value={item.id}>{item.trip_number}</MenuItem>)}
           </TextField>
+          {chooseOrder && <TextField select size="small" required label={t("Transport order")} value={order}
+            onChange={event => setOrder(event.target.value)}>
+            {selectedTrip?.orders?.map(item => <MenuItem key={item.id} value={item.id}>{item.number}</MenuItem>)}
+          </TextField>}
           {!trips.length && <Typography sx={muted}>{t("No trips linked to customer orders are available.")}</Typography>}
           <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
             <Typography component="legend" sx={{ fontSize: ".875rem", fontWeight: 750, mb: .75 }}>{t("Customer notifications (optional)")}</Typography>
@@ -289,7 +302,7 @@ export default function ShipmentLinksPage() {
       <DialogActions sx={{ px: 3, py: 1.5 }}>
         <Button disabled={busy} onClick={() => setDialog(null)}>{dialog === "share" ? t("Done") : t("Cancel")}</Button>
         {dialog === "share" ? <Button variant="contained" disableElevation startIcon={<Copy size={16} aria-hidden />} onClick={() => void copyLink()}>{t("Copy link")}</Button>
-          : <Button variant="contained" disableElevation type="submit" form="create-tracking-link" disabled={busy || !trip || (hasContact && (!consent || !consentNote.trim()))}>
+          : <Button variant="contained" disableElevation type="submit" form="create-tracking-link" disabled={busy || !trip || (chooseOrder && !order) || (hasContact && (!consent || !consentNote.trim()))}>
             {busy ? t("Creating…") : t("Create link")}
           </Button>}
       </DialogActions>

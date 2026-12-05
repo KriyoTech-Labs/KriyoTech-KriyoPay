@@ -1,17 +1,25 @@
 """
-Root URL configuration for KriyoPay project.
+Root URL configuration for KriyoConnect project.
 """
 from django.contrib import admin
 from django.conf import settings
-from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.http import JsonResponse, HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
 from django.urls import include, path
-from config.workspace_registers import AccountingAccounts, AccountingJournal, WarehouseBalances, WarehouseItems, WarehouseLocations
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenBlacklistView
-from rest_framework.throttling import ScopedRateThrottle
+from inventory.warehouse_api import WarehouseAvailability, WarehouseSetup, WarehouseTrace, WarehouseWorkDetail, WarehouseWorkList
+from config.workspace_registers import (
+    AccountingAccounts, AccountingJournal, GoodsReceiptRegister, JournalRegisterDetail,
+    PurchaseOrderRegister, WarehouseBalances, WarehouseItems, WarehouseLocations,
+)
 from urllib.parse import urlencode
+import logging
+import json
 
-from accounts.auth import UnifiedLoginSerializer
+from config.views import bad_request, permission_denied, page_not_found, server_error
+from accounts.auth import UnifiedLoginView
+from accounts.browser_sessions import SessionLogoutView, SessionRefreshView
+from accounts.workspace_mfa_views import WorkspaceSecurity, WorkspaceVerification
 from config.health import health_check, readiness_check, liveness_check
 from config.onboarding import (
     CreateWorkspaceView, SelectPlanView, ConfigureBranchView,
@@ -24,10 +32,30 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from config.urls.legacy import legacy_invitation_page
 
 
-class UnifiedLoginView(TokenObtainPairView):
-    serializer_class = UnifiedLoginSerializer
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "admin_login"
+@csrf_exempt
+@require_POST
+def ct_report(request):
+    """Receive Expect-CT violation reports."""
+    logger = logging.getLogger("security.ct")
+    try:
+        report = json.loads(request.body.decode("utf-8"))
+        logger.warning("Expect-CT violation: %s", report)
+    except Exception as e:
+        logger.error("Failed to parse CT report: %s", e)
+    return JsonResponse({"status": "received"}, status=200)
+
+
+@require_GET
+def security_txt(request):
+    """RFC 9116 security.txt for vulnerability disclosure."""
+    content = """Contact: mailto:security@kriyotechlabs.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://kriyopay.com/.well-known/security.txt
+Policy: https://kriyopay.com/security-policy
+Acknowledgments: https://kriyopay.com/hall-of-fame
+"""
+    return HttpResponse(content, content_type="text/plain; charset=utf-8")
 
 
 @require_GET
@@ -39,6 +67,10 @@ urlpatterns = [
     # Legacy
     path("invite/accept", legacy_invitation_page, name="legacy_invitation_page"),
     path("invite/accept/", legacy_invitation_page),
+    
+    # Security endpoints
+    path("api/v1/security/ct-report", ct_report, name="ct_report"),
+    path(".well-known/security.txt", security_txt, name="security_txt"),
     
     # Health checks
     path("api/v1/health", service_identity, name="service_identity"),
@@ -71,8 +103,11 @@ urlpatterns = [
     path("api/v1/auth/login", UnifiedLoginView.as_view(), name="token_obtain_pair"),
     path("api/v1/auth/password-reset/request", PasswordResetRequest.as_view(), name="password_reset_request"),
     path("api/v1/auth/password-reset/confirm", PasswordResetConfirm.as_view(), name="password_reset_confirm"),
-    path("api/v1/auth/refresh", TokenRefreshView.as_view(), name="token_refresh"),
-    path("api/v1/auth/logout", TokenBlacklistView.as_view(), name="token_blacklist"),
+    path("api/v1/auth/refresh", SessionRefreshView.as_view(), name="token_refresh"),
+    path("api/v1/auth/logout", SessionLogoutView.as_view(), name="token_blacklist"),
+    path("api/v1/auth/mfa/<path:operation>", WorkspaceVerification.as_view(), name="workspace_mfa_verify"),
+    path("api/v1/auth/security", WorkspaceSecurity.as_view(), name="workspace_security"),
+    path("api/v1/auth/security/<path:operation>", WorkspaceSecurity.as_view(), name="workspace_security_action"),
     
     # API v1 - Domain routes (new structure - uncomment as apps are migrated)
     # path("api/v1/admin/", include("apps.admin_console.urls")),
@@ -135,8 +170,17 @@ urlpatterns = [
     path("api/v1/commercial/", include("commercial.urls")),
     path("api/v1/warehouse/locations", WarehouseLocations.as_view()),
     path("api/v1/warehouse/balances", WarehouseBalances.as_view()),
+    path("api/v1/warehouse/setup", WarehouseSetup.as_view()),
+    path("api/v1/warehouse/availability", WarehouseAvailability.as_view()),
+    path("api/v1/warehouse/work", WarehouseWorkList.as_view()),
+    path("api/v1/warehouse/work/<uuid:work_id>", WarehouseWorkDetail.as_view()),
+    path("api/v1/warehouse/lots", WarehouseTrace.as_view(), {"register": "lots"}),
+    path("api/v1/warehouse/movements", WarehouseTrace.as_view(), {"register": "movements"}),
     path("api/v1/accounting/accounts", AccountingAccounts.as_view()),
     path("api/v1/accounting/journal", AccountingJournal.as_view()),
+    path("api/v1/accounting/journal/<uuid:entry_id>", JournalRegisterDetail.as_view()),
+    path("api/v1/purchase-orders/register", PurchaseOrderRegister.as_view()),
+    path("api/v1/grns/register", GoodsReceiptRegister.as_view()),
     path("api/v1/fleet/trips/", include("fleet_trips.urls")),
     path("api/v1/fleet/vehicles/", include("fleet_vehicles.urls")),
     path("api/v1/fleet/drivers/", include("fleet_drivers.urls")),
@@ -165,3 +209,9 @@ if settings.DEBUG:
         urlpatterns = [path("__debug__/", include(debug_toolbar.urls))] + urlpatterns
     except ImportError:
         pass
+
+# Custom error handlers
+handler400 = "config.views.bad_request"
+handler403 = "config.views.permission_denied"
+handler404 = "config.views.page_not_found"
+handler500 = "config.views.server_error"

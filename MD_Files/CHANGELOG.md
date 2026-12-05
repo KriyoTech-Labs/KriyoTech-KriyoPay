@@ -28,7 +28,7 @@ Notable product changes are recorded here. Existing MVP capabilities are summari
 - Added ordered approval rules with current-step authorization, bounded delegation, decision/history records, submitter self-approval protection, and strict opt-in auto-approval constrained by allowed vendors/amount, completed matching, duplicate review, and zero blocking exceptions.
 - Added exception deadlines, overdue/escalation actions, in-app notifications, read state, and per-user preferences.
 - Added editable vendor follow-up drafts. Sending requires an explicit user action and the configured Django email backend.
-- Added payment allocations against net payable, credit/debit note maker-checker decisions, duplicate review, and audit entries. KriyoPay records payments but does not initiate bank transfers.
+- Added payment allocations against net payable, credit/debit note maker-checker decisions, duplicate review, and audit entries. KriyoConnect records payments but does not initiate bank transfers.
 - Added invoice custom-field definitions/values and required-field checks before approval, preview-token bulk exception actions, and aging/outstanding/exception/forecast/month-end reports with CSV export.
 - Added operator screens for these controls and Phase 2 migrations. Backend workflow tests and frontend typecheck cover the implemented flows.
 

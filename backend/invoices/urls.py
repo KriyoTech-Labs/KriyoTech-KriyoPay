@@ -1,5 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
+from business_analytics.views import AnalyticsOverview
+from .workspace_search import WorkspaceSearch
 from .views import InvoiceViewSet, Me, MyWorkspaces, Branches, BranchAssignments, TenantSettings, Summary, ExceptionList, ExceptionResolve, ExceptionAssign, MatchRun, POs, PODetail, POPrintView, PORevisions, GRNs, GRNDetail, GRNPrintView, AuditRecords, InviteUser, AcceptInvitation, UserList
 from vendors.views import VendorCollection, VendorDetail
 from procurement.imports import PurchaseOrderImport, GRNImport
@@ -15,6 +17,8 @@ router.register("invoices", InvoiceViewSet, basename="invoice")
 from phase3.mobile_oauth import MobileOAuthExchange
 
 urlpatterns = [
+    path("search/workspace", WorkspaceSearch.as_view(), name="workspace-search"),
+    path("analytics/overview", AnalyticsOverview.as_view(), name="analytics-overview"),
     path("auth/oauth/mobile/exchange", MobileOAuthExchange.as_view()),
     path("billing/summary", TenantBillingSummary.as_view()),
     path("billing/razorpay/create-order", RazorpayCreateOrder.as_view()),
@@ -55,7 +59,7 @@ urlpatterns = [
     path("invoices/<uuid:invoice_id>/follow-ups", FollowUps.as_view()), path("follow-ups/<uuid:followup_id>", FollowUpDetail.as_view()),
     path("follow-ups", FollowUps.as_view()),
     path("custom-fields", CustomFields.as_view()), path("invoices/<uuid:invoice_id>/custom-fields", InvoiceCustomValues.as_view()),
-    path("notifications", Notifications.as_view()), path("notifications/<uuid:notification_id>/read", Notifications.as_view()),
+    path("notifications", Notifications.as_view()), path("notifications/read", Notifications.as_view()), path("notifications/<uuid:notification_id>/read", Notifications.as_view()),
     path("notification-preferences", NotificationPreferences.as_view()),
     path("reports/<slug:report_name>", Reports.as_view()),
     path("compliance/tax-reviews", TaxCompliance.as_view()),

@@ -78,6 +78,8 @@ class ProrationCalculator:
             return plan.monthly_price
         elif cycle == "QUARTERLY":
             return plan.quarterly_price
+        elif cycle == "SEMI_ANNUAL":
+            return plan.semi_annual_price
         elif cycle == "ANNUAL":
             return plan.annual_price
         return None

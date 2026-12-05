@@ -5,12 +5,14 @@ import { Alert, Box, Button, ButtonBase, Chip, InputAdornment, TextField, Typogr
 import NextLink from "next/link";
 import { UiForm, UiInput, UiSelect } from "@/components/product-ui";
 import { ContentSkeleton } from "@/components/content-skeleton";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
 import { FormEvent, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
-import { canShowNavigation } from "@/lib/navigation-access";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
+import { tripBillingHref, tripRegisterHref, tripTrackingHref } from "@/lib/fleet-workflow-links";
 import { ArrowRight, ChevronDown, ClipboardList, FileCheck2, PackageCheck, Route, Search, Truck } from "lucide-react";
 type Customer = {
     id: string;
@@ -49,6 +51,8 @@ type Trip = {
         order_number: string;
         customer_name: string;
     } | null;
+    manifest_items?: { order_id: string; status?: string }[];
+    pod_available?: boolean;
     vehicle: {
         registration_number: string;
     };
@@ -101,6 +105,7 @@ const lanes = [
     { id: "CANCELLED", title: "Cancelled", hint: "Cancelled orders" },
 ];
 const activeFollowUp = (item: FollowUp) => ["OPEN", "IN_PROGRESS"].includes(item.status);
+const hasProof = (trip: Trip) => Boolean(trip.pod_available || trip.delivery_proof_name || trip.delivery_signature_name);
 const labelTime = (value: string | null) => value ? new Date(value).toLocaleString() : null;
 const count = new Intl.NumberFormat("en-IN");
 const detailPanel = { minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 1.5, p: 1.5 };
@@ -126,11 +131,29 @@ export default function FleetDispatchPage() {
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [busy, setBusy] = useState("");
-    const [exceptionTrip, setExceptionTrip] = useState("");
+    const [exception, setException] = useState<{ orderId: string; tripId: string } | null>(null);
     const [dispatchSuggestions, setDispatchSuggestions] = useState<Record<string, DispatchSuggestions>>({});
     const [selectedResources, setSelectedResources] = useState<Record<string, { vehicleId: string; driverId: string }>>({});
-    const tripsByOrder = useMemo(() => new Map(trips.filter(trip => trip.transport_order).map(trip => [trip.transport_order!.id, trip])), [trips]);
+    const tripsByOrder = useMemo(() => {
+        const groups = new Map<string, Trip[]>();
+        for (const trip of trips) {
+            if (trip.status === "CANCELLED") continue;
+            const manifest = trip.manifest_items || [];
+            const related = manifest.length ? manifest.filter(item => item.status !== "CANCELLED").map(item => item.order_id)
+                : trip.transport_order ? [trip.transport_order.id] : [];
+            for (const orderId of new Set(related)) {
+                const linked = groups.get(orderId);
+                if (linked) linked.push(trip);
+                else groups.set(orderId, [trip]);
+            }
+        }
+        return groups;
+    }, [trips]);
     const tripsById = useMemo(() => new Map(trips.map(trip => [trip.id, trip])), [trips]);
+    function orderTrips(order: Order) {
+        const primary = order.trip_id ? tripsById.get(order.trip_id) : undefined;
+        return tripsByOrder.get(order.id) ?? (primary && !primary.manifest_items?.length && primary.status !== "CANCELLED" ? [primary] : []);
+    }
     const refresh = useCallback(async () => {
         const [ordersResponse, tripsResponse, vehiclesResponse, driversResponse, followUpsResponse] = await Promise.all([
             apiFetch("/fleet/orders"), apiFetch("/fleet/trips"), apiFetch("/fleet/vehicles"), apiFetch("/fleet/drivers"), apiFetch("/fleet/follow-ups"),
@@ -208,7 +231,7 @@ export default function FleetDispatchPage() {
             if (!response.ok)
                 throw new Error(typeof result?.error === "string" ? result.error : "Could not record the trip issue.");
             setMessage({ text: "Trip issue added to follow-ups.", severity: "success" });
-            setExceptionTrip("");
+            setException(null);
             await refresh().catch(() => setLoadError("The follow-up was saved, but the queue could not refresh."));
         }
         catch (error) {
@@ -222,7 +245,7 @@ export default function FleetDispatchPage() {
         if (!trip)
             return order.status === "CANCELLED" ? "Order cancelled" : "Order received · awaiting dispatch";
         if (trip.delivery_at)
-            return trip.delivery_proof_name || trip.delivery_signature_name ? `Delivered · POD received ${labelTime(trip.delivery_at)}` : `Delivered · POD needed ${labelTime(trip.delivery_at)}`;
+            return hasProof(trip) ? `Delivered · POD received ${labelTime(trip.delivery_at)}` : `Delivered · POD needed ${labelTime(trip.delivery_at)}`;
         if (trip.loaded_at)
             return `Load confirmed ${labelTime(trip.loaded_at)} · in transit`;
         if (trip.pickup_at)
@@ -230,8 +253,8 @@ export default function FleetDispatchPage() {
         return `Trip ${trip.trip_number} assigned · ${labelTime(trip.created_at)}`;
     }
     const needsProof = (order: Order) => {
-        const trip = tripsByOrder.get(order.id);
-        return order.status === "DELIVERED" && Boolean(trip?.delivery_at && !trip.delivery_proof_name && !trip.delivery_signature_name);
+        return ["DELIVERED", "PARTIALLY_DELIVERED"].includes(order.status) &&
+            orderTrips(order).some(trip => Boolean(trip.delivery_at) && !hasProof(trip));
     };
     const moving = (order: Order) => ["ASSIGNED", "PARTIALLY_ASSIGNED", "LOADING", "IN_TRANSIT", "PARTIALLY_DELIVERED"].includes(order.status);
     const awaitingDispatch = (order: Order) => order.status === "OPEN" && !order.trip_id && !tripsByOrder.has(order.id);
@@ -246,15 +269,17 @@ export default function FleetDispatchPage() {
         const matchesStatus = !statusFilter || (statusFilter === "TO_ASSIGN" ? awaitingDispatch(order) :
             statusFilter === "MOVING" ? moving(order) : statusFilter === "NEEDS_PROOF" ? needsProof(order) : order.status === statusFilter);
         const query = search.trim().toLowerCase();
-        const trip = tripsByOrder.get(order.id) || tripsById.get(order.trip_id || "");
         const matchesSearch = !query || [order.order_number, order.customer.name, order.origin, order.destination, order.cargo_description,
-            trip?.trip_number, trip?.vehicle.registration_number, trip?.driver.name].some(value => value?.toLowerCase().includes(query));
+            ...orderTrips(order).flatMap(trip => [trip.trip_number, trip.vehicle.registration_number, trip.driver.name])].some(value => value?.toLowerCase().includes(query));
         return matchesStatus && matchesSearch;
     });
     const pagination = useListPagination(visibleOrders, statusFilter + ":" + search, "Dispatch order pagination");
-    const canPlan = canShowNavigation("/fleet/dispatch-planner", access);
-    const canOpenOrders = canShowNavigation("/fleet/orders", access);
-    const canOpenTrips = canShowNavigation("/fleet/trips", access);
+    const canPlan = canOpenWorkspacePage("/fleet/dispatch-planner", access);
+    const canOpenOrders = canOpenWorkspacePage("/fleet/orders", access);
+    const canOpenTrips = canOpenWorkspacePage("/fleet/trips", access);
+    const canTrack = canOpenWorkspacePage("/fleet/live-tracking", access);
+    const canBill = canOpenWorkspacePage("/fleet/ready-to-bill", access);
+    const canAssign = access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access?.role || "");
     const filtered = Boolean(search.trim() || statusFilter);
 
     function clearFilters() {
@@ -267,23 +292,11 @@ export default function FleetDispatchPage() {
         px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
         containerType: "inline-size", containerName: "dispatch-workspace",
     }}>
-        <Box component="header" sx={{
-            display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" },
-            justifyContent: "space-between", gap: 1.5, minHeight: { sm: 110 }, borderRadius: 2.5,
-            px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Box sx={{ minWidth: 0 }}>
-                <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Dispatch & trips")}</Typography>
-                <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Assign trucks and drivers, track orders in transit, and check delivery proof.")}</Typography>
-            </Box>
-            {(canPlan || canOpenOrders) && <Box sx={{ display: "flex", flexWrap: "wrap", gap: .75 }}>
-                {canPlan && <Button component={NextLink} href="/fleet/dispatch-planner" variant="contained" startIcon={<Route size={16} aria-hidden />}
-                    sx={{ minHeight: 42, bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#D7EBDD" }, "&.Mui-focusVisible": { outlineColor: "#FFFFFF" } }}>{t("Plan multi-stop trip")}</Button>}
-                {canOpenOrders && <Button component={NextLink} href="/fleet/orders" variant="outlined"
-                    sx={{ minHeight: 42, color: "#FFFFFF", borderColor: "#9EB9A7", "&:hover": { borderColor: "#FFFFFF", bgcolor: "#FFFFFF12" }, "&.Mui-focusVisible": { outlineColor: "#FFFFFF" } }}>{t("Transport orders")}</Button>}
-            </Box>}
-        </Box>
+        <EnterpriseHeading title="Dispatch & trips" description="Assign trucks and drivers, track orders in transit, and check delivery proof."
+            actions={(canPlan || canOpenOrders) && <>
+                {canPlan && <Button component={NextLink} href="/fleet/dispatch-planner" variant="contained" startIcon={<Route size={16} aria-hidden />}>{t("Plan multi-stop trip")}</Button>}
+                {canOpenOrders && <Button component={NextLink} href="/fleet/orders" variant="outlined">{t("Transport orders")}</Button>}
+            </>} />
 
         <Box component="section" aria-label={t("Dispatch queues")} sx={{
             display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
@@ -334,7 +347,7 @@ export default function FleetDispatchPage() {
                         <Typography id="dispatch-orders" component="h2" sx={{ fontSize: "1.0625rem", fontWeight: 700 }}>{t("Order queue")}</Typography>
                         {loaded && <Chip size="small" label={count.format(visibleOrders.length)} sx={{ bgcolor: "#E8F1E8", color: "#234A37", fontVariantNumeric: "tabular-nums" }} />}
                     </Box>
-                    <LiveData compact onRefresh={refresh} paused={Boolean(loading || busy || exceptionTrip)} interval={20000} />
+                    <LiveData compact onRefresh={refresh} paused={Boolean(loading || busy || exception)} interval={20000} />
                 </Box>
                 <Box sx={{
                     display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) minmax(190px, 24%)" },
@@ -361,10 +374,12 @@ export default function FleetDispatchPage() {
                 }}><span>{t("Order / route")}</span><span>{t("Truck & driver")}</span><span>{t("Status")}</span><Box component="span" sx={{ textAlign: "right" }}>{t("Action")}</Box></Box>
                 <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
                     {pagination.rows.map(order => {
-                        const trip = tripsByOrder.get(order.id);
-                        const assignedTrip = trip || tripsById.get(order.trip_id || "");
+                        const linkedTrips = orderTrips(order);
+                        const editingTripId = exception?.orderId === order.id ? exception.tripId : "";
+                        const trip = linkedTrips.find(item => item.id === editingTripId) ?? linkedTrips[0];
+                        const assignedTrip = trip;
                         const proofMissing = needsProof(order);
-                        const awaitingAssignment = awaitingDispatch(order);
+                        const awaitingAssignment = canAssign && awaitingDispatch(order);
                         const lane = lanes.find(item => item.id === order.status);
                         const exceptions = followUps.filter(item => item.trip_id === assignedTrip?.id && activeFollowUp(item));
                         const suggestions = dispatchSuggestions[order.id];
@@ -397,7 +412,8 @@ export default function FleetDispatchPage() {
                                     </Box>
                                     <Box component="span" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                                         <Typography component="span" variant="body2" sx={{ display: "block", fontWeight: 700 }}>
-                                            {assignedTrip ? "Trip " + assignedTrip.trip_number : order.trip_id ? t("Trip assigned") : t("No trip assigned")}
+                                            {linkedTrips.length > 1 ? t("{value1} trips", { value1: count.format(linkedTrips.length) })
+                                                : assignedTrip ? "Trip " + assignedTrip.trip_number : order.trip_id ? t("Trip assigned") : t("No trip assigned")}
                                         </Typography>
                                         {assignedTrip && <Typography component="span" variant="caption" color="text.secondary">{assignedTrip.vehicle.registration_number} · {assignedTrip.driver.name}</Typography>}
                                     </Box>
@@ -431,17 +447,31 @@ export default function FleetDispatchPage() {
                                             {exceptions.length > 0 && <Box sx={{ mt: 1, p: 1, borderRadius: 1, bgcolor: "#F8ECD9", color: "#794310" }}>
                                                 {exceptions.map(item => <Typography variant="body2" key={item.id}><strong>{t("Needs attention:")}</strong> {translateLabel(item.description, t)}</Typography>)}
                                             </Box>}
-                                            {trip.delivery_at && !trip.delivery_proof_name && !trip.delivery_signature_name && <Typography variant="body2" sx={{ mt: .75, color: "#8A372C", fontWeight: 700 }}>{t("Proof of delivery is missing.")}</Typography>}
-                                            {!trip.delivery_at && <Button size="small" onClick={() => setExceptionTrip(exceptionTrip === trip.id ? "" : trip.id)} aria-expanded={exceptionTrip === trip.id} sx={{ mt: .5 }}>
-                                                {exceptionTrip === trip.id ? t("Close issue form") : t("Report a trip issue")}
+                                            {trip.delivery_at && !hasProof(trip) && <Typography variant="body2" sx={{ mt: .75, color: "#8A372C", fontWeight: 700 }}>{t("Proof of delivery is missing.")}</Typography>}
+                                            {access?.workspace_writable !== false && !trip.delivery_at && <Button size="small"
+                                                onClick={() => setException(editingTripId === trip.id ? null : { orderId: order.id, tripId: trip.id })}
+                                                aria-expanded={editingTripId === trip.id} sx={{ mt: .5 }}>
+                                                {editingTripId === trip.id ? t("Close issue form") : t("Report a trip issue")}
                                             </Button>}
-                                            {exceptionTrip === trip.id && <UiForm onSubmit={event => void reportException(event, trip)} className="mt-2 grid items-start gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_auto]">
+                                            {editingTripId === trip.id && <UiForm onSubmit={event => void reportException(event, trip)} className="mt-2 grid items-start gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_auto]">
                                                 <UiSelect className={input} name="category" aria-label="Issue category"><option value="DELAY">{t("Delay")}</option><option value="CUSTOMER_UNAVAILABLE">{t("Customer unavailable")}</option><option value="VEHICLE_ISSUE">{t("Vehicle issue")}</option><option value="CARGO_ISSUE">{t("Cargo issue")}</option><option value="ROUTE_ISSUE">{t("Route issue")}</option><option value="OTHER">{t("Other issue")}</option></UiSelect>
                                                 <UiInput className={input} name="description" aria-label={t("Issue description")} required maxLength={240} placeholder={t("Briefly describe the issue")} />
                                                 <Button type="submit" variant="contained" disabled={busy === "exception:" + trip.id}>{busy === "exception:" + trip.id ? t("Saving…") : t("Add to follow-ups")}</Button>
                                             </UiForm>}
                                         </>}
-                                        {!trip && assignedTrip && canOpenTrips && <Button component={NextLink} href="/fleet/trips" size="small" endIcon={<ArrowRight size={14} aria-hidden />} sx={{ mt: .5 }}>{t("Open trip register")}</Button>}
+                                        {linkedTrips.length > 0 && <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, mt: 1 }}>
+                                            {linkedTrips.map(item => <Box component="li" key={item.id} sx={{ borderTop: "1px solid", borderColor: "divider", py: .75 }}>
+                                                <Typography variant="body2" sx={{ fontWeight: 700 }}>{item.trip_number} · {item.vehicle.registration_number}</Typography>
+                                                <Typography variant="caption" color="text.secondary">{milestone(order, item)}</Typography>
+                                                <Box sx={{ display: "flex", flexWrap: "wrap", gap: .5 }}>
+                                                    {canOpenTrips && <Button component={NextLink} href={tripRegisterHref(item.id)} size="small" endIcon={<ArrowRight size={14} aria-hidden />}>{t("Open trip")}</Button>}
+                                                    {canTrack && item.status === "IN_PROGRESS" && <Button component={NextLink} href={tripTrackingHref(item.id)} size="small">{t("Track trip")}</Button>}
+                                                    {canBill && item.delivery_at && <Button component={NextLink} href={tripBillingHref(item.id)} size="small">{t("Check billing")}</Button>}
+                                                    {access?.workspace_writable !== false && linkedTrips.length > 1 && !item.delivery_at && item.id !== trip?.id &&
+                                                        <Button size="small" onClick={() => setException({ orderId: order.id, tripId: item.id })}>{t("Report a trip issue")}</Button>}
+                                                </Box>
+                                            </Box>)}
+                                        </Box>}
                                     </Box>
                                     {awaitingAssignment && <Box sx={{ display: "grid", gap: 1.25, minWidth: 0 }}>
                                         <Box sx={detailPanel}>

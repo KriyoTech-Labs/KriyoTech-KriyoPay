@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
@@ -8,10 +9,13 @@ import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
 import { UiSelect } from "@/components/product-ui";
 import { apiFetch } from "@/lib/api";
+import { isProductEnabled } from "@/lib/navigation-access";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { paymentStatusColors } from "@/lib/brand-colors";
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField, Typography } from "@mui/material";
 import { ArrowRight, ChevronDown, CircleAlert, CircleCheck, FilePlus, FileText, Search, Wallet } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { canCollect, iconTile, InvoiceRegister, isOverdue, localDate, money, muted, statuses, wide, type BankAccount, type Invoice } from "./invoice-register";
 
 type Order = {
@@ -25,7 +29,7 @@ type Trip = {
 
 const endpoint = "/fleet/customer-invoices";
 const number = new Intl.NumberFormat("en-IN");
-const panel = { minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 2.5, boxShadow: "0 2px 6px #20372B08" };
+const panel = { minWidth: 0, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 2.5 };
 
 async function postInvoice(path: string, payload: object, fallback: string): Promise<Invoice> {
     const response = await apiFetch(path, { method: "POST", body: JSON.stringify(payload) });
@@ -36,6 +40,9 @@ async function postInvoice(path: string, payload: object, fallback: string): Pro
 
 export default function TransportCustomerInvoicesPage() {
     const { t } = useLanguage();
+    const access = useContext(WorkspaceAccessContext);
+    const billingEnabled = isProductEnabled(access, "kriyobill");
+    const collectionsEnabled = isProductEnabled(access, "kriyocollect");
     const [orders, setOrders] = useState<Order[]>([]);
     const [trips, setTrips] = useState<Trip[]>([]);
     const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -56,10 +63,14 @@ export default function TransportCustomerInvoicesPage() {
     useEffect(() => {
         const invoice = new URLSearchParams(window.location.search).get("invoice");
         if (invoice) setSearch(invoice);
+    }, []);
+
+    useEffect(() => {
+        if (!collectionsEnabled) return;
         apiFetch(`${endpoint}/collection-accounts`).then(async response => {
             if (response.ok) setAccounts(await response.json());
         }).catch(() => setAccounts([]));
-    }, []);
+    }, [collectionsEnabled]);
 
     const refresh = useCallback(async () => {
         const version = ++refreshVersion.current;
@@ -170,7 +181,7 @@ export default function TransportCustomerInvoicesPage() {
     const hasFilters = Boolean(query || statusFilter);
     const filteredInvoices = invoices.filter(invoice => {
         const matchesStatus = !statusFilter || (statusFilter === "OVERDUE" ? isOverdue(invoice, today) : invoice.status === statusFilter);
-        return matchesStatus && [invoice.invoice_number, invoice.customer.name, invoice.order.order_number, invoice.trip.trip_number].join(" ").toLowerCase().includes(query);
+        return matchesStatus && [invoice.id, invoice.invoice_number, invoice.customer.name, invoice.order.order_number, invoice.trip.trip_number].join(" ").toLowerCase().includes(query);
     });
     const invoicesPage = useListPagination(filteredInvoices, `${query}:${statusFilter}`, "Customer invoice pages");
     const outstandingTotal = invoices.filter(canCollect).reduce((sum, invoice) => sum + Number(invoice.outstanding_amount), 0);
@@ -178,28 +189,19 @@ export default function TransportCustomerInvoicesPage() {
     const overdueCount = invoices.filter(invoice => isOverdue(invoice, today)).length;
     const metrics = [
         { label: "Invoices", value: number.format(invoices.length), icon: FileText, tone: {} },
-        { label: "Still to collect", value: money(outstandingTotal), icon: Wallet, tone: { bgcolor: "#F8ECD9", color: "#794310" } },
-        { label: "Collected", value: money(collectedTotal), icon: CircleCheck, tone: { bgcolor: "#E2F0E5", color: "#174C35" } },
-        { label: "Past due", value: number.format(overdueCount), icon: CircleAlert, tone: { bgcolor: "#F9E7E6", color: "#932F36" } },
+        { label: "Still to collect", value: money(outstandingTotal), icon: Wallet, tone: paymentStatusColors.pending },
+        { label: "Collected", value: money(collectedTotal), icon: CircleCheck, tone: paymentStatusColors.paid },
+        { label: "Past due", value: number.format(overdueCount), icon: CircleAlert, tone: paymentStatusColors.overdue },
     ];
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "background.default", color: "text.primary",
         containerType: "inline-size", containerName: "customer-invoices",
     }}>
-        <Box component="header" sx={{
-            display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
-            minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Box>
-                <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Customer Invoices")}</Typography>
-                <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Issue transport invoices and track customer payments and balances.")}</Typography>
-            </Box>
-            <Button component={Link} href="/fleet/ready-to-bill" variant="contained" disableElevation endIcon={<ArrowRight size={16} aria-hidden />}
-                sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" } }}>{t("Open Ready to Bill")}</Button>
-        </Box>
+        <EnterpriseHeading title="Customer Invoices" description="Issue transport invoices and track customer payments and balances."
+            actions={billingEnabled && <Button component={Link} href="/fleet/ready-to-bill" variant="contained"
+                endIcon={<ArrowRight size={16} aria-hidden />}>{t("Open Ready to Bill")}</Button>} />
 
         <Box component="dl" aria-label={t("Invoice overview")} sx={{
             m: 0, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
@@ -222,18 +224,18 @@ export default function TransportCustomerInvoicesPage() {
         {actionError && <Alert severity="error" onClose={() => setActionError("")}><ProviderMessage message={actionError} /></Alert>}
         {notice && <Alert severity="success" onClose={() => setNotice("")}><ProviderMessage message={notice} /></Alert>}
 
-        {loaded && <Box component="details" sx={{ ...panel, overflow: "hidden", "&[open] summary .manual-chevron": { transform: "rotate(180deg)" } }}>
+        {billingEnabled && loaded && <Box component="details" sx={{ ...panel, overflow: "hidden", "&[open] summary .manual-chevron": { transform: "rotate(180deg)" } }}>
             <Box component="summary" sx={{
                 display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, px: { xs: 1.5, sm: 2 }, py: 1,
                 listStyle: "none", cursor: "pointer", "&::-webkit-details-marker": { display: "none" },
-                "&:hover": { bgcolor: "#F4F7F1" }, "&:focus-visible": { outline: "2px solid #16734A", outlineOffset: -2 },
+                "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid var(--brand-green)", outlineOffset: -2 },
             }}>
                 <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Box component="span" sx={iconTile}><FilePlus size={17} aria-hidden /></Box>
                     <Typography component="span" sx={{ fontSize: ".9375rem", fontWeight: 750 }}>{t("Manual invoice entry")}</Typography>
                 </Box>
-                <Box component="span" sx={{ display: "flex", alignItems: "center", gap: .75, color: "#214735" }}>
-                    <Chip component="span" size="small" label={t("{value1} ready", { value1: String(number.format(readyOrders.length)) })} sx={{ bgcolor: "#E5EFE6", color: "#214735", fontWeight: 700 }} />
+                <Box component="span" sx={{ display: "flex", alignItems: "center", gap: .75, color: "text.primary" }}>
+                    <Chip component="span" size="small" label={t("{value1} ready", { value1: String(number.format(readyOrders.length)) })} sx={{ bgcolor: "action.selected", color: "primary.main", fontWeight: 700 }} />
                     <ChevronDown className="manual-chevron" size={17} aria-hidden />
                 </Box>
             </Box>
@@ -284,7 +286,8 @@ export default function TransportCustomerInvoicesPage() {
             {!loaded && !loadError ? <ContentSkeleton variant="table" rows={5} label={t("Loading customer invoices")} />
                 : invoicesPage.rows.length > 0 ? <>
                     <InvoiceRegister invoices={invoicesPage.rows} accounts={accounts} today={today} busy={busy} collectionError={collectionError}
-                        onIssue={issueInvoice} onCollect={recordCollection} onCreditNoteIssued={applyInvoice} />
+                        onIssue={billingEnabled ? issueInvoice : undefined} onCollect={collectionsEnabled ? recordCollection : undefined}
+                        onCreditNoteIssued={billingEnabled ? applyInvoice : undefined} />
                     {filteredInvoices.length > 10 && invoicesPage.controls}
                 </> : <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
                     {!loaded ? <EmptyState kind="error" title={t("Could not load invoices")} actionLabel={t("Retry")} onAction={() => void refresh().catch(() => {})} />
@@ -293,8 +296,8 @@ export default function TransportCustomerInvoicesPage() {
                 </Box>}
         </Box>
 
-        <Dialog open={Boolean(draftOrder)} onClose={() => { if (!busy) setDraftOrder(null); }} fullWidth maxWidth="sm" aria-labelledby="draft-invoice-title">
-            <DialogTitle id="draft-invoice-title" sx={{ display: "flex", alignItems: "center", gap: 1.25, bgcolor: "#F4F7F1", color: "#20372B", fontWeight: 750 }}>
+        <Dialog open={billingEnabled && Boolean(draftOrder)} onClose={() => { if (!busy) setDraftOrder(null); }} fullWidth maxWidth="sm" aria-labelledby="draft-invoice-title">
+            <DialogTitle id="draft-invoice-title" sx={{ display: "flex", alignItems: "center", gap: 1.25, bgcolor: "action.hover", color: "text.primary", fontWeight: 750 }}>
                 <Box component="span" sx={iconTile}><FilePlus size={18} aria-hidden /></Box>{t(" Create draft invoice")}</DialogTitle>
             <DialogContent dividers>
                 {draftOrder && <Box component="form" id="draft-invoice-form" key={draftOrder.id} onSubmit={createInvoice} sx={{ display: "grid", gap: 1.5 }}>

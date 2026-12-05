@@ -2,7 +2,7 @@
 import json, math, subprocess, textwrap, wave
 from pathlib import Path
 from PIL import Image, ImageDraw
-from build_demo import SCENES, draw_scene, font, FFMPEG, INK, GREEN, BG
+from build_demo import SCENES, draw_scene, font, FFMPEG, INK, GREEN, BG, TAGLINE
 
 BASE=Path(__file__).resolve().parent
 OUT=BASE/'revised'
@@ -13,10 +13,10 @@ def live(title, image, voice, crop=None, note='ACTUAL PRODUCT · SAMPLE WORKFLOW
  return dict(title=title,image=image,voice=voice,crop=crop,note=note)
 
 STEPS=[
- dict(card=0,voice='Welcome to KriyoPay. Let us take a slower look at how the product connects invoice processing, transport operations, and financial control.'),
- live('Your workspace, at a glance','01-overview.jpg','This is the actual KriyoPay workspace. The dashboard brings invoice activity, open exceptions, and pending approvals into one place.',crop=[0,0,1600,570]),
+ dict(card=0,voice=f'Welcome to KriyoConnect. {TAGLINE}'),
+ live('Your workspace, at a glance','01-overview.jpg','This is the actual KriyoConnect workspace. The dashboard brings invoice activity, open exceptions, and pending approvals into one place.',crop=[0,0,1600,570]),
  live('1. Choose a sample invoice','DEMO-VIDEO-INVOICE.png','For this demonstration, we use a clearly marked sample invoice. It contains two tyre services, a taxable value of twelve thousand rupees, and a total of fourteen thousand, one hundred and sixty rupees.',note='SYNTHETIC INVOICE · NO PAYMENT DUE'),
- live('2. Upload the invoice','02-invoice-upload.jpg','Open Invoices and choose Upload invoice. Select the document. KriyoPay creates the invoice record and queues extraction automatically.',crop=[270,0,1600,250]),
+ live('2. Upload the invoice','02-invoice-upload.jpg','Open Invoices and choose Upload invoice. Select the document. KriyoConnect creates the invoice record and queues extraction automatically.',crop=[270,0,1600,250]),
  live('3. Extraction runs in the background','04-extracting.jpg','The status changes to Extracting. There is no separate extraction button to press after upload. Processing time depends on the document and the extraction provider.',crop=[270,0,1600,405]),
  live('4. Review the extracted result','05-extracted.jpg','Here is the extracted supplier, invoice number, date, and total. This recording needed one retry after a provider timeout. Waiting time has been shortened in this video.',crop=[270,0,1600,405]),
  live('5. Check the fields against the source','06-review-fields.jpg','Open Review to inspect the extracted fields and line items. Confidence is only a model estimate. Your team still checks the source document before proceeding.',crop=[415,154,1185,848]),
@@ -36,7 +36,7 @@ STEPS=[
  dict(card=11,voice='Use reports to review trip costs, salary balances, invoice exceptions, and payment status. Export by date range, review tax information, and follow the audit history.'),
  dict(card=12,voice='Configure email intake, API connections, webhooks, and WhatsApp workflows. Reminder preferences control recipients, channels, and escalation. External integrations require setup.'),
  dict(card=13,voice='Roles control who can view, edit, approve, pay, and export. Administrators manage companies, feature access, plans, subscriptions, usage, and workspace settings.'),
- dict(card=14,voice='That is KriyoPay. A connected workspace for invoices, transportation, and financial visibility. The next step is a guided walkthrough using the workflows that matter most to your team.'),
+ dict(card=14,voice=f'That is KriyoConnect. {TAGLINE} Book a guided walkthrough.'),
 ]
 
 def prepare():
@@ -49,7 +49,7 @@ def prepare():
    source=Image.open(p).convert('RGB')
    if s.get('crop'): source=source.crop(s['crop'])
    im=Image.new('RGB',(1920,1080),BG); d=ImageDraw.Draw(im)
-   d.text((68,28),'KriyoPay',font=font(32,True),fill=GREEN)
+   d.text((68,28),'KriyoConnect',font=font(32,True),fill=GREEN)
    d.text((330,30),s['title'],font=font(31,True),fill=INK)
    d.text((70,940),s['note'],font=font(20,True),fill=GREEN)
    source.thumbnail((1780,790),Image.Resampling.LANCZOS)
@@ -61,7 +61,7 @@ def prepare():
  print('Prepared slower narration and available workflow scenes.',flush=True)
 
 def render():
- elapsed=0; story=['# KriyoPay — slower product walkthrough','','Actual UI screen captures show the sample invoice upload, extraction, review, and sample trip workflow. These are edited sequences of real workflow states, not a continuous screen recording. Feature-summary cards are labeled illustrative. No real payment was made. One invoice extraction retry was needed after a provider timeout. Waiting time is shortened.','']; subs=[]
+ elapsed=0; story=['# KriyoConnect — slower product walkthrough','','Actual UI screen captures show the sample invoice upload, extraction, review, and sample trip workflow. These are edited sequences of real workflow states, not a continuous screen recording. Feature-summary cards are labeled illustrative. No real payment was made. One invoice extraction retry was needed after a provider timeout. Waiting time is shortened.','']; subs=[]
  def ts(t):
   ms=round(t*1000); return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
  for i,s in enumerate(STEPS):
@@ -86,7 +86,7 @@ def render():
   title=s.get('title',SCENES[s.get('card',0)]['section']); story += [f'## {ts(elapsed)} — {title}','',s['voice'],'']
   elapsed+=duration; print(f'Rendered {i+1}/{len(STEPS)}; timeline {elapsed:.1f}s',flush=True)
  listing=OUT/'clips'/'concat.txt'; listing.write_text('\n'.join(f"file '{i:02}.mp4'" for i in range(len(STEPS))))
- subprocess.run([FFMPEG,'-y','-loglevel','error','-f','concat','-safe','0','-i',str(listing),'-c','copy','-movflags','+faststart',str(OUT/'KriyoPay-Slow-Product-Walkthrough.mp4')],check=True)
+ subprocess.run([FFMPEG,'-y','-loglevel','error','-f','concat','-safe','0','-i',str(listing),'-c','copy','-movflags','+faststart',str(OUT/'KriyoConnect-Slow-Product-Walkthrough.mp4')],check=True)
  (OUT/'STORYBOARD.md').write_text('\n'.join(story),encoding='utf-8')
  (OUT/'captions.srt').write_text('\n\n'.join(subs),encoding='utf-8')
  print(f'Done. Duration approximately {elapsed/60:.2f} minutes.',flush=True)

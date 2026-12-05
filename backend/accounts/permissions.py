@@ -43,9 +43,18 @@ class HasTenantMembership(BasePermission):
             (path == "/api/v1/auth/me" and method == "GET")
             or (path == "/api/v1/branches" and method == "GET")
             or (path == "/api/v1/auth/logout" and method == "POST")
+            or (normalized_path == "/api/v1/fleet/my-trips" and method in SAFE_METHODS)
             or path.startswith("/api/v1/purchase-orders")
             or path.startswith("/api/v1/grns")
             or (path.startswith(("/api/v1/warehouse/", "/api/v1/accounting/")) and method in SAFE_METHODS)
+            or normalized_path == "/api/v1/warehouse/setup"
+            or normalized_path == "/api/v1/warehouse/work" or normalized_path.startswith("/api/v1/warehouse/work/")
+            or normalized_path in {"/api/v1/payments", "/api/v1/bank-reconciliation", "/api/v1/payments/instructions"}
+            or (normalized_path.startswith("/api/v1/payments/instructions/") and normalized_path.endswith("/decision"))
+            or (normalized_path == "/api/v1/vendors" and method in SAFE_METHODS)
+            or (normalized_path.startswith("/api/v1/reports/") and method in SAFE_METHODS)
+            or (normalized_path == "/api/v1/analytics/overview" and method in SAFE_METHODS)
+            or (normalized_path == "/api/v1/search/workspace" and method in SAFE_METHODS)
             or path.startswith("/api/v1/commercial/")
             or invoice_viewset_path
             or path.startswith("/api/v1/fleet/lorry-receipts")
@@ -55,6 +64,12 @@ class HasTenantMembership(BasePermission):
             or path.startswith("/api/v1/fleet/trips")
             or path.startswith("/api/v1/fleet/ready-to-bill")
             or path.startswith("/api/v1/fleet/customer-invoices")
+            or (normalized_path == "/api/v1/fleet/fuel-monitoring" and method in SAFE_METHODS)
+            or normalized_path == "/api/v1/fleet/operating-kpis"
+            or normalized_path == "/api/v1/fleet/delivery-operations"
+            or normalized_path in {"/api/v1/fleet/customer-notifications", "/api/v1/fleet/shipment-links"}
+            or normalized_path in {"/api/v1/notifications", "/api/v1/notifications/read"}
+            or normalized_path.startswith("/api/v1/notifications/")
             or normalized_path == "/api/v1/fleet/ai/chat"
         )
         from accounts.workspace_access import latest_subscription, workspace_access_denial
@@ -146,6 +161,8 @@ class HasTenantMembership(BasePermission):
             allowed = None
         if allowed is not None and role not in allowed:
             raise PermissionDenied("Your workspace role does not have access to this action.")
+        from admin_console.product_access import enforce_product_access
+        enforce_product_access(request, normalized_path, method in SAFE_METHODS)
         from admin_console.models import TenantUsage
         if subscription:
             feature_key = None
@@ -160,6 +177,7 @@ class HasTenantMembership(BasePermission):
                     ("/api/v1/approval-rules", "approval_workflow"), ("/api/v1/approvals", "approval_workflow"), ("/api/v1/approval-delegations", "approval_workflow"),
                     ("/api/v1/auto-approval-rules", "auto_approval"), ("/api/v1/payments", "payment_tracking"), ("/api/v1/settlements/", "payment_tracking"), ("/api/v1/bank-reconciliation", "payment_tracking"),
                     ("/api/v1/fleet/ai/chat", "ai_copilot"),
+                    ("/api/v1/fleet/operating-kpis", "fleet_maintenance"),
                     ("/api/v1/fleet/", "fleet_management"),
                     ("/api/v1/credit-debit-notes", "credit_debit_notes"), ("/api/v1/custom-fields", "custom_fields"),
                     ("/api/v1/bulk-jobs", "bulk_actions"), ("/api/v1/whatsapp/", "whatsapp_intake"),

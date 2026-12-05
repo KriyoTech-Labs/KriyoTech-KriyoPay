@@ -1,5 +1,5 @@
 """
-Automated FASTag Toll Reconciliation for KriyoPay Fleet module.
+Automated FASTag Toll Reconciliation for KriyoConnect Fleet module.
 
 Provides direct API integration with:
 - ICICI FASTag (ICICI Bank NETC API)

@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
@@ -10,11 +11,11 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
 import { ArrowRight, Check, ClipboardCheck, ExternalLink, Search, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
-import { AppLink } from "@/components/product-ui";
 import { apiFetch } from "@/lib/api";
 
 type Invoice = {
@@ -205,7 +206,12 @@ function InvoiceReview({ invoice, onClose, onDecision }: {
 }
 
 export default function ApprovalsPage() {
+  return <Suspense fallback={null}><ApprovalQueue /></Suspense>;
+}
+
+function ApprovalQueue() {
   const { t } = useLanguage();
+  const selectedParam = useSearchParams()?.get("invoice");
   const [rows, setRows] = useState<Invoice[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -235,8 +241,26 @@ export default function ApprovalsPage() {
 
   useEffect(() => {
     void load();
-    return () => { latestRequest.current += 1; };
+    function changeBranch() {
+      setSelected(undefined);
+      setRows([]);
+      void load();
+    }
+    window.addEventListener("kriyopay:branch-change", changeBranch);
+    return () => {
+      latestRequest.current += 1;
+      window.removeEventListener("kriyopay:branch-change", changeBranch);
+    };
   }, [load]);
+
+  useEffect(() => {
+    const match = selectedParam && rows.find(row => row.id === selectedParam);
+    if (!match) return;
+    setSelected(match);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("invoice");
+    window.history.replaceState(null, "", url);
+  }, [rows, selectedParam]);
 
   function completeDecision(invoice: Invoice, decision: Decision, status?: string) {
     setSelected(undefined);
@@ -246,6 +270,7 @@ export default function ApprovalsPage() {
       : status === "PAYMENT_READY" ? `${label} is approved and ready for payment.`
       : status === "APPROVAL_PENDING" ? `Approval recorded for ${label}. It still needs another approval.`
       : `Approval recorded for ${label}.`);
+    window.dispatchEvent(new Event("kriyo:approvals-changed"));
     void load();
   }
 
@@ -254,14 +279,8 @@ export default function ApprovalsPage() {
   const pagination = useListPagination(search ? filtered : rows, search, "Approval queue pages");
 
   return <main className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
-    <AppLink href="/" className="text-sm font-semibold text-forest">{t("← Overview")}</AppLink>
-    <header className="mb-5 mt-4 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">{t("Invoice approvals")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("Review invoices waiting for your decision.")}</p>
-      </div>
-      <LiveData compact onRefresh={() => load(true)} paused={Boolean(selected || loading)} />
-    </header>
+    <div className="mb-5"><EnterpriseHeading title="Invoice approvals" description="Review invoices waiting for your decision."
+      actions={<LiveData compact onRefresh={() => load(true)} paused={Boolean(selected || loading)} />} /></div>
     {notice && <Alert severity="success" onClose={() => setNotice("")} sx={{ mb: 2 }}><ProviderMessage message={notice} /></Alert>}
     {error && <Alert severity="error" action={<Button color="inherit" size="small" disabled={loading} onClick={() => void load()}>{t("Retry")}</Button>} sx={{ mb: 2 }}><ProviderMessage message={error} /></Alert>}
     <section className="overflow-hidden rounded-xl border border-line bg-white shadow-card" aria-labelledby="waiting-approvals">

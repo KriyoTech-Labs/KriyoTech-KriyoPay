@@ -8,13 +8,14 @@ import { ArrowLeft, ArrowRight, CalendarDays, RefreshCw, Search, Wrench } from "
 import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField, Typography } from "@mui/material";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { UiForm, UiInput, UiLabel, UiTextarea } from "@/components/product-ui";
 import { apiFetch } from "@/lib/api";
 
 type Status = "DRAFT" | "APPROVED" | "COMPLETED" | "CANCELLED";
 type WorkOrder = {
   id: string; truck: string; description: string; category: string; status: Status;
-  source_service_date: string; due_odometer_km: string; trigger_odometer_km: string;
+  source_service_date: string; source_service_id: string; due_odometer_km: string; trigger_odometer_km: string;
   starts_at: string | null; ends_at: string | null; workshop: string; notes: string;
   cancellation_reason: string; completed_service_id: string | null;
 };
@@ -62,8 +63,8 @@ const localInput = (value: string | null) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-async function request<T>(path: string, payload?: object): Promise<T> {
-  const response = await apiFetch(path, payload ? { method: "POST", body: JSON.stringify(payload) } : { cache: "no-store" });
+async function request<T>(path: string, payload?: object, signal?: AbortSignal): Promise<T> {
+  const response = await apiFetch(path, payload ? { method: "POST", body: JSON.stringify(payload) } : { signal });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = data?.error?.message ?? data?.error ?? data?.detail;
@@ -87,18 +88,29 @@ export default function MaintenanceWorkOrdersPage() {
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [selection, setSelection] = useState<{ order: WorkOrder; action: Action } | null>(null);
+  const [service, setService] = useState("");
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    const id = new URLSearchParams(window.location.search).get("service") || "";
+    if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) setService(id);
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ page: String(page), status, q: query });
-    request<Page>(`${endpoint}?${params}`)
-      .then(result => { if (active) setData(result); })
-      .catch(cause => { if (active) setError(cause.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [page, status, query, reload]);
+    if (service) params.set("service", service);
+    request<Page>(`${endpoint}?${params}`, undefined, controller.signal)
+      .then(result => { if (!controller.signal.aborted && Array.isArray(result?.results)) setData(result);
+        else if (!controller.signal.aborted) throw new Error("Could not load maintenance work orders."); })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [page, status, query, reload, service, ready]);
 
   async function scan() {
     setBusy(true);
@@ -157,7 +169,7 @@ export default function MaintenanceWorkOrdersPage() {
   }
 
   const permissions = data?.permissions;
-  const filtered = Boolean(status || query);
+  const filtered = Boolean(status || query || service);
   const scanning = busy && !selection;
 
   function clearFilters() {
@@ -165,6 +177,10 @@ export default function MaintenanceWorkOrdersPage() {
     setQuery("");
     setStatus("");
     setPage(1);
+    setService("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("service");
+    window.history.replaceState(window.history.state, "", url);
   }
 
   return <Box component="main" sx={{
@@ -172,23 +188,14 @@ export default function MaintenanceWorkOrdersPage() {
     px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
     containerType: "inline-size", containerName: "work-orders",
   }}>
-    <Box component="header" sx={{
-      display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
-      minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-      background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-    }}>
-      <Box>
+    <EnterpriseHeading title="Maintenance Work Orders" description="Review kilometre-based service drafts and book workshop time around dispatch." actions={<>
         <Button component={Link} href="/fleet/maintenance" size="small" startIcon={<ArrowLeft size={15} aria-hidden />}
-          sx={{ color: "#D7E9DC", px: 0, mb: .5, "&:hover": { color: "#FFFFFF", bgcolor: "transparent" } }}>{t("Maintenance history")}</Button>
-        <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Maintenance Work Orders")}</Typography>
-        <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Review kilometre-based service drafts and book workshop time around dispatch.")}</Typography>
-      </Box>
+          variant="outlined">{t("Maintenance history")}</Button>
       {permissions?.complete && <Button type="button" variant="contained" disableElevation disabled={busy || loading} onClick={() => void scan()}
-        startIcon={<RefreshCw size={16} aria-hidden />}
-        sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" }, "&.Mui-disabled": { bgcolor: "#FFFFFF20", color: "#CADAD0" } }}>
+        startIcon={<RefreshCw size={16} aria-hidden />}>
         {scanning ? t("Scanning…") : t("Scan due services")}
       </Button>}
-    </Box>
+    </>} />
 
     {message && <Alert severity="success" onClose={() => setMessage("")}><ProviderMessage message={message} /></Alert>}
     {error && <Alert severity="error" action={<Button color="inherit" size="small" disabled={busy || loading} onClick={() => setReload(value => value + 1)}>{t("Refresh list")}</Button>}>

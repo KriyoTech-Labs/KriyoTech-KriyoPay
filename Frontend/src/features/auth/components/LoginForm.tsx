@@ -23,7 +23,7 @@ export function LoginForm({ onSubmit, isLoading = false }: LoginFormProps) {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Sign in to KriyoPay</CardTitle>
+        <CardTitle>Sign in to KriyoConnect</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">

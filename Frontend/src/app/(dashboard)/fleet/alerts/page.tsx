@@ -4,9 +4,11 @@ import { useLanguage, translateLabel } from "@/components/language-provider";
 
 import { Alert, Box, Button, ButtonBase, InputAdornment, TextField, Typography } from "@mui/material";
 import NextLink from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, CircleAlert, FileText, Fuel, Route, Search, Truck, Wrench } from "lucide-react";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ContentSkeleton } from "@/components/content-skeleton";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
 import { UiSelect } from "@/components/product-ui";
@@ -19,8 +21,8 @@ import { alertTypeLabel, type FleetAlert } from "../fleet-alerts";
 type Scope = "all" | "trip" | "truck";
 const count = new Intl.NumberFormat("en-IN");
 const wideQueue = "@container trip-alerts (min-width: 770px)";
-const panel = { minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 2, boxShadow: "0 2px 6px #20372B08" };
-const iconTile = { display: "grid", placeItems: "center", width: 35, height: 35, flexShrink: 0, borderRadius: 1, bgcolor: "#E8F1E8", color: "#234A37" };
+const panel = { minWidth: 0, bgcolor: "var(--brand-surface)", border: "1px solid", borderColor: "divider", borderRadius: 2 };
+const iconTile = { display: "grid", placeItems: "center", width: 35, height: 35, flexShrink: 0, borderRadius: 1, bgcolor: "var(--brand-selected)", color: "var(--brand-text)" };
 const queueRow = {
     display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center",
     columnGap: 1.5, rowGap: .75, px: { xs: 1.5, sm: 2 },
@@ -28,7 +30,14 @@ const queueRow = {
 };
 const labelFor = (kind: string) => alertTypeLabel[kind] || kind.replaceAll("_", " ").toLowerCase().replace(/^./, char => char.toUpperCase());
 
-function alertAction(item: FleetAlert, access: NavigationAccess | null) {
+function alertAction(item: FleetAlert, access: NavigationAccess | null, livePath: string) {
+    const deliveryPath = livePath.startsWith("/control-tower") ? "/control-tower/deliveries" : "/fleet/delivery-operations";
+    if (item.kind === "DELIVERY_ATTEMPT_FAILED" && item.trip_id && canShowNavigation(deliveryPath, access)) {
+        return { href: deliveryPath + "?trip=" + encodeURIComponent(item.trip_id), label: "Open delivery operations" };
+    }
+    if (item.kind === "PREDICTED_DELIVERY_DELAY" && item.trip_id && canShowNavigation(livePath, access)) {
+        return { href: livePath + "?trip=" + encodeURIComponent(item.trip_id), label: "Open live trip" };
+    }
     if (item.kind === "TRUCK_MAINTENANCE_DUE" && canShowNavigation("/fleet/maintenance", access)) {
         return { href: "/fleet/maintenance", label: "Open maintenance" };
     }
@@ -44,28 +53,31 @@ function alertAction(item: FleetAlert, access: NavigationAccess | null) {
 
 function AlertRow({ item, access }: { item: FleetAlert; access: NavigationAccess | null }) {
     const { t } = useLanguage();
-    const action = alertAction(item, access);
+    const pathname = usePathname();
+    const action = alertAction(item, access, pathname?.startsWith("/control-tower") ? "/control-tower/live-tracking" : "/fleet/live-tracking");
+    const title = item.risk_status === "OVERDUE" ? "Delivery overdue"
+        : item.risk_status === "ARRIVED_LATE" ? "Arrived late" : labelFor(item.kind);
     const Icon = item.kind === "TRUCK_MAINTENANCE_DUE" ? Wrench : item.kind === "TRUCK_DOCUMENT_EXPIRY" ? FileText
         : item.kind.includes("FUEL") ? Fuel : item.vehicle_id ? Truck : CircleAlert;
     const subject = [item.trip_number && "Trip " + item.trip_number, item.truck && "Truck " + item.truck].filter(Boolean);
     return <Box component="li" sx={{
         ...queueRow, py: 1.25, borderTop: "1px solid", borderColor: "divider",
-        "&:hover, &:focus-within": { bgcolor: "#FAFCF8" },
+        "&:hover, &:focus-within": { bgcolor: "var(--brand-subtle)" },
     }}>
         <Box sx={{
             display: "flex", alignItems: "flex-start", gap: 1, minWidth: 0, gridColumn: "1 / -1",
             [wideQueue]: { gridColumn: "auto" },
         }}>
-            <Box sx={{ ...iconTile, bgcolor: "#F8ECD9", color: "#794310" }}><Icon size={17} aria-hidden /></Box>
+            <Box sx={{ ...iconTile, bgcolor: "var(--brand-overdue-bg)", color: "var(--brand-overdue-text)" }}><Icon size={17} aria-hidden /></Box>
             <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                <Typography component="h3" sx={{ fontSize: ".9375rem", fontWeight: 750, lineHeight: 1.3 }}>{labelFor(item.kind)}</Typography>
+                <Typography component="h3" sx={{ fontSize: ".9375rem", fontWeight: 750, lineHeight: 1.3 }}>{t(title)}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: .25 }}><ProviderMessage message={item.message} /></Typography>
             </Box>
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: .5, alignItems: "center", minWidth: 0 }}>
             {(subject.length ? subject : [item.vehicle_id ? "Truck alert" : item.trip_id ? "Trip alert" : "Fleet alert"]).map(label =>
                 <Box component="span" key={label} sx={{
-                    minWidth: 0, px: .75, py: .25, borderRadius: 1, bgcolor: "#EEF3EB", color: "#295440",
+                    minWidth: 0, px: .75, py: .25, borderRadius: 1, bgcolor: "var(--brand-subtle)", color: "var(--brand-text)",
                     fontSize: ".75rem", fontWeight: 650, overflowWrap: "anywhere",
                 }}>{label}</Box>
             )}
@@ -73,7 +85,7 @@ function AlertRow({ item, access }: { item: FleetAlert; access: NavigationAccess
         {action && <Button component={NextLink} href={action.href} size="small" endIcon={<ArrowUpRight size={14} aria-hidden />}
             aria-label={action.label + " for " + (subject.join(", ") || labelFor(item.kind))}
             sx={{
-                justifySelf: "end", maxWidth: "100%", bgcolor: "#F0F5ED", color: "#174C35", textAlign: "left", px: 1.25,
+                justifySelf: "end", maxWidth: "100%", bgcolor: "var(--brand-subtle)", color: "var(--brand-green)", textAlign: "left", px: 1.25,
                 [wideQueue]: { gridColumn: 3 },
             }}>{translateLabel(action.label, t)}</Button>}
     </Box>;
@@ -137,32 +149,26 @@ export default function TripAlertsPage() {
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "var(--brand-canvas)", color: "var(--brand-text)",
         containerType: "inline-size", containerName: "trip-alerts",
     }}>
-        <Box component="header" sx={{
-            display: "flex", flexDirection: "column", justifyContent: "center", gap: .5, minHeight: { sm: 110 }, borderRadius: 2.5,
-            px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Trip alerts")}</Typography>
-            <Typography sx={{ fontSize: ".875rem", color: "#D7E9DC" }}>{t("Review delivery delays, missing evidence, and issues across your trucks and trips.")}</Typography>
-        </Box>
+        <EnterpriseHeading className="control-tower-heading" title="Trip alerts"
+            description="Review delivery delays, missing evidence, and issues across your trucks and trips." />
 
         <Box component="section" aria-label={t("Filter alerts by source")} sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: { xs: .75, sm: 1.5 } }}>
             {metrics.map(({ scope: value, label, value: total, icon: Icon }) => <ButtonBase key={value} type="button"
                 disabled={!loaded} aria-pressed={scope === value} onClick={() => setScope(value)}
                 sx={{
                     ...panel, minHeight: 68, justifyContent: "flex-start", gap: 1, p: { xs: 1, sm: 1.5 }, textAlign: "left",
-                    "&:hover": { bgcolor: "#F4F7F0" },
-                    "&[aria-pressed=true]": { bgcolor: "#F0F7EF", borderColor: "#ABCBB5", boxShadow: "inset 0 -2px #16734A" },
-                    "&.Mui-focusVisible": { outline: "2px solid #16734A", outlineOffset: -2 },
+                    "&:hover": { bgcolor: "var(--brand-subtle)" },
+                    "&[aria-pressed=true]": { bgcolor: "var(--brand-selected)", borderColor: "var(--brand-control-border)", boxShadow: "inset 0 -2px var(--brand-green)" },
+                    "&.Mui-focusVisible": { outline: "2px solid var(--brand-green)", outlineOffset: -2 },
                 }}>
-                <Box component="span" sx={{ ...iconTile, display: { xs: "none", sm: "grid" }, ...(value === "all" && total > 0 && { bgcolor: "#F8ECD9", color: "#794310" }) }}>
+                <Box component="span" sx={{ ...iconTile, display: { xs: "none", sm: "grid" }, ...(value === "all" && total > 0 && { bgcolor: "var(--brand-overdue-bg)", color: "var(--brand-overdue-text)" }) }}>
                     <Icon size={17} aria-hidden />
                 </Box>
                 <Box component="span" sx={{ minWidth: 0 }}>
-                    <Typography component="span" sx={{ display: "block", color: "#53685C", fontSize: ".8125rem", fontWeight: 600, lineHeight: 1.2 }}>{label}</Typography>
+                    <Typography component="span" sx={{ display: "block", color: "var(--brand-muted)", fontSize: ".8125rem", fontWeight: 600, lineHeight: 1.2 }}>{label}</Typography>
                     <Typography component="span" sx={{ display: "block", mt: .25, fontSize: { xs: "1.0625rem", sm: "1.375rem" }, fontWeight: 750, lineHeight: 1.15, fontVariantNumeric: "tabular-nums" }}>
                         {loaded ? count.format(total) : "—"}
                     </Typography>
@@ -196,8 +202,8 @@ export default function TripAlertsPage() {
 
             {loading && !loaded ? <ContentSkeleton variant="table" rows={4} label={t("Loading trip alerts")} /> : pagination.rows.length ? <>
                 <Box sx={{
-                    ...queueRow, display: "none", py: .75, bgcolor: "#F6F8F2", borderTop: "1px solid", borderColor: "divider",
-                    color: "#53685C", fontSize: ".75rem", fontWeight: 700, [wideQueue]: { ...queueRow[wideQueue], display: "grid" },
+                    ...queueRow, display: "none", py: .75, bgcolor: "var(--brand-subtle)", borderTop: "1px solid", borderColor: "divider",
+                    color: "var(--brand-muted)", fontSize: ".75rem", fontWeight: 700, [wideQueue]: { ...queueRow[wideQueue], display: "grid" },
                 }}><span>{t("Issue")}</span><span>{t("Trip or truck")}</span><Box component="span" sx={{ textAlign: "right" }}>{t("Action")}</Box></Box>
                 <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
                     {pagination.rows.map(item => <AlertRow key={item.id} item={item} access={access} />)}

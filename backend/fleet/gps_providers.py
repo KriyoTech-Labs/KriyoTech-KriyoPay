@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import Membership
@@ -85,7 +86,7 @@ class FleetGpsDeviceDetail(APIView):
             return Response({"error": "Only workspace owners and fleet operators can manage GPS devices."}, status=403)
         if not isinstance(request.data, Mapping):
             return Response({"error": "A JSON object is required."}, status=400)
-        device = get_object_or_404(FleetGpsDevice.objects.select_for_update().select_related("vehicle"),
+        device = get_object_or_404(FleetGpsDevice.objects.select_for_update(of=("self",)).select_related("vehicle"),
             tenant=request.tenant, id=device_id)
         data = request.data
         if set(data) - {"active", "vehicle_id", "reason", "expected_updated_at"}:
@@ -98,6 +99,7 @@ class FleetGpsDeviceDetail(APIView):
         reason = str(data.get("reason", "")).strip()
         if len(reason) < 8 or len(reason) > 300:
             return Response({"error": "Provide a reason between 8 and 300 characters."}, status=400)
+        previous_mapping = (device.vehicle_id, device.active)
         if "active" in data:
             if not isinstance(data["active"], bool):
                 return Response({"error": "active must be a boolean."}, status=400)
@@ -107,6 +109,12 @@ class FleetGpsDeviceDetail(APIView):
             if not vehicle:
                 return Response({"error": "Vehicle not found in this workspace."}, status=404)
             device.vehicle = vehicle
+        if previous_mapping != (device.vehicle_id, device.active):
+            device.fuel_level_percent = None
+            device.fuel_level_litres = None
+            device.fuel_captured_at = None
+            device.fuel_event_id = ""
+            device.fuel_vehicle_id = None
         device.save()
         AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="FLEET_GPS_DEVICE_UPDATED",
             object_type="FleetGpsDevice", object_id=str(device.id), metadata={"provider": device.provider,
@@ -118,6 +126,8 @@ class FleetGpsProviderIntake(APIView):
     """POST a signed JSON event; signature is HMAC-SHA256(timestamp + '.' + exact request body)."""
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "gps_webhook"
 
     def post(self, request):
         secret = os.environ.get("FLEET_GPS_WEBHOOK_SECRET", "").encode()
@@ -161,42 +171,68 @@ def ingest_provider_event(data, now):
         device_id = device_value.strip()
         external_event_id = str(event_value).strip()
         captured_at = parse_datetime(str(data["captured_at"]))
-        latitude = Decimal(str(data["latitude"]))
-        longitude = Decimal(str(data["longitude"]))
+        latitude = Decimal(str(data["latitude"])) if "latitude" in data else None
+        longitude = Decimal(str(data["longitude"])) if "longitude" in data else None
         accuracy = Decimal(str(data["accuracy_m"])) if data.get("accuracy_m") not in (None, "") else None
         speed = Decimal(str(data["speed_kmh"])) if data.get("speed_kmh") not in (None, "") else None
         heading = Decimal(str(data["heading_degrees"])) if data.get("heading_degrees") not in (None, "") else None
         ignition = data.get("ignition_on")
+        fuel_percent = Decimal(str(data["fuel_level_percent"])) if data.get("fuel_level_percent") is not None else None
+        fuel_litres = Decimal(str(data["fuel_level_litres"])) if data.get("fuel_level_litres") is not None else None
     except (KeyError, ValueError, TypeError, InvalidOperation, ArithmeticError):
         return Response({"error": "GPS provider event fields are invalid or incomplete."}, status=400)
-    if (set(data) - {"provider", "device_id", "event_id", "captured_at", "latitude", "longitude", "accuracy_m", "speed_kmh", "heading_degrees", "ignition_on"}
+    has_fuel = fuel_percent is not None or fuel_litres is not None
+    if (set(data) - {"provider", "device_id", "event_id", "captured_at", "latitude", "longitude", "accuracy_m", "speed_kmh", "heading_degrees", "ignition_on", "fuel_level_percent", "fuel_level_litres"}
             or not DEVICE_NAME.fullmatch(provider) or not device_id or len(device_id) > 128
             or not external_event_id or len(external_event_id) > 160
             or not captured_at or not timezone.is_aware(captured_at)
-            or not latitude.is_finite() or not -90 <= latitude <= 90
-            or not longitude.is_finite() or not -180 <= longitude <= 180
+            or (latitude is None) != (longitude is None)
+            or (latitude is None and not has_fuel)
+            or (latitude is not None and (not latitude.is_finite() or not -90 <= latitude <= 90))
+            or (longitude is not None and (not longitude.is_finite() or not -180 <= longitude <= 180))
             or (accuracy is not None and (not accuracy.is_finite() or not 0 <= accuracy <= 5000))
             or (speed is not None and (not speed.is_finite() or not 0 <= speed <= 432))
             or (heading is not None and (not heading.is_finite() or not 0 <= heading < 360))
             or (ignition is not None and not isinstance(ignition, bool))):
         return Response({"error": "GPS provider event values are outside their allowed ranges."}, status=400)
+    if any(value is not None and (not value.is_finite() or not 0 <= value <= maximum)
+           for value, maximum in ((fuel_percent, 100), (fuel_litres, 10_000))):
+        return Response({"error": "Fuel readings must be between 0 and 100 percent or 0 and 10,000 litres."}, status=400)
     if captured_at > now + timedelta(minutes=2) or captured_at < now - PROVIDER_SAMPLE_RETENTION_WINDOW:
         return Response({"error": "Provider GPS timestamps must be within the last 24 hours and no more than two minutes in the future."}, status=400)
-    device = FleetGpsDevice.objects.select_related("vehicle", "tenant").filter(provider=provider,
+    device = FleetGpsDevice.objects.select_for_update(of=("self",)).select_related("tenant").filter(provider=provider,
         device_id=device_id, active=True).first()
     if not device or not fleet_enabled(device.tenant, "fleet_tracking"):
         return Response({"error": "GPS device is not actively mapped to an enabled workspace."}, status=404)
     from accounts.workspace_access import workspace_access_denial
     if workspace_access_denial(device.tenant, method="POST"):
         return Response({"error": "Workspace is not currently accepting GPS provider updates."}, status=403)
-    trips = list(FleetTrip.objects.select_for_update().select_related("driver", "vehicle").filter(
-        tenant_id=device.tenant_id, vehicle_id=device.vehicle_id, status=FleetTrip.Status.IN_PROGRESS)[:2])
+    trips = []
+    if latitude is not None:
+        trips = list(FleetTrip.objects.select_for_update().select_related("driver", "vehicle").filter(
+            tenant_id=device.tenant_id, vehicle_id=device.vehicle_id, status=FleetTrip.Status.IN_PROGRESS)[:2])
+    canonical_event_id = uuid5(NAMESPACE_URL, f"fleet-gps:{device.tenant_id}:{provider}:{device_id}:{external_event_id}")
+    if len(trips) == 1 and FleetTripLocationSample.objects.filter(tenant_id=device.tenant_id, client_event_id=canonical_event_id).exists():
+        return Response({"accepted": True, "duplicate": True}, status=200)
+
+    fuel_recorded = False
+    if has_fuel and fleet_enabled(device.tenant, "fleet_fuel"):
+        # Keep the device mapping and reading consistent while callbacks and reassignment race.
+        if (captured_at >= device.updated_at and external_event_id != device.fuel_event_id
+                and (device.fuel_captured_at is None or captured_at > device.fuel_captured_at)):
+            FleetGpsDevice.objects.filter(pk=device.pk).update(
+                fuel_level_percent=fuel_percent, fuel_level_litres=fuel_litres,
+                fuel_captured_at=captured_at, fuel_event_id=external_event_id, fuel_vehicle_id=device.vehicle_id,
+            )
+            fuel_recorded = True
+        if len(trips) != 1:
+            return Response({"accepted": True, "fuel_recorded": fuel_recorded, "gps_recorded": False},
+                status=201 if fuel_recorded else 200)
+    elif latitude is None:
+        return Response({"error": "Fuel monitoring is unavailable for this workspace."}, status=403)
     if len(trips) != 1:
         return Response({"error": "An active trip assignment for this vehicle is missing or ambiguous."}, status=409)
     trip = trips[0]
-    canonical_event_id = uuid5(NAMESPACE_URL, f"fleet-gps:{device.tenant_id}:{provider}:{device_id}:{external_event_id}")
-    if FleetTripLocationSample.objects.filter(tenant_id=device.tenant_id, client_event_id=canonical_event_id).exists():
-        return Response({"accepted": True, "duplicate": True}, status=200)
     values = {"reported_by_id": trip.driver.user_id, "source_provider": provider, "latitude": latitude,
         "longitude": longitude, "accuracy_m": accuracy, "speed_kmh": speed, "heading_degrees": heading,
         "ignition_on": ignition, "captured_at": captured_at, "client_event_id": canonical_event_id}

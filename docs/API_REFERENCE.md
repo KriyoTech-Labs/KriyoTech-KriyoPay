@@ -1,8 +1,8 @@
-# KriyoPay API Reference
+# KriyoConnect API Reference
 
 ## Overview
 
-This document provides a comprehensive reference for the KriyoPay API v1. All endpoints are prefixed with `/api/v1/`.
+This document provides a comprehensive reference for the KriyoConnect API v1. All endpoints are prefixed with `/api/v1/`.
 
 ## Base URL
 
@@ -255,7 +255,6 @@ API version is in the URL path (`/api/v1/`). Breaking changes will result in a n
 | POST | `/billing/proration/preview` | Preview plan change proration |
 | POST | `/billing/plan/change` | Change plan |
 | GET | `/billing/invoices/{id}/pdf` | Download billing invoice PDF |
-| GET | `/billing/export/tally` | Export to Tally XML |
 | POST | `/billing/dunning/process` | Trigger dunning (admin) |
 | GET | `/billing/usage` | Get usage metrics |
 
@@ -330,9 +329,9 @@ npm install @kriyopay/sdk
 ```
 
 ```typescript
-import { KriyoPay } from '@kriyopay/sdk';
+import { KriyoConnect } from '@kriyopay/sdk';
 
-const client = new KriyoPay({
+const client = new KriyoConnect({
   apiKey: 'your-api-key',
   workspace: 'your-workspace-key',
 });
@@ -347,9 +346,9 @@ pip install kriyopay-sdk
 ```
 
 ```python
-from kriyopay import KriyoPay
+from kriyopay import KriyoConnect
 
-client = KriyoPay(api_key='your-api-key', workspace='your-workspace-key')
+client = KriyoConnect(api_key='your-api-key', workspace='your-workspace-key')
 invoices = client.invoices.list(status='APPROVED')
 ```
 

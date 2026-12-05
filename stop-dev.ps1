@@ -3,7 +3,7 @@ $runtimeDir = Join-Path $PSScriptRoot ".dev-runtime"
 $statePath = Join-Path $runtimeDir "processes.json"
 
 if (-not (Test-Path $statePath)) {
-    Write-Host "No KriyoPay development process list was found."
+    Write-Host "No KriyoConnect development process list was found."
     exit 0
 }
 

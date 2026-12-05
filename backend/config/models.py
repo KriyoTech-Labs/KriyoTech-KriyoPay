@@ -131,7 +131,7 @@ class WhiteLabelConfig(models.Model):
     logo_light = models.FileField(upload_to="whitelabel/logos/", null=True, blank=True)
     logo_dark = models.FileField(upload_to="whitelabel/logos/", null=True, blank=True)
     favicon = models.FileField(upload_to="whitelabel/favicons/", null=True, blank=True)
-    company_name = models.CharField(max_length=200, default="KriyoPay")
+    company_name = models.CharField(max_length=200, default="KriyoConnect")
     login_background = models.FileField(upload_to="whitelabel/backgrounds/", null=True, blank=True)
     
     # Domain
@@ -140,7 +140,7 @@ class WhiteLabelConfig(models.Model):
     domain_verified_at = models.DateTimeField(null=True, blank=True)
     
     # Email
-    email_from_name = models.CharField(max_length=100, default="KriyoPay")
+    email_from_name = models.CharField(max_length=100, default="KriyoConnect")
     email_from_address = models.EmailField(default="noreply@kriyopay.com")
     email_reply_to = models.EmailField(null=True, blank=True)
     smtp_host = models.CharField(max_length=255, null=True, blank=True)

@@ -90,13 +90,13 @@ class PublicShipmentV2(APIView):
         from accounts.workspace_access import workspace_access_denial
         links = ShipmentAccessLink.objects.filter(
             expires_at__gt=timezone.now(), revoked_at__isnull=True, tenant__is_deleted=False,
-        ).select_related("tenant", "trip__transport_order__customer", "trip__delivery_proof")
+        ).select_related("tenant", "trip__transport_order__customer", "trip__delivery_proof", "order__customer")
         if token.startswith("pod."):
             try:
                 link_id = UUID(token.split(".")[1])
             except ValueError:
                 return None
-            link = links.filter(pk=link_id, notify_email__gt="", consent_note__gt="").first()
+            link = links.filter(pk=link_id, order__isnull=True, notify_email__gt="", consent_note__gt="").first()
             if not link or not constant_time_compare(token, delivery_notice_token(link)):
                 return None
         else:
@@ -114,6 +114,13 @@ class PublicShipmentV2(APIView):
         link = self._get_link(token, request.method)
         if not link:
             return Response({"error": "This shipment link has expired or was revoked."}, status=404)
+        if link.order_id:
+            from .shipment_portal import scoped_shipment_summary
+            if download or link.order.tenant_id != link.tenant_id:
+                return Response({"error": "This shipment download is unavailable."}, status=404)
+            return Response({"shipment": scoped_shipment_summary(link), "route_events": [], "gps_history": [],
+                             "stops_timeline": [], "live_eta": None, "epod": None, "invoice": None, "issues": [],
+                             "pod_pdf_available": False, "delivery_proof_available": False, "invoice_available": False})
         trip = link.trip
         order = trip.transport_order
         if not order:
@@ -211,14 +218,8 @@ class PublicShipmentV2(APIView):
         if not link:
             return Response({"error": "This shipment link has expired or was revoked."}, status=404)
         if request.data.get("action") == "unsubscribe":
-            same_shipment = ShipmentAccessLink.objects.filter(tenant=link.tenant, trip=link.trip)
-            if link.notify_email:
-                same_shipment.filter(notify_email__iexact=link.notify_email).update(notify_email="")
-            if link.notify_phone:
-                same_shipment.filter(notify_phone=link.notify_phone).update(notify_phone="")
-            link.notify_email = ""
-            link.notify_phone = ""
-            link.save(update_fields=["notify_email", "notify_phone"])
+            from .shipment_portal import unsubscribe_shipment
+            unsubscribe_shipment(link)
             return Response({"unsubscribed": True})
         description = str(request.data.get("description", "")).strip()
         if not 5 <= len(description) <= 1000:
@@ -483,7 +484,7 @@ class PublicShipmentKML(APIView):
             expires_at__gt=timezone.now(), revoked_at__isnull=True, tenant__is_deleted=False,
         ).select_related("tenant", "trip__transport_order")
         
-        link = links.filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
+        link = links.filter(token_hash=hashlib.sha256(token.encode()).hexdigest(), order__isnull=True).first()
         if not link or workspace_access_denial(link.tenant, method="GET") or not fleet_enabled(link.tenant, "fleet_portal"):
             return Response({"error": "Invalid or expired link"}, status=404)
         

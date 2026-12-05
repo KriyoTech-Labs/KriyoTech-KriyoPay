@@ -106,97 +106,120 @@ FLEET_FEATURES = (
     ("bank_reconciliation", "Bank Reconciliation", "Reconcile"),
 )
 FLEET_KEYS = {key for key, _, _ in FLEET_FEATURES if key.startswith("fleet_") or key == "control_tower"}
+# Feature monthly prices (in paise) - Per Company/Month unless noted as VEHICLE
 STARTING_MONTHLY_PRICES = {
-    "invoice_upload": 19900,
-    "ai_extraction": 49900,
-    "email_invoice_intake": 14900,
-    "po_grn_matching": 59900,
-    "duplicate_detection": 0,
-    "approval_workflow": 14900,
-    "multi_level_approval": 19900,
-    "auto_approval": 19900,
-    "payment_tracking": 49900,
-    "credit_debit_notes": 9900,
-    "custom_fields": 4900,
-    "bulk_actions": 4900,
-    "api_access": 39900,
-    "advanced_reports": 29900,
-    "whatsapp_intake": 14900,
-    "sso": 59900,
-    "priority_support": 49900,
-    "fleet_management": 0,
-    "fleet_tracking": 59900,
-    "fleet_geofencing": 14900,
-    "fleet_dispatch": 49900,
-    "fleet_trips": 39900,
-    "fleet_assets": 0,
-    "fleet_fuel": 39900,
-    "fleet_maintenance": 29900,
-    "fleet_documents": 14900,
-    "fleet_orders": 29900,
-    "fleet_return_loads": 29900,
-    "fleet_docks": 14900,
-    "fleet_exceptions": 0,
-    "fleet_portal": 14900,
-    "fleet_notifications": 14900,
-    "fleet_reports": 29900,
-    "fleet_driver_app": 0,
-    "fleet_driver_finance": 59900,
-    "fleet_customer_billing": 39900,
-    "fleet_freight_reconciliation": 29900,
-    "settlement_review": 49900,
-    "tyre_management": 29900,
-    "tyre_rotation": 14900,
-    "tyre_retread": 19900,
-    "tyre_analytics": 14900,
-    "workshop_management": 49900,
-    "spare_parts_inventory": 29900,
-    "stock_alerts": 14900,
-    "stock_movements": 14900,
-    "incident_management": 29900,
-    "roadside_assistance": 14900,
-    "incident_timeline": 0,
-    "driver_scorecards": 39900,
-    "driver_safety_events": 14900,
-    "driver_bonuses": 19900,
-    "driver_analytics": 14900,
-    "whatsapp_bot_driver": 14900,
-    "whatsapp_bot_vendor": 14900,
-    "whatsapp_bot_customer": 14900,
-    "ai_route_estimator": 49900,
-    "ai_fuel_anomaly": 39900,
-    "ai_copilot": 79900,
-    "eway_bill": 14900,
-    "einvoice": 19900,
-    "gstr2b_matcher": 29900,
-    "vahan_sarathi": 14900,
-    "bank_payouts": 49900,
-    "fastag_reconciliation": 29900,
-    "fuel_card_integration": 29900,
-    "upi_virtual_accounts": 29900,
-    "fleet_fastag": 14900,
-    "procurement": 49900,
-    "matching": 29900,
-    "exceptions": 14900,
-    "approvals_rules": 19900,
-    "exports": 4900,
-    "audit": 4900,
-    "notifications": 0,
-    "communications": 0,
-    "phase3": 0,
-    "erp": 49900,
-    "settlements": 39900,
-    "whitelabel": 79900,
-    "vendor_portal": 29900,
-    "ai_review": 49900,
-    "approvals": 14900,
-    "documents": 0,
-    "invoices": 0,
-    "vendor_management": 29900,
-    "payments": 29900,
-    "bank_reconciliation": 39900,
-    "analytics": 19900,
-    "approvals_delegation": 9900,
+    # InvoiceFlow - Core invoice processing (Per Company)
+    "invoice_upload": 29900,        # ₹299 - Base feature, volume discounts via plan limits
+    "ai_extraction": 99900,         # ₹999 - AI OCR/extraction (covers NVIDIA AI Gateway costs)
+    "email_invoice_intake": 24900,  # ₹249 - Email parsing infrastructure
+    "po_grn_matching": 89900,       # ₹899 - Complex matching logic + AI
+    "duplicate_detection": 9900,    # ₹99 - Low-cost automated dedup
+    "approval_workflow": 24900,     # ₹249 - Workflow engine
+    "multi_level_approval": 34900,  # ₹349 - Advanced workflow
+    "auto_approval": 34900,         # ₹349 - Rules engine + AI
+    "credit_debit_notes": 14900,    # ₹149 - Standard accounting
+    "custom_fields": 9900,          # ₹99 - Schema flexibility
+    "bulk_actions": 9900,           # ₹99 - Batch operations
+    "api_access": 59900,            # ₹599 - API infrastructure + rate limiting
+    "advanced_reports": 49900,      # ₹499 - BI/reporting engine
+    "whatsapp_intake": 24900,       # ₹249 - WhatsApp Business API costs
+    "sso": 89900,                   # ₹899 - Enterprise auth (SAML/OIDC)
+    "priority_support": 79900,      # ₹799 - SLA-backed support
+    "ai_review": 79900,             # ₹799 - AI invoice review (covers AI Gateway)
+    "approvals": 24900,             # ₹249 - Basic approvals
+    "documents": 19900,             # ₹199 - Document storage (S3 costs)
+    "invoices": 19900,              # ₹199 - Invoice management
+    "vendor_management": 49900,     # ₹499 - Vendor CRM
+    "payments": 49900,              # ₹499 - Payment processing integration
+    "bank_reconciliation": 59900,   # ₹599 - Bank API + matching logic
+    "settlements": 49900,           # ₹499 - Settlement workflows
+    "exports": 9900,                # ₹99 - Export engine
+    "audit": 9900,                  # ₹99 - Audit logging
+    "notifications": 9900,          # ₹99 - Notification infrastructure
+    "communications": 9900,         # ₹99 - Communication logs
+    "phase3": 0,                    # Free - Platform features
+    "erp": 79900,                   # ₹799 - ERP connectors
+    "whitelabel": 149900,           # ₹1,499 - White-label infrastructure
+    "procurement": 79900,           # ₹799 - Procurement workflow
+    "matching": 49900,              # ₹499 - Invoice matching
+    "exceptions": 24900,            # ₹249 - Exception handling
+    "approvals_rules": 29900,       # ₹299 - Approval rules engine
+    "vendor_portal": 49900,         # ₹499 - Vendor portal hosting
+    "analytics": 34900,             # ₹349 - Analytics engine
+    "approvals_delegation": 14900,  # ₹149 - Delegation feature
+
+    # Transport - Fleet operations
+    "fleet_management": 0,          # Free - Core fleet platform (Per Company)
+    "fleet_tracking": 19900,        # ₹199/vehicle/mo - GPS tracking (device data + mapping)
+    "fleet_geofencing": 4900,       # ₹49/vehicle/mo - Geofence engine
+    "fleet_dispatch": 14900,        # ₹149/vehicle/mo - Dispatch optimization
+    "fleet_trips": 9900,            # ₹99/vehicle/mo - Trip management
+    "fleet_assets": 4900,           # ₹49/vehicle/mo - Asset registry
+    "fleet_fuel": 19900,            # ₹199/vehicle/mo - Fuel management + integration
+    "fleet_maintenance": 14900,     # ₹149/vehicle/mo - Maintenance scheduling
+    "fleet_documents": 4900,        # ₹49/vehicle/mo - Document management
+    "fleet_orders": 9900,           # ₹99/vehicle/mo - Order management
+    "fleet_return_loads": 9900,     # ₹99/vehicle/mo - Return load optimization
+    "fleet_docks": 4900,            # ₹49/vehicle/mo - Dock scheduling
+    "fleet_exceptions": 2900,       # ₹29/vehicle/mo - Alerting engine
+    "control_tower": 99900,         # ₹999/company/mo - Control tower dashboard (Per Company)
+    "fleet_portal": 4900,           # ₹49/vehicle/mo - Customer portal
+    "fleet_notifications": 2900,    # ₹29/vehicle/mo - Customer notifications
+    "fleet_reports": 9900,          # ₹99/vehicle/mo - Operational reports
+    "fleet_driver_app": 4900,       # ₹49/vehicle/mo - Driver mobile app
+    "fleet_fastag": 2900,           # ₹29/vehicle/mo - FASTag integration
+
+    # Transport - Advanced
+    "tyre_management": 9900,        # ₹99/vehicle/mo - Tyre lifecycle
+    "tyre_rotation": 2900,          # ₹29/vehicle/mo - Rotation tracking
+    "tyre_retread": 4900,           # ₹49/vehicle/mo - Retread management
+    "tyre_analytics": 2900,         # ₹29/vehicle/mo - Cost analytics
+    "workshop_management": 14900,   # ₹149/vehicle/mo - Workshop operations
+    "spare_parts_inventory": 9900,  # ₹99/vehicle/mo - Parts inventory
+    "stock_alerts": 2900,           # ₹29/vehicle/mo - Inventory alerts
+    "stock_movements": 2900,        # ₹29/vehicle/mo - Stock tracking
+    "incident_management": 9900,    # ₹99/vehicle/mo - Incident/SOS
+    "roadside_assistance": 2900,    # ₹29/vehicle/mo - Vendor network
+    "incident_timeline": 2900,      # ₹29/vehicle/mo - Timeline tracking
+    "driver_scorecards": 19900,     # ₹199/vehicle/mo - Scoring engine
+    "driver_safety_events": 4900,   # ₹49/vehicle/mo - Safety monitoring
+    "driver_bonuses": 4900,         # ₹49/vehicle/mo - Incentive calc
+    "driver_analytics": 4900,       # ₹49/vehicle/mo - Driver analytics
+    "whatsapp_bot_driver": 4900,    # ₹49/vehicle/mo - WhatsApp bot
+    "whatsapp_bot_vendor": 4900,    # ₹49/vehicle/mo - WhatsApp bot
+    "whatsapp_bot_customer": 4900,  # ₹49/vehicle/mo - WhatsApp bot
+    "ai_route_estimator": 99900,    # ₹999/company/mo - AI routing (Per Company)
+    "ai_fuel_anomaly": 9900,        # ₹99/vehicle/mo - AI anomaly detection
+    "ai_copilot": 149900,           # ₹1,499/company/mo - AI Copilot (Per Company)
+    "eway_bill": 4900,              # ₹49/vehicle/mo - E-way bill API
+    "einvoice": 4900,               # ₹49/vehicle/mo - E-invoice (IRN)
+    "gstr2b_matcher": 49900,        # ₹499/company/mo - GSTR-2B matching (Per Company)
+    "vahan_sarathi": 4900,          # ₹49/vehicle/mo - VAHAN/SARATHI
+    "bank_payouts": 79900,          # ₹799/company/mo - RazorpayX/ICICI payouts (Per Company)
+    "fastag_reconciliation": 9900,  # ₹99/vehicle/mo - Toll reconciliation
+    "fuel_card_integration": 9900,  # ₹99/vehicle/mo - Fuel card APIs
+    "upi_virtual_accounts": 49900,  # ₹499/company/mo - UPI VA infrastructure (Per Company)
+    "settlement_review": 79900,     # ₹799/company/mo - Settlement review (Per Company)
+}
+
+# Features priced per vehicle/month (vs per company/month)
+VEHICLE_BASED_FEATURES = {
+    # Core fleet (per vehicle)
+    "fleet_tracking", "fleet_geofencing", "fleet_dispatch", "fleet_trips",
+    "fleet_assets", "fleet_fuel", "fleet_maintenance", "fleet_documents",
+    "fleet_orders", "fleet_return_loads", "fleet_docks", "fleet_exceptions",
+    "fleet_portal", "fleet_notifications", "fleet_reports", "fleet_driver_app",
+    "fleet_fastag",
+    # Advanced fleet (per vehicle)
+    "tyre_management", "tyre_rotation", "tyre_retread", "tyre_analytics",
+    "workshop_management", "spare_parts_inventory", "stock_alerts", "stock_movements",
+    "incident_management", "roadside_assistance", "incident_timeline",
+    "driver_scorecards", "driver_safety_events", "driver_bonuses", "driver_analytics",
+    "whatsapp_bot_driver", "whatsapp_bot_vendor", "whatsapp_bot_customer",
+    "ai_fuel_anomaly", "eway_bill", "einvoice", "vahan_sarathi",
+    "fastag_reconciliation", "fuel_card_integration",
+    # DriverFinance (per vehicle)
+    "fleet_driver_finance", "fleet_customer_billing", "fleet_freight_reconciliation",
 }
 
 
@@ -207,7 +230,7 @@ def fleet_feature_for_path(tail):
         "fleet_geofencing": {"geofences", "geofence-events"},
         "fleet_dispatch": {"dispatch-recommendations", "dispatch-plans", "driver-schedules"},
         "fleet_trips": {"trips"}, "fleet_assets": {"vehicles", "drivers"},
-        "fleet_fuel": {"fuel", "fastag"}, "fleet_maintenance": {"maintenance", "reliability"},
+        "fleet_fuel": {"fuel", "fuel-monitoring", "fastag"}, "fleet_maintenance": {"maintenance", "reliability"},
         "fleet_documents": {"vehicle-documents", "logistics-documents"},
         "fleet_orders": {"customers", "orders", "lorry-receipts"},
         "fleet_return_loads": {"return-loads", "booking-history"},

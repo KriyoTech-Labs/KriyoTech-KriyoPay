@@ -1,9 +1,10 @@
 from django.utils import timezone
 from .models import PlanFeature, TenantFeatureOverride
+from .product_access import company_product_access
 
 
-def entitlements_for(tenant):
-    subscription = tenant.admin_subscriptions.select_related("plan").order_by("-created_at").first()
+def entitlements_for(tenant, *, include_products=False):
+    subscription = tenant.admin_subscriptions.select_related("plan").order_by("-created_at", "-pk").first()
     values = {}
     if subscription:
         for row in PlanFeature.objects.filter(plan=subscription.plan, feature__is_active=True).select_related("feature"):
@@ -25,7 +26,10 @@ def entitlements_for(tenant):
             "monthly_price": feature.monthly_price, "price_basis": feature.price_basis})
         if feature.key in FLEET_KEYS and not values.get("fleet_management", {}).get("enabled", False):
             values[feature.key]["enabled"] = False
-    return {"plan": subscription.plan.name if subscription else None, "features": values}
+    result = {"plan": subscription.plan.name if subscription else None, "features": values}
+    if include_products:
+        result["products"] = company_product_access(tenant.pk, subscription.plan_id if subscription else None)
+    return result
 
 
 def models_q_expiry(now):

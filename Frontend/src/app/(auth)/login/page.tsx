@@ -1,150 +1,266 @@
 "use client";
-import { ProviderMessage } from "@/components/provider-message";
-import { useLanguage } from "@/components/language-provider";
-import { LanguagePicker } from "@/components/language-picker";
-import { ProductName, usePartnerBrand } from "@/components/partner-brand";
-import { authStorage, authSessionStorage, partnerHeaders } from "@/lib/partner";
 
-import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, Building2, Eye, EyeOff, LockKeyhole, MapPin, Navigation, PackageCheck, Route, ShieldCheck, Truck, CircleCheck, LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { API_URL } from "@/lib/api";
-import "./login.css";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
+import { IdentityAlert, IdentityFrame, IdentitySubmit, PasswordField } from "@/features/auth/identity-frame";
+import { adminLanding, safeReturnPath, workspaceLanding } from "@/features/auth/identity";
+import { passkeyCeremony, securityRequest, supportsPasskeys, WorkspaceVerification, type Challenge, type VerifiedWorkspace } from "@/features/auth/workspace-verification";
+import { applyIdentity, clearIdentity, identityRequest, refreshAccessToken } from "@/lib/api";
+import { authStorage, authSessionStorage } from "@/lib/partner";
+import { getWorkspaceProfile, listWorkspaces, passwordSignIn, type SignInResponse, type Workspace } from "@/features/auth/services/authService";
 
-type Workspace = {
-    tenant: string;
-    workspace_key: string;
-    role: string;
-};
+const googleReturnKey = "kriyo_google_return";
+
+async function enterWorkspace(workspace: string, access: string, next: string) {
+  const profile = await getWorkspaceProfile(access, workspace);
+  let defaultBranch = "";
+  if (profile.branch_scope_enabled) {
+    try {
+      const response = await identityRequest("/branches", undefined, access, workspace);
+      if (response.ok) {
+        const { branches } = await response.json();
+        if (Array.isArray(branches)) {
+          const authorized = branches.filter(row => row?.active === true && typeof row.id === "string");
+          defaultBranch = (authorized.find(row => row.is_default) || (authorized.length === 1 ? authorized[0] : undefined))?.id || "";
+        }
+      }
+    } catch { /* Django still applies the user's assigned branch scope. */ }
+  }
+  applyIdentity(access, workspace, defaultBranch);
+  authStorage.setItem("kriyo_last_workspace", workspace);
+  window.location.replace(workspaceLanding(profile, next));
+}
+
 export default function LoginPage() {
-    const { t } = useLanguage();
-    const brand = usePartnerBrand();
-    const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState("");
-    const [sessionExpired, setSessionExpired] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [choices, setChoices] = useState<Workspace[]>([]);
-    const [pendingTokens, setPendingTokens] = useState<{
-        access: string;
-        refresh: string;
-    } | null>(null);
-    useEffect(() => {
-        setSessionExpired(new URLSearchParams(window.location.search).get("reason") === "session_expired");
-    }, []);
-    function nextPath(fallback: string) {
-        const value = new URLSearchParams(window.location.search).get("next") || "";
-        return value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : fallback;
+  const { t } = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [expired, setExpired] = useState(false);
+  const [google, setGoogle] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
+  const [choices, setChoices] = useState<Workspace[]>([]);
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [passkeys, setPasskeys] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const pending = useRef("");
+  const active = useRef(false);
+  const booted = useRef(false);
+  const next = useRef("");
+
+  useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
+    setPasskeys(supportsPasskeys());
+    const url = new URL(window.location.href);
+    next.current = safeReturnPath(url.searchParams.get("next"));
+    setExpired(url.searchParams.get("reason") === "session_expired");
+
+    const sso = url.searchParams.get("sso");
+    if (sso) {
+      next.current ||= safeReturnPath(authSessionStorage.getItem(googleReturnKey));
+      authSessionStorage.removeItem(googleReturnKey);
+      url.searchParams.delete("sso");
     }
-    async function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setBusy(true);
-        setError("");
-        const form = new FormData(event.currentTarget);
-        try {
-            const response = await fetch(`${API_URL}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json", ...partnerHeaders() }, body: JSON.stringify({ email: form.get("email"), password: form.get("password") }) });
-            if (!response.ok) {
-                if (response.status === 404) throw new Error("The KriyoPay login service was not found. The frontend may be connected to another app's backend. Restart KriyoPay using start-dev.ps1.");
-                if (response.status === 429) throw new Error("Too many sign-in attempts. Wait a moment before trying again.");
-                if (response.status === 400 || response.status === 401) throw new Error("Email or password is incorrect for this workspace.");
-                throw new Error("The sign-in service is unavailable. Please retry shortly.");
-            }
-            const data = await response.json();
-            if (data.account_type === "ADMIN") {
-                const adminData = data;
-                authStorage.removeItem("kriyopay_workspace");
-                if (adminData.mfa_setup_required || adminData.mfa_required) {
-                    authStorage.removeItem("kriyopay_access");
-                    authStorage.removeItem("kriyopay_refresh");
-                    authSessionStorage.setItem("kriyopay_admin_mfa", JSON.stringify({ mode: adminData.mfa_setup_required ? "setup" : "verify", pendingToken: adminData.mfa_pending_token, role: adminData.role }));
-                    window.location.assign("/admin-mfa");
-                    return;
-                }
-                authStorage.setItem("kriyopay_access", adminData.access || data.access);
-                authStorage.setItem("kriyopay_refresh", adminData.refresh || data.refresh);
-                window.location.assign(nextPath("/admin-console"));
-                return;
-            }
-            const memberships = await fetch(`${API_URL}/auth/workspaces`, { headers: { Authorization: `Bearer ${data.access}`, ...partnerHeaders() }, cache: "no-store" });
-            if (!memberships.ok)
-                throw new Error("Signed in, but KriyoPay could not load your company access. Please try again.");
-            const workspaces: Workspace[] = await memberships.json();
-            if (!workspaces.length)
-                throw new Error("This account has no active company access. Ask your company administrator for an invitation.");
-            setPendingTokens({ access: data.access, refresh: data.refresh });
-            if (workspaces.length === 1) {
-                enterWorkspace(workspaces[0], data.access, data.refresh);
-                return;
-            }
-            setChoices(workspaces);
-        }
-        catch (err) {
-            setError(err instanceof SyntaxError ? "The sign-in service returned an unreadable response. Check that KriyoPay's backend is running." : err instanceof TypeError ? "Could not reach KriyoPay. Start the backend and try again." : err instanceof Error ? err.message : "Could not sign in. Check that the API is available.");
-        }
-        finally {
-            setBusy(false);
-        }
+    if (sso === "complete") {
+      const workspace = url.searchParams.get("workspace") || "";
+      url.searchParams.delete("workspace");
+      window.history.replaceState(null, "", url);
+      active.current = true;
+      setBusy(true);
+      applyIdentity("", workspace);
+      void refreshAccessToken().then(access => {
+        if (!access || !workspace) throw new Error();
+        return enterWorkspace(workspace, access, next.current);
+      }).catch(() => {
+        clearIdentity();
+        setError("Google sign-in could not be completed. Try again or use your password.");
+      }).finally(() => { active.current = false; setBusy(false); });
+    } else if (sso === "mfa") {
+      if (next.current) url.searchParams.set("next", next.current);
+      window.history.replaceState(null, "", url);
+      active.current = true;
+      setBusy(true);
+      void securityRequest<Challenge>("/auth/mfa/google", {}).then(value => {
+        clearIdentity();
+        setChallenge(value);
+      }).catch(() => setError("Google verification expired. Start sign-in again."))
+        .finally(() => { active.current = false; setBusy(false); });
+    } else if (sso === "failed") {
+      if (next.current) url.searchParams.set("next", next.current);
+      window.history.replaceState(null, "", url);
+      setError("Google sign-in could not be completed. Try again or use your password.");
     }
-    function enterWorkspace(workspace: Workspace, access = pendingTokens?.access, refresh = pendingTokens?.refresh) {
-        if (!access || !refresh)
-            return;
-        authStorage.setItem("kriyopay_access", access);
-        authStorage.setItem("kriyopay_refresh", refresh);
-        authStorage.setItem("kriyopay_workspace", workspace.workspace_key);
-        window.location.assign(nextPath("/"));
+
+    void identityRequest("/auth/oauth/google/start?providers=1").then(async response => {
+      if (response.ok) setGoogle((await response.json()).google_origin === window.location.origin);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (choices.length || googleOpen || challenge) document.getElementById("identity-heading")?.focus();
+  }, [choices.length, googleOpen, challenge]);
+
+  async function openWorkspace(access: string) {
+    const workspaces = await listWorkspaces(access);
+    if (!workspaces) throw new Error("KriyoConnect could not load your workspace access. Try again.");
+    if (!workspaces.length) throw new Error("This account has no active workspace. Ask your administrator for an invitation.");
+    if (workspaces.length === 1) {
+      await enterWorkspace(workspaces[0].workspace_key, access, next.current);
+      return;
     }
-    return <main className="login-page">
-      <header className="login-header">
-        <Link href="/login" className="login-brand" aria-label={t("{value1} sign in", { value1: String(brand.product_name) })}><Image className="login-brand-wordmark" src="/kriyotech-logistics-wordmark.png" alt="KriyoTech" width={188} height={50} priority/><span className="login-brand-divider" aria-hidden="true"/><span className="login-brand-product"><ProductName/><small>{t("TRANSPORT ERP")}</small></span></Link>
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="login-secure"><LockKeyhole size={13}/>{t("Secure company access")}</span>
-          <LanguagePicker />
-        </div>
-      </header>
-      <div className="login-layout">
-        <section className="login-story" aria-labelledby="login-story-title">
-          <div className="login-story-content">
-            <div className="login-eyebrow"><span/>{t("YOUR TRANSPORT CONTROL CENTER")}</div>
-            <h1 id="login-story-title">{t("Every trip.")}<br/>{t("Every delivery.")}<br/><em>{t("In one view.")}</em></h1>
-            <p className="login-intro">{t("Plan dispatch, follow your fleet, and keep customer billing connected from pickup to payment.")}</p>
-            <div className="login-route-preview" aria-label={t("Illustration of a shipment route from Bengaluru to Chennai")}>
-              <div className="login-preview-heading"><span><Route size={15}/>{t("SHIPMENT OVERVIEW")}</span><span className="login-preview-tag">{t("WORKSPACE PREVIEW")}</span></div>
-              <div className="login-route-map" aria-hidden="true">
-                <div className="login-map-grid"/>
-                <svg className="login-route-line" viewBox="0 0 600 190" preserveAspectRatio="none">
-                  <path className="login-route-shadow" d="M88 135 C150 135 150 65 240 72 S350 130 410 90 S500 50 525 52"/>
-                  <path className="login-route-dash" d="M88 135 C150 135 150 65 240 72 S350 130 410 90 S500 50 525 52"/>
-                </svg>
-                <span className="login-map-pin login-map-start"><span><MapPin size={14}/></span><small>{t("BENGALURU")}</small></span>
-                <span className="login-map-pin login-map-end"><span><MapPin size={14}/></span><small>{t("CHENNAI")}</small></span>
-                <span className="login-map-truck"><Truck size={17}/></span>
-                <span className="login-map-caption"><Navigation size={12}/>{t(" Route at a glance")}</span>
-              </div>
-              <div className="login-route-summary"><span className="login-route-summary-icon"><PackageCheck size={19}/></span><span className="login-route-copy"><strong>{t("One connected journey")}</strong><small>{t("Dispatch · Live tracking · Customer invoice")}</small></span><CircleCheck className="login-route-check" size={19}/></div>
-          </div>
-            <div className="login-trust"><span><ShieldCheck size={15}/>{t("Role-based access")}</span><span><Building2 size={15}/>{t("Separate company workspaces")}</span></div>
-          </div>
-        </section>
-        <section className="login-access" aria-labelledby="login-access-title"><div className="login-card">
-          <span className="login-access-icon"><LockKeyhole size={22}/></span>
-          <div className="login-eyebrow">{choices.length?t("YOUR COMPANIES"):t("WELCOME BACK")}</div>
-          <h2 id="login-access-title">{choices.length?t("Choose a workspace"):t("Sign in to KriyoPay")}</h2>
-          <p className="login-card-description">{choices.length?t("Select the company you want to work with."):t("Access your trips, fleet, and financial work in one place.")}</p>
-          {!choices.length?<>
-            {sessionExpired&&<div role="status" className="login-notice">{t("Your session expired. Sign in to continue where you left off.")}</div>}
-            <form onSubmit={submit} className="login-form">
-              <div><label htmlFor="login-email">{t("Work email")}</label><Input id="login-email" name="email" type="email" autoComplete="username" required placeholder="you@company.com" className="login-input" disabled={busy}/></div>
-              <div><div className="login-label-row"><label htmlFor="login-password">{t("Password")}</label><Link href="/forgot-password">{t("Forgot password?")}</Link></div><div className="login-password"><Input id="login-password" name="password" type={showPassword?"text":"password"} autoComplete="current-password" required placeholder={t("Enter your password")} className="login-input" disabled={busy}/><button type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?t("Hide password"):t("Show password")} aria-pressed={showPassword} disabled={busy}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
-              {error&&<div role="alert" className="login-error"><ProviderMessage message={error} /></div>}
-              <Button type="submit" disabled={busy} className="login-submit">{busy?<><LoaderCircle size={17} className="animate-spin"/>{t("Signing in…")}</>:<>{t("Sign in to your workspace")}<ArrowRight size={17}/></>}</Button>
-            </form>
-            <div className="login-account-note"><ShieldCheck size={18}/><p><strong>{t("Your work stays with your company.")}</strong><span>{t("Company access and available actions follow your assigned role.")}</span></p></div>
-            <p className="login-invite-note">{t("New to your team? Ask your company administrator for an invitation.")}</p>
-          </>:<div className="login-workspaces">{choices.map(workspace=><button type="button" key={workspace.workspace_key} onClick={()=>enterWorkspace(workspace)}><span className="login-workspace-icon"><Building2 size={20}/></span><span><strong>{workspace.tenant}</strong><small>{workspace.role.replaceAll("_"," ")}</small></span><ArrowRight size={17}/></button>)}</div>}
-        </div><p className="login-access-caption"><LockKeyhole size={12}/>{t("Access follows your company role and permissions.")}</p></section>
+    pending.current = access;
+    const last = authStorage.getItem("kriyo_last_workspace");
+    setChoices(workspaces.sort((a, b) => Number(b.workspace_key === last) - Number(a.workspace_key === last)));
+  }
+
+  async function verified(result: VerifiedWorkspace) {
+    if (!result.browser_session || !result.access) throw new Error("The sign-in service could not establish a browser session.");
+    if (challenge?.workspace) await enterWorkspace(challenge.workspace, result.access, next.current);
+    else await openWorkspace(result.access);
+    setChallenge(undefined);
+  }
+
+  async function signInWithPasskey() {
+    if (active.current) return;
+    active.current = true;
+    setBusy(true);
+    setError("");
+    try { await verified(await passkeyCeremony("/auth/mfa", "passkey", { remember })); }
+    catch { setError("Passkey sign-in could not be completed. Try again or use your password."); }
+    finally { active.current = false; setBusy(false); }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current) return;
+    active.current = true;
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const remember = form.has("remember");
+    try {
+      const response = await passwordSignIn({ email: String(form.get("email") || ""), password: String(form.get("password") || ""), remember });
+      if (response.status === 429) { setError("Too many sign-in attempts. Wait before trying again."); return; }
+      if (response.status === 400 || response.status === 401) { setError("Email or password is incorrect."); return; }
+      if (!response.ok) { setError("The sign-in service is unavailable. Try again shortly."); return; }
+      const data: SignInResponse = await response.json();
+      if (data.workspace_mfa_required && data.pending) {
+        clearIdentity();
+        setChallenge({ pending: data.pending, workspace_mfa_setup: !!data.workspace_mfa_setup,
+          authenticator: !!data.authenticator, passkey: !!data.passkey });
+        return;
+      }
+      if (data.account_type === "ADMIN" && (data.mfa_required || data.mfa_setup_required) && typeof data.mfa_pending_token === "string") {
+        clearIdentity();
+        authSessionStorage.setItem("kriyopay_admin_mfa", JSON.stringify({
+          mode: data.mfa_setup_required ? "setup" : "verify", pendingToken: data.mfa_pending_token,
+          role: data.role, remember, next: adminLanding(next.current),
+        }));
+        window.location.replace("/admin-mfa");
+        return;
+      }
+      if (!data.browser_session || typeof data.access !== "string" || !data.access) {
+        setError("The sign-in service could not establish a browser session. Try again shortly.");
+        return;
+      }
+      if (data.account_type === "ADMIN") {
+        applyIdentity(data.access);
+        window.location.replace(adminLanding(next.current));
+        return;
+      }
+      await openWorkspace(data.access);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not reach the sign-in service. Try again.");
+    } finally {
+      active.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function choose(workspace: Workspace) {
+    if (!pending.current || active.current) return;
+    active.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await enterWorkspace(workspace.workspace_key, pending.current, next.current);
+    } catch {
+      setError("This workspace is unavailable for your account. Choose another workspace or contact your administrator.");
+    } finally {
+      active.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function signInWithGoogle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current) return;
+    active.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const workspace = String(new FormData(event.currentTarget).get("workspace") || "").trim();
+      const response = await identityRequest("/auth/oauth/google/start", { workspace });
+      if (response.status === 429) { setError("Too many sign-in attempts. Wait before trying again."); return; }
+      if (!response.ok) throw new Error();
+      const target = new URL((await response.json()).authorization_url);
+      if (target.origin !== "https://accounts.google.com") throw new Error();
+      authSessionStorage.setItem(googleReturnKey, next.current);
+      window.location.assign(target.href);
+    } catch {
+      setError("Google sign-in is unavailable. Try again or use your password.");
+    } finally {
+      active.current = false;
+      setBusy(false);
+    }
+  }
+
+  const selecting = choices.length > 0;
+  return <IdentityFrame showcase
+    title={t(challenge ? challenge.workspace_mfa_setup ? "Set up two-factor access" : "Verify your sign-in" : selecting ? "Choose a workspace" : googleOpen ? "Sign in with Google" : "Sign in to KriyoConnect")}
+    description={t(challenge ? challenge.workspace_mfa_setup ? "Choose a verification method to access your workspace." : "Complete your account verification." : selecting ? "Select the company you want to work with." : googleOpen ? "Enter the workspace ID supplied by your administrator." : "Access your enterprise workspace.")}>
+    {!challenge && !selecting && !googleOpen && expired && <div className="mb-4"><IdentityAlert success>{t("Your session expired. Sign in to continue where you left off.")}</IdentityAlert></div>}
+    {challenge ? <WorkspaceVerification challenge={challenge} passkeys={passkeys} onVerified={verified}
+      onBack={() => { setChallenge(undefined); setError(""); }} /> : selecting ? <>
+      <IdentityAlert>{error}</IdentityAlert>
+      <div className="identity-choices">
+        {choices.map(workspace => <button type="button" className="identity-choice" key={workspace.workspace_key} disabled={busy} onClick={() => void choose(workspace)}>
+          <span aria-hidden className="identity-choice-icon">{workspace.tenant.split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("")}</span>
+          <span><strong>{workspace.tenant}</strong><small>{t(workspace.role.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase()))}</small></span>
+          <ArrowRight size={16} aria-hidden />
+        </button>)}
       </div>
-      <footer className="login-footer"><span>© {new Date().getFullYear()} <ProductName/></span><a href={`mailto:${brand.support_email}`} className="underline underline-offset-4">{t("Contact KriyoPay support")}</a></footer>
-    </main>;
+      <button type="button" className="identity-back" disabled={busy} onClick={() => {
+        pending.current = "";
+        setChoices([]);
+        setError("");
+        void identityRequest("/auth/logout", {}).catch(() => {});
+      }}>{t("Back to sign in")}</button>
+    </> : googleOpen ? <>
+      <form className="identity-form" onSubmit={signInWithGoogle} aria-busy={busy}>
+        <div className="identity-field"><label htmlFor="google-workspace">{t("Workspace ID")}</label>
+          <input id="google-workspace" name="workspace" autoCapitalize="none" spellCheck={false} pattern="[A-Za-z0-9_-]{1,100}" required disabled={busy} /></div>
+        <IdentityAlert>{error}</IdentityAlert>
+        <IdentitySubmit label={t("Continue with Google")} working={t("Opening Google…")} busy={busy} />
+      </form>
+      <button type="button" className="identity-back" disabled={busy} onClick={() => { setGoogleOpen(false); setError(""); }}>{t("Use your password")}</button>
+    </> : <>
+      <form className="identity-form" onSubmit={submit} aria-busy={busy}>
+        <div className="identity-field"><label htmlFor="identity-email">{t("Work email")}</label>
+          <input id="identity-email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required disabled={busy} /></div>
+        <PasswordField name="password" label={t("Password")} current disabled={busy} />
+        <div className="identity-form-options">
+          <label><input type="checkbox" name="remember" disabled={busy} checked={remember} onChange={event => setRemember(event.target.checked)} />{t("Remember me")}</label>
+          <Link href="/forgot-password">{t("Forgot password?")}</Link>
+        </div>
+        <IdentityAlert>{error}</IdentityAlert>
+        <IdentitySubmit label={t("Sign in to your workspace")} working={t("Signing in…")} busy={busy} />
+        {passkeys && <button type="button" className="identity-secondary" disabled={busy} onClick={() => void signInWithPasskey()}>{t("Sign in with a passkey")}</button>}
+        {google && <button type="button" className="identity-secondary" disabled={busy} onClick={() => { setError(""); setGoogleOpen(true); }}>{t("Sign in with Google")}</button>}
+      </form>
+      <p className="identity-help">{t("New to KriyoConnect? Contact your organization administrator.")}</p>
+    </>}
+  </IdentityFrame>;
 }

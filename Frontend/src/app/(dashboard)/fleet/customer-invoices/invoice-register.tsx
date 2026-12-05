@@ -4,9 +4,10 @@ import { useLanguage } from "@/components/language-provider";
 
 import { UiForm, UiInput, UiLabel, UiSelect } from "@/components/product-ui";
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from "@mui/material";
-import { Download, FileText, ReceiptText } from "lucide-react";
+import { CircleCheck, CircleMinus, Clock3, Download, FileText, ReceiptText, Timer } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { apiFetch } from "@/lib/api";
+import { brandColors, paymentStatusColors } from "@/lib/brand-colors";
 
 type Collection = {
     id: string; amount: string; received_date: string; method: string; reference: string;
@@ -26,10 +27,10 @@ export type Invoice = {
     billing_snapshot?: { contract_reference?: string; lines?: { label: string; quantity: string; unit: string; unit_rate: string; amount: string }[] };
 };
 
-export const muted = { color: "#53685C", fontSize: ".8125rem", lineHeight: 1.45 };
+export const muted = { color: "text.secondary", fontSize: ".8125rem", lineHeight: 1.45 };
 export const iconTile = {
     width: 36, height: 36, display: "grid", placeItems: "center", flexShrink: 0,
-    borderRadius: 2, bgcolor: "#E5EFE6", color: "#214735",
+    borderRadius: 2, bgcolor: "action.selected", color: "primary.main",
 };
 export const wide = "@container customer-invoices (min-width: 1040px)";
 const medium = "@container customer-invoices (min-width: 690px)";
@@ -45,13 +46,13 @@ const mobileLabel = {
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 export const money = (value: string | number) => currency.format(Number(value));
 export const statuses = {
-    DRAFT: { label: "Draft", bgcolor: "#EEF0ED", color: "#48564D" },
-    ISSUED: { label: "Waiting for payment", bgcolor: "#F8ECD9", color: "#794310" },
-    PARTIALLY_PAID: { label: "Partly paid", bgcolor: "#E9F0F4", color: "#31586A" },
-    PAID: { label: "Paid", bgcolor: "#E2F0E5", color: "#174C35" },
-    CANCELLED: { label: "Cancelled", bgcolor: "#EEF0ED", color: "#48564D" },
+    DRAFT: { label: "Draft", icon: FileText, ...paymentStatusColors.cancelled },
+    ISSUED: { label: "Waiting for payment", icon: Clock3, ...paymentStatusColors.pending },
+    PARTIALLY_PAID: { label: "Partly paid", icon: ReceiptText, ...paymentStatusColors.partial },
+    PAID: { label: "Paid", icon: CircleCheck, ...paymentStatusColors.paid },
+    CANCELLED: { label: "Cancelled", icon: CircleMinus, ...paymentStatusColors.cancelled },
 };
-const pastDue = { label: "Past due", bgcolor: "#F9E7E6", color: "#932F36" };
+const pastDue = { label: "Past due", icon: Timer, ...paymentStatusColors.overdue };
 export const canCollect = (invoice: Invoice) => ["ISSUED", "PARTIALLY_PAID"].includes(invoice.status) && Number(invoice.outstanding_amount) > 0;
 export function localDate() {
     const now = new Date();
@@ -63,15 +64,15 @@ const methods = { BANK: "Bank transfer", UPI: "UPI", CASH: "Cash", CHEQUE: "Cheq
 export function InvoiceRegister({ invoices, accounts, today, busy, collectionError, onIssue, onCollect, onCreditNoteIssued }: {
     invoices: Invoice[]; accounts: BankAccount[]; today: string; busy: string;
     collectionError: { invoiceId: string; message: string } | null;
-    onIssue: (invoice: Invoice) => Promise<void>;
-    onCollect: (event: FormEvent<HTMLFormElement>, invoice: Invoice) => Promise<void>;
+    onIssue?: (invoice: Invoice) => Promise<void>;
+    onCollect?: (event: FormEvent<HTMLFormElement>, invoice: Invoice) => Promise<void>;
     onCreditNoteIssued?: (updatedInvoice: Invoice) => void;
 }) {
     const { t } = useLanguage();
     return <>
         <Box aria-hidden sx={{
             ...registerRow, display: "none", [wide]: { ...registerRow[wide], display: "grid" }, py: .9,
-            bgcolor: "#F4F7F1", borderTop: "1px solid", borderColor: "divider", color: "#53685C", fontSize: ".8125rem", fontWeight: 700,
+            bgcolor: "action.hover", borderTop: "1px solid", borderColor: "divider", color: "text.secondary", fontSize: ".8125rem", fontWeight: 700,
         }}>
             {["Invoice and customer", "Dates", "Invoice total", "Received", "Still due", "Actions"].map(label => <Box key={label}>{t(label)}</Box>)}
         </Box>
@@ -83,8 +84,8 @@ export function InvoiceRegister({ invoices, accounts, today, busy, collectionErr
 
 function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollect, onCreditNoteIssued }: {
     invoice: Invoice; accounts: BankAccount[]; overdue: boolean; busy: string; error: string;
-    onIssue: (invoice: Invoice) => Promise<void>;
-    onCollect: (event: FormEvent<HTMLFormElement>, invoice: Invoice) => Promise<void>;
+    onIssue?: (invoice: Invoice) => Promise<void>;
+    onCollect?: (event: FormEvent<HTMLFormElement>, invoice: Invoice) => Promise<void>;
     onCreditNoteIssued?: (updatedInvoice: Invoice) => void;
 }) {
     const { locale, t } = useLanguage();
@@ -97,6 +98,7 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
     const [cnBusy, setCnBusy] = useState(false);
     const panelId = useId();
     const status = overdue ? pastDue : statuses[invoice.status as keyof typeof statuses] ?? { ...statuses.DRAFT, label: invoice.status.replaceAll("_", " ") };
+    const StatusIcon = status.icon;
     const collectible = canCollect(invoice);
     const chargeLines = invoice.billing_snapshot?.lines ?? [];
     const creditNotes = invoice.credit_notes ?? [];
@@ -147,7 +149,12 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
     }
 
     return <Box component="article" sx={{ borderTop: "1px solid", borderColor: "divider", overflowWrap: "anywhere" }}>
-        <Box sx={{ ...registerRow, py: 1.25, [wide]: { ...registerRow[wide], py: 1.1 } }}>
+        <Box sx={{
+            ...registerRow, py: 1.25, [wide]: { ...registerRow[wide], py: 1.1 },
+            bgcolor: open ? "action.selected" : "background.paper",
+            boxShadow: open ? `inset 3px 0 ${brandColors.green}` : undefined,
+            "&:hover": { bgcolor: open ? "action.selected" : "action.hover" },
+        }}>
             <Box sx={{
                 display: "flex", alignItems: "center", gap: 1, minWidth: 0,
                 gridColumn: "1 / -1", [wide]: { gridColumn: "auto" },
@@ -156,9 +163,10 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
                 <Box sx={{ minWidth: 0 }}>
                     <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: .5 }}>
                         <Typography component="h3" sx={{ fontSize: ".9375rem", fontWeight: 750 }}>{invoice.invoice_number}</Typography>
-                        <Chip size="small" label={t(status.label)} sx={{ bgcolor: status.bgcolor, color: status.color, fontWeight: 700 }} />
+                        <Chip size="small" label={t(status.label)} icon={<StatusIcon size={14} aria-hidden />}
+                            sx={{ bgcolor: status.bgcolor, color: status.color, fontWeight: 700, "& .MuiChip-icon": { color: "inherit" } }} />
                         {Number(invoice.credit_notes_total || 0) > 0 && (
-                            <Chip size="small" variant="outlined" label={t("Credit Note: -{value1}", { value1: String(money(invoice.credit_notes_total || 0)) })} sx={{ fontVariantNumeric: "tabular-nums", fontSize: ".75rem", borderColor: "#C87C74", color: "#8B2B24" }} />
+                            <Chip size="small" variant="outlined" label={t("Credit Note: -{value1}", { value1: String(money(invoice.credit_notes_total || 0)) })} sx={{ fontVariantNumeric: "tabular-nums", fontSize: ".75rem", borderColor: "divider", color: "error.main" }} />
                         )}
                     </Box>
                     <Typography sx={{ fontSize: ".875rem", fontWeight: 650 }}>{invoice.customer.name}</Typography>
@@ -166,35 +174,35 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
                 </Box>
             </Box>
             <Box>
-                <Typography sx={{ fontSize: ".8125rem", fontWeight: 700, color: overdue ? "#932F36" : "inherit" }}>
+                <Typography sx={{ fontSize: ".8125rem", fontWeight: 700, color: overdue ? pastDue.color : "inherit" }}>
                     {invoice.due_date ? <>{t("Due ")}<time dateTime={invoice.due_date}>{formatDate(invoice.due_date)}</time></> : t("Due date pending")}
                 </Typography>
                 <Typography sx={muted}>{t("Created ")}<time dateTime={invoice.invoice_date}>{formatDate(invoice.invoice_date)}</time></Typography>
             </Box>
             <Balance label={t("Invoice total")} value={invoice.amount} />
-            <Balance label={t("Received")} value={invoice.paid_amount} color={Number(invoice.paid_amount) > 0 ? "#174C35" : undefined} />
-            <Balance label={t("Still due")} value={invoice.outstanding_amount} color={overdue ? "#932F36" : collectible ? "#794310" : undefined} />
+            <Balance label={t("Received")} value={invoice.paid_amount} color={Number(invoice.paid_amount) > 0 ? "success.main" : undefined} />
+            <Balance label={t("Still due")} value={invoice.outstanding_amount} color={overdue ? pastDue.color : undefined} />
             <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: .5, gridColumn: "1 / -1", [wide]: { gridColumn: "auto" } }}>
-                {invoice.status === "DRAFT" && <Button size="small" variant="contained" aria-label={t("Issue invoice")} disableElevation disabled={Boolean(busy)} onClick={() => void onIssue(invoice)}>
+                {onIssue && invoice.status === "DRAFT" && <Button size="small" variant="contained" aria-label={t("Issue invoice")} disableElevation disabled={Boolean(busy)} onClick={() => void onIssue(invoice)}>
                     {busy === invoice.id ? t("Issuing…") : t("Issue")}
                 </Button>}
-                <Button size="small" variant="outlined" startIcon={<Download size={13} aria-hidden />} disabled={downloading} onClick={downloadPdf} sx={{ bgcolor: "#F0F5ED", color: "#174C35" }}>
+                <Button size="small" variant="outlined" startIcon={<Download size={13} aria-hidden />} disabled={downloading} onClick={downloadPdf}>
                     {downloading ? "…" : "PDF"}
                 </Button>
-                {collectible && <Button size="small" variant="outlined" aria-label={t("Record payment")} disabled={Boolean(busy)} aria-expanded={open === "payment"}
+                {onCollect && collectible && <Button size="small" variant="outlined" aria-label={t("Record payment")} disabled={Boolean(busy)} aria-expanded={open === "payment"}
                     aria-controls={`${panelId}-payment`} onClick={() => setOpen(open === "payment" ? null : "payment")}>{t("Pay")}</Button>}
-                {["ISSUED", "PARTIALLY_PAID", "PAID"].includes(invoice.status) && (
-                    <Button size="small" variant="text" onClick={() => setOpen(open === "credit_note" ? null : "credit_note")} sx={{ color: "#794310" }}>{t("Credit Note")}</Button>
+                {onIssue && ["ISSUED", "PARTIALLY_PAID", "PAID"].includes(invoice.status) && (
+                    <Button size="small" variant="text" onClick={() => setOpen(open === "credit_note" ? null : "credit_note")}>{t("Credit Note")}</Button>
                 )}
                 {hasDetails && <Button size="small" aria-label={t("Invoice details")} aria-expanded={open === "details"} aria-controls={`${panelId}-details`}
                     onClick={() => setOpen(open === "details" ? null : "details")}>{t("Details")}</Button>}
             </Box>
         </Box>
 
-        {open === "credit_note" && (
-            <Box sx={{ borderTop: "1px solid", borderColor: "divider", bgcolor: "#FDF8F5", px: { xs: 1.5, sm: 2 }, py: 1.5 }}>
+        {onIssue && open === "credit_note" && (
+            <Box sx={{ borderTop: "1px solid", borderColor: "divider", bgcolor: "action.hover", px: { xs: 1.5, sm: 2 }, py: 1.5 }}>
                 <Box component="form" onSubmit={submitCreditNote} sx={{ maxWidth: 500, display: "grid", gap: 1 }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: ".875rem", color: "#794310" }}>{t("Issue Credit Note / Deduction")}</Typography>
+                    <Typography sx={{ fontWeight: 700, fontSize: ".875rem" }}>{t("Issue Credit Note / Deduction")}</Typography>
                     {cnError && <Alert severity="error"><ProviderMessage message={cnError} /></Alert>}
                     <Box sx={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 1 }}>
                         <TextField size="small" required label={t("Amount (₹)")} type="number" value={cnAmount} onChange={e => setCnAmount(e.target.value)} slotProps={{ htmlInput: { min: "0.01", max: invoice.outstanding_amount, step: "0.01" } }} />
@@ -202,7 +210,7 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
                     </Box>
                     <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
                         <Button size="small" onClick={() => setOpen(null)} disabled={cnBusy}>{t("Cancel")}</Button>
-                        <Button size="small" type="submit" variant="contained" disabled={cnBusy} sx={{ bgcolor: "#8B2B24", color: "#fff", "&:hover": { bgcolor: "#6E221C" } }}>
+                        <Button size="small" type="submit" variant="contained" color="error" disabled={cnBusy}>
                             {cnBusy ? t("Issuing…") : t("Issue Credit Note")}
                         </Button>
                     </Box>
@@ -210,14 +218,14 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
             </Box>
         )}
 
-        {collectible && <Box id={`${panelId}-payment`} hidden={open !== "payment"} sx={{
-            borderTop: "1px solid", borderColor: "divider", bgcolor: "#F6F8F3", px: { xs: 1.5, sm: 2 }, py: 1.25,
+        {onCollect && collectible && <Box id={`${panelId}-payment`} hidden={open !== "payment"} sx={{
+            borderTop: "1px solid", borderColor: "divider", bgcolor: "action.hover", px: { xs: 1.5, sm: 2 }, py: 1.25,
         }}>
             <CollectionForm invoice={invoice} accounts={accounts} busy={busy} error={error} onCollect={onCollect} />
         </Box>}
 
         {hasDetails && <Box id={`${panelId}-details`} hidden={open !== "details"} sx={{
-            borderTop: "1px solid", borderColor: "divider", bgcolor: "#F6F8F3", px: { xs: 1.5, sm: 2 }, py: 1.25,
+            borderTop: "1px solid", borderColor: "divider", bgcolor: "action.hover", px: { xs: 1.5, sm: 2 }, py: 1.25,
         }}>
             <Box sx={{ display: "grid", gap: 1.5, [medium]: { gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" } }}>
                 {chargeLines.length > 0 && <Box>
@@ -231,8 +239,8 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
                 </Box>}
 
                 {invoice.taxable_amount && (
-                    <Box sx={{ p: 1, bgcolor: "#FFFFFF", borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
-                        <Typography component="h4" sx={{ fontSize: ".875rem", fontWeight: 750, color: "#174C35" }}>{t("GST & Tax Breakdown")}</Typography>
+                    <Box sx={{ p: 1, bgcolor: "background.paper", borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
+                        <Typography component="h4" sx={{ fontSize: ".875rem", fontWeight: 750 }}>{t("GST & Tax Breakdown")}</Typography>
                         <Box sx={{ display: "grid", gap: .4, mt: .5, fontSize: ".8125rem" }}>
                             <Box sx={{ display: "flex", justifyContent: "space-between" }}><Typography sx={muted}>{t("Taxable Amount")}</Typography><Typography sx={{ fontWeight: 650 }}>{money(invoice.taxable_amount)}</Typography></Box>
                             <Box sx={{ display: "flex", justifyContent: "space-between" }}><Typography sx={muted}>{t("GST Rate")}</Typography><Typography sx={{ fontWeight: 650 }}>{invoice.gst_rate || "5.00"}{t("% (GTA)")}</Typography></Box>
@@ -244,13 +252,13 @@ function InvoiceRow({ invoice, accounts, overdue, busy, error, onIssue, onCollec
                 )}
 
                 {creditNotes.length > 0 && (
-                    <Box sx={{ p: 1, bgcolor: "#FFFFFF", borderRadius: 1.5, border: "1px solid", borderColor: "#E8D0CC" }}>
-                        <Typography component="h4" sx={{ fontSize: ".875rem", fontWeight: 750, color: "#8B2B24" }}>{t("Issued Credit Notes")}</Typography>
+                    <Box sx={{ p: 1, bgcolor: "background.paper", borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
+                        <Typography component="h4" sx={{ fontSize: ".875rem", fontWeight: 750 }}>{t("Issued Credit Notes")}</Typography>
                         {creditNotes.map(cn => (
-                            <Box key={cn.id} sx={{ py: .5, borderBottom: "1px solid #F0ECE8" }}>
+                            <Box key={cn.id} sx={{ py: .5, borderBottom: "1px solid", borderColor: "divider" }}>
                                 <Box sx={{ display: "flex", justifyContent: "space-between" }}>
                                     <Typography sx={{ fontWeight: 700, fontSize: ".8125rem" }}>{cn.credit_note_number}</Typography>
-                                    <Typography sx={{ fontWeight: 700, color: "#8B2B24", fontSize: ".8125rem" }}>-{money(cn.amount)}</Typography>
+                                    <Typography sx={{ fontWeight: 700, color: "error.main", fontSize: ".8125rem" }}>-{money(cn.amount)}</Typography>
                                 </Box>
                                 <Typography sx={{ ...muted, fontSize: ".75rem" }}>{cn.date} · {cn.reason}</Typography>
                             </Box>
@@ -294,7 +302,6 @@ function CollectionForm({ invoice, accounts, busy, error, onCollect }: {
         {error && <Alert severity="error" sx={{ mb: 1.25 }}><ProviderMessage message={error} /></Alert>}
         <Box sx={{
             display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 11rem), 1fr))", gap: 1,
-            "& .MuiOutlinedInput-root": { bgcolor: "#FFFFFF" },
         }}>
             <Field id={`${id}-amount`} label={t("Received amount (₹)")}>
                 <UiInput id={`${id}-amount`} name="amount" type="number" min="0.01" max={invoice.outstanding_amount} step="0.01" required />

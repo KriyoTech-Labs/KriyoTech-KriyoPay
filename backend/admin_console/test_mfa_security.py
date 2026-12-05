@@ -104,7 +104,8 @@ def test_auth_challenge_is_consumed_once_and_both_login_routes_use_same_policy(s
     enroll(staff)
     pending = login(staff, "/api/v1/admin/auth/login")
     assert "access" not in pending
-    body = {"mfa_pending_token": pending["mfa_pending_token"], "code": get_totp_token(decrypt_secret(staff.mfa_secret))}
+    next_step = staff.mfa_last_verified_at.timestamp() + 30
+    body = {"mfa_pending_token": pending["mfa_pending_token"], "code": get_totp_token(decrypt_secret(staff.mfa_secret), for_time=next_step)}
     client = APIClient()
     response = client.post("/api/v1/admin/auth/mfa/verify", body, format="json")
     assert response.status_code == 200, response.data

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useCallback, useEffect, useRef, useImperativeHandle } from "react";
 import { usePWA } from "./PWAProvider";
 import { useOfflineQueue } from "@/lib/offline-api";
@@ -35,7 +36,7 @@ export function DriverPWAApp() {
   const [currentPod, setCurrentPod] = useState<Partial<PODData>>({});
   const [showCamera, setShowCamera] = useState(false);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [capturedPhoto, setCapturedPhoto] = useState<{ src: string; width: number; height: number } | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
   const signatureCanvas = useRef<HTMLCanvasElement | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -111,8 +112,7 @@ export function DriverPWAApp() {
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.drawImage(video, 0, 0);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
-        setCapturedPhoto(dataUrl);
+        setCapturedPhoto({ src: canvas.toDataURL("image/jpeg", 0.8), width: canvas.width, height: canvas.height });
       }
       stopCamera();
     };
@@ -128,7 +128,7 @@ export function DriverPWAApp() {
     const pod: PODData = {
       ...currentPod,
       signature: signature || undefined,
-      photo: capturedPhoto || undefined,
+      photo: capturedPhoto?.src,
       timestamp: new Date().toISOString(),
     } as PODData;
 
@@ -248,7 +248,7 @@ export function DriverPWAApp() {
             <UiText className="text-sm font-medium mb-2">Recipient Signature</UiText>
             {signature ? (
               <UiBox className="relative">
-                <img src={signature} alt="Signature" className="max-w-full h-auto border border-line rounded" />
+                <Image unoptimized width={300} height={150} src={signature} alt="Signature" className="max-w-full h-auto w-auto border border-line rounded" />
                 <UiButton
                   onClick={clearSignature}
                   className="absolute top-2 right-2 text-rose-600 border-rose-600 border"
@@ -272,7 +272,7 @@ export function DriverPWAApp() {
             <UiText className="text-sm font-medium mb-2">Delivery Photo</UiText>
             {capturedPhoto ? (
               <UiBox className="relative">
-                <img src={capturedPhoto} alt="Delivery photo" className="max-w-full h-auto border border-line rounded" />
+                <Image unoptimized {...capturedPhoto} alt="Delivery photo" className="max-w-full h-auto w-auto border border-line rounded" />
                 <UiButton
                   onClick={() => setCapturedPhoto(null)}
                   className="absolute top-2 right-2 text-rose-600 border-rose-600 border text-xs"

@@ -5,6 +5,8 @@ from .base import *
 
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0"]
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3002").rstrip("/")
+FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:3002").rstrip("/")
 
 # Disable security headers for local development
 SECURITY_CSP = None
@@ -30,9 +32,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # CORS for local frontend
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:8000",
-    "http://127.0.0.1:8000",
+    "http://localhost:3002",
+    "http://127.0.0.1:3002",
 ]
-CORS_ALLOW_ALL_ORIGINS = True
+# CORS_ALLOW_ALL_ORIGINS = True  # REMOVED: Security risk - never enable in any environment

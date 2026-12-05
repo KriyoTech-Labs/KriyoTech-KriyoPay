@@ -618,7 +618,7 @@ function CreateActionModal({ isOpen, onClose, onCreate }: CreateActionModalProps
 // ============================================
 
 interface ActionDetailModalProps {
-  action: ActionItem | null
+  action: ActionItem
   onClose: () => void
   onStart: (id: string) => void
   onComplete: (id: string, result: string) => void
@@ -628,8 +628,6 @@ interface ActionDetailModalProps {
 }
 
 function ActionDetailModal({ action, onClose, onStart, onComplete, onCompleteStep, onCancel, currentUserId }: ActionDetailModalProps) {
-  if (!action) return null
-
   const [completionResult, setCompletionResult] = useState('')
   const [cancellationReason, setCancellationReason] = useState('')
   const [activeTab, setActiveTab] = useState<'details' | 'steps' | 'timeline'>('details')
@@ -1133,15 +1131,18 @@ export function ActionManagementPage() {
         onClose={() => setShowCreateModal(false)}
         onCreate={handleCreateAction}
       />
-      <ActionDetailModal
-        action={selectedAction}
-        onClose={() => setSelectedAction(null)}
-        onStart={() => {}}
-        onComplete={() => {}}
-        onCompleteStep={() => {}}
-        onCancel={() => {}}
-        currentUserId={currentUserId}
-      />
+      {selectedAction && (
+        <ActionDetailModal
+          key={selectedAction.id}
+          action={selectedAction}
+          onClose={() => setSelectedAction(null)}
+          onStart={() => {}}
+          onComplete={() => {}}
+          onCompleteStep={() => {}}
+          onCancel={() => {}}
+          currentUserId={currentUserId}
+        />
+      )}
     </div>
   )
 }

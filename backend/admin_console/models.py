@@ -19,6 +19,7 @@ class AdminStaff(models.Model):
     mfa_secret = models.CharField(max_length=255, blank=True, null=True, help_text="Encrypted TOTP secret")
     mfa_enforced = models.BooleanField(default=True)  # Enforce MFA by default for all admin staff
     mfa_last_verified_at = models.DateTimeField(null=True, blank=True)
+    session_version = models.PositiveBigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -45,9 +46,10 @@ class Plan(models.Model):
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     is_public = models.BooleanField(default=True)
-    monthly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise")
-    quarterly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise")
-    annual_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise")
+    monthly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise per month")
+    quarterly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise for 3 months (5% off)")
+    semi_annual_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise for 6 months (10% off)")
+    annual_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Amount in paise for 12 months (17% off = 10 months equivalent)")
     currency = models.CharField(max_length=3, default="INR")
     invoice_limit = models.PositiveIntegerField(null=True, blank=True)
     user_limit = models.PositiveIntegerField(null=True, blank=True)
@@ -59,6 +61,32 @@ class Plan(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class KriyoProduct(models.TextChoices):
+    BILL = "kriyobill", "KriyoBill"
+    ROUTE = "kriyoroute", "KriyoRoute"
+    VERIFY = "kriyoverify", "KriyoVerify"
+    BUDGET = "kriyobudget", "KriyoBudget"
+    COLLECT = "kriyocollect", "KriyoCollect"
+
+
+class PlanProductAccess(models.Model):
+    plan = models.ForeignKey(Plan, on_delete=models.CASCADE, related_name="product_access")
+    product = models.CharField(max_length=16, choices=KriyoProduct.choices)
+    enabled = models.BooleanField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["plan", "product"], name="unique_plan_product_access")]
+
+
+class CompanyProductAccess(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="product_access")
+    product = models.CharField(max_length=16, choices=KriyoProduct.choices)
+    enabled = models.BooleanField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["tenant", "product"], name="unique_company_product_access")]
+
+
 class Feature(models.Model):
     key = models.SlugField(max_length=80, unique=True)
     name = models.CharField(max_length=120)
@@ -68,6 +96,50 @@ class Feature(models.Model):
     solution_name = models.CharField(max_length=80, blank=True)
     monthly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text="Catalog price in paise; null means not priced")
     price_basis = models.CharField(max_length=20, choices=[("COMPANY", "Per company / month"), ("VEHICLE", "Per vehicle / month")], default="COMPANY")
+
+
+class FeatureFlag(models.Model):
+    """Feature flag with rollout targeting and audit trail."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    feature = models.OneToOneField(Feature, on_delete=models.CASCADE, related_name="feature_flag")
+    enabled = models.BooleanField(default=False)
+    rollout_percentage = models.PositiveSmallIntegerField(default=0, help_text="0-100 percentage rollout")
+    target_plans = models.JSONField(default=list, blank=True, help_text="Plan slugs this flag applies to; empty = all plans")
+    target_companies = models.ManyToManyField("tenants.Tenant", blank=True, related_name="feature_flags", help_text="Specific companies; empty = all companies")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_feature_flags")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.feature.key} ({'enabled' if self.enabled else 'disabled'})"
+
+
+class FeatureFlagAudit(models.Model):
+    """Audit trail for feature flag changes."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    feature_flag = models.ForeignKey(FeatureFlag, on_delete=models.CASCADE, related_name="audit_log")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    action = models.CharField(max_length=50, choices=[
+        ("CREATED", "Created"),
+        ("ENABLED", "Enabled"),
+        ("DISABLED", "Disabled"),
+        ("ROLLOUT_CHANGED", "Rollout percentage changed"),
+        ("TARGETING_CHANGED", "Targeting rules changed"),
+        ("DELETED", "Deleted"),
+    ])
+    before = models.JSONField(default=dict, blank=True)
+    after = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.feature_flag.feature.key} - {self.action}"
 
 
 class PlanFeature(models.Model):
@@ -94,8 +166,9 @@ class Subscription(models.Model):
 
     class Cycle(models.TextChoices):
         MONTHLY = "MONTHLY", "Monthly"
-        QUARTERLY = "QUARTERLY", "Quarterly"
-        ANNUAL = "ANNUAL", "Annual"
+        QUARTERLY = "QUARTERLY", "Quarterly (3 months)"
+        SEMI_ANNUAL = "SEMI_ANNUAL", "Semi-Annual (6 months)"
+        ANNUAL = "ANNUAL", "Annual (12 months)"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="admin_subscriptions")
@@ -196,6 +269,110 @@ class BillingInvoice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class Coupon(models.Model):
+    """Discount coupon for billing invoices."""
+    class DiscountType(models.TextChoices):
+        PERCENTAGE = "PERCENTAGE", "Percentage"
+        FIXED = "FIXED", "Fixed Amount"
+        TRIAL_EXTENSION = "TRIAL_EXTENSION", "Trial Extension"
+
+    class AppliesTo(models.TextChoices):
+        ALL = "ALL", "All Plans"
+        SPECIFIC_PLANS = "SPECIFIC_PLANS", "Specific Plans"
+        SPECIFIC_TENANTS = "SPECIFIC_TENANTS", "Specific Companies"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=50, unique=True, help_text="Coupon code (e.g., 'LAUNCH50')")
+    name = models.CharField(max_length=120, help_text="Internal name for this coupon")
+    description = models.TextField(blank=True)
+    discount_type = models.CharField(max_length=20, choices=DiscountType.choices)
+    value = models.PositiveBigIntegerField(help_text="Discount value (percentage 1-100 or fixed amount in paise)")
+    applies_to = models.CharField(max_length=20, choices=AppliesTo.choices, default=AppliesTo.ALL)
+    target_plans = models.JSONField(default=list, blank=True, help_text="Plan slugs when applies_to is SPECIFIC_PLANS")
+    target_tenant_ids = models.JSONField(default=list, blank=True, help_text="Company UUIDs when applies_to is SPECIFIC_TENANTS")
+    max_uses = models.PositiveIntegerField(null=True, blank=True, help_text="Maximum total uses; null = unlimited")
+    max_uses_per_tenant = models.PositiveIntegerField(default=1, help_text="Max uses per company")
+    valid_from = models.DateTimeField(default=timezone.now)
+    valid_until = models.DateTimeField(null=True, blank=True, help_text="Optional expiration")
+    min_invoice_amount = models.PositiveBigIntegerField(default=0, help_text="Minimum invoice amount in paise to apply coupon")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_coupons")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.code} ({self.get_discount_type_display()})"
+
+    def is_valid(self, tenant=None, plan=None, invoice_amount=0):
+        if not self.is_active:
+            return False
+        if timezone.now() < self.valid_from:
+            return False
+        if self.valid_until and timezone.now() > self.valid_until:
+            return False
+        if self.max_uses and self.usage_count >= self.max_uses:
+            return False
+        if invoice_amount < self.min_invoice_amount:
+            return False
+        if self.applies_to == self.AppliesTo.SPECIFIC_PLANS and plan and plan.slug not in self.target_plans:
+            return False
+        if self.applies_to == self.AppliesTo.SPECIFIC_TENANTS and tenant and str(tenant.id) not in self.target_tenant_ids:
+            return False
+        return True
+
+    def calculate_discount(self, amount):
+        if self.discount_type == self.DiscountType.PERCENTAGE:
+            return min((amount * self.value) // 100, amount)
+        elif self.discount_type == self.DiscountType.FIXED:
+            return min(self.value, amount)
+        return 0
+
+    @property
+    def usage_count(self):
+        return self.usages.count()
+
+
+class CouponUsage(models.Model):
+    """Track coupon usage per tenant."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    coupon = models.ForeignKey(Coupon, on_delete=models.CASCADE, related_name="usages")
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="coupon_usages")
+    invoice = models.ForeignKey("BillingInvoice", null=True, blank=True, on_delete=models.SET_NULL, related_name="coupon_usages")
+    discount_amount = models.PositiveBigIntegerField()
+    used_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-used_at"]
+        indexes = [
+            models.Index(fields=["coupon", "tenant"]),
+        ]
+
+
+class CouponAudit(models.Model):
+    """Audit trail for coupon changes."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    coupon = models.ForeignKey(Coupon, on_delete=models.CASCADE, related_name="audit_log")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    action = models.CharField(max_length=50, choices=[
+        ("CREATED", "Created"),
+        ("ENABLED", "Enabled"),
+        ("DISABLED", "Disabled"),
+        ("UPDATED", "Updated"),
+        ("DELETED", "Deleted"),
+        ("USAGE", "Used"),
+    ])
+    before = models.JSONField(default=dict, blank=True)
+    after = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
 class AdminAuditLog(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="admin_audit_events")
@@ -243,6 +420,140 @@ class RazorpayWebhookEvent(models.Model):
     publish_count = models.PositiveSmallIntegerField(default=0)
     next_attempt_at = models.DateTimeField(null=True, blank=True, db_index=True)
     processing_token = models.UUIDField(null=True, blank=True)
+
+
+class WebhookEndpoint(models.Model):
+    """Registered outbound webhook endpoint for sending events to external systems."""
+    class EventType(models.TextChoices):
+        PAYMENT_CREATED = "payment.created", "Payment Created"
+        PAYMENT_PAID = "payment.paid", "Payment Paid"
+        PAYMENT_FAILED = "payment.failed", "Payment Failed"
+        PAYMENT_REFUNDED = "payment.refunded", "Payment Refunded"
+        SUBSCRIPTION_CREATED = "subscription.created", "Subscription Created"
+        SUBSCRIPTION_ACTIVATED = "subscription.activated", "Subscription Activated"
+        SUBSCRIPTION_SUSPENDED = "subscription.suspended", "Subscription Suspended"
+        SUBSCRIPTION_CANCELLED = "subscription.cancelled", "Subscription Cancelled"
+        SUBSCRIPTION_CHURNED = "subscription.churned", "Subscription Churned"
+        INVOICE_CREATED = "invoice.created", "Invoice Created"
+        INVOICE_PAID = "invoice.paid", "Invoice Paid"
+        INVOICE_OVERDUE = "invoice.overdue", "Invoice Overdue"
+        COMPANY_CREATED = "company.created", "Company Created"
+        COMPANY_SUSPENDED = "company.suspended", "Company Suspended"
+        ALL = "all", "All Events"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120, help_text="Human-readable name for this webhook endpoint")
+    url = models.URLField(max_length=500, help_text="Target URL to receive webhook payloads")
+    secret = models.CharField(max_length=128, help_text="Signing secret for payload verification (HMAC-SHA256)")
+    event_types = models.JSONField(default=list, help_text="List of event types to subscribe to; empty = all")
+    is_active = models.BooleanField(default=True)
+    is_test_mode = models.BooleanField(default=False, help_text="If true, sends test payloads only")
+    headers = models.JSONField(default=dict, blank=True, help_text="Additional headers to include")
+    timeout_seconds = models.PositiveSmallIntegerField(default=10, help_text="Request timeout in seconds")
+    max_retries = models.PositiveSmallIntegerField(default=3, help_text="Maximum retry attempts for failed deliveries")
+    retry_backoff_seconds = models.PositiveSmallIntegerField(default=60, help_text="Base backoff seconds between retries (exponential)")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_webhooks")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({'active' if self.is_active else 'inactive'})"
+
+
+class WebhookDelivery(models.Model):
+    """Delivery attempt log for webhook endpoints."""
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SENT = "SENT", "Sent"
+        SUCCESS = "SUCCESS", "Success"
+        FAILED = "FAILED", "Failed"
+        EXHAUSTED = "EXHAUSTED", "Exhausted (retries exhausted)"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    webhook = models.ForeignKey(WebhookEndpoint, on_delete=models.CASCADE, related_name="deliveries")
+    event_type = models.CharField(max_length=80)
+    payload = models.JSONField(default=dict)
+    attempt = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    response_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    response_body = models.TextField(blank=True)
+    error_message = models.CharField(max_length=500, blank=True)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    next_retry_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+        indexes = [
+            models.Index(fields=["webhook", "status", "next_retry_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.webhook.name} - {self.event_type} - {self.status}"
+
+
+class WebhookEndpointAudit(models.Model):
+    """Audit trail for webhook endpoint changes."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    webhook = models.ForeignKey(WebhookEndpoint, on_delete=models.CASCADE, related_name="audit_log")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    action = models.CharField(max_length=50, choices=[
+        ("CREATED", "Created"),
+        ("ENABLED", "Enabled"),
+        ("DISABLED", "Disabled"),
+        ("UPDATED", "Updated"),
+        ("DELETED", "Deleted"),
+        ("SECRET_ROTATED", "Secret Rotated"),
+    ])
+    before = models.JSONField(default=dict, blank=True)
+    after = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.webhook.name} - {self.action}"
+
+
+class SystemHealthObservation(models.Model):
+    service = models.CharField(max_length=32, primary_key=True)
+    checked_at = models.DateTimeField()
+
+
+class SystemHealthIncident(models.Model):
+    service = models.CharField(max_length=32)
+    started_at = models.DateTimeField(db_index=True)
+    recovered_at = models.DateTimeField(null=True, blank=True)
+    persistence_alerted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["service"], condition=models.Q(recovered_at__isnull=True),
+                                    name="admin_health_one_open_per_service"),
+        ]
+
+
+class SystemHealthAlert(models.Model):
+    class Kind(models.TextChoices):
+        PERSISTING = "persisting", "Persisting"
+        RECOVERED = "recovered", "Recovered"
+
+    incident = models.ForeignKey(SystemHealthIncident, on_delete=models.CASCADE)
+    recipient = models.ForeignKey(AdminStaff, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    created_at = models.DateTimeField()
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["incident", "recipient", "kind"], name="admin_health_alert_once"),
+        ]
 
 
 class PaymentRefund(models.Model):
@@ -314,3 +625,274 @@ class InvitationDelivery(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["status", "next_attempt_at"])]
+
+
+class APIKey(models.Model):
+    """API key for programmatic access to the platform API."""
+    class Scope(models.TextChoices):
+        COMPANIES_READ = "companies:read", "Companies Read"
+        COMPANIES_WRITE = "companies:write", "Companies Write"
+        BILLING_READ = "billing:read", "Billing Read"
+        BILLING_WRITE = "billing:write", "Billing Write"
+        WEBHOOKS_READ = "webhooks:read", "Webhooks Read"
+        WEBHOOKS_WRITE = "webhooks:write", "Webhooks Write"
+        FEATURES_READ = "features:read", "Features Read"
+        FEATURES_WRITE = "features:write", "Features Write"
+        ANALYTICS_READ = "analytics:read", "Analytics Read"
+        PAYMENTS_READ = "payments:read", "Payments Read"
+        PAYMENTS_WRITE = "payments:write", "Payments Write"
+        SUBSCRIPTIONS_READ = "subscriptions:read", "Subscriptions Read"
+        SUBSCRIPTIONS_WRITE = "subscriptions:write", "Subscriptions Write"
+        ALL = "all", "Full Access"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120, help_text="Human-readable name for this API key")
+    key_prefix = models.CharField(max_length=12, help_text="Prefix for key identification (e.g., 'kriyo_live_')")
+    key_hash = models.CharField(max_length=128, help_text="SHA256 hash of the full API key")
+    scopes = models.JSONField(default=list, help_text="List of scope strings this key has access to")
+    rate_limit_per_minute = models.PositiveIntegerField(default=60, help_text="Maximum requests per minute")
+    ip_allowlist = models.JSONField(default=list, blank=True, help_text="List of allowed IP addresses/CIDRs; empty = all")
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Optional expiration date")
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_api_keys")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.key_prefix}...)"
+
+    @property
+    def is_active(self):
+        if self.revoked_at:
+            return False
+        if self.expires_at and timezone.now() > self.expires_at:
+            return False
+        return True
+
+    def record_usage(self, ip=None):
+        self.last_used_at = timezone.now()
+        self.save(update_fields=["last_used_at"])
+
+    def check_rate_limit(self, current_minute_count):
+        return current_minute_count < self.rate_limit_per_minute
+
+    def check_ip_allowed(self, ip):
+        if not self.ip_allowlist:
+            return True
+        return ip in self.ip_allowlist
+
+
+class APIKeyAudit(models.Model):
+    """Audit trail for API key changes."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    api_key = models.ForeignKey(APIKey, on_delete=models.CASCADE, related_name="audit_log")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    action = models.CharField(max_length=50, choices=[
+        ("CREATED", "Created"),
+        ("REVOKED", "Revoked"),
+        ("ROTATED", "Rotated"),
+        ("SCOPES_CHANGED", "Scopes Changed"),
+        ("RATE_LIMIT_CHANGED", "Rate Limit Changed"),
+        ("IP_ALLOWLIST_CHANGED", "IP Allowlist Changed"),
+        ("DELETED", "Deleted"),
+    ])
+    before = models.JSONField(default=dict, blank=True)
+    after = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.api_key.name} - {self.action}"
+
+
+class Announcement(models.Model):
+    """Platform-wide announcements from admin to companies/users."""
+    class Audience(models.TextChoices):
+        ALL = "ALL", "All Companies"
+        ACTIVE = "ACTIVE", "Active Subscriptions"
+        TRIAL = "TRIAL", "Trial Companies"
+        PAST_DUE = "PAST_DUE", "Past Due Companies"
+        SPECIFIC_PLANS = "SPECIFIC_PLANS", "Specific Plans"
+        SPECIFIC_TENANTS = "SPECIFIC_TENANTS", "Specific Companies"
+        ADMIN_STAFF = "ADMIN_STAFF", "Admin Staff"
+
+    class Priority(models.TextChoices):
+        INFO = "INFO", "Information"
+        WARNING = "WARNING", "Warning"
+        CRITICAL = "CRITICAL", "Critical"
+        MAINTENANCE = "MAINTENANCE", "Maintenance"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    title = models.CharField(max_length=200)
+    body = models.TextField(help_text="Markdown supported")
+    audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.ALL)
+    target_plans = models.JSONField(default=list, blank=True, help_text="Plan slugs when audience is SPECIFIC_PLANS")
+    target_tenant_ids = models.JSONField(default=list, blank=True, help_text="Company UUIDs when audience is SPECIFIC_TENANTS")
+    priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.INFO)
+    is_active = models.BooleanField(default=True)
+    publish_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    action_url = models.URLField(max_length=500, blank=True, help_text="Optional CTA link")
+    action_label = models.CharField(max_length=50, blank=True, help_text="CTA button text")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_announcements")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-publish_at"]
+
+    def __str__(self):
+        return self.title
+
+    def is_published(self):
+        return self.is_active and timezone.now() >= self.publish_at and (not self.expires_at or timezone.now() <= self.expires_at)
+
+    def get_target_tenants(self):
+        if self.audience == self.Audience.ALL:
+            return Tenant.objects.filter(is_deleted=False)
+        elif self.audience == self.Audience.ACTIVE:
+            return Tenant.objects.filter(is_deleted=False, admin_subscriptions__status=Subscription.Status.ACTIVE).distinct()
+        elif self.audience == self.Audience.TRIAL:
+            return Tenant.objects.filter(is_deleted=False, admin_subscriptions__status=Subscription.Status.TRIAL).distinct()
+        elif self.audience == self.Audience.PAST_DUE:
+            return Tenant.objects.filter(is_deleted=False, admin_subscriptions__status__in=[Subscription.Status.PAST_DUE, Subscription.Status.GRACE_PERIOD]).distinct()
+        elif self.audience == self.Audience.SPECIFIC_PLANS:
+            return Tenant.objects.filter(is_deleted=False, admin_subscriptions__plan__slug__in=self.target_plans).distinct()
+        elif self.audience == self.Audience.SPECIFIC_TENANTS:
+            return Tenant.objects.filter(is_deleted=False, id__in=self.target_tenant_ids)
+        elif self.audience == self.Audience.ADMIN_STAFF:
+            return Tenant.objects.none()  # Handled separately
+        return Tenant.objects.none()
+
+
+class AnnouncementRead(models.Model):
+    """Track which tenants/users have read an announcement."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="reads")
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="announcement_reads")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="announcement_reads")
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-read_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["announcement", "tenant", "user"], name="uniq_announcement_read"),
+        ]
+
+
+class Notification(models.Model):
+    """Individual notifications sent to specific tenants/users (e.g., billing alerts, feature updates)."""
+    class Type(models.TextChoices):
+        BILLING_ALERT = "BILLING_ALERT", "Billing Alert"
+        PAYMENT_FAILED = "PAYMENT_FAILED", "Payment Failed"
+        PAYMENT_RECEIVED = "PAYMENT_RECEIVED", "Payment Received"
+        SUBSCRIPTION_CHANGE = "SUBSCRIPTION_CHANGE", "Subscription Change"
+        TRIAL_ENDING = "TRIAL_ENDING", "Trial Ending"
+        INVOICE_DUE = "INVOICE_DUE", "Invoice Due"
+        FEATURE_UPDATE = "FEATURE_UPDATE", "Feature Update"
+        MAINTENANCE = "MAINTENANCE", "Maintenance"
+        SECURITY_ALERT = "SECURITY_ALERT", "Security Alert"
+        CUSTOM = "CUSTOM", "Custom"
+
+    class Priority(models.TextChoices):
+        LOW = "LOW", "Low"
+        NORMAL = "NORMAL", "Normal"
+        HIGH = "HIGH", "High"
+        URGENT = "URGENT", "Urgent"
+
+    class Channel(models.TextChoices):
+        IN_APP = "IN_APP", "In-App"
+        EMAIL = "EMAIL", "Email"
+        SMS = "SMS", "SMS"
+        WHATSAPP = "WHATSAPP", "WhatsApp"
+        PUSH = "PUSH", "Push"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="notifications")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="notifications")
+    type = models.CharField(max_length=24, choices=Type.choices)
+    priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.NORMAL)
+    channel = models.CharField(max_length=12, choices=Channel.choices, default=Channel.IN_APP)
+    title = models.CharField(max_length=200)
+    body = models.TextField()
+    action_url = models.URLField(max_length=500, blank=True)
+    action_label = models.CharField(max_length=50, blank=True)
+    reference_id = models.CharField(max_length=100, blank=True, help_text="Related object ID (invoice, subscription, etc.)")
+    reference_type = models.CharField(max_length=50, blank=True, help_text="Related object type (invoice, subscription, etc.)")
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["tenant", "is_read", "created_at"]),
+            models.Index(fields=["user", "is_read", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.get_type_display()}: {self.title}"
+
+    def mark_read(self):
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save(update_fields=["is_read", "read_at"])
+
+
+class NotificationTemplate(models.Model):
+    """Templates for creating notifications consistently."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100, unique=True)
+    type = models.CharField(max_length=24, choices=Notification.Type.choices)
+    priority = models.CharField(max_length=12, choices=Notification.Priority.choices, default=Notification.Priority.NORMAL)
+    default_channel = models.CharField(max_length=12, choices=Notification.Channel.choices, default=Notification.Channel.IN_APP)
+    subject_template = models.CharField(max_length=200, blank=True, help_text="For email/SMS subject")
+    title_template = models.CharField(max_length=200, help_text="Jinja2 template for title")
+    body_template = models.TextField(help_text="Jinja2 template for body")
+    action_url_template = models.URLField(max_length=500, blank=True)
+    action_label_template = models.CharField(max_length=50, blank=True)
+    default_priority = models.CharField(max_length=12, choices=Notification.Priority.choices, default=Notification.Priority.NORMAL)
+    default_channels = models.JSONField(default=list, help_text="List of channels: IN_APP, EMAIL, SMS, WHATSAPP, PUSH")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_notification_templates")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    def render(self, context):
+        from jinja2 import Template
+        return {
+            "title": Template(self.title_template).render(context),
+            "body": Template(self.body_template).render(context),
+            "action_url": Template(self.action_url_template).render(context) if self.action_url_template else "",
+            "action_label": Template(self.action_label_template).render(context) if self.action_label_template else "",
+        }
+
+
+class AnnouncementRead(models.Model):
+    """Track which tenants/users have read an announcement."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="reads")
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="announcement_reads")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="announcement_reads")
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-read_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["announcement", "tenant", "user"], name="uniq_announcement_read"),
+        ]

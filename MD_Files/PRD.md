@@ -1,8 +1,8 @@
-# KriyoPay Product Requirements Document
+# KriyoConnect Product Requirements Document
 
 ## Product summary
 
-KriyoPay is a multi-tenant accounts-payable control tower for Indian SMEs. It reconciles supplier invoices against purchase orders and goods-received notes, makes discrepancies visible before payment, records approvals, and creates a Tally-ready purchase CSV.
+KriyoConnect is a multi-tenant accounts-payable control tower for Indian SMEs. It reconciles supplier invoices against purchase orders and goods-received notes, makes discrepancies visible before payment, and records approvals.
 
 ## Users and roles
 
@@ -14,17 +14,17 @@ Roles: `OWNER`, `FINANCE`, `PURCHASE`, `STORE`, `APPROVER`, `AUDITOR`. An owner 
 
 ### Delivery status
 
-- **Implemented MVP:** signup/login, tenant isolation, roles, vendors and procurement imports, invoice upload/manual review, deterministic matching, exceptions, one-level approval, audit, and Tally CSV.
+- **Implemented MVP:** signup/login, tenant isolation, roles, vendors and procurement imports, invoice upload/manual review, deterministic matching, exceptions, one-level approval, and audit.
 - **Phase 2 implemented:** token-authenticated idempotent email attachment webhook; alias and confidence-aware matching; exact/near duplicate review; configurable rate/quantity/tax controls; multi-step approval rules, delegation/history, guarded opt-in auto-approval; manually triggered exception SLA escalation; draft-and-explicit-send vendor follow-ups; payment allocation and maker-checker credit/debit notes; invoice custom fields; preview/commit exception bulk actions; in-app notifications/preferences; operational reports and month-end readiness.
 - **Phase 2 operational limits:** no provider-specific email polling/OCR credentials or background scheduler is configured. SLA escalation is user-triggered, and bulk actions currently cover exceptions.
-- **Future/out of scope:** autonomous AI approval, automatic outbound WhatsApp/email without confirmation, direct bank payment initiation, direct Tally XML, and provider-specific polling integrations beyond the provider-neutral webhook/adapter boundary.
+- **Future/out of scope:** autonomous AI approval, automatic outbound WhatsApp/email without confirmation, direct bank payment initiation, and provider-specific polling integrations beyond the provider-neutral webhook/adapter boundary.
 
 ## Phase 3 requirements
 
 - **First slice delivered:** Meta WhatsApp webhook signature verification; tenant phone-number mapping; idempotent inbound text and supported invoice attachments; invoice source channel; conversation history and delivery states; reviewed message drafts for approval requests, payment reminders, and vendor clarifications; recipient-consent confirmation and explicit finance-user send action.
 - **Setup required for live use:** Meta Business account, system-user token, app secret, webhook verify token, Graph API version, approved utility template, HTTPS callback, and consented vendor phone numbers.
-- **Planned next:** one-time approver links, scheduled reminders, GST/TDS controls, bank statement reconciliation, procure-to-pay additions, Tally voucher posting after CSV validation, multi-company and branch access, workflow builder, vendor portal, API/webhooks, and assistive AI.
-- **Safety boundaries:** WhatsApp sends always require human action; AI cannot send or approve. Tally posting, bank transfers, and vendor bank-detail changes require explicit internal review and audited controls.
+- **Planned next:** one-time approver links, scheduled reminders, GST/TDS controls, bank statement reconciliation, procure-to-pay additions, multi-company and branch access, workflow builder, vendor portal, API/webhooks, and assistive AI.
+- **Safety boundaries:** WhatsApp sends always require human action; AI cannot send or approve. Bank transfers and vendor bank-detail changes require explicit internal review and audited controls.
 
 ### Financial control acceptance criteria
 
@@ -66,13 +66,12 @@ Roles: `OWNER`, `FINANCE`, `PURCHASE`, `STORE`, `APPROVER`, `AUDITOR`. An owner 
 - A `MATCHED` outcome is allowed only when all lines pass and no blocking exception remains.
 - The exception queue supports status, vendor, code, severity, assignee, and date filters. It displays invoice preview, extracted fields, PO/GRN evidence, and comparison details.
 - Finance can assign an exception to Finance, Purchase, or Store. Resolution requires a note. An override requires a reason and records actor/time in audit history.
-- Any blocking exception prevents `PAYMENT_READY` and export.
+- Any blocking exception prevents `PAYMENT_READY`.
 
-### Approval and export
+### Approval
 
 - Finance submits an eligible invoice for approval. The system records the submitted invoice version and notifies authorized approvers by email with a secure link.
 - Approver can approve or reject with comments. The decision records approver, time, comments, version, and available IP/user-agent. Rejection returns the invoice to review/exception work.
-- Only approved eligible invoices can be exported. Export validates debit equals credit, generates a Tally-ready CSV, marks the invoice exported, and records an audit event.
 
 ### Dashboard and audit
 
@@ -81,7 +80,7 @@ Roles: `OWNER`, `FINANCE`, `PURCHASE`, `STORE`, `APPROVER`, `AUDITOR`. An owner 
 
 ## Invoice statuses
 
-`UPLOADED`, `EXTRACTING`, `EXTRACTION_FAILED`, `REVIEW_REQUIRED`, `MATCHED`, `EXCEPTION`, `APPROVAL_PENDING`, `APPROVED`, `REJECTED`, `PAYMENT_READY`, `EXPORTED`. Transitions must be explicit and validated. `PAYMENT_READY` requires approval, completed matching, and no blocking exceptions. `EXPORTED` requires a successful balanced export. `REJECTED` returns to review/exception state when corrected or resubmitted.
+`UPLOADED`, `EXTRACTING`, `EXTRACTION_FAILED`, `REVIEW_REQUIRED`, `MATCHED`, `EXCEPTION`, `APPROVAL_PENDING`, `APPROVED`, `REJECTED`, `PAYMENT_READY`. The legacy `EXPORTED` status may appear on older records. Transitions must be explicit and validated. `PAYMENT_READY` requires approval, completed matching, and no blocking exceptions. `REJECTED` returns to review/exception state when corrected or resubmitted.
 
 ## Functional requirements
 
@@ -102,7 +101,7 @@ Roles: `OWNER`, `FINANCE`, `PURCHASE`, `STORE`, `APPROVER`, `AUDITOR`. An owner 
 
 ## MVP exclusions
 
-Full procurement, inventory, vendor portal, bank payments, GST filing, WhatsApp Business API, mobile apps, multi-currency, direct Tally XML posting, autonomous AI decisions, advanced analytics, and Kubernetes/microservices.
+Full procurement, inventory, vendor portal, bank payments, GST filing, WhatsApp Business API, mobile apps, multi-currency, autonomous AI decisions, advanced analytics, and Kubernetes/microservices.
 
 ## Pilot measures and acceptance
 

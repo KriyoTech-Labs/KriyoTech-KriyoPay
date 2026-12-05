@@ -8,11 +8,14 @@ import { InvoiceUploadDialog } from "@/components/invoice-upload-dialog";
 import { requestConfirmation, showNotice } from "@/components/product-dialogs";
 import { InvoiceGrid, invoiceStatusLabels } from "@/components/invoice-grid";
 import { InvoiceProgress } from "@/components/workflow-progress";
-import { UiBox, UiButton, UiForm, UiH1, UiH2, UiH3, UiIconButton, UiInput, UiLabel, UiMain, UiReviewDrawer, UiSelect, UiSection, UiSpan, UiSpinner, UiText } from "@/components/product-ui";
+import { UiBox, UiButton, UiForm, UiH2, UiH3, UiIconButton, UiInput, UiLabel, UiReviewDrawer, UiSelect, UiSection, UiSpan, UiSpinner, UiText } from "@/components/product-ui";
+import { EnterprisePage } from "@/components/enterprise-page";
 import { ListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
-import { AppLink as Link } from "@/components/product-ui";
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canQuickCreate } from "@/lib/workspace-navigation";
 import { apiFetch } from "@/lib/api";
 import { Check, FilePlus2, RefreshCw, X, ExternalLink, ClipboardCheck, FileText, Wallet, TriangleAlert } from "lucide-react";
 import { Button } from "@mui/material";
@@ -61,7 +64,15 @@ const queues = [
     { value: "PAYMENT_READY", label: "Ready for payment", detail: "Approved invoices ready for payment", icon: Wallet },
 ];
 export default function InvoiceQueue() {
+    return <Suspense fallback={null}><InvoiceRegister /></Suspense>;
+}
+
+function InvoiceRegister() {
     const { t } = useLanguage();
+    const params = useSearchParams();
+    const access = useContext(WorkspaceAccessContext);
+    const createRequested = params.get("create") === "1";
+    const canStartCreate = canQuickCreate("/invoices", access);
     const [uploadOpen, setUploadOpen] = useState(false);
     const [rows, setRows] = useState<Invoice[]>([]);
     const [loading, setLoading] = useState(true);
@@ -80,6 +91,19 @@ export default function InvoiceQueue() {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [ordering, setOrdering] = useState("-created_at");
+    const [linkedInvoice, setLinkedInvoice] = useState("");
+    const invoiceParam = params.get("invoice") || "";
+    useEffect(() => {
+        setLinkedInvoice(invoiceParam);
+        setPage(0);
+    }, [invoiceParam]);
+    useEffect(() => {
+        if (!createRequested || !canStartCreate) return;
+        setUploadOpen(true);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("create");
+        window.history.replaceState(null, "", url);
+    }, [canStartCreate, createRequested]);
     useEffect(()=>{const timer=setTimeout(()=>{setPage(0);setSearch(searchInput.trim());},300);return()=>clearTimeout(timer);},[searchInput]);
     const requestSequence = useRef(0);
     const load = useCallback(async (silent = false) => {
@@ -88,6 +112,7 @@ export default function InvoiceQueue() {
             setLoading(true);
         try {
             const params = new URLSearchParams({ page: String(page + 1), page_size: String(pageSize), search, ordering });
+            if (linkedInvoice) params.set("id", linkedInvoice);
             if (statusFilter) params.set(statusFilter === reviewStatuses ? "status__in" : "status", statusFilter);
             const [response, settingsResponse, branchesResponse] = await Promise.all([apiFetch(`/invoices/?${params}`), apiFetch("/settings"), apiFetch("/branches")]);
             if (sequence !== requestSequence.current)
@@ -121,7 +146,7 @@ export default function InvoiceQueue() {
             if (sequence === requestSequence.current && !silent)
                 setLoading(false);
         }
-    }, [page, pageSize, search, statusFilter, ordering]);
+    }, [page, pageSize, search, statusFilter, ordering, linkedInvoice]);
     useEffect(() => { void load(); }, [load]);
     useEffect(() => {
         function refreshBranch() {
@@ -262,17 +287,18 @@ export default function InvoiceQueue() {
         if (workflowEnabled && canEdit(invoice) && ["REVIEW_REQUIRED","EXCEPTION","MATCHED"].includes(invoice.status)) actions.push({label:"Resume automation",key:"resume-automation",className:"text-forest"});
         return actions;
     }
-    const clearFilters = () => { setSearchInput(""); setSearch(""); setStatusFilter(""); setPage(0); };
-    const queueTitle = queues.find(item => item.value === statusFilter)?.label || invoiceStatusLabels[statusFilter] || "Invoices";
-    return <UiMain className="w-full min-w-0 space-y-5 px-4 py-7 sm:px-6 lg:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Link href="/" className="text-xs font-semibold text-forest">{t("← Overview")}</Link>
-          <UiH1 className="mt-2 text-2xl font-bold">{t("Supplier invoices")}</UiH1>
-          <UiText className="mt-1 text-sm text-slate-600">{t("Find invoices that need review, approval, or payment preparation.")}</UiText>
-        </div>
-        <Button variant="contained" startIcon={<FilePlus2 size={17}/>} disabled={Boolean(busy)} onClick={() => setUploadOpen(true)}>{t("Upload invoice")}</Button>
-      </header>
+    const clearFilters = () => {
+        setSearchInput(""); setSearch(""); setStatusFilter(""); setPage(0);
+        if (linkedInvoice) {
+            setLinkedInvoice("");
+            const url = new URL(window.location.href);
+            url.searchParams.delete("invoice");
+            window.history.replaceState(null, "", url);
+        }
+    };
+    const queueTitle = linkedInvoice ? "Linked invoice" : queues.find(item => item.value === statusFilter)?.label || invoiceStatusLabels[statusFilter] || "Invoices";
+    return <EnterprisePage title="Supplier invoices" description="Find invoices that need review, approval, or payment preparation."
+      actions={canStartCreate && <Button variant="contained" startIcon={<FilePlus2 size={17}/>} disabled={Boolean(busy)} onClick={() => setUploadOpen(true)}>{t("Upload invoice")}</Button>}>
       {message && !editing && <WorkflowFeedback message={message} onRefresh={() => load()}/>}
       <LiveData onRefresh={() => load(true)} interval={30000} paused={Boolean(uploadOpen || editing || busy || loading)}/>
       <UiSection aria-label={t("Invoice queues")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -297,14 +323,14 @@ export default function InvoiceQueue() {
                 {Object.entries(invoiceStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </UiSelect>
             </UiLabel>
-            {(searchInput || statusFilter) && <Button size="small" onClick={clearFilters}>{t("Clear filters")}</Button>}
+            {(searchInput || statusFilter || linkedInvoice) && <Button size="small" onClick={clearFilters}>{t("Clear filters")}</Button>}
             <UiIconButton disabled={loading || Boolean(busy)} onClick={() => void load()} aria-label={t("Refresh invoices")}><RefreshCw size={16}/></UiIconButton>
           </div>
         </div>
         {loading ? <ContentSkeleton variant="table" label={t("Loading invoices")}/> : rows.length === 0 ?
           <EmptyState kind={search || statusFilter ? "search" : "empty"}
             description={search || statusFilter ? t("Try another search or status.") : t("Upload a supplier invoice to start extraction and review.")}
-            onAction={search || statusFilter ? clearFilters : () => setUploadOpen(true)}
+            onAction={search || statusFilter ? clearFilters : canStartCreate ? () => setUploadOpen(true) : undefined}
             actionLabel={search || statusFilter ? t("Clear filters") : t("Upload invoice")}/> :
           <InvoiceGrid onOrderingChange={setOrdering} rows={rows} total={total} page={page} pageSize={pageSize} busy={busy} actions={invoice => <>
             {actionsFor(invoice).map(item => <Button key={item.key} size="small" disabled={busy === invoice.id}
@@ -319,5 +345,5 @@ export default function InvoiceQueue() {
           onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(0); }}/>}
       </UiSection>
   {editing && <UiReviewDrawer className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" onClose={() => setEditing(null)}><UiForm onSubmit={saveReview} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"><UiBox className="flex items-start justify-between"><UiBox><UiH2 className="text-lg font-bold">{t("Review invoice fields")}</UiH2><UiText className="mt-1 text-xs text-slate-500">{t("Check the extracted header and line items against the source. AI never approves or pays invoices.")}</UiText></UiBox><UiIconButton type="button" onClick={() => setEditing(null)} aria-label={t("Close")} className="text-slate-400"><X size={18}/></UiIconButton></UiBox><InvoiceProgress status={editing.status}/><WorkflowFeedback message={message} />{Object.keys(editing.extraction_confidence || {}).length > 0 && <UiBox className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3"><UiText className="text-xs font-semibold text-amber-900">{t("Model-reported confidence (uncalibrated)")}</UiText><UiBox className="mt-2 flex flex-wrap gap-2">{Object.entries(editing.extraction_confidence || {}).map(([field, score]) => <UiSpan key={field} className={`rounded px-2 py-1 text-[11px] ${Number(score) < 0.9 ? "bg-rose-100 font-semibold text-rose-800" : "bg-white text-slate-700"}`}>{pretty(field)} · {Math.round(Number(score) * 100)}%{Number(score) < 0.9 ? t(" · verify") : ""}</UiSpan>)}</UiBox></UiBox>}<UiBox className="mt-5 grid gap-4 sm:grid-cols-2"><UiLabel className="text-xs font-semibold">{t("Linked supplier")}<UiSelect name="vendor" required defaultValue={editing.vendor||""} className="mt-2 w-full"><option value="">{t("Select supplier…")}</option>{suppliers.map(supplier=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</UiSelect><UiText className="mt-1 text-xs text-slate-500">{t("Choose the supplier record used for approvals and payment.")}</UiText></UiLabel>{[["supplier_name", "Supplier", editing.supplier_name || editing.vendor_name || ""], ["invoice_number", "Invoice number", editing.invoice_number], ["invoice_date", "Invoice date", editing.invoice_date || ""], ["invoice_total", "Invoice total", editing.invoice_total]].map(([name, label, value]) => <UiLabel key={name} className="text-xs font-semibold">{label}<UiInput name={name} type={name === "invoice_date" ? "date" : name === "invoice_total" ? "number" : "text"} min={name === "invoice_total" ? "0.01" : undefined} step={name === "invoice_total" ? "0.01" : undefined} defaultValue={value} required={name !== "invoice_date"} className="mt-2 w-full rounded-lg border border-line px-3 py-2.5 text-sm font-normal"/></UiLabel>)}</UiBox><UiBox className="mt-6 flex items-center justify-between"><UiBox><UiH3 className="text-sm font-bold">{t("Invoice line items")}</UiH3><UiText className="mt-1 text-[11px] text-slate-500">{t("Add reviewed lines so matching can compare quantities, rates, and GST.")}</UiText></UiBox><UiButton type="button" onClick={addLine} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-forest">{t("Add line")}</UiButton></UiBox><UiBox className="mt-3 space-y-3">{editingLines.map((line, index) => <UiBox key={index} className="rounded-lg border border-line p-3"><UiBox className="grid gap-2 sm:grid-cols-4">{([["description", "Description", "text"], ["item_code", "Item code", "text"], ["quantity", "Quantity", "number"], ["uom", "UOM", "text"], ["rate", "Rate", "number"], ["taxable_value", "Taxable value", "number"], ["gst_rate", "GST %", "number"], ["gst_amount", "GST amount", "number"]] as const).map(([key, label, type]) => <UiLabel key={key} className="text-[10px] font-semibold text-slate-600">{label}<UiInput name={`lines.${index}.${key}`} min={type === "number" ? (key === "quantity" ? "0.000001" : "0") : undefined} type={type} step={type === "number" ? "0.000001" : undefined} value={line[key] ?? ""} required={["description", "quantity", "rate"].includes(key)} onChange={event => setLine(index, key, event.target.value)} className="mt-1 w-full rounded-md border border-line px-2 py-2 text-xs font-normal"/></UiLabel>)}</UiBox><UiButton type="button" onClick={() => setEditingLines(lines => lines.filter((_, i) => i !== index))} className="mt-2 text-[10px] font-semibold text-rose-700">{t("Remove line")}</UiButton></UiBox>)}{editingLines.length === 0 && <EmptyState description={t("Add at least one reviewed line before matching.")} onAction={addLine} actionLabel={t("Add line item")} />}</UiBox><UiBox className="mt-6 flex justify-end gap-2"><UiButton type="button" onClick={() => setEditing(null)} className="rounded-lg border border-line px-4 py-2 text-xs font-semibold">{t("Cancel")}</UiButton><UiButton disabled={busy === editing.id} className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white">{busy === editing.id ? <UiSpinner className="animate-spin" size={14}/> : <Check size={14}/>}{t("Save corrections")}</UiButton></UiBox></UiForm></UiReviewDrawer>}
-  <InvoiceUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUpload={upload} branches={branches} busy={busy === "upload"} automatic={extractionEnabled}/></UiMain>;
+  <InvoiceUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUpload={upload} branches={branches} busy={busy === "upload"} automatic={extractionEnabled}/></EnterprisePage>;
 }

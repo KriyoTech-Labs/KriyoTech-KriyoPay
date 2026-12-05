@@ -2,11 +2,16 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 import { FeatureCatalogPricing, GroupedFeatureAccess, type CatalogFeature } from "@/components/admin/feature-catalog";
+import { ProductAccessControls } from "@/components/admin/product-access-controls";
+import { EnabledProductSummary } from "@/components/admin/enabled-product-summary";
+import { ProductFilter } from "@/components/admin/product-filter";
+import { useAdminIdentity } from "@/components/admin/admin-context";
+import type { ProductAccess, ProductSlug } from "@/lib/icon-products";
 import { PageSkeleton } from "@/components/content-skeleton";
 import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSmall, UiSpan, UiStrong, UiText, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd } from "@/components/admin/admin-ui";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { Check, ChevronRight, CircleDollarSign, FileText, Layers3, Package, Plus, UsersRound, Shield, Zap, Brain, Truck, UserCheck, CreditCard, Settings } from "lucide-react";
+import { Check, ChevronRight, CircleDollarSign, FileText, Layers3, Plus, UsersRound, Shield, Zap, Brain, Truck } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Plan = {
@@ -18,10 +23,12 @@ type Plan = {
     is_public: boolean;
     monthly_price: number | null;
     quarterly_price: number | null;
+    semi_annual_price: number | null;
     annual_price: number | null;
     invoice_limit: number | null;
     user_limit: number | null;
     trial_days: number;
+    products?: ProductAccess;
 };
 type Feature = CatalogFeature;
 type Catalog = {
@@ -35,27 +42,20 @@ type Catalog = {
 };
 const rupees = (paise: number | null) => paise == null ? "Custom" : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 
-const PLAN_ORDER = ["trial", "starter", "standard", "enterprise"];
+const PLAN_ORDER = ["trial", "starter", "professional", "business", "enterprise"];
 const PLAN_HIGHLIGHTS: Record<string, { icon: React.ElementType; title: string; features: string[] }> = {
     trial: { icon: Shield, title: "Free trial", features: ["Core AP automation", "PO/GRN matching", "Basic fleet master access", "14-day trial"] },
-    starter: { icon: Truck, title: "Starter", features: ["Full InvoiceFlow core", "Fleet tracking, fuel, maintenance", "Payment tracking, bank recon", "E-way bill, E-invoice", "200 invoices / 10 users / 14-day trial"] },
-    standard: { icon: Zap, title: "Standard", features: ["Full dispatch, trips, docks", "Driver finance (salaries/billing/freight)", "FASTag, fuel card, UPI, bank payouts", "Multi-level approvals, SSO, API", "1,000 invoices / 30 users"] },
-    enterprise: { icon: Brain, title: "Enterprise", features: ["AI route and fuel tools", "Tyre & workshop management", "Incident & safety tracking", "WhatsApp bots, driver scorecards", "White-label, ERP, priority support", "5,000 invoices / 100 users"] },
+    starter: { icon: Truck, title: "Starter", features: ["InvoiceFlow + Procure + Reconcile", "Fleet tracking, fuel, maintenance", "Payment tracking, bank reconciliation", "E-way bill, E-invoice, GSTR-2B", "500 invoices / 10 users / 14-day trial"] },
+    professional: { icon: Zap, title: "Professional", features: ["Full transport ops: dispatch, trips, docks", "DriverFinance: salaries, freight reconciliation", "FASTag, fuel card, UPI VA, bank payouts", "Tyre & workshop management", "Multi-level approvals, SSO, API access", "2,000 invoices / 25 users"] },
+    business: { icon: Layers3, title: "Business", features: ["AI route & fuel anomaly detection", "Incident & safety tracking, driver scorecards", "WhatsApp bots for driver/vendor/customer", "White-label, ERP integrations", "Priority support, advanced analytics", "10,000 invoices / 50 users"] },
+    enterprise: { icon: Brain, title: "Enterprise", features: ["AI Copilot chatbot, NVIDIA-powered", "Full customization, dedicated infrastructure", "Custom SLAs, on-premise deployment option", "Advanced security & compliance", "Unlimited invoices / 100+ users", "Named CSM, quarterly business reviews"] },
 };
-
-const SOLUTION_GROUPS = [
-    { key: "InvoiceFlow", label: "InvoiceFlow (AP)", icon: FileText },
-    { key: "Transport", label: "Transport (Fleet)", icon: Truck },
-    { key: "DriverFinance", label: "DriverFinance", icon: UserCheck },
-    { key: "Finance", label: "Finance & Payments", icon: CreditCard },
-    { key: "Procure", label: "Procurement", icon: Package },
-    { key: "Reconcile", label: "Reconcile", icon: Shield },
-    { key: "Other", label: "Other", icon: Settings },
-] as const;
 
 export default function PlansPage() {
     const { t } = useLanguage();
+    const showProducts = useAdminIdentity()?.role === "SUPER_ADMIN";
     const [plans, setPlans] = useState<Plan[]>([]);
+    const [product, setProduct] = useState<ProductSlug | "">("");
     const [catalog, setCatalog] = useState<Catalog>({ features: [], plan_entitlements: [] });
     const [selected, setSelected] = useState("");
     const [message, setMessage] = useState("");
@@ -135,7 +135,8 @@ export default function PlansPage() {
 
     const activePlan = plans.find(p => p.id === selected);
     const enabledFeatureCount = catalog.features.filter(feature => Boolean(catalog.plan_entitlements.find(row => row.plan_id === selected && row.feature_key === feature.key)?.enabled)).length;
-    const activePlans = plans.filter(p => p.is_active).sort((a, b) => PLAN_ORDER.indexOf(a.slug) - PLAN_ORDER.indexOf(b.slug));
+    const activePlans = plans.filter(plan => plan.is_active && (!showProducts || !product || plan.products?.[product]?.enabled))
+      .sort((a, b) => PLAN_ORDER.indexOf(a.slug) - PLAN_ORDER.indexOf(b.slug));
 
     if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading plans and features")} />;
 
@@ -155,8 +156,11 @@ export default function PlansPage() {
 
       {/* Plan Comparison Cards */}
       <UiSection className="mt-6" aria-label="Plan comparison">
-        <UiH2 className="text-lg font-bold mb-4">{t("Plan comparison")}</UiH2>
-        <div className="overflow-x-auto">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <UiH2 className="text-lg font-bold">{t("Plan comparison")}</UiH2>
+          {showProducts && <ProductFilter value={product} onChange={setProduct} />}
+        </div>
+        {activePlans.length ? <div className="overflow-x-auto">
           <UiTable className="w-full">
             <UiTableHead>
               <UiTableRow className="bg-slate-50">
@@ -171,12 +175,20 @@ export default function PlansPage() {
                 {activePlans.map(plan => <UiTd key={`${plan.id}-price`} className="text-center font-bold text-lg">{rupees(plan.monthly_price)}</UiTd>)}
               </UiTableRow>
               <UiTableRow>
-                <UiTd className="font-medium text-slate-700">{t("Quarterly")}</UiTd>
+                <UiTd className="font-medium text-slate-700">{t("Quarterly (3 mo, 5% off)")}</UiTd>
                 {activePlans.map(plan => <UiTd key={`${plan.id}-quarterly`} className="text-center text-sm text-slate-600">{rupees(plan.quarterly_price)}</UiTd>)}
               </UiTableRow>
               <UiTableRow>
-                <UiTd className="font-medium text-slate-700">{t("Annual (10× monthly)")}</UiTd>
+                <UiTd className="font-medium text-slate-700">{t("Semi-Annual (6 mo, 10% off)")}</UiTd>
+                {activePlans.map(plan => <UiTd key={`${plan.id}-semi_annual`} className="text-center text-sm text-slate-600">{rupees(plan.semi_annual_price)}</UiTd>)}
+              </UiTableRow>
+              <UiTableRow>
+                <UiTd className="font-medium text-slate-700">{t("Annual (12 mo, 17% off)")}</UiTd>
                 {activePlans.map(plan => <UiTd key={`${plan.id}-annual`} className="text-center text-sm text-slate-600">{rupees(plan.annual_price)}</UiTd>)}
+              </UiTableRow>
+              <UiTableRow className="bg-forest/5">
+                <UiTd className="font-medium text-slate-700">{t("Monthly equiv. (Annual)")}</UiTd>
+                {activePlans.map(plan => <UiTd key={`${plan.id}-annual-equiv`} className="text-center text-sm text-forest font-semibold">{plan.annual_price ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Math.round(plan.annual_price / 12 / 100)) : "—"}</UiTd>)}
               </UiTableRow>
               {/* Limits */}
               <UiTableRow>
@@ -191,6 +203,10 @@ export default function PlansPage() {
                 <UiTd className="font-medium text-slate-700">{t("Trial period")}</UiTd>
                 {activePlans.map(plan => <UiTd key={`${plan.id}-trial`} className="text-center">{plan.trial_days > 0 ? `${plan.trial_days} ${t("days")}` : t("None")}</UiTd>)}
               </UiTableRow>
+              {showProducts && <UiTableRow>
+                <UiTh scope="row" className="font-medium text-slate-700">{t("Enabled products")}</UiTh>
+                {activePlans.map(plan => <UiTd key={plan.id}><EnabledProductSummary products={plan.products} /></UiTd>)}
+              </UiTableRow>}
               {/* Highlights */}
               <UiTableRow>
                 <UiTd className="font-medium text-slate-700">{t("Key highlights")}</UiTd>
@@ -206,18 +222,19 @@ export default function PlansPage() {
               </UiTableRow>
             </UiTableBody>
           </UiTable>
-        </div>
+        </div> : <p role="status" className="rounded-xl border border-line bg-white p-4 text-sm text-slate-600">
+          {t(product ? "No plans have this product enabled." : "No active plans found.")}
+        </p>}
       </UiSection>
 
-      {/* Feature Matrix by Solution */}
-      <UiSection className="mt-6" aria-label="Feature matrix">
+      <UiSection className="mt-6" aria-label={t("Kriyo Products and feature access")}>
         <UiBox className="flex items-end justify-between gap-3">
           <UiBox>
-            <UiH2 className="text-lg font-bold">{t("Feature matrix by solution")}</UiH2>
+            <UiH2 className="text-lg font-bold">{t("Kriyo Products and feature access")}</UiH2>
             <UiText className="mt-1 text-xs text-slate-500">{t("Select a plan to manage its feature entitlements.")}</UiText>
           </UiBox>
-          <FeatureCatalogPricing features={catalog.features} onSaved={load}/>
         </UiBox>
+        <FeatureCatalogPricing features={catalog.features} onSaved={load}/>
 
         <div className="mt-4" role="tablist" aria-label={t("Subscription plans")}>
           {activePlans.map(plan => {
@@ -295,7 +312,9 @@ export default function PlansPage() {
                 </UiBox>
                 <UiBox className="grid gap-0 xl:grid-cols-[minmax(0,1fr)_250px]">
                   <UiBox className="p-5">
-                    <UiBox className="flex flex-wrap items-end justify-between gap-3">
+                    <ProductAccessControls key={activePlan.id} planId={activePlan.id}
+                      onSaved={products => setPlans(current => current.map(plan => plan.id === activePlan.id ? { ...plan, products } : plan))} />
+                    <UiBox className="mt-4 flex flex-wrap items-end justify-between gap-3">
                       <UiBox><UiH2 className="font-bold">{t("Included features")}</UiH2><UiText className="mt-1 text-xs text-slate-500">{t("Turn a feature on or off for all companies using this plan.")}</UiText></UiBox>
                       <UiText className="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-forest">{enabledFeatureCount}{t(" of ")}{catalog.features.length}{t(" enabled")}</UiText>
                     </UiBox>
@@ -312,6 +331,13 @@ export default function PlansPage() {
                         }))}
                         busy={featureBusy}
                         onToggle={(key, enabled) => void toggleFeature(key, enabled)}
+                        onEditPrice={async (feature) => {
+                          // Open the FeatureCatalogPricing dialog and set the editing feature
+                          const { FeatureCatalogPricing } = await import("@/components/admin/feature-catalog");
+                          // We'll use a simple approach: open the pricing dialog via a custom event
+                          // The FeatureCatalogPricing component listens for this
+                          window.dispatchEvent(new CustomEvent("open-feature-pricing", { detail: { feature } }));
+                        }}
                       />
                     ) : (
                       <UiText className="mt-5 rounded-xl border border-dashed border-line p-6 text-center text-sm text-slate-500">{t("No features in the catalog yet.")}</UiText>

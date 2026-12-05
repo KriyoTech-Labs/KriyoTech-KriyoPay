@@ -22,7 +22,7 @@ const topics = [
   { title: "Trips", prompt: "Show trips in progress", icon: Route, feature: "fleet_trips" },
   { title: "Fleet availability", prompt: "Which trucks are available now?", icon: Truck, feature: "fleet_assets" },
 ];
-const helpTopic = { title: "KriyoPay help", prompt: "How do I create a quotation from a lead?", icon: BookOpen };
+const helpTopic = { title: "KriyoConnect help", prompt: "How do I create a quotation from a lead?", icon: BookOpen };
 const statusTones: Record<string, string> = {
   Available: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   Delivered: "bg-emerald-50 text-emerald-800 ring-emerald-200",
@@ -230,7 +230,7 @@ export function AssistantChat({ compact = false, open = true, titleId, onClose, 
             {turns.map((turn, index) => <div key={index} ref={index === turns.length - 1 ? lastTurn : undefined} className="space-y-3">
               <ChatMessage content={turn.question} author={t("You")} user />
               {turn.sources?.length ? <div className="space-y-2.5">{turn.sources.map((source, sourceIndex) => <WorkspaceSource key={sourceIndex} source={source} onNavigate={onNavigate} />)}</div>
-                : <ChatMessage content={turn.answer} author={t("KriyoPay Assistant")} />}
+                : <ChatMessage content={turn.answer} author={t("KriyoConnect Assistant")} />}
             </div>)}
             {pending && <ChatMessage content={pending} author={t("You")} user />}
             {busy && <p role="status" className="flex items-center gap-2 text-sm text-[#527063]">
@@ -258,7 +258,7 @@ export function AssistantChat({ compact = false, open = true, titleId, onClose, 
               <Button type="submit" disabled={busy || !draft.trim()} className="min-h-11 rounded-lg bg-[#24634c] px-3 text-white hover:bg-[#194c3a]"><Send size={16} aria-hidden="true" />{t("Send")}</Button>
             </div>
             <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] leading-snug text-[#536e61]">
-              <p className="flex items-start gap-1.5"><LockKeyhole size={12} aria-hidden="true" className="mt-px shrink-0" />{t("Messages go to NVIDIA. Workspace results stay in KriyoPay.")}</p>
+              <p className="flex items-start gap-1.5"><LockKeyhole size={12} aria-hidden="true" className="mt-px shrink-0" />{t("Messages go to NVIDIA. Workspace results stay in KriyoConnect.")}</p>
               {!compact && <p className="hidden [@media(pointer:fine)]:block">{t("Enter to send · Shift+Enter for a new line")}</p>}
             </div>
           </div>

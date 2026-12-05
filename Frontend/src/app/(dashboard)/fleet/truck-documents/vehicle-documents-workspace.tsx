@@ -1,6 +1,7 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
+import { useBreadcrumbRecord } from "@/components/product-breadcrumbs";
 
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -164,6 +165,7 @@ export function VehicleDocumentsWorkspace({ vehicleId }: { vehicleId?: string })
     )).sort((a, b) => (statuses[a.status]?.order ?? 3) - (statuses[b.status]?.order ?? 3)), [rows, query, statusFilter]);
     const filtered = Boolean(query || statusFilter);
     const vehicle = vehicles.find(vehicle => vehicle.id === vehicleId);
+    useBreadcrumbRecord(vehicle?.registration_number);
     const missingVehicle = Boolean(vehicleId && loaded && !vehicle);
     const groups = useMemo(() => {
         if (vehicleId) return [];

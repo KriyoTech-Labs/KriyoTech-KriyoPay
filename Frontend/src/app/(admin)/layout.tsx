@@ -1,8 +1,8 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Admin Console | KriyoPay',
-  description: 'KriyoPay Administration Panel',
+  title: 'Admin Console | KriyoConnect',
+  description: 'KriyoConnect Administration Panel',
 }
 
 export default function AdminLayout({

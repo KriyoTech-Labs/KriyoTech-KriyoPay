@@ -3,11 +3,12 @@ import hashlib
 import hmac
 import json
 import os
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .gps_providers import MAX_BODY_BYTES, ingest_provider_event
@@ -16,6 +17,8 @@ from .gps_providers import MAX_BODY_BYTES, ingest_provider_event
 class FleetTraccarPositions(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "gps_webhook"
 
     def post(self, request):
         secret = os.environ.get("FLEET_TRACCAR_FORWARD_SECRET", "").encode()
@@ -42,6 +45,7 @@ class FleetTraccarPositions(APIView):
             captured_at = position["fixTime"]
             latitude = position["latitude"]
             longitude = position["longitude"]
+            attributes = position.get("attributes", {})
             # Traccar can forward a fix before assigning it a database position ID.
             fix_key = json.dumps([captured_at, latitude, longitude], separators=(",", ":"))
             event = {
@@ -53,8 +57,17 @@ class FleetTraccarPositions(APIView):
                 "longitude": longitude,
                 "accuracy_m": position.get("accuracy"),
                 "heading_degrees": position.get("course"),
-                "ignition_on": position.get("attributes", {}).get("ignition"),
+                "ignition_on": attributes.get("ignition"),
             }
+            for source, target, maximum in (
+                ("fuelLevel", "fuel_level_percent", 100), ("fuel", "fuel_level_litres", 10_000),
+            ):
+                try:
+                    reading = Decimal(str(attributes.get(source)))
+                except InvalidOperation:
+                    continue
+                if reading.is_finite() and 0 <= reading <= maximum:
+                    event[target] = reading
             if position.get("speed") is not None:
                 event["speed_kmh"] = Decimal(str(position["speed"])) * Decimal("1.852")
         except (KeyError, ValueError, TypeError, AttributeError, ArithmeticError):

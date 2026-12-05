@@ -15,7 +15,7 @@ interface TripStop {
   podMediaId?: string;
 }
 
-interface Trip {
+export interface Trip {
   id: string;
   tripNumber: string;
   vehicleId?: string;

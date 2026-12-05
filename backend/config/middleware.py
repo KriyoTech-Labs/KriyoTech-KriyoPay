@@ -16,7 +16,7 @@ class WhiteLabelDomainMiddleware(MiddlewareMixin):
     def process_request(self, request):
         host = request.get_host().split(':')[0]
 
-        # Skip core KriyoPay domains
+        # Skip core KriyoConnect domains
         if host in settings.KRIYOPAY_CORE_DOMAINS:
             return None
 
@@ -167,6 +167,19 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
         # Cross-Origin-Embedder-Policy
         coep = getattr(settings, "SECURITY_CROSS_ORIGIN_EMBEDDER_POLICY", "require-corp")
         response["Cross-Origin-Embedder-Policy"] = coep
+
+        # Expect-CT (Certificate Transparency)
+        if not settings.DEBUG:
+            expect_ct_max_age = getattr(settings, "SECURE_EXPECT_CT_MAX_AGE", 86400)
+            expect_ct_enforce = getattr(settings, "SECURE_EXPECT_CT_ENFORCE", True)
+            expect_ct_report_uri = getattr(settings, "SECURE_EXPECT_CT_REPORT_URI", None)
+
+            expect_ct_value = f"max-age={expect_ct_max_age}"
+            if expect_ct_enforce:
+                expect_ct_value += ", enforce"
+            if expect_ct_report_uri:
+                expect_ct_value += f", report-uri=\"{expect_ct_report_uri}\""
+            response["Expect-CT"] = expect_ct_value
 
         return response
 

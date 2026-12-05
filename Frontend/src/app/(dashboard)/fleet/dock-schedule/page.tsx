@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 
@@ -252,28 +253,12 @@ export default function DockSchedulePage() {
         px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
         containerType: "inline-size", containerName: "dock-workspace",
     }}>
-        <Box component="header" sx={{
-            display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" },
-            justifyContent: "space-between", gap: 1.5, minHeight: { sm: 110 }, borderRadius: 2.5,
-            px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Box sx={{ minWidth: 0 }}>
-                <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Dock schedule")}</Typography>
-                <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Book dock windows, check trucks in, and track loading and time on site.")}</Typography>
-            </Box>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: .75 }}>
+        <EnterpriseHeading title="Dock schedule" description="Book dock windows, check trucks in, and track loading and time on site." actions={<>
                 <Button type="button" variant="outlined" onClick={() => openDialog("dock")} disabled={Boolean(saving)}
-                    startIcon={<Warehouse size={16} aria-hidden />}
-                    sx={{ minHeight: 42, color: "#FFFFFF", borderColor: "#9EB9A7", "&:hover": { borderColor: "#FFFFFF", bgcolor: "#FFFFFF12" }, "&.Mui-focusVisible": { outlineColor: "#FFFFFF" }, "&.Mui-disabled": { color: "#AEC5B8", borderColor: "#9EB9A7" } }}>{t("Add dock")}</Button>
+                    startIcon={<Warehouse size={16} aria-hidden />}>{t("Add dock")}</Button>
                 <Button type="button" variant="contained" onClick={() => openDialog("booking")} disabled={!loaded || Boolean(saving)}
-                    startIcon={<Plus size={17} aria-hidden />}
-                    sx={{
-                        minHeight: 42, bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#D7EBDD" },
-                        "&.Mui-focusVisible": { outlineColor: "#FFFFFF" }, "&.Mui-disabled": { bgcolor: "#D7E9DC", color: "#395849" },
-                    }}>{t("Book dock time")}</Button>
-            </Box>
-        </Box>
+                    startIcon={<Plus size={17} aria-hidden />}>{t("Book dock time")}</Button>
+        </>} />
 
         <Box component="section" aria-label={t("Dock schedule summary")} sx={{
             display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },

@@ -28,7 +28,7 @@ import {
     UiIconButton,
 } from "@/components/product-ui";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
     Truck,
@@ -152,11 +152,7 @@ export default function TyresPage() {
     const [saving, setSaving] = useState(false);
     const [filters, setFilters] = useState({ status: "", brand: "", vehicle: "" });
 
-    useEffect(() => {
-        loadTabData(activeTab);
-    }, [activeTab, filters]);
-
-    async function loadTabData(tab: string) {
+    const loadTabData = useCallback(async (tab: string) => {
         setLoading(prev => ({ ...prev, [tab]: true }));
         try {
             switch (tab) {
@@ -194,7 +190,11 @@ export default function TyresPage() {
         } finally {
             setLoading(prev => ({ ...prev, [tab]: false }));
         }
-    }
+    }, [filters]);
+
+    useEffect(() => {
+        void loadTabData(activeTab);
+    }, [activeTab, loadTabData]);
 
     async function createBrand(name: string, manufacturer: string) {
         setSaving(true);

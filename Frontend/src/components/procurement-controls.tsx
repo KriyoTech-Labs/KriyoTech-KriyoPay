@@ -2,7 +2,7 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { UiAlert, UiBox, UiButton, UiDetails, UiForm, UiH2, UiH3, UiInput, UiLabel, UiModal, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiSummary, UiText } from "@/components/product-ui";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Building2, Eye, Printer, X, FileText, CheckCircle2 } from "lucide-react";
 
@@ -222,8 +222,9 @@ const messageOf = (data: {
     };
 }) => typeof data.error === "string" ? data.error : data.error?.message || "The request could not be completed.";
 
-export function ProcurementControls({ kind }: {
+export function ProcurementControls({ kind, recordRequest }: {
     kind: "po" | "grn";
+    recordRequest?: { id: string };
 }) {
     const { t } = useLanguage();
     const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -251,9 +252,8 @@ export function ProcurementControls({ kind }: {
     const [printingPOId, setPrintingPOId] = useState<string | null>(null);
     const [printingGRNId, setPrintingGRNId] = useState<string | null>(null);
 
-    async function load(filterBranch?: string) {
-        const branchParam = filterBranch !== undefined ? filterBranch : selectedBranchFilter;
-        const branchQuery = branchParam ? `?branch_id=${branchParam}` : "";
+    const load = useCallback(async (filterBranch: string) => {
+        const branchQuery = filterBranch ? `?branch_id=${filterBranch}` : "";
         const [v, p, g, b] = await Promise.all([
             apiFetch("/vendors"),
             apiFetch(`/purchase-orders${branchQuery}`),
@@ -270,16 +270,11 @@ export function ProcurementControls({ kind }: {
             const bData = await b.json();
             setBranches(Array.isArray(bData) ? bData : bData.branches || []);
         }
-    }
+    }, []);
 
-    useEffect(() => { void load(); }, []);
+    useEffect(() => { void load(selectedBranchFilter); }, [load, selectedBranchFilter]);
 
-    function handleBranchFilterChange(val: string) {
-        setSelectedBranchFilter(val);
-        void load(val);
-    }
-
-    function changed() { window.dispatchEvent(new Event("kriyopay:data-changed")); void load(); }
+    function changed() { window.dispatchEvent(new Event("kriyopay:data-changed")); void load(selectedBranchFilter); }
 
     function editPO(po: PO) {
         setEditingPO(po);
@@ -348,11 +343,11 @@ export function ProcurementControls({ kind }: {
             changed();
     }
 
-    async function viewDetail(po: PO) {
+    const viewDetail = useCallback(async (purchaseOrderId: string) => {
         setLoadingDetail(true);
         setNotice("");
         try {
-            const res = await apiFetch(`/purchase-orders/${po.id}`);
+            const res = await apiFetch(`/purchase-orders/${purchaseOrderId}`);
             if (!res.ok) {
                 const err = await res.json();
                 setNotice(messageOf(err));
@@ -365,7 +360,7 @@ export function ProcurementControls({ kind }: {
         } finally {
             setLoadingDetail(false);
         }
-    }
+    }, []);
 
     async function printPO(poIdToPrint: string) {
         setPrintingPOId(poIdToPrint);
@@ -397,11 +392,11 @@ export function ProcurementControls({ kind }: {
         }
     }
 
-    async function viewGRNDetail(grn: GRN) {
+    const viewGRNDetail = useCallback(async (receiptId: string) => {
         setLoadingDetail(true);
         setNotice("");
         try {
-            const res = await apiFetch(`/grns/${grn.id}`);
+            const res = await apiFetch(`/grns/${receiptId}`);
             if (!res.ok) {
                 const err = await res.json();
                 setNotice(messageOf(err));
@@ -414,7 +409,12 @@ export function ProcurementControls({ kind }: {
         } finally {
             setLoadingDetail(false);
         }
-    }
+    }, []);
+
+    useEffect(() => {
+        const record = recordRequest?.id || new URLSearchParams(window.location.search).get(kind === "po" ? "order" : "receipt");
+        if (record && /^[0-9a-f-]{36}$/i.test(record)) void (kind === "po" ? viewDetail(record) : viewGRNDetail(record));
+    }, [kind, recordRequest, viewDetail, viewGRNDetail]);
 
     async function printGRN(grnIdToPrint: string) {
         setPrintingGRNId(grnIdToPrint);
@@ -565,7 +565,7 @@ export function ProcurementControls({ kind }: {
                             <UiSelect
                                 aria-label="Filter POs by branch"
                                 value={selectedBranchFilter}
-                                onChange={event => handleBranchFilterChange(event.target.value)}
+                                onChange={event => setSelectedBranchFilter(event.target.value)}
                                 className="rounded-lg border border-line px-2.5 py-1 text-xs"
                             >
                                 <option value="">{t("All branches")}</option>
@@ -593,7 +593,7 @@ export function ProcurementControls({ kind }: {
                                     <UiSpan className="flex flex-wrap items-center gap-2">
                                         <UiButton
                                             type="button"
-                                            onClick={() => void viewDetail(po)}
+                                            onClick={() => void viewDetail(po.id)}
                                             disabled={loadingDetail}
                                             className="rounded border px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
                                         >
@@ -647,7 +647,7 @@ export function ProcurementControls({ kind }: {
                             <UiSelect
                                 aria-label="Filter GRNs by branch"
                                 value={selectedBranchFilter}
-                                onChange={event => handleBranchFilterChange(event.target.value)}
+                                onChange={event => setSelectedBranchFilter(event.target.value)}
                                 className="rounded-lg border border-line px-2.5 py-1 text-xs"
                             >
                                 <option value="">{t("All branches")}</option>
@@ -682,7 +682,7 @@ export function ProcurementControls({ kind }: {
                                     <UiSpan className="flex flex-wrap items-center gap-2">
                                         <UiButton
                                             type="button"
-                                            onClick={() => void viewGRNDetail(grn)}
+                                            onClick={() => void viewGRNDetail(grn.id)}
                                             disabled={loadingDetail}
                                             className="rounded border px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
                                         >

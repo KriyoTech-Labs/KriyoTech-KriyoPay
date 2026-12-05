@@ -1,4 +1,4 @@
-"""Create a repeatable, synthetic KriyoPay demo workspace for local/client demos."""
+"""Create a repeatable, synthetic KriyoConnect demo workspace for local/client demos."""
 
 import uuid
 import hashlib
@@ -56,7 +56,7 @@ DEMO_OWNER_PASSWORD = "KriyoDemo!2026"
 DEMO_DRIVER_EMAIL = "driver@kriyopay.demo"
 DEMO_DRIVER_PASSWORD = "DriveDemo!2026"
 DEMO_WORKSPACE_KEY = "kriyo-demo"
-DEMO_COMPANY_NAME = "KriyoPay Demo Logistics"
+DEMO_COMPANY_NAME = "KriyoConnect Demo Logistics"
 DEMO_PORTAL_NOTE = "SYNTHETIC DEMO ONLY · no real customer consent or delivery"
 
 
@@ -82,7 +82,7 @@ def demo_user(email, password, *, first_name, last_name, tenant, role):
 
 
 class Command(BaseCommand):
-    help = "Create or refresh a synthetic KriyoPay company for product demonstrations"
+    help = "Create or refresh a synthetic KriyoConnect company for product demonstrations"
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -105,13 +105,13 @@ class Command(BaseCommand):
             TenantFeatureOverride.objects.update_or_create(
                 tenant=tenant,
                 feature=feature,
-                defaults={"enabled": True, "reason": "Enabled for the synthetic KriyoPay client demo", "expires_at": None},
+                defaults={"enabled": True, "reason": "Enabled for the synthetic KriyoConnect client demo", "expires_at": None},
             )
         branch = default_branch_for(tenant.id)
         branch.name = "Bengaluru Operations"
         branch.save(update_fields=["name"])
 
-        owner = demo_user(DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD, first_name="KriyoPay", last_name="Demo Owner",
+        owner = demo_user(DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD, first_name="KriyoConnect", last_name="Demo Owner",
             tenant=tenant, role=Membership.Role.OWNER)
         driver_login = demo_user(DEMO_DRIVER_EMAIL, DEMO_DRIVER_PASSWORD, first_name="Arjun", last_name="Demo Driver",
             tenant=tenant, role=Membership.Role.DRIVER)

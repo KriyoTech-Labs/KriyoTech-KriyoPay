@@ -1,7 +1,7 @@
 # Disaster Recovery Runbook
 
 ## Overview
-This runbook covers disaster recovery procedures for the KriyoPay platform. It assumes a complete regional outage requiring failover to a backup region.
+This runbook covers disaster recovery procedures for the KriyoConnect platform. It assumes a complete regional outage requiring failover to a backup region.
 
 ## Recovery Objectives
 

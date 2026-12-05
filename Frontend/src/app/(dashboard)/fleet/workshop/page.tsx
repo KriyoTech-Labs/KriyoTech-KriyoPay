@@ -28,7 +28,7 @@ import {
     UiIconButton,
 } from "@/components/product-ui";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
     Box,
@@ -146,11 +146,7 @@ export default function WorkshopPage() {
     const [saving, setSaving] = useState(false);
     const [filters, setFilters] = useState({ workshop: "", part: "", status: "", type: "" });
 
-    useEffect(() => {
-        loadTabData(activeTab);
-    }, [activeTab, filters]);
-
-    async function loadTabData(tab: string) {
+    const loadTabData = useCallback(async (tab: string) => {
         setLoading(prev => ({ ...prev, [tab]: true }));
         try {
             switch (tab) {
@@ -184,7 +180,11 @@ export default function WorkshopPage() {
         } finally {
             setLoading(prev => ({ ...prev, [tab]: false }));
         }
-    }
+    }, [filters]);
+
+    useEffect(() => {
+        void loadTabData(activeTab);
+    }, [activeTab, loadTabData]);
 
     async function handleAlertAction(alertId: string, action: "acknowledge" | "resolve") {
         setSaving(true);

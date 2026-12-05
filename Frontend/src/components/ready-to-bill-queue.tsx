@@ -4,13 +4,16 @@ import { useLanguage } from "@/components/language-provider";
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, ClipboardCheck, RefreshCw, Search } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Copy, RefreshCw, Search, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { Alert, Box, Button, Chip, InputAdornment, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, InputAdornment, TextField, Typography } from "@mui/material";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { UiSelect } from "@/components/product-ui";
 import { TripPodVerificationDialog } from "@/components/trip-pod-verification-dialog";
+import { StatusBadge, type StatusTone } from "@/components/status-badge";
+import { formatMoney } from "@/lib/finance";
+import { tripRegisterHref } from "@/lib/fleet-workflow-links";
 
 type State = "MISSING" | "REVIEW" | "INVOICED";
 type Shipment = {
@@ -64,14 +67,12 @@ type Correction = {
   followupId?: string;
 };
 
-const status = {
-  MISSING: { label: "Missing information", bgcolor: "#F8ECD9", color: "#794310" },
-  REVIEW: { label: "Ready for review", bgcolor: "#E9F0F4", color: "#31586A" },
-  INVOICED: { label: "Invoiced", bgcolor: "#E2F0E5", color: "#174C35" },
+const status: Record<State, { label: string; tone: StatusTone }> = {
+  MISSING: { label: "Missing information", tone: "warning" },
+  REVIEW: { label: "Ready for review", tone: "information" },
+  INVOICED: { label: "Invoiced", tone: "success" },
 };
-const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
-const currency = (amount: string | null) => amount === null ? "—" : money.format(Number(amount));
-const tripLink = (trip: Trip) => "/fleet/trips?q=" + encodeURIComponent(trip.trip_number);
+const currency = (amount: string | null) => amount === null ? "—" : formatMoney(amount);
 
 const number = new Intl.NumberFormat("en-IN");
 const timestamp = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -92,11 +93,9 @@ const shipmentGrid = {
 };
 
 function StateBadge({ state }: { state: State }) {
-  const { label, bgcolor, color } = status[state];
-  return <Chip size="small" label={label} sx={{
-    bgcolor, color, fontWeight: 700, height: "auto", minHeight: 24, maxWidth: "100%",
-    "& .MuiChip-label": { whiteSpace: "normal", py: .35 },
-  }} />;
+  const { t } = useLanguage();
+  const { label, tone } = status[state];
+  return <StatusBadge status={state} label={t(label)} tone={tone} />;
 }
 
 function Blockers({ reasons }: { reasons: string[] }) {
@@ -122,6 +121,9 @@ export function ReadyToBillQueue({ revision = 0 }: { revision?: number }) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [tripId, setTripId] = useState("");
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const [filtersReady, setFiltersReady] = useState(false);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -130,23 +132,54 @@ export function ReadyToBillQueue({ revision = 0 }: { revision?: number }) {
   const [correction, setCorrection] = useState<Correction | null>(null);
   const [verifyingPodTrip, setVerifyingPodTrip] = useState<Trip | null>(null);
   useEffect(() => {
-    const fromLink = new URLSearchParams(window.location.search).get("billing_search");
+    const params = new URLSearchParams(window.location.search);
+    const fromLink = params.get("billing_search");
+    setTripId(params.get("trip") ?? "");
+    setAttentionOnly(params.get("billing_attention") === "1");
     if (fromLink) {
       setQuery(fromLink);
       setSearch(fromLink);
     }
+    setFiltersReady(true);
   }, []);
   useEffect(() => {
-    let active = true;
+    if (!filtersReady || window.location.pathname !== "/fleet/ready-to-bill") return;
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries({ trip: tripId, billing_search: query, billing_attention: attentionOnly ? "1" : "" })) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [filtersReady, tripId, query, attentionOnly]);
+  useEffect(() => {
+    function refreshBranch() {
+      setData(null);
+      setCorrection(null);
+      setVerifyingPodTrip(null);
+      setFeedback(null);
+      setPage(1);
+      setReload(value => value + 1);
+    }
+    window.addEventListener("kriyopay:branch-change", refreshBranch);
+    return () => window.removeEventListener("kriyopay:branch-change", refreshBranch);
+  }, []);
+  useEffect(() => {
+    if (!filtersReady) return;
+    const controller = new AbortController();
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ q: query, page: String(page) });
-    request<QueuePage>(`/fleet/ready-to-bill?${params}`)
-      .then(result => { if (active) setData(result); })
-      .catch(failure => { if (active) setError(failure.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [query, page, reload, revision]);
+    if (tripId) params.set("trip_id", tripId);
+    if (attentionOnly) params.set("attention", "1");
+    request<QueuePage>(`/fleet/ready-to-bill?${params}`, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) {
+        if (!Array.isArray(result?.results?.trips)) throw new Error("Could not load the billing queue. Retry to continue.");
+        setData(result);
+      } })
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [query, page, reload, revision, tripId, attentionOnly, filtersReady]);
 
   async function save(trip: Trip, fields?: Record<string, string | boolean>) {
     if (busy) return;
@@ -202,6 +235,7 @@ export function ReadyToBillQueue({ revision = 0 }: { revision?: number }) {
       <Box component="form" role="search" aria-label={t("Find a delivery")} onSubmit={event => {
         event.preventDefault();
         setPage(1);
+        setTripId("");
         setQuery(search.trim());
         setReload(value => value + 1);
       }} sx={{ flex: "1 1 340px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: .75 }}>
@@ -209,7 +243,11 @@ export function ReadyToBillQueue({ revision = 0 }: { revision?: number }) {
           slotProps={{ htmlInput: { "aria-label": "Find a delivery", maxLength: 100 }, input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> } }}
           sx={{ flex: "1 1 185px", minWidth: 0, [wide]: { flex: "0 1 300px" } }} />
         <Button type="submit" variant="outlined" disabled={Boolean(busy)} sx={{ minHeight: 40 }}>{t("Search")}</Button>
-        {query && <Button size="small" disabled={Boolean(busy)} onClick={() => { setSearch(""); setQuery(""); setPage(1); }}>{t("Clear search")}</Button>}
+        <Button type="button" size="small" aria-pressed={attentionOnly} variant={attentionOnly ? "contained" : "outlined"}
+          disabled={Boolean(busy)} onClick={() => { setAttentionOnly(value => !value); setPage(1); }}>{t("Needs attention")}</Button>
+        {(query || tripId || attentionOnly) && <Button size="small" disabled={Boolean(busy)} onClick={() => {
+          setSearch(""); setQuery(""); setTripId(""); setAttentionOnly(false); setPage(1);
+        }}>{t("Show all deliveries")}</Button>}
         <Button size="small" startIcon={<RefreshCw size={15} aria-hidden />} disabled={loading || Boolean(busy)}
           onClick={() => setReload(value => value + 1)}>{t("Refresh")}</Button>
       </Box>
@@ -220,8 +258,8 @@ export function ReadyToBillQueue({ revision = 0 }: { revision?: number }) {
       : !error && (trips.length > 0 ? trips.map(trip => <BillingTrip key={trip.id} trip={trip} canPrepare={canPrepare} busy={busy}
         correction={correction?.tripId === trip.id ? correction : null} feedback={feedback?.id === trip.id ? feedback : null}
         onCorrect={setCorrection} onVerifyPod={setVerifyingPodTrip} onSubmit={submitCorrection} onPrepare={() => void save(trip)} />)
-        : <Box sx={panel}><EmptyState kind={query ? "search" : "empty"} title={query ? t("No delivered trips match your search") : t("No trips ready for billing review")}
-          description={query ? t("Try another trip, order, or customer.") : t("Delivered trips will appear here for billing review.")} /></Box>)}
+        : <Box sx={panel}><EmptyState kind={query || tripId ? "search" : "empty"} title={query || tripId ? t("No delivered trips match your search") : t("No trips ready for billing review")}
+          description={query || tripId ? t("Try another trip, order, or customer.") : t("Delivered trips will appear here for billing review.")} /></Box>)}
 
     {!loading && !error && data && (page > 1 || data.next) && <Box component="nav" aria-label={t("Billing queue pages")} sx={{
       ...panel, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1, px: 2, py: 1,
@@ -344,7 +382,7 @@ function BillingTrip({ trip, canPrepare, busy, correction, feedback, onCorrect, 
       display: "flex", flexWrap: "wrap", alignItems: "center", gap: .75, px: { xs: 1.5, sm: 2 }, py: 1,
       bgcolor: "#FAFBF8", borderTop: "1px solid", borderColor: "divider",
     }}>
-      <Button component={Link} href={tripLink(trip)} variant="outlined" size="small" endIcon={<ArrowRight size={14} aria-hidden />}>{t("Open trip")}</Button>
+      <Button component={Link} href={tripRegisterHref(trip.id)} variant="outlined" size="small" endIcon={<ArrowRight size={14} aria-hidden />}>{t("Open trip")}</Button>
       {canPrepare && trip.pod_info && (
         <Button
           variant={trip.pod_info.verification_status === "APPROVED" ? "outlined" : "contained"}
@@ -379,6 +417,70 @@ function BillingTrip({ trip, canPrepare, busy, correction, feedback, onCorrect, 
       correction={correction} busy={Boolean(busy)} onSubmit={event => onSubmit(event, trip, correction)} onClose={() => onCorrect(null)} />}
     {feedback && <Alert severity={feedback.error ? "error" : "success"} role={feedback.error ? "alert" : "status"}
       sx={{ mx: { xs: 1.5, sm: 2 }, my: 1.25 }}>{feedback.text}</Alert>}
+    {showChecks && <BillingAssistant tripId={trip.id} />}
+  </Box>;
+}
+
+function BillingAssistant({ tripId }: { tripId: string }) {
+  const { t } = useLanguage();
+  const [mode, setMode] = useState<"explain" | "draft" | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [evidence, setEvidence] = useState<{ reason: string; next_step: string; order_number?: string }[]>([]);
+  const [draft, setDraft] = useState("");
+  const [source, setSource] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+
+  async function open(action: "explain" | "draft") {
+    if (loading) return;
+    setMode(action);
+    setError("");
+    if (action === "draft" && draft) return;
+    setLoading(true);
+    const path = `/fleet/ready-to-bill/${tripId}/assistant`;
+    try {
+      if (action === "explain") setEvidence((await request<{ evidence: typeof evidence }>(path)).evidence);
+      else {
+        const result = await request<{ draft: string; source: string }>(path, { method: "POST" });
+        setDraft(result.draft);
+        setSource(result.source);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not prepare billing assistance.");
+    } finally { setLoading(false); }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopyStatus("Draft copied.");
+    } catch { setCopyStatus("Select the draft text to copy it."); }
+  }
+
+  return <Box component="section" aria-label={t("Billing assistance")} sx={{ borderTop: "1px solid", borderColor: "divider", bgcolor: "#F2F7F2", px: { xs: 1.5, sm: 2 }, py: 1.25 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", gap: .75, alignItems: "center" }}>
+      <Button size="small" variant={mode === "explain" ? "contained" : "outlined"} disabled={loading} onClick={() => void open("explain")}>{t("Explain blocker")}</Button>
+      <Button size="small" startIcon={<Sparkles size={15} aria-hidden />} variant={mode === "draft" ? "contained" : "outlined"} disabled={loading} onClick={() => void open("draft")}>{t("Draft follow-up")}</Button>
+      {mode && <Button size="small" disabled={loading} onClick={() => setMode(null)}>{t("Close billing assistance")}</Button>}
+    </Box>
+    {mode && <Box sx={{ mt: 1, minWidth: 0 }}>
+      {loading ? <Typography role="status" sx={muted}>{t("Checking current billing records…")}</Typography>
+        : error ? <Alert severity="error"><ProviderMessage message={error} /></Alert>
+          : mode === "explain" ? (evidence.length ? <Box component="ul" sx={{ m: 0, pl: 2.5, display: "grid", gap: .75 }}>
+              {evidence.map((item, index) => <Box component="li" key={index} sx={{ overflowWrap: "anywhere" }}>
+                <Typography sx={{ fontSize: ".875rem", fontWeight: 700 }}>{item.order_number && `${item.order_number} · `}{t(item.reason)}</Typography>
+                <Typography sx={muted}>{t(item.next_step)}</Typography>
+              </Box>)}
+            </Box> : <Typography sx={muted}>{t("No billing blockers remain. Review or prepare the invoice draft.")}</Typography>)
+            : <Box sx={{ display: "grid", gap: .75 }}>
+              <Typography sx={muted}>{t(source === "nvidia" ? "AI-generated draft. Review and edit before sharing." : "Template draft. Review and edit before sharing.")}</Typography>
+              <TextField label={t("Follow-up draft")} value={draft} onChange={event => { setDraft(event.target.value); setCopyStatus(""); }} multiline minRows={4} maxRows={9} fullWidth sx={{ bgcolor: "white" }} />
+              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                <Button type="button" size="small" variant="outlined" disabled={!draft.trim()} startIcon={<Copy size={14} aria-hidden />} onClick={() => void copy()}>{t("Copy draft")}</Button>
+                <Typography role="status" sx={muted}>{t(copyStatus)}</Typography>
+              </Box>
+            </Box>}
+    </Box>}
   </Box>;
 }
 

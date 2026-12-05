@@ -38,7 +38,7 @@ ERP invoice records still require a person to review and apply the mapped import
 
 ## Financial boundary
 
-Automation stops at PAYMENT_READY or an assigned approval and notifies finance/owners when payment is ready. It does not transfer money or create a payment record. KriyoPay currently has no client vendor-payment transfer provider or outgoing payment policy, so a scheduled transfer cannot safely be executed. Bank reconciliation continues to produce evidence-backed candidates; a finance user confirms the match and reconciliation. The workflow does not fabricate receipts, loosen tolerances or enable a spending policy. Configure invoice auto-approval separately in Approval rules → Guarded auto-approval, with the relevant feature enabled by Super Admin.
+Automation stops at PAYMENT_READY or an assigned approval and notifies finance/owners when payment is ready. It does not transfer money or create a payment record. KriyoConnect currently has no client vendor-payment transfer provider or outgoing payment policy, so a scheduled transfer cannot safely be executed. Bank reconciliation continues to produce evidence-backed candidates; a finance user confirms the match and reconciliation. The workflow does not fabricate receipts, loosen tolerances or enable a spending policy. Configure invoice auto-approval separately in Approval rules → Guarded auto-approval, with the relevant feature enabled by Super Admin.
 
 ## Checks performed
 

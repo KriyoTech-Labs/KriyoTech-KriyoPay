@@ -1,8 +1,8 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Authentication | KriyoPay',
-  description: 'Sign in to your KriyoPay account',
+  title: 'Authentication | KriyoConnect',
+  description: 'Sign in to your KriyoConnect account',
 }
 
 export default function AuthLayout({

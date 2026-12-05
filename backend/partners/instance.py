@@ -1,11 +1,11 @@
-"""Fixed KriyoPay identity; reseller instance modes have been retired."""
+"""Fixed KriyoConnect identity; reseller instance modes have been retired."""
 def platform_capable():
     return True
 
 
 def product_name():
-    return "KriyoPay"
+    return "KriyoConnect"
 
 
 def export_prefix():
-    return "kriyopay"
+    return product_name().lower()

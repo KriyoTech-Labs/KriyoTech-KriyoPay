@@ -1,0 +1,110 @@
+<div id="collectflow-colors" class="viz-carousel" aria-label="CollectFlow light theme comparison">
+  <section class="cf-theme cf-forest" data-variant="Forest & Linen" aria-label="Forest & Linen"></section>
+  <section class="cf-theme cf-blue" data-variant="Cobalt & Slate" aria-label="Cobalt & Slate" hidden></section>
+  <template id="collectflow-color-preview">
+    <div class="cf-window">
+      <header class="cf-header">
+        <strong>CollectFlow</strong>
+        <span class="cf-workspace">Finance workspace</span>
+      </header>
+      <div class="cf-layout">
+        <aside class="cf-nav" aria-label="Workspace navigation preview">
+          <span>Overview</span>
+          <strong class="cf-current">Collections</strong>
+          <span>Invoices</span>
+        </aside>
+        <div class="cf-content">
+          <section class="cf-panel" aria-label="Collections dashboard">
+            <h3>Collections overview</h3>
+            <div class="cf-metrics">
+              <div><span>Outstanding</span><strong>₹12,40,000</strong></div>
+              <div><span>Collected this month</span><strong>₹8,70,000</strong></div>
+              <div><span>Overdue</span><strong class="cf-overdue-text">₹2,30,000</strong></div>
+            </div>
+            <div class="cf-chart" aria-label="Collected versus monthly target">
+              <div><span>Collected</span><span class="cf-bar" style="--cf-width:87%"></span><strong>₹8.7L</strong></div>
+              <div><span>Target</span><span class="cf-bar cf-target" style="--cf-width:100%"></span><strong>₹10L</strong></div>
+            </div>
+          </section>
+          <section class="cf-panel" aria-label="Collections table">
+            <h3>Customer invoices</h3>
+            <table>
+              <thead><tr><th scope="col">Invoice</th><th scope="col">Balance</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                <tr class="cf-selected"><th scope="row">INV-1042</th><td>₹84,500</td><td><span class="cf-badge cf-overdue"><span aria-hidden="true">◷</span> Overdue</span></td></tr>
+                <tr><th scope="row">INV-1043</th><td>₹32,000</td><td><span class="cf-badge cf-partial"><span aria-hidden="true">◐</span> Partially paid</span></td></tr>
+                <tr><th scope="row">INV-1044</th><td>₹0</td><td><span class="cf-badge cf-paid"><span aria-hidden="true">✓</span> Paid</span></td></tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="cf-panel cf-detail" aria-label="Transaction detail">
+            <div><h3>INV-1042</h3><span>Southline Logistics · 12 days overdue</span></div>
+            <details>
+              <summary>Payment details</summary>
+              <dl><div><dt>Invoice total</dt><dd>₹1,20,000</dd></div><div><dt>Received</dt><dd>₹35,500</dd></div><div><dt>Balance due</dt><dd>₹84,500</dd></div></dl>
+            </details>
+          </section>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>
+<style>
+  #collectflow-colors .cf-theme { color-scheme: light; font: 400 .875rem/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+  #collectflow-colors .cf-forest { --cf-primary:#16734A; --cf-hover:#115C3B; --cf-pressed:#0D4A30; --cf-canvas:#F5F7F5; --cf-subtle:#F0F4F1; --cf-text:#1F3D2B; --cf-muted:#526458; --cf-border:#DCE5E0; --cf-selected:#E2F0E5; --cf-chart:#3E647C; --cf-brand-tint:#E8DCC4; }
+  #collectflow-colors .cf-blue { --cf-primary:#2954A3; --cf-hover:#204687; --cf-pressed:#17366C; --cf-canvas:#F4F6FA; --cf-subtle:#EEF2F8; --cf-text:#17263D; --cf-muted:#4B5C72; --cf-border:#D9E1ED; --cf-selected:#E4ECFC; --cf-chart:#63708D; --cf-brand-tint:#D6E1F5; }
+  #collectflow-colors .cf-window { background:var(--cf-canvas); color:var(--cf-text); border:1px solid var(--cf-border); border-radius:12px; overflow:hidden; font-variant-numeric:tabular-nums; }
+  #collectflow-colors .cf-header { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; padding:12px 16px; background:#FFFFFF; border-bottom:1px solid var(--cf-border); }
+  #collectflow-colors .cf-header strong { padding:3px 8px; border-radius:5px; background:var(--cf-brand-tint); }
+  #collectflow-colors .cf-workspace, #collectflow-colors dt, #collectflow-colors .cf-detail > div > span { color:var(--cf-muted); }
+  #collectflow-colors .cf-layout { display:grid; grid-template-columns:8.5rem minmax(0,1fr); }
+  #collectflow-colors .cf-nav { display:flex; flex-direction:column; gap:4px; padding:12px 8px; background:#FFFFFF; border-right:1px solid var(--cf-border); }
+  #collectflow-colors .cf-nav > * { padding:6px 8px; }
+  #collectflow-colors .cf-current { border-radius:5px; background:var(--cf-selected); color:var(--cf-primary); }
+  #collectflow-colors .cf-content { display:grid; gap:10px; padding:12px; min-width:0; }
+  #collectflow-colors .cf-panel { min-width:0; background:#FFFFFF; border:1px solid var(--cf-border); border-radius:8px; padding:12px; }
+  #collectflow-colors h3 { color:inherit; font-size:1rem; font-weight:600; line-height:1.3; margin:0; }
+  #collectflow-colors .cf-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0; }
+  #collectflow-colors .cf-metrics > div { display:grid; gap:2px; padding:7px; background:var(--cf-subtle); border-radius:5px; }
+  #collectflow-colors .cf-metrics span { color:var(--cf-muted); }
+  #collectflow-colors .cf-metrics strong { overflow-wrap:anywhere; }
+  #collectflow-colors .cf-overdue-text { color:#854708; }
+  #collectflow-colors .cf-chart { display:grid; gap:4px; max-width:34rem; }
+  #collectflow-colors .cf-chart > div { display:grid; grid-template-columns:5.5rem minmax(0,1fr) 3.6rem; align-items:center; gap:6px; }
+  #collectflow-colors .cf-chart strong { text-align:right; }
+  #collectflow-colors .cf-bar { display:block; height:7px; width:var(--cf-width); border-radius:3px; background:var(--cf-primary); }
+  #collectflow-colors .cf-target { background:repeating-linear-gradient(90deg,var(--cf-chart) 0 7px,transparent 7px 10px); }
+  #collectflow-colors table { width:100%; border-collapse:collapse; margin-top:8px; }
+  #collectflow-colors th, #collectflow-colors td { padding:6px; border-bottom:1px solid var(--cf-border); text-align:left; }
+  #collectflow-colors thead { background:var(--cf-subtle); color:var(--cf-muted); }
+  #collectflow-colors th:nth-child(2), #collectflow-colors td:nth-child(2) { text-align:right; }
+  #collectflow-colors tbody th { font-weight:500; }
+  #collectflow-colors .cf-selected { background:var(--cf-selected); }
+  #collectflow-colors .cf-selected th { box-shadow:inset 3px 0 var(--cf-primary); }
+  #collectflow-colors .cf-badge { display:inline-block; padding:1px 6px; border-radius:5px; }
+  #collectflow-colors .cf-overdue { background:#FFF1D8; color:#854708; }
+  #collectflow-colors .cf-partial { background:#F2ECFC; color:#5C3B8D; }
+  #collectflow-colors .cf-paid { background:#EAF6EE; color:#17633D; }
+  #collectflow-colors .cf-detail { display:grid; grid-template-columns:1fr auto; align-items:start; gap:10px; }
+  #collectflow-colors summary { display:list-item; width:fit-content; padding:6px 9px; border-radius:5px; background:var(--cf-primary); color:#FFFFFF; }
+  #collectflow-colors summary:hover { background:var(--cf-hover); }
+  #collectflow-colors summary:active { background:var(--cf-pressed); }
+  #collectflow-colors summary:focus-visible { outline:2px solid var(--cf-primary); outline-offset:2px; }
+  #collectflow-colors dl { display:grid; gap:4px; margin:8px 0 0; }
+  #collectflow-colors dl > div { display:flex; justify-content:space-between; gap:12px; }
+  #collectflow-colors dd { margin:0; }
+  @media (max-width:560px) {
+    #collectflow-colors .cf-layout { grid-template-columns:minmax(0,1fr); }
+    #collectflow-colors .cf-nav { flex-direction:row; flex-wrap:wrap; padding:4px 8px; border-right:0; border-bottom:1px solid var(--cf-border); }
+    #collectflow-colors .cf-detail { grid-template-columns:minmax(0,1fr); }
+  }
+</style>
+<script>
+  {
+    const root = document.getElementById("collectflow-colors");
+    const preview = document.getElementById("collectflow-color-preview");
+    root.querySelectorAll(".cf-theme").forEach((variant) => {
+      variant.append(preview.content.cloneNode(true));
+    });
+  }
+</script>

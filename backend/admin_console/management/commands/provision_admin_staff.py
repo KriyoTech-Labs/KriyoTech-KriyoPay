@@ -5,7 +5,7 @@ from admin_console.models import AdminAuditLog
 
 
 class Command(BaseCommand):
-    help = "Grant an existing account a KriyoPay internal staff role."
+    help = "Grant an existing account a KriyoConnect internal staff role."
     def add_arguments(self, parser):
         parser.add_argument("email")
         parser.add_argument("role", choices=[choice for choice, _ in AdminStaff.Role.choices])

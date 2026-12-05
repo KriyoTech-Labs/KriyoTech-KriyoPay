@@ -1,4 +1,4 @@
-# KriyoPay Phase 3 plan
+# KriyoConnect Phase 3 plan
 
 Phase 3 extends the invoice control tower through supplier communication, compliance, payment reconciliation, and broader procure-to-pay workflows. The attached feature brief explicitly advises sequencing the work instead of building every epic at once.
 
@@ -63,15 +63,9 @@ The response schema follows NVIDIA's structured output format; model and account
 
 **Delivered foundation:** company workspaces are represented as tenant records; users with multiple active tenant memberships can switch workspaces after email/password sign-in. Owners can manage tenant-scoped branch records and assign active members to branches with audit events. The existing approval-rule builder supports priority, amount/category/vendor conditions, ordered approver roles/users, and due hours.
 
-**Still needed:** branch-level filters and branch foreign keys across business records, branch-aware reporting, consolidated cross-company dashboards, intercompany handling, broader workflow conditions/statuses, configurable exception and Tally mappings, and workflow versioning. Branch assignment metadata is not yet an access boundary; do not treat it as one.
+**Still needed:** branch-level filters and branch foreign keys across business records, branch-aware reporting, consolidated cross-company dashboards, intercompany handling, broader workflow conditions/statuses, configurable exception mappings, and workflow versioning. Branch assignment metadata is not yet an access boundary; do not treat it as one.
 
-### 3.8 Accounting integration
-
-**Delivered foundation:** balanced Tally CSV export now applies workspace-owned, audited mappings for voucher type, vendor, purchase category, GST rate, TDS section, and cost center. It balances gross purchase debit against net payable plus TDS withheld. Mappings affect future exports only; payment-ready and open-exception eligibility checks remain enforced.
-
-First validate the CSV with pilot accountants and customer Tally versions; then design company selection, sandbox voucher posting, import failure handling, and reconciliation. Use TallyPrime's supported import protocol and a local connector/agent where required; do not expose a customer's local Tally HTTP listener to the public internet. Add masters incrementally, and never auto-post production accounting entries without a user-reviewed mapping and explicit action.
-
-### 3.9 Expansion and platform capabilities
+### 3.8 Expansion and platform capabilities
 
 **Delivered foundation:** owner-managed API keys are hashed and currently grant read-only invoice access at `/api/v1/external/invoices`; webhook endpoints use encrypted signing secrets, public HTTPS validation, signed event payloads, a persistent outbox, bounded automatic retries, per-endpoint delivery history, and audited owner/finance manual retries capped at three retry cycles while preserving event IDs. A `deliver_webhooks` worker command performs delivery. Workspace switching uses active memberships and keeps tenant isolation. Conditional approval rules and ordered steps already exist, and AI review is opt-in and reviewable. Gmail requests read-only access, verifies account identity, stores the refresh token encrypted, and manually syncs up to 25 messages from the last 30 days through idempotent invoice attachment intake.
 
@@ -82,7 +76,6 @@ First validate the CSV with pilot accountants and customer Tally versions; then 
 - Every Phase 3 business object is tenant scoped and audited; cross-tenant references fail closed.
 - External communication requires recorded consent and a deliberate human send action.
 - Imported financial lines are idempotent, traceable to source files, and never silently marked reconciled.
-- Tally posts, when added, are idempotent and reconcile the exact voucher response to the source invoice.
 - Compliance checks describe their evidence and confidence; no result implies legal/tax advice or live government validation without an authorized source.
 - New capabilities pass backend permission/tenant/invariant tests, frontend type checks, and representative customer workflow review.
 

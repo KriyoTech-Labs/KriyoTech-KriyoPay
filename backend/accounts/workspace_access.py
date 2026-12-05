@@ -9,7 +9,7 @@ OPERATIONAL_SUBSCRIPTION_STATES = {"ACTIVE", "TRIAL", "GRACE_PERIOD"}
 
 
 def latest_subscription(tenant):
-    return tenant.admin_subscriptions.order_by("-created_at").first()
+    return tenant.admin_subscriptions.order_by("-created_at", "-pk").first()
 
 
 def workspace_is_operational(tenant, subscription=None, now=None):

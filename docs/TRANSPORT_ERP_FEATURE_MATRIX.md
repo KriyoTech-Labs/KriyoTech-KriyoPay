@@ -1,4 +1,4 @@
-# KriyoPay Transport ERP feature comparison
+# KriyoConnect Transport ERP feature comparison
 
 This matrix compares the current repository with the 29 modules in the master implementation prompt. “Present” means a real model/API/UI workflow was located; it does not imply every requested field or acceptance case is complete. This is a source-code review, not a production database or live-service verification.
 
@@ -22,7 +22,7 @@ This matrix compares the current repository with the 29 modules in the master im
 | 16 | Document management and compliance | Vehicle documents, logistics document OCR/review, expiry/reminder workflows | **Partial.** A single searchable organization-wide center for customer/supplier/driver/trip records and complete renewal lifecycle needs work. |
 | 17 | Invoicing and billing | Supplier invoice review/approvals; transport customer invoices, collections and revenue leakage reports | **Partial to strong.** Validate freight-to-invoice automation, tax/credit-note workflow, customer statements, print templates, and trip/order/LR linkage. |
 | 18 | Payment management and Razorpay | Razorpay subscription checkout/verification/webhooks; transport collection records and reconciliation | **Partial.** Platform subscription payments are real. A customer transport Razorpay checkout/refund/allocation flow was not confirmed and must be implemented separately if required. |
-| 19 | Accounting and financial management | Tally CSV/XML export, ERP accounting adapters, bank reconciliation, settlement records, driver ledger | **Missing as a full accounting module.** No complete chart of accounts, journal ledger, cash/bank books, trial balance, P&L, balance sheet, or integrated receivable/payable ledgers was found. |
+| 19 | Accounting and financial management | Bank reconciliation, settlement records, driver ledger | **Missing as a full accounting module.** No complete chart of accounts, journal ledger, cash/bank books, trial balance, P&L, balance sheet, or integrated receivable/payable ledgers was found. |
 | 20 | Expense management | Trip revenue/expense lines, receipts, review statuses, fuel entries and driver expense settlements | **Partial.** General company/branch expense claims, approvals, recurring expenses and full statements need implementation. |
 | 21 | Inventory and spare parts | Purchase orders and GRNs support procurement receipt matching | **Missing as stock management.** No stock ledger, warehouse bins, stock issue/return, spare parts, tyre lifecycle, reorder levels, or inventory valuation workflow was found. |
 | 22 | Purchase and procurement | Purchase orders, approvals, goods receipts, vendor records, invoice matching/imports | **Partial to strong.** Procurement exists for invoice matching; connect it to fleet maintenance inventory, supplier payments/ledgers, and requested stock operations. |

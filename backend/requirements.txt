@@ -18,7 +18,8 @@ websockets>=15,<17
 
 # REST Framework
 djangorestframework>=3.15,<4.0
-djangorestframework-simplejwt>=5.3,<6.0
+djangorestframework-simplejwt>=5.5,<6.0
+webauthn>=2.7,<3
 django-cors-headers>=4.4,<5.0
 django-filter>=24.3,<26.0
 drf-spectacular>=0.27,<1.0
@@ -38,7 +39,8 @@ sentry-sdk>=2.0,<3.0
 python-json-logger>=2.0,<3.0
 
 # Security
-cryptography>=44.0,<46.0
+acme>=5.10,<6.0
+cryptography>=47.0,<51.0
 hvac>=2.0,<3.0
 
 # Document Processing

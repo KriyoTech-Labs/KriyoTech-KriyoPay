@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import Skeleton from "@mui/material/Skeleton";
 import { useLanguage } from "@/components/language-provider";
+import { LoadingTrack } from "@/components/workspace-loading";
 
 type SkeletonVariant = "table" | "cards" | "form" | "chart";
 
@@ -16,6 +17,7 @@ export function ContentSkeleton({ variant = "table", label = "Loading records", 
   const { t } = useLanguage();
   return <Box role="status" aria-label={t(label)} aria-busy="true" sx={{
     width: "100%", minWidth: 0, p: { xs: 2, sm: 3 },
+    "& .MuiSkeleton-root": { bgcolor: "var(--brand-disabled)" },
     "@media (prefers-reduced-motion: reduce)": { "& .MuiSkeleton-root": { animation: "none" } },
   }}>
     <Box aria-hidden="true">
@@ -44,10 +46,17 @@ export function ContentSkeleton({ variant = "table", label = "Loading records", 
 }
 
 export function PageSkeleton({ variant = "table", label = "Loading page" }: { variant?: SkeletonVariant; label?: string }) {
-  return <Box sx={{ width: "100%", minWidth: 0, px: { xs: 2, sm: 3 }, py: 4 }}>
-    <Box aria-hidden="true" sx={{ mb: 3, "@media (prefers-reduced-motion: reduce)": { "& .MuiSkeleton-root": { animation: "none" } } }}>
-      <Skeleton width="30%" height={40} /><Skeleton width="55%" height={24} />
+  const { t } = useLanguage();
+  return <Box sx={{
+    width: "100%", minWidth: 0, maxWidth: 1600, mx: "auto", px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 3 },
+    fontFamily: "var(--font-sans)", color: "var(--brand-text)",
+  }}>
+    <Box sx={{ mb: 2, maxWidth: 420 }}>
+      <Box component="p" role="status" sx={{ mt: 0, mb: 1.25, fontSize: ".9375rem", fontWeight: 600 }}>{t(label)}</Box>
+      <LoadingTrack />
     </Box>
-    <Paper variant="outlined"><ContentSkeleton variant={variant} label={label} /></Paper>
+    <Paper variant="outlined" aria-hidden="true" sx={{ borderRadius: 2.5, bgcolor: "var(--brand-surface)" }}>
+      <ContentSkeleton variant={variant} label={label} />
+    </Paper>
   </Box>;
 }

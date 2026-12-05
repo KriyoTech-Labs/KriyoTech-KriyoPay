@@ -240,7 +240,7 @@ function ReturnLoadCard({ item, busy, actingOn, onOffer, onAction }: {
             <details className={styles.offerPanel}>
                 <summary>{offer?.status === "OFFERED" ? t("Change customer offer") : t("Make an offer")}<ChevronDown size={17} aria-hidden /></summary>
                 <form onSubmit={event => void onOffer(event, item)} className={styles.form}>
-                    <p className={styles.meta}>{t("KriyoPay records the offer. Contact the customer through your usual channel.")}</p>
+                    <p className={styles.meta}>{t("KriyoConnect records the offer. Contact the customer through your usual channel.")}</p>
                     <label>{t("Offer amount (₹)")}<input name="amount" required type="number" min="0.01" step="0.01" defaultValue={offer?.proposed_amount || order.agreed_amount || ""} /></label>
                     <label>{t("Offer notes")}<input name="notes" maxLength={500} defaultValue={offer?.notes || ""} placeholder={t("Optional note")} /></label>
                     <button type="submit" disabled={disabled} className={styles.primaryButton}>{actingOn === `${item.id}:offer` ? t("Saving…") : t("Save offer")}</button>

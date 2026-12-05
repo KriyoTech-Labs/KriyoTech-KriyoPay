@@ -1,8 +1,8 @@
-# KriyoPay Transport ERP: implementation roadmap
+# KriyoConnect Transport ERP: implementation roadmap
 
 ## Scope and guardrails
 
-Extend the current KriyoPay web product in place. Keep Next.js, TypeScript, Tailwind, MUI, Django REST Framework, PostgreSQL, the existing authentication model, and Razorpay. Do not seed demo values into production workflows. Use migrations for schema changes and retain tenant scoping on every API.
+Extend the current KriyoConnect web product in place. Keep Next.js, TypeScript, Tailwind, MUI, Django REST Framework, PostgreSQL, the existing authentication model, and Razorpay. Do not seed demo values into production workflows. Use migrations for schema changes and retain tenant scoping on every API.
 
 This is an implementation plan, not a claim that the product already meets every listed ERP requirement. The repository has existing user changes; implementation should stay limited to the files needed for each phase.
 
@@ -18,7 +18,7 @@ Next.js App Router + TypeScript + Tailwind + MUI
 Django 5 + Django REST Framework
   ├─ tenants / accounts: Tenant, Branch, Membership, BranchMembership
   ├─ fleet: orders, trips, vehicles, drivers, GPS history, maintenance, costs
-  ├─ invoices / procurement / payments / settlements / ERP integrations
+  ├─ invoices / procurement / payments / settlements
   └─ Redis + Celery for scheduled and background work
        ▼
 PostgreSQL
@@ -40,7 +40,7 @@ PostgreSQL
 - **Branch data isolation is incomplete.** Branch and membership-assignment tables exist, but core operational records are not consistently branch-bound. Branch-scoped memberships are denied access to APIs that are not marked branch-aware. Do not add a branch picker that implies business records are filtered until the API/queryset work is complete.
 - **Roles are coarser than the target.** Existing roles include Owner, Finance, Purchase, Store, Approver, Auditor, Driver, and Fleet. Fine-grained resource/action permissions and HR/Inventory/Operations roles remain to be designed and enforced server-side.
 - **LR/consignment notes:** logistics document upload/review existed; a structured LR issue/list/cancel/print first slice is now in progress. Configurable numbering, edits/reissue history and PDF service remain.
-- **Accounting:** Tally exports and ERP adapters exist, but they are not a full general ledger, journal, trial balance, or financial statement system.
+- **Accounting:** Bank reconciliation, settlement records and driver ledgers support operational accounting.
 - **Inventory:** procurement/GRNs exist; stock ledger, warehouses, parts, and tyre movements were not found as a complete stock system.
 - **Transport payment gateway:** preserve existing Razorpay subscription billing. Customer transport collection payment flows require separate verification before claiming gateway coverage.
 - **Live updates:** GPS ingestion and history exist. A tenant-authorized Channels/WebSocket delivery path was not found in the reviewed architecture; verify polling/provider behavior before expanding real-time claims.
@@ -86,7 +86,7 @@ Every branch-aware request must validate that the selected branch belongs to the
 - The shared shell and design tokens were already present and have been extended in earlier work.
 - The workspace dashboard was simplified to role-aware, API-backed fleet, attention, invoice, and finance sections.
 - The audit log was changed from a generic raw grid to a searchable event list with a detail drawer and full available-width layout.
-- The fleet primary action was restyled to use the KriyoPay green brand color.
+- The fleet primary action was restyled to use the KriyoConnect green brand color.
 - LR management is now the first new transport module slice: tenant/year sequence, immutable party/route/assignment snapshots, order/trip links, issue/cancel audit events, receipt register, preview and browser print.
 
 These changes do not close the backend branch-isolation, configurable LR numbering/PDF and edit-history, accounting, or inventory gaps above. Phase 1's next backend milestone is the branch-aware resource/API inventory and permission matrix, followed by a narrow, tested migration slice. See [the feature comparison matrix](TRANSPORT_ERP_FEATURE_MATRIX.md) for the module-by-module gap review.

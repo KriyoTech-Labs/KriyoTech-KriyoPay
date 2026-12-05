@@ -227,6 +227,7 @@ class JournalEntry(models.Model):
         ]
         indexes = [
             models.Index(fields=["tenant", "branch", "date", "status"]),
+            models.Index(fields=["tenant", "date", "status"], name="ledger_analytics_date_idx"),
             models.Index(fields=["tenant", "branch", "period", "status"]),
             models.Index(fields=["tenant", "branch", "source_object_type", "source_object_id"]),
             models.Index(fields=["tenant", "branch", "created_by", "created_at"]),

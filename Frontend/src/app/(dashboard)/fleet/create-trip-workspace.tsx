@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
@@ -86,19 +87,9 @@ export function CreateTripWorkspace({ vehicles, drivers, orders, loading, saving
         px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
         containerType: "inline-size", containerName: "create-trip",
     }}>
-        <Box component="header" sx={{
-            display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: { xs: "flex-start", sm: "center" },
-            justifyContent: "space-between", gap: 1.5, minHeight: { sm: 110 }, borderRadius: 2.5,
-            px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-            background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}>
-            <Box sx={{ minWidth: 0 }}>
-                <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Create a trip")}</Typography>
-                <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Assign a truck and driver, then review the route before creating a draft.")}</Typography>
-            </Box>
-            {canOpenRegister && <Button component={NextLink} href="/fleet/trips" variant="outlined" endIcon={<ArrowRight size={15} aria-hidden />}
-                sx={{ minHeight: 42, flexShrink: 0, color: "#FFFFFF", borderColor: "#9EB9A7", "&:hover": { borderColor: "#FFFFFF", bgcolor: "#FFFFFF12" }, "&.Mui-focusVisible": { outlineColor: "#FFFFFF" } }}>{t("Trip register")}</Button>}
-        </Box>
+        <EnterpriseHeading title="Create a trip" description="Assign a truck and driver, then review the route before creating a draft."
+            actions={canOpenRegister && <Button component={NextLink} href="/fleet/trips" variant="outlined"
+                endIcon={<ArrowRight size={15} aria-hidden />}>{t("Trip register")}</Button>} />
 
         {message && <Alert severity={message.startsWith("Trip created") ? message.includes("could not refresh") ? "warning" : "success" : "error"}><ProviderMessage message={message} /></Alert>}
         {refreshError && <Alert severity="warning"><ProviderMessage message={refreshError} /></Alert>}

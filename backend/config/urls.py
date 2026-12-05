@@ -1,7 +1,8 @@
 from django.contrib import admin
 from django.conf import settings
-from django.http import JsonResponse, HttpResponseRedirect
-from django.views.decorators.http import require_GET
+from django.http import JsonResponse, HttpResponseRedirect, HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
 from urllib.parse import urlencode
 from django.urls import include, path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenBlacklistView
@@ -13,6 +14,34 @@ from config.health import health_check, readiness_check, liveness_check
 from config.onboarding import CreateWorkspaceView, SelectPlanView, ConfigureBranchView, CompleteOnboardingView, OnboardingStatusView
 from config.whitelabel_views import TenantThemeView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
+import logging
+import json
+
+
+@csrf_exempt
+@require_POST
+def ct_report(request):
+    """Receive Expect-CT violation reports."""
+    logger = logging.getLogger("security.ct")
+    try:
+        report = json.loads(request.body.decode("utf-8"))
+        logger.warning("Expect-CT violation: %s", report)
+    except Exception as e:
+        logger.error("Failed to parse CT report: %s", e)
+    return JsonResponse({"status": "received"}, status=200)
+
+
+@require_GET
+def security_txt(request):
+    """RFC 9116 security.txt for vulnerability disclosure."""
+    content = """Contact: mailto:security@kriyotechlabs.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://kriyopay.com/.well-known/security.txt
+Policy: https://kriyopay.com/security-policy
+Acknowledgments: https://kriyopay.com/hall-of-fame
+"""
+    return HttpResponse(content, content_type="text/plain; charset=utf-8")
 
 
 class UnifiedLoginView(TokenObtainPairView):
@@ -37,6 +66,9 @@ def legacy_invitation_page(request):
 urlpatterns = [
     path("invite/accept", legacy_invitation_page, name="legacy_invitation_page"),
     path("invite/accept/", legacy_invitation_page),
+    # Security endpoints
+    path("api/v1/security/ct-report", ct_report, name="ct_report"),
+    path(".well-known/security.txt", security_txt, name="security_txt"),
     path("api/v1/health", service_identity, name="service_identity"),
     path("api/v1/health/live", liveness_check, name="liveness_check"),
     path("api/v1/health/ready", readiness_check, name="readiness_check"),

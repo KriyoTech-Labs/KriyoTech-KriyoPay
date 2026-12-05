@@ -14,6 +14,7 @@ from accounts.models import Membership
 from accounts.permissions import HasTenantMembership
 from accounts.workspace_access import workspace_access_denial
 from audit.models import AuditLog
+from config.branch_scope import get_selected_branch, scope_to_selected_branch
 from .access import fleet_enabled
 from .maintenance_availability import booked_maintenance, dispatch_booking_conflict
 from .models import FleetMaintenanceRecord, FleetMaintenanceWorkOrder, FleetTrip, FleetVehicle
@@ -77,7 +78,7 @@ def prepare_truck_work_orders(tenant, vehicle_id, actor=None):
     for service in due:
         order, added = FleetMaintenanceWorkOrder.objects.get_or_create(
             source_service=service, defaults={
-                "tenant": tenant, "vehicle": vehicle, "description": service.description, "workshop": service.vendor,
+                "tenant": tenant, "vehicle": vehicle, "branch": service.branch, "description": service.description, "workshop": service.vendor,
                 "due_odometer_km": service.next_due_odometer_km, "trigger_odometer_km": reading,
             },
         )
@@ -89,13 +90,16 @@ def prepare_truck_work_orders(tenant, vehicle_id, actor=None):
     return created
 
 
-def prepare_due_work_orders(tenant, actor=None):
+def prepare_due_work_orders(tenant, actor=None, *, branch=None):
     if workspace_access_denial(tenant, method="POST") or not fleet_enabled(tenant, "fleet_maintenance"):
         return 0
     vehicles = current_service_records(tenant).filter(
         next_due_odometer_km__isnull=False, vehicle__tenant=tenant, vehicle__status=FleetVehicle.Status.ACTIVE,
         reminder_work_order__isnull=True,
-    ).order_by("vehicle_id").values_list("vehicle_id", flat=True).distinct()
+    )
+    if branch:
+        vehicles = vehicles.filter(branch=branch)
+    vehicles = vehicles.order_by("vehicle_id").values_list("vehicle_id", flat=True).distinct()
     return sum(prepare_truck_work_orders(tenant, vehicle_id, actor) for vehicle_id in vehicles.iterator(chunk_size=100))
 
 
@@ -103,7 +107,7 @@ def work_order_data(order):
     return {
         "id": order.pk, "vehicle_id": order.vehicle_id, "truck": order.vehicle.registration_number,
         "description": order.description, "category": order.source_service.get_category_display(),
-        "source_service_date": order.source_service.service_date, "status": order.status,
+        "source_service_date": order.source_service.service_date, "source_service_id": order.source_service_id, "status": order.status,
         "due_odometer_km": str(order.due_odometer_km), "trigger_odometer_km": str(order.trigger_odometer_km),
         "starts_at": order.starts_at, "ends_at": order.ends_at, "workshop": order.workshop, "notes": order.notes,
         "created_at": order.created_at, "approved_at": order.approved_at, "closed_at": order.closed_at,
@@ -149,7 +153,10 @@ class MaintenanceWorkOrders(APIView):
     def get(self, request):
         if request.membership.role not in EDITORS | REVIEWERS:
             raise PermissionDenied()
-        rows = FleetMaintenanceWorkOrder.objects.filter(tenant=request.tenant).select_related("vehicle", "source_service")
+        rows = scope_to_selected_branch(FleetMaintenanceWorkOrder.objects.filter(tenant=request.tenant), request, "source_service__branch").select_related("vehicle", "source_service")
+        service_id = request.query_params.get("service")
+        if service_id:
+            rows = rows.filter(source_service_id=serializers.UUIDField().run_validation(service_id))
         status = request.query_params.get("status", "")
         if status:
             rows = rows.filter(status=status)
@@ -175,7 +182,7 @@ class ScanMaintenanceReminders(APIView):
     def post(self, request):
         if request.membership.role not in EDITORS | REVIEWERS:
             raise PermissionDenied()
-        return Response({"drafts_created": prepare_due_work_orders(request.tenant, request.user)})
+        return Response({"drafts_created": prepare_due_work_orders(request.tenant, request.user, branch=get_selected_branch(request))})
 
 
 class MaintenanceWorkOrderAction(APIView):
@@ -191,7 +198,8 @@ class MaintenanceWorkOrderAction(APIView):
             return Response({"error": "Unknown work order action."}, status=404)
         if request.membership.role not in roles[action]:
             raise PermissionDenied()
-        target = get_object_or_404(FleetMaintenanceWorkOrder, tenant=request.tenant, pk=order_id)
+        rows = scope_to_selected_branch(FleetMaintenanceWorkOrder.objects.filter(tenant=request.tenant), request, "source_service__branch")
+        target = get_object_or_404(rows, pk=order_id)
         # Dispatch and maintenance both hold this truck lock while checking and writing windows.
         vehicle = get_object_or_404(FleetVehicle.objects.select_for_update(), tenant=request.tenant, pk=target.vehicle_id)
         order = get_object_or_404(FleetMaintenanceWorkOrder.objects.select_for_update(of=("self",)).select_related("vehicle", "source_service"),
@@ -246,7 +254,7 @@ class MaintenanceWorkOrderAction(APIView):
         if serializer.validated_data["service_date"] < order.source_service.service_date:
             return Response({"error": "The completion date cannot precede the service that created this reminder."}, status=400)
         service = FleetMaintenanceRecord.objects.create(
-            tenant=request.tenant, vehicle=order.vehicle, category=order.source_service.category,
+            tenant=request.tenant, vehicle=order.vehicle, branch=order.source_service.branch, category=order.source_service.category,
             description=order.description, vendor=order.workshop, created_by=request.user, **serializer.validated_data,
         )
         order.status, order.completed_service, order.closed_at = Status.COMPLETED, service, timezone.now()

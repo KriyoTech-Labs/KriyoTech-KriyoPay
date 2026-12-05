@@ -1,6 +1,10 @@
+import { iconProducts, iconProductsPath, type IconProduct, type ProductAccess, type ProductSlug } from "./icon-products";
+
 export type NavigationAccess = {
   role: string;
-  entitlements: { features: Record<string, { enabled: boolean }> };
+  entitlements: { features: Record<string, { enabled: boolean }>; products?: ProductAccess };
+  branch_scope_enabled?: boolean;
+  workspace_writable?: boolean;
 };
 
 export const chatbotPath = "/ai-copilot/chat";
@@ -11,6 +15,7 @@ export function canUseChatbot(access: NavigationAccess | null): boolean {
 
 export const controlTowerSections = {
   "live-tracking": "/fleet/live-tracking",
+  deliveries: "/fleet/delivery-operations",
   exceptions: "/fleet/exception-center",
   alerts: "/fleet/alerts",
   actions: "/fleet/follow-ups",
@@ -48,7 +53,7 @@ const fleetModules:Record<string,string> = {
   "/fleet/lrs":"fleet_orders",
   "/fleet/trips":"fleet_trips", "/fleet/create-trip":"fleet_trips",
   "/fleet/trucks":"fleet_assets", "/fleet/drivers":"fleet_assets",
-  "/fleet/fuel":"fleet_fuel", "/fleet/maintenance":"fleet_maintenance", "/fleet/reliability":"fleet_maintenance",
+  "/fleet/fuel":"fleet_fuel", "/fleet/fuel-monitoring":"fleet_fuel", "/fleet/maintenance":"fleet_maintenance", "/fleet/reliability":"fleet_maintenance",
   "/fleet/documents":"fleet_documents", "/fleet/truck-documents":"fleet_documents",
   "/fleet/orders":"fleet_orders", "/fleet/customers":"fleet_orders",
   "/fleet/return-loads":"fleet_return_loads", "/fleet/booking-history":"fleet_return_loads",
@@ -80,6 +85,7 @@ const roles: Record<string, string[]> = {
   "/purchase-orders": [...financeReaders, "PURCHASE"],
   "/grns": [...financeReaders, "PURCHASE", "STORE"],
   "/fleet/driver": ["DRIVER"],
+  "/fleet/create-trip": ["OWNER", "FINANCE", "FLEET", "PURCHASE"],
   "/fleet/driver-salaries": [...financeReaders, "FLEET"],
   "/fleet/driver-advances": [...financeReaders, "FLEET"],
   "/fleet/finance-settings": [...financeReaders, "FLEET"],
@@ -100,17 +106,69 @@ const roles: Record<string, string[]> = {
   "/fleet/customer-notifications": ["OWNER", "FINANCE", "FLEET", "APPROVER"],
   "/fleet/reliability": ["OWNER", "FINANCE", "FLEET", "APPROVER"],
   "/fleet/live-tracking": ["OWNER", "FINANCE", "FLEET", "APPROVER"],
+  "/fleet/delivery-operations": ["OWNER", "FINANCE", "FLEET", "APPROVER"],
+  "/fleet/fuel-monitoring": ["OWNER", "FINANCE", "FLEET"],
   "/fleet/geofences": ["OWNER", "FLEET"],
   "/control-tower": ["OWNER", "FINANCE", "FLEET", "APPROVER"],
 };
 
+const bySpecificity = (routes: Record<string, unknown>) => Object.keys(routes).sort((a, b) => b.length - a.length);
+const roleRoutes = bySpecificity(roles);
+const featureRoutes = bySpecificity(features);
+const moduleRoutes = bySpecificity(fleetModules);
+const matchesRoute = (path: string, route: string) => path === route || path.startsWith(`${route}/`);
+const matchFeatureRoute = (path: string) => featureRoutes.find(route => matchesRoute(path, route));
+const matchModuleRoute = (path: string) => moduleRoutes.find(route => matchesRoute(path, route));
+
+export function workspacePageFeatureKeys(href: string): string[] {
+  const path = href.split(/[?#]/, 1)[0];
+  const featurePath = matchFeatureRoute(path);
+  const modulePath = matchModuleRoute(path);
+  return [...(featurePath ? [features[featurePath]] : []), ...(modulePath ? [fleetModules[modulePath]] : [])];
+}
+
+export function isProductEnabled(access: NavigationAccess | null, product: ProductSlug) {
+  return access?.entitlements?.products?.[product]?.enabled !== false;
+}
+
+const productWorkflows = iconProducts.flatMap(product => product.workflows.map(({ href }) => ({
+  path: href.split("#", 1)[0], product: product.slug,
+}))).filter(workflow => workflow.path !== "/fleet/fuel"); // Fuel also covers operating expenses outside the budget workflow.
+
+export function availableProductWorkflows(product: IconProduct, access: NavigationAccess | null) {
+  if (!isProductEnabled(access, product.slug)) return [];
+  return product.workflows.filter(({ href }) => canOpenWorkspacePage(href, access) &&
+    (!href.startsWith("/fleet/") || canShowNavigation("/fleet", access)));
+}
+
+// Pages backed by the branch-aware entry points in HasTenantMembership.
+const scopedPages = new Set([
+  "/", "/account-security", "/invoices", "/crm", "/quotations", "/purchase-orders", "/grns", "/vendors", "/warehouse",
+  "/accounting", "/payments", "/bank-reconciliation", "/reports", "/fleet/orders", "/fleet/lrs",
+  "/fleet/customers", "/fleet/trips", "/fleet/ready-to-bill", "/fleet/customer-invoices",
+  "/fleet/fuel-monitoring", chatbotPath,
+  "/control-tower", "/control-tower/deliveries", "/fleet/delivery-operations",
+  "/fleet/customer-portal", "/fleet/customer-notifications",
+]);
+
+export function canOpenWorkspacePage(href: string, access: NavigationAccess | null) {
+  const path = href.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
+  return (!access?.branch_scope_enabled || scopedPages.has(path) || matchesRoute(path, "/products")) && canShowNavigation(path, access);
+}
+
 export function canShowNavigation(href: string, access: NavigationAccess | null): boolean {
   if (!access) return false;
   const path = href.split(/[?#]/)[0];
-  const rolePath = Object.keys(roles).sort((a,b)=>b.length-a.length).find(route=>path===route||path.startsWith(`${route}/`));
-  const featurePath = Object.keys(features).sort((a,b)=>b.length-a.length).find(route=>path===route||path.startsWith(`${route}/`));
+  const rolePath = roleRoutes.find(route => matchesRoute(path, route));
+  const featurePath = matchFeatureRoute(path);
+  if (path === "/account-security") return true;
   if (access.role === "DRIVER" && path !== "/fleet/driver") return false;
   if (rolePath && !roles[rolePath].includes(access.role)) return false;
+  const product = iconProducts.find(item => path === `${iconProductsPath}/${item.slug}`);
+  if (product && !isProductEnabled(access, product.slug)) return false;
+  const owners = productWorkflows.filter(workflow => matchesRoute(path, workflow.path));
+  if (owners.length && !owners.some(workflow => isProductEnabled(access, workflow.product))) return false;
+  if (path === "/fleet/create-trip" && access.workspace_writable === false) return false;
   if (path === chatbotPath) return true;
   if (featurePath === "/control-tower") {
     const allowed = access.entitlements?.features?.control_tower?.enabled === true &&
@@ -120,7 +178,7 @@ export function canShowNavigation(href: string, access: NavigationAccess | null)
     const fleetPath = Object.hasOwn(controlTowerSections, section) ? controlTowerSections[section] : undefined;
     return Boolean(fleetPath && canShowNavigation(fleetPath, access));
   }
-  const modulePath=Object.keys(fleetModules).sort((a,b)=>b.length-a.length).find(route=>path===route||path.startsWith(`${route}/`));
+  const modulePath = matchModuleRoute(path);
   if(modulePath && access.entitlements?.features?.[fleetModules[modulePath]]?.enabled === false) return false;
   const feature = featurePath ? features[featurePath] : undefined;
   return !feature || access.entitlements?.features?.[feature]?.enabled === true;
@@ -128,10 +186,8 @@ export function canShowNavigation(href: string, access: NavigationAccess | null)
 
 export function filterNavigation<T extends { href: string; children?: T[] }>(items: T[], access: NavigationAccess | null): T[] {
   return items.flatMap(item => {
-    const children = item.children ? filterNavigation(item.children, access) : undefined;
-    const allowed = canShowNavigation(item.href, access);
-    // A group can still contain an independently enabled child (e.g. financial notes).
-    if (!allowed && !children?.length) return [];
-    return [{ ...item, href: allowed ? item.href : children![0].href, children: children?.length ? children : undefined }];
+    const children = item.children ? filterNavigation(item.children, access) : [];
+    if (!canOpenWorkspacePage(item.href, access)) return children;
+    return [{ ...item, children: children.length ? children : undefined }];
   });
 }

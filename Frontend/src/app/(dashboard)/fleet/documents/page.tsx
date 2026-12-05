@@ -2,7 +2,8 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
 import { ChevronDown, CircleCheck, Clock3, FileText, RefreshCw, Search, TriangleAlert, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -10,6 +11,10 @@ import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { UiSelect } from "@/components/product-ui";
+import { EnterpriseHeading } from "@/components/enterprise-page";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
+import { tripRegisterHref } from "@/lib/fleet-workflow-links";
 
 type DocumentRow = {
   id: string;
@@ -215,25 +220,13 @@ export default function LogisticsDocumentsPage() {
     px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
     containerType: "inline-size", containerName: "logistics-documents",
   }}>
-    <Box component="header" sx={{
-      display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
-      minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
-      background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-    }}>
-      <Box>
-        <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Logistics Documents")}</Typography>
-        <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Upload and review e-way bills, lorry receipts, and proof of delivery by trip or order.")}</Typography>
-      </Box>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-        <Button variant="outlined" startIcon={<RefreshCw size={16} aria-hidden />} disabled={loading || busy} onClick={() => void refresh()}
-          sx={{ color: "#FFFFFF", borderColor: "#86A592", "&:hover": { bgcolor: "#FFFFFF18" }, "&.Mui-disabled": { color: "#CADAD0", borderColor: "#6E927C" } }}>
+    <EnterpriseHeading title="Logistics Documents" description="Upload and review e-way bills, lorry receipts, and proof of delivery by trip or order." actions={<>
+        <Button variant="outlined" startIcon={<RefreshCw size={16} aria-hidden />} disabled={loading || busy} onClick={() => void refresh()}>
           {loading && loaded ? t("Refreshing…") : t("Refresh")}
         </Button>
         <Button variant="contained" disableElevation startIcon={<Upload size={16} aria-hidden />} disabled={busy || loading} aria-haspopup="dialog"
-          onClick={() => { setDialogError(""); setUploadOpen(true); }}
-          sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" }, "&.Mui-disabled": { bgcolor: "#FFFFFF20", color: "#CADAD0" } }}>{t("Upload document")}</Button>
-      </Box>
-    </Box>
+          onClick={() => { setDialogError(""); setUploadOpen(true); }}>{t("Upload document")}</Button>
+    </>} />
 
     <Box role="group" aria-label={t("Filter documents by status")} sx={{
       display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
@@ -321,9 +314,14 @@ function StatusBadge({ row }: { row: DocumentRow }) {
 
 function LinkSummary({ row }: { row: DocumentRow }) {
   const { t } = useLanguage();
+  const access = useContext(WorkspaceAccessContext);
   return <>
-    {row.trip_number && <Typography sx={{ fontSize: ".875rem", fontWeight: 650 }}>{t("Trip ")}{row.trip_number}</Typography>}
-    {row.order_number && <Typography sx={muted}>{t("Order ")}{row.order_number}</Typography>}
+    {row.trip_number && <Typography sx={{ fontSize: ".875rem", fontWeight: 650 }}>{row.trip_id && canOpenWorkspacePage("/fleet/trips", access)
+      ? <Link href={tripRegisterHref(row.trip_id)} className="text-forest underline">{t("Trip ")}{row.trip_number}</Link>
+      : <>{t("Trip ")}{row.trip_number}</>}</Typography>}
+    {row.order_number && <Typography sx={muted}>{row.order_id && canOpenWorkspacePage("/fleet/orders", access)
+      ? <Link href={`/fleet/orders?order=${encodeURIComponent(row.order_id)}`} className="text-forest underline">{t("Order ")}{row.order_number}</Link>
+      : <>{t("Order ")}{row.order_number}</>}</Typography>}
     {!row.trip_number && !row.order_number && <Typography sx={muted}>{t("No trip or order linked")}</Typography>}
   </>;
 }

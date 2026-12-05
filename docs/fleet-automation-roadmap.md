@@ -1,4 +1,4 @@
-# KriyoPay freight automation
+# KriyoConnect freight automation
 
 For the current eight-area implementation, activation dependencies, verification scope and rollout steps, see [fleet-client-rollout.md](fleet-client-rollout.md). The details below describe the original foundations.
 
@@ -22,7 +22,7 @@ For the current eight-area implementation, activation dependencies, verification
 ### Delivery-delay estimates
 
 - API: `GET /api/v1/fleet/alerts`
-- For an in-progress trip with a scheduled delivery and at least three completed trips on the same normalized lane, KriyoPay compares a historical median travel-time estimate against the due time and emits `PREDICTED_DELIVERY_DELAY` when late arrival is likely. Existing `DELIVERY_DELAY` alerts still report actual overdue deliveries.
+- For an in-progress trip with a scheduled delivery and at least three completed trips on the same normalized lane, KriyoConnect compares a historical median travel-time estimate against the due time and emits `PREDICTED_DELIVERY_DELAY` when late arrival is likely. Existing `DELIVERY_DELAY` alerts still report actual overdue deliveries.
 - This is a historical baseline, not live GPS/traffic prediction. It does not assume an ETA when sample data is insufficient.
 
 ### Phone GPS for active trips

@@ -53,7 +53,7 @@ class TenantThemeView(APIView):
         return {
             "primaryColor": "#1F3D2B",
             "secondaryColor": "#4A6B3D",
-            "companyName": "KriyoPay",
+            "companyName": "KriyoConnect",
             "logoLight": None,
             "logoDark": None,
             "favicon": None,

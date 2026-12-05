@@ -15,7 +15,7 @@ from .permissions import IsAdminStaff
 
 def cycle_price(plan, cycle):
     return {"MONTHLY": plan.monthly_price, "QUARTERLY": plan.quarterly_price,
-            "ANNUAL": plan.annual_price}.get(cycle)
+            "SEMI_ANNUAL": plan.semi_annual_price, "ANNUAL": plan.annual_price}.get(cycle)
 
 
 class CompanyCheckout(APIView):

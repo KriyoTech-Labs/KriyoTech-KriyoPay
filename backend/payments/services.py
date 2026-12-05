@@ -53,7 +53,7 @@ def money(value):
         raise ValidationError({"amount": "Enter a positive amount with at most two decimal places."}) from None
 
 
-def _replay(existing, data, grouped, vendor):
+def _replay(existing, data, grouped, vendor, *, branch_ids=None):
     existing_allocations = {}
     for allocation in existing.allocations.all():
         key = str(allocation.invoice_id)
@@ -61,14 +61,15 @@ def _replay(existing, data, grouped, vendor):
     same = (existing.vendor_id == vendor.pk and existing.amount == data["amount"]
             and existing.paid_at == data["paid_at"] and existing.mode == data.get("mode", Payment.Mode.BANK_TRANSFER)
             and existing.reference_number == data.get("reference_number", "")
-            and existing.remarks == data.get("remarks", "") and existing_allocations == grouped)
-    if not same or existing.cancelled_at:
+            and existing.remarks == data.get("remarks", "") and existing_allocations == grouped
+            and ("source_account" not in data or existing.source_account_id == getattr(data["source_account"], "pk", None)))
+    if not same or existing.cancelled_at or (branch_ids is not None and existing.branch_id not in branch_ids):
         raise PaymentConflict("This request key belongs to a different or cancelled payment. Use a new key for a new payment.")
     return existing, False
 
 
 @transaction.atomic
-def record_payment(*, tenant, actor, data, allocations):
+def record_payment(*, tenant, actor, data, allocations, branch_ids=None):
     """Shared manual/ERP balance check and write, serialized by invoice locks."""
     data = dict(data)
     data["amount"] = money(data.get("amount"))
@@ -87,6 +88,17 @@ def record_payment(*, tenant, actor, data, allocations):
     invoices = list(Invoice.objects.select_for_update(of=("self",)).filter(tenant=tenant, pk__in=sorted(grouped)).order_by("pk"))
     if len(invoices) != len(grouped):
         raise ValidationError({"allocations": "An invoice is no longer available in this workspace."})
+    invoice_branches = {invoice.branch_id for invoice in invoices}
+    if branch_ids is not None and (len(invoice_branches) != 1 or not invoice_branches <= branch_ids):
+        raise ValidationError({"allocations": "Allocate this payment to invoices from one accessible branch."})
+    if len(invoice_branches) == 1 and None not in invoice_branches:
+        data["branch_id"] = next(iter(invoice_branches))
+    source = data.get("source_account")
+    if source and source.branch_dedicated and invoice_branches != {source.branch_id}:
+        raise ValidationError({"source_account": "The bank account is dedicated to a different invoice branch."})
+    if source and "provenance_note" not in data:
+        data["currency"] = source.currency
+        data["provenance_note"] = "Source account selected when recording payment"
     vendor_ids = {invoice.vendor_id for invoice in invoices}
     if None in vendor_ids:
         raise ValidationError({"vendor": "This invoice has no linked supplier. Select the correct supplier and send the invoice through review and approval again."})
@@ -102,7 +114,7 @@ def record_payment(*, tenant, actor, data, allocations):
     if key:
         existing = Payment.objects.filter(tenant=tenant, idempotency_key=key).first()
         if existing:
-            return _replay(existing, data, grouped, vendor)
+            return _replay(existing, data, grouped, vendor, branch_ids=branch_ids)
     if not vendor.approved:
         raise PaymentConflict("The supplier must be approved before recording a payment.")
     for invoice in invoices:
@@ -118,7 +130,7 @@ def record_payment(*, tenant, actor, data, allocations):
         with transaction.atomic():
             payment = Payment.objects.create(tenant=tenant, created_by=actor, **data)
             for invoice in invoices:
-                PaymentAllocation.objects.create(tenant=tenant, payment=payment, invoice=invoice, amount=grouped[str(invoice.pk)])
+                PaymentAllocation.objects.create(tenant=tenant, branch_id=invoice.branch_id, payment=payment, invoice=invoice, amount=grouped[str(invoice.pk)])
             for invoice in invoices:
                 paid = allocated_total(invoice)
                 invoice.payment_status = "PAID" if paid >= invoice_net_payable(invoice) else "PARTIALLY_PAID"
@@ -127,6 +139,6 @@ def record_payment(*, tenant, actor, data, allocations):
     except IntegrityError:
         existing = Payment.objects.filter(tenant=tenant, idempotency_key=key).first() if key else None
         if existing:
-            return _replay(existing, data, grouped, vendor)
+            return _replay(existing, data, grouped, vendor, branch_ids=branch_ids)
         raise
     return payment, True

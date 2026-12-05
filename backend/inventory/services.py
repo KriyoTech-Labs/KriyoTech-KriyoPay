@@ -48,6 +48,7 @@ def get_stock_balance(stock_item, branch=None, location=None, as_of_date=None):
     movements = StockMovement.objects.filter(
         tenant=stock_item.tenant,
         branch=branch,
+        client__isnull=True,
         stock_item=stock_item,
         status=StockMovement.Status.POSTED,
         date__lte=as_of_date
@@ -114,6 +115,7 @@ def get_stock_balance_for_period(stock_item, branch=None, location=None, period_
     movements = StockMovement.objects.filter(
         tenant=stock_item.tenant,
         branch=branch or stock_item.branch,
+        client__isnull=True,
         stock_item=stock_item,
         status=StockMovement.Status.POSTED,
         date__gte=period_start,
@@ -166,10 +168,11 @@ def post_stock_movement(movement, user):
     
     with transaction.atomic():
         # Update stock balance
-        balance, created = StockBalance.objects.get_or_create(
+        balance, created = StockBalance.objects.select_for_update().get_or_create(
             tenant=movement.tenant,
             branch=movement.branch,
             stock_item=movement.stock_item,
+            client_id=movement.client_id,
             location=movement.to_location or movement.from_location,
             defaults={
                 "quantity_on_hand": Decimal("0"),
@@ -232,6 +235,7 @@ def post_stock_movement(movement, user):
                 "movement_number": movement.movement_number,
                 "movement_type": movement.movement_type,
                 "stock_item": movement.stock_item.code,
+                "client": str(movement.client_id) if movement.client_id else None,
                 "quantity": str(movement.quantity),
                 "from_location": str(movement.from_location_id) if movement.from_location_id else None,
                 "to_location": str(movement.to_location_id) if movement.to_location_id else None,
@@ -245,6 +249,8 @@ def reverse_stock_movement(movement, user, reason):
     """
     if movement.status != StockMovement.Status.POSTED:
         raise ValueError("Only posted movements can be reversed.")
+    if movement.reference_type == "WAREHOUSE":
+        raise ValueError("Use the warehouse workflow to correct this movement.")
     
     with transaction.atomic():
         # Determine reverse movement type using string mapping
@@ -278,6 +284,7 @@ def reverse_stock_movement(movement, user, reason):
             movement_type=reverse_type,
             status=StockMovement.Status.DRAFT,
             stock_item=movement.stock_item,
+            client_id=movement.client_id,
             from_location=movement.to_location,
             to_location=movement.from_location,
             from_branch=movement.to_branch,
@@ -412,7 +419,7 @@ def get_stock_valuation(tenant, branch=None, method="average"):
     Args:
         method: "average", "standard", "fifo", "lifo"
     """
-    balances = StockBalance.objects.filter(tenant=tenant)
+    balances = StockBalance.objects.filter(tenant=tenant, client__isnull=True)
     
     if branch:
         balances = balances.filter(branch=branch)

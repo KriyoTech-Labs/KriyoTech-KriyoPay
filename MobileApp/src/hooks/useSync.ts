@@ -8,7 +8,7 @@ import {
   setLastSynced,
   setSyncError,
   setAutoSyncEnabled,
-  setSyncInterval,
+  setSyncInterval as saveSyncInterval,
   clearPendingActions,
 } from '../store/slices/syncSlice';
 import { apiFetch } from '../services/api';
@@ -94,7 +94,7 @@ export function useSync(options: SyncOptions = {}) {
   };
 
   const setSyncInterval = (minutes: number) => {
-    dispatch(setSyncInterval(minutes));
+    dispatch(saveSyncInterval(minutes));
   };
 
   const clearPending = () => {

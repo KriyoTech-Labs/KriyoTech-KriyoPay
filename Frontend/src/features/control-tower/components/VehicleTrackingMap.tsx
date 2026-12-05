@@ -29,6 +29,12 @@ export function VehicleTrackingMap({
   const [mapLoaded, setMapLoaded] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (mapLoaded) return
+    const timer = setTimeout(() => setMapLoaded(true), 500)
+    return () => clearTimeout(timer)
+  }, [mapLoaded])
+
   // In a real implementation, this would use Mapbox GL JS, Leaflet, or Google Maps
   // For now, we'll render a placeholder with vehicle list
 
@@ -62,14 +68,6 @@ export function VehicleTrackingMap({
       case 'offline': return 'text-gray-400 bg-gray-100'
       default: return 'text-gray-600 bg-gray-100'
     }
-  }
-
-  if (!mapLoaded) {
-    // Simulate map loading
-    useEffect(() => {
-      const timer = setTimeout(() => setMapLoaded(true), 500)
-      return () => clearTimeout(timer)
-    }, [])
   }
 
   return (

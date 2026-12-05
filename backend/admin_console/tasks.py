@@ -68,10 +68,10 @@ def deliver_invitation(delivery_id):
 
     try:
         token = reveal_token(encrypted_token)
-        from partners.services import branding, frontend_link
+        from partners.services import branding, frontend_secret_link
 
         product_name = branding()["product_name"]
-        accept_url = frontend_link("/invite/accept", {"token": token})
+        accept_url = frontend_secret_link("/invite/accept", {"token": token})
         sent = send_mail(
             f"Set up your {product_name} account for {tenant_name}",
             f"Hello {owner_name},\n\nYour workspace has been created. Set your password and activate access here (link expires in 7 days):\n{accept_url}\n",

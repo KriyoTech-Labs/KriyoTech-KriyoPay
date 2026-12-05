@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useLanguage } from "@/components/language-provider";
 import { ProductName } from "@/components/partner-brand";
 import { useContext, useEffect, useState } from "react";
@@ -332,7 +333,7 @@ export default function WhiteLabelPage() {
                   />
                   {config?.logo_light_url && (
                     <UiBox className="mt-2 flex items-center gap-2">
-                      <img src={config.logo_light_url} alt="Light logo" className="h-12 w-auto rounded border border-line" />
+                      <Image unoptimized width={144} height={48} src={config.logo_light_url} alt="Light logo" className="h-12 w-auto rounded border border-line" />
                       <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ logo_light: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
                         <X size={14} className="mr-1" /> {t("Remove")}
                       </UiButton>
@@ -350,7 +351,7 @@ export default function WhiteLabelPage() {
                   />
                   {config?.logo_dark_url && (
                     <UiBox className="mt-2 flex items-center gap-2">
-                      <img src={config.logo_dark_url} alt="Dark logo" className="h-12 w-auto rounded border border-line" />
+                      <Image unoptimized width={144} height={48} src={config.logo_dark_url} alt="Dark logo" className="h-12 w-auto rounded border border-line" />
                       <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ logo_dark: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
                         <X size={14} className="mr-1" /> {t("Remove")}
                       </UiButton>
@@ -370,7 +371,7 @@ export default function WhiteLabelPage() {
                   />
                   {config?.favicon_url && (
                     <UiBox className="mt-2 flex items-center gap-2">
-                      <img src={config.favicon_url} alt="Favicon" className="h-8 w-8 rounded border border-line" />
+                      <Image unoptimized width={32} height={32} src={config.favicon_url} alt="Favicon" className="h-8 w-8 rounded border border-line" />
                       <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ favicon: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
                         <X size={14} className="mr-1" /> {t("Remove")}
                       </UiButton>
@@ -388,7 +389,7 @@ export default function WhiteLabelPage() {
                   />
                   {config?.login_background_url && (
                     <UiBox className="mt-2 flex items-center gap-2">
-                      <img src={config.login_background_url} alt="Login background" className="h-16 w-auto rounded border border-line" />
+                      <Image unoptimized width={112} height={64} src={config.login_background_url} alt="Login background" className="h-16 w-auto rounded border border-line" />
                       <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ login_background: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
                         <X size={14} className="mr-1" /> {t("Remove")}
                       </UiButton>
@@ -499,7 +500,7 @@ export default function WhiteLabelPage() {
           <UiForm onSubmit={e => { e.preventDefault(); handleSubmit("email"); }} className="space-y-6">
             <UiSection className="rounded-xl border border-line bg-white p-5">
               <UiH2 className="text-sm font-bold">{t("Email Configuration")}</UiH2>
-              <UiText className="mt-1 text-sm text-slate-500">{t("Configure sender identity and SMTP settings. Use KriyoPay defaults or provide your own SMTP.")}</UiText>
+              <UiText className="mt-1 text-sm text-slate-500">{t("Configure sender identity and SMTP settings. Use KriyoConnect defaults or provide your own SMTP.")}</UiText>
 
               <UiBox className="mt-4 grid gap-4 md:grid-cols-2">
                 <UiLabel className="block text-xs font-semibold">
@@ -508,7 +509,7 @@ export default function WhiteLabelPage() {
                     value={config?.email_from_name || ""}
                     onChange={e => setConfig(prev => prev ? { ...prev, email_from_name: e.target.value } : null)}
                     className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
-                    placeholder={t("KriyoPay Finance")}
+                    placeholder={t("KriyoConnect Finance")}
                   />
                 </UiLabel>
 
@@ -537,7 +538,7 @@ export default function WhiteLabelPage() {
 
               <UiSection className="mt-6 rounded-xl border border-line bg-white p-5">
                 <UiH2 className="text-sm font-bold">{t("Custom SMTP (Optional)")}</UiH2>
-                <UiText className="mt-1 text-sm text-slate-500">{t("Leave blank to use KriyoPay defaults. Credentials are encrypted at rest.")}</UiText>
+                <UiText className="mt-1 text-sm text-slate-500">{t("Leave blank to use KriyoConnect defaults. Credentials are encrypted at rest.")}</UiText>
 
                 <UiBox className="mt-4 grid gap-4 md:grid-cols-2">
                   <UiLabel className="block text-xs font-semibold">
@@ -772,12 +773,12 @@ export default function WhiteLabelPage() {
                   backgroundPosition: 'center'
                 }}>
                   {config?.logo_light_url && (
-                    <img src={config.logo_light_url} alt="Logo" className="h-16 w-auto mb-6" />
+                    <Image unoptimized width={192} height={64} src={config.logo_light_url} alt="Logo" className="h-16 w-auto mb-6" />
                   )}
                   <div className="w-full max-w-md space-y-4">
                     <div className="rounded-lg border border-line bg-white/90 p-6">
                       <h3 className="text-lg font-semibold text-center mb-4" style={{ color: config?.primary_color }}>
-                        {t("Sign in to {company}", { company: config?.company_name || "KriyoPay" })}
+                        {t("Sign in to {company}", { company: config?.company_name || "KriyoConnect" })}
                       </h3>
                       <div className="space-y-3">
                         <input type="email" placeholder="you@company.com" className="w-full rounded-lg border border-line px-3 py-2 text-sm" />
@@ -788,7 +789,7 @@ export default function WhiteLabelPage() {
                       </div>
                     </div>
                     <p className="text-center text-sm text-slate-500">
-                      {t("Powered by {company}", { company: config?.company_name || "KriyoPay" })}
+                      {t("Powered by {company}", { company: config?.company_name || "KriyoConnect" })}
                     </p>
                   </div>
                 </div>
@@ -820,16 +821,16 @@ export default function WhiteLabelPage() {
                     {config?.email_reply_to && <p className="text-sm text-slate-500">{t("Reply-To")}: {config?.email_reply_to}</p>}
                   </div>
                   <h3 className="text-lg font-semibold mb-2" style={{ color: config?.primary_color }}>
-                    {t("Welcome to {company}", { company: config?.company_name || "KriyoPay" })}
+                    {t("Welcome to {company}", { company: config?.company_name || "KriyoConnect" })}
                   </h3>
                   <p className="text-sm text-slate-600 mb-4">
-                    {t("Thank you for joining {company}. We're excited to have you on board.", { company: config?.company_name || "KriyoPay" })}
+                    {t("Thank you for joining {company}. We're excited to have you on board.", { company: config?.company_name || "KriyoConnect" })}
                   </p>
                   <a href="#" className="text-sm font-medium" style={{ color: config?.primary_color }}>
                     {t("Get Started")}
                   </a>
                   <div className="mt-6 pt-4 border-t border-line text-xs text-slate-400">
-                    <p>{config?.support_email ? t("Contact us at {email}", { email: config.support_email }) : t("KriYoPay Support")}</p>
+                    <p>{config?.support_email ? t("Contact us at {email}", { email: config.support_email }) : t("KriyoConnect Support")}</p>
                   </div>
                 </div>
               </UiSection>

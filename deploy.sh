@@ -1,5 +1,5 @@
 #!/bin/bash
-# KriyoPay Production Deployment Script
+# KriyoConnect Production Deployment Script
 # Usage: ./deploy.sh [environment]
 # Environment: production (default), staging
 
@@ -8,7 +8,7 @@ set -euo pipefail
 ENVIRONMENT="${1:-production}"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "🚀 Deploying KriyoPay to ${ENVIRONMENT}..."
+echo "🚀 Deploying KriyoConnect to ${ENVIRONMENT}..."
 
 # Check required files
 if [[ ! -f "${PROJECT_DIR}/.env" ]]; then
@@ -108,7 +108,7 @@ done
 
 echo "
 ╔══════════════════════════════════════════════════════════════╗
-║  🎉 KriyoPay deployed successfully!                           ║
+║  🎉 KriyoConnect deployed successfully!                           ║
 ║  🌐 Frontend: https://${DOMAIN}                                ║
 ║  🔧 Backend API: https://${DOMAIN}/api/v1/                     ║
 ║  📊 Admin Console: https://${DOMAIN}/admin-console             ║

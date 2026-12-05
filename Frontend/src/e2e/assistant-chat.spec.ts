@@ -79,8 +79,10 @@ test('shows live order, trip and availability results and clears them on a branc
   expect(request.postDataJSON().messages[1]).toEqual({ role: 'assistant', content: context });
   expect(JSON.stringify(request.postDataJSON())).not.toContain('MH12AB1234');
   await expect(page.getByText('This workspace does not have access to this data.')).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Workspace actions' }).click();
   await page.getByRole('button', { name: 'Switch branch' }).click();
   await page.getByRole('menuitem', { name: /South depot/ }).click();
+  if (isMobile) await page.keyboard.press('Escape');
   await expect(orders).toHaveCount(0);
   await expect(page.getByText('MH12AB1234')).toHaveCount(0);
   await message.fill('Show transport orders in this branch');
@@ -92,28 +94,21 @@ test('shows live order, trip and availability results and clears them on a branc
   expect(branchRequest.postDataJSON().messages).toEqual([{ role: 'user', content: 'Show transport orders in this branch' }]);
 });
 
-test('opens the bottom-right emoji chatbot, sends a message, and preserves the chat when reopened', async ({ page, api, isMobile }) => {
+test('opens Kriyo Intelligence from the navbar and preserves the chat when reopened', async ({ page, api, isMobile }) => {
   api.reply('/auth/me', {
     tenant: 'Example Logistics', workspace_key: 'example-logistics', role: 'OWNER', name: 'Example Owner',
     entitlements: { features: { ai_copilot: { enabled: true }, fleet_assets: { enabled: true }, fleet_orders: { enabled: true }, fleet_trips: { enabled: false } } },
   });
   await signIn(page);
   const workspaceUrl = page.url();
-  const launcher = page.getByRole('button', { name: 'Open chatbot', exact: true });
-  await expect(launcher).toHaveText('🤖');
-  const bounds = await launcher.boundingBox();
-  const viewport = page.viewportSize();
-  expect(bounds).not.toBeNull();
-  expect(viewport).not.toBeNull();
-  if (!bounds || !viewport) throw new Error('Chatbot launcher position could not be measured');
-  expect(viewport.width - (bounds.x + bounds.width)).toBeLessThan(32);
-  expect(viewport.height - (bounds.y + bounds.height)).toBeLessThan(32);
+  if (isMobile) await page.getByRole('button', { name: 'Workspace actions' }).click();
+  const launcher = page.getByRole('button', { name: 'Kriyo Intelligence', exact: true });
 
   await launcher.click();
-  const chat = page.getByRole('dialog', { name: 'AI Assistant Chatbot' });
+  const chat = page.getByRole('dialog', { name: 'Kriyo Intelligence' });
   await expect(chat).toBeVisible();
   await expect(chat.getByRole('button', { name: /Fleet availability.*Which trucks are available now/ })).toBeVisible();
-  await expect(chat.getByRole('button', { name: /KriyoPay help/ })).toBeVisible();
+  await expect(chat.getByRole('button', { name: /KriyoConnect help/ })).toBeVisible();
   await expect(chat.getByRole('button', { name: /Show trips in progress/ })).toHaveCount(0);
   const answer = 'Check the Transport Orders register.';
   api.reply('/fleet/ai/chat', { answer }, { method: 'POST' });
@@ -138,11 +133,13 @@ test('keeps chatbot entry points discoverable when the workspace feature is disa
     entitlements: { features: { ai_copilot: { enabled: false } } },
   });
   await signIn(page);
-  await page.getByRole('button', { name: 'Open chatbot', exact: true }).click();
-  const chat = page.getByRole('dialog', { name: 'AI Assistant Chatbot' });
+  if (isMobile) await page.getByRole('button', { name: 'Workspace actions' }).click();
+  await page.getByRole('button', { name: 'Kriyo Intelligence', exact: true }).click();
+  const chat = page.getByRole('dialog', { name: 'Kriyo Intelligence' });
   await expect(chat.getByText('Chatbot is disabled for this workspace')).toBeVisible();
   await expect(chat.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
   await chat.getByRole('button', { name: 'Close chatbot' }).click();
+  if (isMobile) await page.keyboard.press('Escape');
   if (isMobile) await page.getByRole('button', { name: 'Open navigation menu' }).click();
   await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'Chatbot', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'AI Assistant Chatbot' })).toBeVisible();

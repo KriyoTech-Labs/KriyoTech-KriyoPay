@@ -1,5 +1,5 @@
 """
-FASTag & Fuel Card Expense Ingestion for KriyoPay Fleet module.
+FASTag & Fuel Card Expense Ingestion for KriyoConnect Fleet module.
 
 Provides:
 1. `FastagSyncService`: Ingests NETC FASTag transactions and matches them to trips.

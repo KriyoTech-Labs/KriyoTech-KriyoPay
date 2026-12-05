@@ -7,7 +7,7 @@ Implemented: 26 October 2026. Scope approved: both platform billing and client m
 ## What is available
 
 - Workspace **Settlement sources** (`/settlements`): OWNER/FINANCE can create bank/gateway source identities, stage reports, review imports and verify previously unknown operational provenance. AUDITOR can read/download evidence. Branch-scoped users require workspace-wide finance access; this release does not expose workspace-wide financial sources to them.
-- Platform **Super Admin → Settlement sources** (`/admin-console/settlements`): SUPER_ADMIN/BILLING_ADMIN only. These accounts belong to KriyoPay subscription collections. Platform staff do not gain client workspace access through this endpoint.
+- Platform **Super Admin → Settlement sources** (`/admin-console/settlements`): SUPER_ADMIN/BILLING_ADMIN only. These accounts belong to KriyoConnect subscription collections. Platform staff do not gain client workspace access through this endpoint.
 - Workspace access follows the existing `payment_tracking` entitlement, including bank reconciliation. Bank and gateway identities have explicit ownership, provider/reference and currency. Identity cannot be edited after creation; accounts can be disabled with an audit entry.
 - Import-only release: no credentials are collected, no live gateway API runs, and platform subscription credentials are never used for a client merchant.
 

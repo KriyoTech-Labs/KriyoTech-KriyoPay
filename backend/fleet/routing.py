@@ -14,6 +14,7 @@ from django.db.models import F, Max, Q
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from accounts.permissions import HasTenantMembership
+from .eta import GPS_FRESHNESS, delivery_target
 from .models import FleetExceptionCase, FleetGeofence, FleetGeofenceVersion, FleetGeofenceTripState, FleetRouteDeviationEpisode, FleetRouteProviderAttempt, FleetRouteSnapshot, FleetStopEpisode, FleetTrip, FleetTripLocation
 
 STOP_RADIUS_M=200
@@ -40,8 +41,9 @@ def _claim_route_provider_attempt(trip,now):
     used=recent.count()
     if daily_budget==0 or used>=daily_budget:
         return None,{"status":"BUDGET_EXCEEDED","retry_after_seconds":max(1,int((recent.order_by("requested_at").first().requested_at+timedelta(hours=24)-now).total_seconds())) if used else 86400}
-    recent_statuses=list(recent.order_by("-requested_at").values_list("status",flat=True)[:3])
-    latest=recent.order_by("-requested_at").first()
+    evaluated = recent.exclude(error_code="SUPERSEDED").order_by("-requested_at")
+    recent_statuses=list(evaluated.values_list("status",flat=True)[:3])
+    latest=evaluated.first()
     if len(recent_statuses)==3 and all(status==FleetRouteProviderAttempt.Status.FAILED for status in recent_statuses) and latest and now-latest.requested_at<ROUTE_PROVIDER_CIRCUIT_WINDOW:
         retry_after=max(1,int((latest.requested_at+ROUTE_PROVIDER_CIRCUIT_WINDOW-now).total_seconds()))
         return None,{"status":"CIRCUIT_OPEN","retry_after_seconds":retry_after}
@@ -292,10 +294,15 @@ def refresh_route(trip):
     if not trip.tenant.settings.get("fleet_controls",{}).get("route_eta_enabled",False):
         return {"error":"Traffic ETA is disabled in this workspace's fleet settings.","status":"DISABLED"}
     location=FleetTripLocation.objects.filter(tenant_id=trip.tenant_id,trip=trip).first()
-    if trip.status!="IN_PROGRESS" or not location or timezone.now()-location.captured_at>timedelta(minutes=2):
-        return {"error":"An active trip with phone GPS from the last two minutes is required.","status":"GPS_REQUIRED"}
-    destination=trip.destination or (trip.transport_order.destination if trip.transport_order_id else "")
+    if trip.status!="IN_PROGRESS" or not location or timezone.now()-location.captured_at>GPS_FRESHNESS:
+        return {"error":"An active trip with GPS from the last two minutes is required.","status":"GPS_REQUIRED"}
+    target = delivery_target(trip)
+    if not target or target.arrived_at:
+        return {"status": "NO_PENDING_ARRIVAL"}
+    destination = target.address
     if not destination:return {"error":"Record the shipment delivery address first.","status":"DESTINATION_REQUIRED"}
+    if len(target.waypoints) > 25 or any(not address for address in target.waypoints):
+        return {"error": "The delivery route needs complete addresses and at most 25 intermediate stops.", "status": "ROUTE_UNSUPPORTED"}
     now=timezone.now()
     claimed=FleetTrip.objects.filter(tenant_id=trip.tenant_id,id=trip.id,status="IN_PROGRESS").filter(
         Q(route_attempted_at__isnull=True)|Q(route_attempted_at__lte=now-timedelta(minutes=1))).update(route_attempted_at=now)
@@ -305,6 +312,8 @@ def refresh_route(trip):
         return {"error":"Routing provider request limit temporarily reached.",**blocked}
     body={"origin":{"location":{"latLng":{"latitude":float(location.latitude),"longitude":float(location.longitude)}}},
         "destination":{"address":destination},"travelMode":"DRIVE","routingPreference":"TRAFFIC_AWARE","units":"METRIC"}
+    if target.waypoints:
+        body["intermediates"] = [{"address": address} for address in target.waypoints]
     started=time.monotonic()
     try:
         request=Request("https://routes.googleapis.com/directions/v2:computeRoutes",data=json.dumps(body).encode(),method="POST",
@@ -314,8 +323,19 @@ def refresh_route(trip):
         duration=float(route["duration"].rstrip("s"));distance=int(route["distanceMeters"])
         if not math.isfinite(duration) or not 0<=duration<=60*60*24*30 or not 0<=distance<=50000000:raise ValueError
         arrival=timezone.now()+timedelta(seconds=duration)
-        FleetTrip.objects.filter(id=trip.id,tenant_id=trip.tenant_id,status="IN_PROGRESS").update(predicted_arrival_at=arrival,
-            eta_source="GOOGLE_TRAFFIC",route_refreshed_at=timezone.now(),route_distance_m=distance,route_error="")
+        refreshed_at = timezone.now()
+        if target.stop_id:
+            updates = {"next_stop_eta_at": arrival, "next_stop_eta_updated_at": refreshed_at}
+        else:
+            updates = {"predicted_arrival_at": arrival, "eta_source": "GOOGLE_TRAFFIC",
+                "route_refreshed_at": refreshed_at, "route_distance_m": distance}
+        if not FleetTrip.objects.filter(id=trip.id, tenant_id=trip.tenant_id, status="IN_PROGRESS",
+                eta_refresh_requested_at=trip.eta_refresh_requested_at).update(**updates, route_error=""):
+            attempt.completed_at = timezone.now()
+            attempt.error_code = "SUPERSEDED"
+            attempt.status = FleetRouteProviderAttempt.Status.FAILED
+            attempt.save(update_fields=["completed_at", "error_code", "status"])
+            return {"status": "SUPERSEDED"}
         attempt.status=FleetRouteProviderAttempt.Status.UPDATED
         attempt.completed_at=timezone.now()
         attempt.duration_ms=max(0,int((time.monotonic()-started)*1000))
@@ -324,7 +344,7 @@ def refresh_route(trip):
         attempt.save(update_fields=["status","completed_at","duration_ms","eta_at","distance_m"])
         encoded=route.get("polyline",{}).get("encodedPolyline")
         snapshot=store_route_snapshot(trip=trip,encoded_polyline=encoded,distance_m=distance,
-            duration_seconds=int(duration),destination=destination) if encoded else None
+            duration_seconds=int(duration),destination=destination) if encoded and not target.stop_id else None
         return {"status":"UPDATED","eta":arrival.isoformat(),"distance_m":distance,"method":"GOOGLE_TRAFFIC",
             "route_version":snapshot.version if snapshot else None,
             "deviation_monitoring":"ACTIVE" if snapshot else "ROUTE_GEOMETRY_UNAVAILABLE"}

@@ -1,7 +1,7 @@
 # Deployment Runbook
 
 ## Overview
-Standard deployment procedures for the KriyoPay platform.
+Standard deployment procedures for the KriyoConnect platform.
 
 ## Environments
 
@@ -178,7 +178,7 @@ pytest tests/smoke/ -v
 | Redis Memory | < 70% | > 85% |
 
 ### Grafana Dashboards
-- **KriyoPay Overview**: `https://grafana.kriyopay.com/d/kriyopay-overview`
+- **KriyoConnect Overview**: `https://grafana.kriyopay.com/d/kriyopay-overview`
 - **Database**: `https://grafana.kriyopay.com/d/postgres`
 - **Celery**: `https://grafana.kriyopay.com/d/celery`
 

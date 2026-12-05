@@ -332,7 +332,7 @@ function ExceptionFilters({ filters, onFiltersChange }: ExceptionFiltersProps) {
 // ============================================
 
 interface ExceptionDetailModalProps {
-  exception: ShipmentException | null
+  exception: ShipmentException
   onClose: () => void
   onAcknowledge: (id: string) => void
   onResolve: (id: string, resolution: string) => void
@@ -341,8 +341,6 @@ interface ExceptionDetailModalProps {
 }
 
 function ExceptionDetailModal({ exception, onClose, onAcknowledge, onResolve, onEscalate, currentUserId }: ExceptionDetailModalProps) {
-  if (!exception) return null
-
   const [resolution, setResolution] = useState('')
   const [escalatedTo, setEscalatedTo] = useState('')
   const [escalationReason, setEscalationReason] = useState('')
@@ -539,7 +537,7 @@ function ExceptionDetailModal({ exception, onClose, onAcknowledge, onResolve, on
               {exception.status === 'open' && (
                 <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                   <h4 className="font-medium text-blue-900 mb-2">Acknowledge Exception</h4>
-                  <p className="text-sm text-blue-700 mb-3">Confirm you've seen this exception and will take action.</p>
+                  <p className="text-sm text-blue-700 mb-3">Confirm you&apos;ve seen this exception and will take action.</p>
                   <button
                     onClick={handleAcknowledge}
                     disabled={acknowledgeMutation.isPending}
@@ -757,14 +755,17 @@ export function ExceptionManagementPage() {
       </div>
 
       {/* Exception Detail Modal */}
-      <ExceptionDetailModal
-        exception={selectedException}
-        onClose={() => setSelectedException(null)}
-        onAcknowledge={handleAcknowledge}
-        onResolve={handleResolve}
-        onEscalate={handleEscalate}
-        currentUserId={currentUserId}
-      />
+      {selectedException && (
+        <ExceptionDetailModal
+          key={selectedException.id}
+          exception={selectedException}
+          onClose={() => setSelectedException(null)}
+          onAcknowledge={handleAcknowledge}
+          onResolve={handleResolve}
+          onEscalate={handleEscalate}
+          currentUserId={currentUserId}
+        />
+      )}
     </div>
   )
 }
