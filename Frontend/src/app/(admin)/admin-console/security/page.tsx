@@ -160,6 +160,10 @@ const ALERT_TYPE_LABELS: Record<string, string> = {
   DATA_EXFILTRATION: "Possible Data Exfiltration",
 };
 
+// Translated versions for display
+const getReasonLabel = (reason: string, t: (message: string) => string) => t(REASON_LABELS[reason] || reason);
+const getAlertTypeLabel = (type: string, t: (message: string) => string) => t(ALERT_TYPE_LABELS[type] || type);
+
 const SEVERITY_COLORS: Record<string, string> = {
   LOW: "bg-blue-100 text-blue-800 border-blue-200",
   MEDIUM: "bg-amber-100 text-amber-800 border-amber-200",
@@ -587,7 +591,7 @@ export default function AdminSecurityPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {dashboard.failed_logins.reasons.map((reason) => (
                 <UiBox key={reason.failure_reason} className="rounded-lg border border-line p-4">
-                  <UiText className="text-xs text-slate-500">{REASON_LABELS[reason.failure_reason] || reason.failure_reason}</UiText>
+                  <UiText className="text-xs text-slate-500">{getReasonLabel(reason.failure_reason, t)}</UiText>
                   <UiH2 className="mt-1 text-2xl font-bold text-rose-600">{reason.count}</UiH2>
                 </UiBox>
               ))}
@@ -612,7 +616,7 @@ export default function AdminSecurityPage() {
             <UiBox className="flex flex-wrap items-end gap-4">
               <UiLabel className="flex-1 min-w-[200px] text-xs font-semibold">{t("Email")}<Input placeholder={t("Filter by email…")} value={failedLoginsFilters.email} onChange={e => setFailedLoginsFilters(f => ({ ...f, email: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line px-3 text-sm"/></UiLabel>
               <UiLabel className="flex-1 min-w-[180px] text-xs font-semibold">{t("IP Address")}<Input placeholder={t("Filter by IP…")} value={failedLoginsFilters.ip} onChange={e => setFailedLoginsFilters(f => ({ ...f, ip: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line px-3 text-sm"/></UiLabel>
-              <UiLabel className="min-w-[180px] text-xs font-semibold">{t("Failure Reason")}<UiSelect value={failedLoginsFilters.reason} onChange={e => setFailedLoginsFilters(f => ({ ...f, reason: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="">{t("All reasons")}</option>{Object.entries(REASON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</UiSelect></UiLabel>
+              <UiLabel className="min-w-[180px] text-xs font-semibold">{t("Failure Reason")}<UiSelect value={failedLoginsFilters.reason} onChange={e => setFailedLoginsFilters(f => ({ ...f, reason: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="">{t("All reasons")}</option>{Object.entries(REASON_LABELS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</UiSelect></UiLabel>
               <UiLabel className="min-w-[160px] text-xs font-semibold">{t("Since")}<Input type="date" value={failedLoginsFilters.since} onChange={e => setFailedLoginsFilters(f => ({ ...f, since: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line px-3 text-sm"/></UiLabel>
               <UiLabel className="min-w-[160px] text-xs font-semibold">{t("Until")}<Input type="date" value={failedLoginsFilters.until} onChange={e => setFailedLoginsFilters(f => ({ ...f, until: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line px-3 text-sm"/></UiLabel>
               <UiButton variant="outline" onClick={() => setFailedLoginsFilters({ email: "", ip: "", reason: "", since: "", until: "" })}><X className="mr-1 size-4" /> {t("Clear")}</UiButton>
@@ -647,7 +651,7 @@ export default function AdminSecurityPage() {
                       <UiTd className="text-sm font-mono">{login.ip_address}</UiTd>
                       <UiTd>
                         <SeverityBadge severity={REASON_LABELS[login.failure_reason] ? "MEDIUM" : "LOW"} />
-                        <UiText className="mt-1 text-xs text-slate-500">{REASON_LABELS[login.failure_reason] || login.failure_reason}</UiText>
+                        <UiText className="mt-1 text-xs text-slate-500">{getReasonLabel(login.failure_reason, t)}</UiText>
                       </UiTd>
                       <UiTd className="text-sm">{login.staff_email || <UiSpan className="text-slate-400">—</UiSpan>}</UiTd>
                       <UiTd className="text-sm text-slate-500 max-w-[200px] truncate">{login.user_agent || "—"}</UiTd>
@@ -883,7 +887,7 @@ export default function AdminSecurityPage() {
           <UiBox className="rounded-xl border border-line bg-white p-4 mb-4">
             <UiBox className="flex flex-wrap items-end gap-4">
               <UiLabel className="min-w-[180px] text-xs font-semibold">{t("Severity")}<UiSelect value={alertsFilters.severity} onChange={e => setAlertsFilters(f => ({ ...f, severity: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="">{t("All severities")}</option><option value="CRITICAL">{t("Critical")}</option><option value="HIGH">{t("High")}</option><option value="MEDIUM">{t("Medium")}</option><option value="LOW">{t("Low")}</option></UiSelect></UiLabel>
-              <UiLabel className="min-w-[200px] text-xs font-semibold">{t("Alert Type")}<UiSelect value={alertsFilters.type} onChange={e => setAlertsFilters(f => ({ ...f, type: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="">{t("All types")}</option>{Object.entries(ALERT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</UiSelect></UiLabel>
+              <UiLabel className="min-w-[200px] text-xs font-semibold">{t("Alert Type")}<UiSelect value={alertsFilters.type} onChange={e => setAlertsFilters(f => ({ ...f, type: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="">{t("All types")}</option>{Object.entries(ALERT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</UiSelect></UiLabel>
               <UiLabel className="min-w-[180px] text-xs font-semibold">{t("Status")}<UiSelect value={alertsFilters.is_resolved} onChange={e => setAlertsFilters(f => ({ ...f, is_resolved: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="">{t("All")}</option><option value="false">{t("Open")}</option><option value="true">{t("Resolved")}</option></UiSelect></UiLabel>
               <UiLabel className="min-w-[160px] text-xs font-semibold">{t("Since")}<Input type="date" value={alertsFilters.since} onChange={e => setAlertsFilters(f => ({ ...f, since: e.target.value, page: 1 }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-line px-3 text-sm"/></UiLabel>
               <UiButton variant="outline" onClick={() => setAlertsFilters({ severity: "", type: "", is_resolved: "", staff_id: "", since: "" })}><X className="mr-1 size-4" /> {t("Clear")}</UiButton>
@@ -917,7 +921,7 @@ export default function AdminSecurityPage() {
                     <UiTableRow key={alert.id} className="hover:bg-slate-50/50">
                       <UiTd className="text-sm text-slate-600 whitespace-nowrap">{new Date(alert.created_at).toLocaleString("en-IN", { hour12: false })}</UiTd>
                       <UiTd>
-                        <UiText className="font-medium text-sm">{ALERT_TYPE_LABELS[alert.alert_type] || alert.alert_type}</UiText>
+                        <UiText className="font-medium text-sm">{getAlertTypeLabel(alert.alert_type, t)}</UiText>
                       </UiTd>
                       <UiTd><SeverityBadge severity={alert.severity} /></UiTd>
                       <UiTd className="max-w-[300px]">
