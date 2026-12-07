@@ -566,10 +566,10 @@ def fuel_load_state_summary(tenant, start, end):
             if hi <= lo or distance <= 0:
                 unclassified['insufficient_trip_odometer_coverage'] += 1
                 continue
-            interval_start = datetime.combine(date_type.fromisoformat(interval['from_date']), time_type.min).replace(
+            interval_start = datetime.combine(date.fromisoformat(interval['from_date']), time.min).replace(
                 tzinfo=timezone.get_current_timezone()
             )
-            interval_end = datetime.combine(date_type.fromisoformat(interval['to_date']), time_type.max).replace(
+            interval_end = datetime.combine(date.fromisoformat(interval['to_date']), time.max).replace(
                 tzinfo=timezone.get_current_timezone()
             )
             spans = []

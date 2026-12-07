@@ -41,6 +41,8 @@ from config.branch_scope import (
 )
 from documents.models import Document
 from exceptions_app.models import InvoiceException
+from tenants.models import Branch
+from .models import ExtractionResult, Invoice
 from procurement.models import GRN, PurchaseOrder
 from vendors.models import Vendor
 from matching.models import MatchingSetting

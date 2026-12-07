@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import ProductPage, { generateMetadata } from "@/app/(dashboard)/products/[product]/page";
+import { generateMetadata } from "@/app/(dashboard)/products/[product]/page";
+import IconProductsWorkspace from "@/features/icon-products/workspace";
 import ProductsPage from "@/app/(dashboard)/products/page";
 import { iconProducts } from "@/lib/icon-products";
 import { workspaceNavigation } from "@/lib/workspace-navigation";
@@ -26,8 +27,8 @@ it.each([
   ["kriyoverify", "KriyoVerify"],
   ["kriyobudget", "KriyoBudget"],
   ["kriyocollect", "KriyoCollect"],
-])("sets independent tab metadata for %s", (slug, name) => {
-  expect(generateMetadata({ params: { product: slug } })).toEqual({
+])( "sets independent tab metadata for %s", async (slug, name) => {
+  await expect(generateMetadata({ params: Promise.resolve({ product: slug }) })).resolves.toEqual({
     title: name,
     icons: { icon: { url: `/product-icons/${slug}.svg`, type: "image/svg+xml", sizes: "any" } },
   });
@@ -42,7 +43,7 @@ it("shows the favicon artwork beside the product names in the sidebar and on the
   for (const { slug, name, title } of iconProducts) {
     const params = { product: slug };
     const expected = `/product-icons/${slug}.svg`;
-    const page = render(<ProductPage params={params} />);
+    const page = render(<IconProductsWorkspace slug={params.product} />);
     const names = [
       sidebar.getByRole("link", { name }),
       directory.getByRole("heading", { name }),

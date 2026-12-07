@@ -8,6 +8,7 @@ import { RefreshCw, ArrowUpRight } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useGridPreferences } from "@/components/grid-preferences";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { MainCard, SearchInput, StatusBadge, LoadingSkeleton } from "@/mantis";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";

@@ -12,16 +12,6 @@ export function setActiveBranchId(branchId: string) {
     new CustomEvent("kriyopay:branch-change", { detail: branchId }),
   );
 }
-export function accessToken() {
-  return typeof window === "undefined"
-    ? ""
-    : authStorage.getItem("kriyopay_access") || "";
-}
-export function refreshToken() {
-  return typeof window === "undefined"
-    ? ""
-    : authStorage.getItem("kriyopay_refresh") || "";
-}
 let memoryAccess = "";
 export const browserSessionKey = "kriyo_browser_session_active";
 const browserHeaders = { "X-Kriyo-Browser-Session": "1" };

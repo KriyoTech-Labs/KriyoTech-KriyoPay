@@ -39,6 +39,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "dayjs": "^1.11.23",
+    "formik": "^2.4.9",
     "html5-qrcode": "^2.3.8",
     "idb": "^8.0.0",
     "lucide-react": "^0.468.0",
@@ -51,7 +52,8 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
-    "workbox-window": "^7.1.0"
+    "workbox-window": "^7.1.0",
+    "yup": "^1.7.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.44.0",

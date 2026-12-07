@@ -46,7 +46,7 @@ export function ContentSkeleton({
       </Box>}
       {variant === "chart" && <><Skeleton width="35%" height={28} /><Skeleton variant="rounded" height={280} sx={{ mt: 2 }} /></>}
     </Box>
-  );
+  </Box>;
 }
 
 export function PageSkeleton({ variant = "table", label = "Loading page" }: { variant?: SkeletonVariant; label?: string }) {

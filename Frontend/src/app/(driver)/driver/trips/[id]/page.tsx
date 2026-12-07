@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useParams } from 'next/navigation';
 import { DriverExpenseForm } from '@/components/driver/DriverExpenseForm';
 import { usePendingActions } from '@/hooks/driver/useOfflineStatus';
 import { useTrip } from '@/hooks/driver/useTrip';
@@ -16,8 +17,9 @@ function photosFrom(form: FormData) {
   return photos;
 }
 
-export default function DriverTripDetail({ params }: { params: { id: string } }) {
-  const workflow = useTrip(params.id);
+export default function DriverTripDetail() {
+  const routeParams = useParams<{ id: string }>();
+  const workflow = useTrip(routeParams?.id ?? "");
   const { trip, refresh } = workflow;
   const { actions } = usePendingActions();
   const [panel, setPanel] = useState<Panel | null>(null);

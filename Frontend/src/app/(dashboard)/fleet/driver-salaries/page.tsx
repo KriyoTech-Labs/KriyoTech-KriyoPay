@@ -21,16 +21,16 @@ import { apiError, decimalAmount, formatMoney, minorUnits } from "@/lib/finance"
 const salaryLabels: Record<string, string> = { DRAFT: "Draft", SUBMITTED: "Awaiting approval", APPROVED: "Approved", PARTIALLY_PAID: "Partly paid", PAID: "Paid", SETTLED: "Settled" };
 const salaryTools = { draft: "Create salary draft", policy: "Pay policies", earnings: "Approved trip earnings", advance: "Driver advances" } as const;
 type Driver = {
-  id: string;
-  name: string;
-  status: string;
+    id: string;
+    name: string;
+    status: string;
 };
 type Payment = {
-  id: string;
-  amount: string;
-  payment_date: string;
-  payment_reference: string;
-  notes: string;
+    id: string;
+    amount: string;
+    payment_date: string;
+    payment_reference: string;
+    notes: string;
 };
 type Adjustment = {
     id: string;
@@ -46,14 +46,6 @@ type Adjustment = {
     evidence_filename: string;
 };
 type Salary = {
-  id: string;
-  driver: Driver;
-  period_start: string;
-  settlement_number: number;
-  salary_amount: string;
-  trip_earnings_amount: string;
-  driver_expense_reimbursement_amount: string;
-  driver_expense_reimbursements: {
     id: string;
     driver: Driver;
     period_start: string;
@@ -80,55 +72,43 @@ type Salary = {
     payments: Payment[];
 };
 type Advance = {
-  id: string;
-  driver: Driver;
-  amount: string;
-  recovered_amount: string;
-  outstanding_amount: string;
-  status: string;
-  given_date: string;
-  reference: string;
-  notes: string;
-  recoveries: {
     id: string;
+    driver: Driver;
     amount: string;
-    period_start: string;
-  }[];
+    recovered_amount: string;
+    outstanding_amount: string;
+    status: string;
+    given_date: string;
+    reference: string;
+    notes: string;
+    recoveries: {
+        id: string;
+        amount: string;
+        period_start: string;
+    }[];
 };
 type PayPolicy = {
-  id: string;
-  driver: Driver;
-  basis: "MONTHLY" | "PER_TRIP" | "PER_KILOMETRE";
-  rate: string;
-  effective_from: string;
-  effective_to: string | null;
+    id: string;
+    driver: Driver;
+    basis: "MONTHLY" | "PER_TRIP" | "PER_KILOMETRE";
+    rate: string;
+    effective_from: string;
+    effective_to: string | null;
 };
 type TripEarning = {
-  id: string;
-  driver: Driver;
-  trip: {
     id: string;
-    trip_number: string;
-  };
-  trip_date: string;
-  basis: string;
-  units: string;
-  rate: string;
-  amount: string;
-  included_in_settlement: boolean;
-  settlement_status: string;
-};
-const input =
-  "rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest";
-const money = (value: string) =>
-  `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const statusClass: Record<string, string> = {
-  DRAFT: "bg-slate-100 text-slate-600",
-  SUBMITTED: "bg-amber-50 text-amber-700",
-  APPROVED: "bg-sky-50 text-sky-700",
-  PARTIALLY_PAID: "bg-violet-50 text-violet-700",
-  PAID: "bg-emerald-50 text-emerald-700",
-  SETTLED: "bg-emerald-50 text-emerald-700",
+    driver: Driver;
+    trip: {
+        id: string;
+        trip_number: string;
+    };
+    trip_date: string;
+    basis: string;
+    units: string;
+    rate: string;
+    amount: string;
+    included_in_settlement: boolean;
+    settlement_status: string;
 };
 const input = "rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest";
 const money = formatMoney;
@@ -262,83 +242,52 @@ export default function DriverSalarySettlementPage() {
     
         } catch (error) { setMessage(error instanceof Error ? error.message : "Could not complete this action. Refresh data before retrying."); } finally { setBusy(""); }
     }
-  }
-  async function createAdvance(event: FormEvent<HTMLFormElement>) {
-    try {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const key = keys.current.get(form) || crypto.randomUUID();
-      keys.current.set(form, key);
-      const data = Object.fromEntries(new FormData(form).entries());
-      setBusy("advance");
-      setMessage("");
-      const response = await apiFetch("/fleet/driver-advances", {
-        method: "POST",
-        body: JSON.stringify({ ...data, idempotency_key: key }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) applyFieldErrors(form, result);
-      if (!response.ok)
-        setMessage(
-          typeof result?.error === "string"
-            ? result.error
-            : "Could not record the driver advance.",
-        );
-      else {
-        form.reset();
-        keys.current.delete(form);
-        setMessage(
-          "Driver advance recorded. It remains outstanding until allocated to an approved salary settlement.",
-        );
-      }
-      await refresh();
-      setBusy("");
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not complete this action. Refresh data before retrying.",
-      );
-    } finally {
-      setBusy("");
+    async function createAdvance(event: FormEvent<HTMLFormElement>) {
+        try {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const key = keys.current.get(form) || crypto.randomUUID();
+        keys.current.set(form, key);
+        const data = Object.fromEntries(new FormData(form).entries());
+        setBusy("advance");
+        setMessage("");
+        const response = await apiFetch("/fleet/driver-advances", { method: "POST", body: JSON.stringify({ ...data, idempotency_key: key }) });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) applyFieldErrors(form, result);
+        if (!response.ok)
+            setMessage(typeof result?.error === "string" ? result.error : "Could not record the driver advance.");
+        else {
+            form.reset();
+            keys.current.delete(form);
+            setMessage("Driver advance recorded. It remains outstanding until allocated to an approved salary settlement.");
+        }
+        await refresh();
+        setBusy("");
+    
+        } catch (error) { setMessage(error instanceof Error ? error.message : "Could not complete this action. Refresh data before retrying."); } finally { setBusy(""); }
     }
-  }
-  async function createPolicy(event: FormEvent<HTMLFormElement>) {
-    try {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const data = Object.fromEntries(new FormData(form).entries());
-      if (!data.effective_to) delete data.effective_to;
-      setBusy("policy");
-      setMessage("");
-      const response = await apiFetch("/fleet/driver-pay-policies", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) applyFieldErrors(form, result);
-      if (!response.ok)
-        setMessage(
-          result?.non_field_errors?.[0] ||
-            result?.error ||
-            "Could not save this pay policy.",
-        );
-      else {
-        form.reset();
-        setMessage(
-          "Effective-dated driver pay policy saved. Approved eligible trips will accrue earnings using its saved rate.",
-        );
-      }
-      await refresh();
-      setBusy("");
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not complete this action. Refresh data before retrying.",
-      );
-    } finally {
-      setBusy("");
+    async function createPolicy(event: FormEvent<HTMLFormElement>) {
+        try {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = Object.fromEntries(new FormData(form).entries());
+        if (!data.effective_to)
+            delete data.effective_to;
+        setBusy("policy");
+        setMessage("");
+        const response = await apiFetch("/fleet/driver-pay-policies", { method: "POST", body: JSON.stringify(data) });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) applyFieldErrors(form, result);
+        if (!response.ok)
+            setMessage(result?.non_field_errors?.[0] || result?.error || "Could not save this pay policy.");
+        else {
+            form.reset();
+            setMessage("Effective-dated driver pay policy saved. Approved eligible trips will accrue earnings using its saved rate.");
+        }
+        await refresh();
+        setBusy("");
+    
+        } catch (error) { setMessage(error instanceof Error ? error.message : "Could not complete this action. Refresh data before retrying."); } finally { setBusy(""); }
     }
     async function closePolicy(policy: PayPolicy) {
         if (!canManage || busy) return;

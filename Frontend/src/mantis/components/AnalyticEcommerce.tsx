@@ -9,7 +9,8 @@ import type { CardProps } from "@mui/material/Card";
 import { MainCard } from "./main-card";
 import { ArrowUpward, ArrowDownward } from "@mui/icons-material";
 
-interface AnalyticEcommerceProps extends Omit<CardProps, "title"> {
+interface AnalyticEcommerceProps extends Omit<CardProps, "title" | "component"> {
+  component?: "div" | "section" | "article";
   color?: "primary" | "secondary" | "success" | "warning" | "error" | "info";
   title: string;
   count: string;

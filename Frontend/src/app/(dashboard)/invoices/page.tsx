@@ -18,38 +18,38 @@ import { Button, Box, Typography, Stack, Dialog, DialogTitle, DialogContent, Dia
 import { DataTable, MainCard, StatusBadge, TextField, SelectField, DateField, SearchInput, ConfirmDialog, AlertDialog, EmptyState, LoadingSkeleton } from "@/mantis";
 
 type InvoiceLine = {
-  description: string;
-  item_code?: string;
-  hsn_sac?: string;
-  quantity: string | number;
-  uom?: string;
-  rate: string | number;
-  taxable_value: string | number;
-  gst_rate: string | number;
-  gst_amount: string | number;
-  tds_amount: string | number;
+    description: string;
+    item_code?: string;
+    hsn_sac?: string;
+    quantity: string | number;
+    uom?: string;
+    rate: string | number;
+    taxable_value: string | number;
+    gst_rate: string | number;
+    gst_amount: string | number;
+    tds_amount: string | number;
 };
 
 type Invoice = {
-  id: string;
-  invoice_number: string;
-  supplier_name?: string;
-  vendor_name?: string;
-  branch_name?: string | null;
-  branch_code?: string | null;
-  vendor?: string | null;
-  invoice_date?: string;
-  invoice_total: string;
-  status: string;
-  exception_codes?: string[];
-  lines?: InvoiceLine[];
-  document?: string | null;
-  extraction_confidence?: Record<string, number>;
-  extraction_status?: string;
-  extraction_error?: string;
-  automation?: { status?: string; message?: string; version?: number };
-  financial_locked_at?: string | null;
-  payment_status?: string;
+    id: string;
+    invoice_number: string;
+    supplier_name?: string;
+    vendor_name?: string;
+    branch_name?: string | null;
+    branch_code?: string | null;
+    vendor?: string | null;
+    invoice_date?: string;
+    invoice_total: string;
+    status: string;
+    exception_codes?: string[];
+    lines?: InvoiceLine[];
+    document?: string | null;
+    extraction_confidence?: Record<string, number>;
+    extraction_status?: string;
+    extraction_error?: string;
+    automation?: {status?:string;message?:string;version?:number};
+    financial_locked_at?: string | null;
+    payment_status?: string;
 };
 
 type InvoiceBranch = { id: string; name: string; code: string };
@@ -59,30 +59,10 @@ const canEdit = (row: Invoice) => !row.financial_locked_at && !["APPROVED", "PAY
 const money = (value: string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value || 0));
 const reviewStatuses = ["UPLOADED", "EXTRACTION_FAILED", "REVIEW_REQUIRED", "EXCEPTION"].join(",");
 const queues = [
-  {
-    value: "",
-    label: "All invoices",
-    detail: "Browse the full invoice list",
-    icon: FileText,
-  },
-  {
-    value: reviewStatuses,
-    label: "Needs attention",
-    detail: "New invoices, review, or issues",
-    icon: TriangleAlert,
-  },
-  {
-    value: "APPROVAL_PENDING",
-    label: "Awaiting approval",
-    detail: "Invoices sent for approval",
-    icon: ClipboardCheck,
-  },
-  {
-    value: "PAYMENT_READY",
-    label: "Ready for payment",
-    detail: "Approved invoices ready for payment",
-    icon: Wallet,
-  },
+    { value: "", label: "All invoices", detail: "Browse the full invoice list", icon: FileText },
+    { value: reviewStatuses, label: "Needs attention", detail: "New invoices, review, or issues", icon: TriangleAlert },
+    { value: "APPROVAL_PENDING", label: "Awaiting approval", detail: "Invoices sent for approval", icon: ClipboardCheck },
+    { value: "PAYMENT_READY", label: "Ready for payment", detail: "Approved invoices ready for payment", icon: Wallet },
 ];
 
 const invoiceStatusLabels: Record<string, string> = {
@@ -317,61 +297,14 @@ function InvoiceRegister() {
                 actions.push({ label: invoice.status === "EXTRACTION_FAILED" ? "Retry extraction" : "Extract fields", key: "extract", className: "text-blue-700" });
             actions.push({ label: "Review", key: "review" }, { label: "Run match", key: "confirm-extraction", className: "text-forest" });
         }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [editing]);
-  async function saveReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editing) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setBusy(editing.id);
-    try {
-      const lines = editingLines
-        .filter((line) => line.description.trim())
-        .map((line) => ({
-          ...line,
-          quantity: Number(line.quantity),
-          rate: Number(line.rate),
-          taxable_value: Number(line.taxable_value),
-          gst_rate: Number(line.gst_rate),
-          gst_amount: Number(line.gst_amount),
-          tds_amount: Number(line.tds_amount),
-        }));
-      const response = await apiFetch(`/invoices/${editing.id}/`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          vendor: form.get("vendor") || null,
-          supplier_name: form.get("supplier_name"),
-          invoice_number: form.get("invoice_number"),
-          invoice_date: form.get("invoice_date") || null,
-          invoice_total: form.get("invoice_total"),
-          lines,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        applyFieldErrors(formElement, data);
-        throw new Error(
-          data.error?.message ||
-            data.detail ||
-            "Could not save invoice fields.",
-        );
-      }
-      setEditing(null);
-      setMessage(
-        "Invoice fields saved. Automatic processing will validate, match and route approval when enabled. Any issue will appear beside the invoice.",
-      );
-      await load();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not save changes.",
-      );
-    } finally {
-      setBusy("");
+        if (invoice.status === "MATCHED" && !invoice.financial_locked_at) {
+            actions.push({ label: "Review", key: "review" });
+            actions.push({ label: "Submit approval", key: "submit-for-approval", className: "text-forest" });
+        }
+        if (invoice.status === "APPROVAL_PENDING")
+            actions.push({ label: "Approve", key: "approve", className: "text-emerald-700" }, { label: "Reject", key: "reject", className: "text-rose-700" });
+        if (workflowEnabled && canEdit(invoice) && ["REVIEW_REQUIRED","EXCEPTION","MATCHED"].includes(invoice.status)) actions.push({label:"Resume automation",key:"resume-automation",className:"text-forest"});
+        return actions;
     }
 
     const clearFilters = () => {

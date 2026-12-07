@@ -20,6 +20,12 @@ import {
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 
+const EMPTY_SELECTION = new Set<string>();
+
+function sameSelection(left: Set<string>, right: Set<string>) {
+  return left.size === right.size && [...left].every((id) => right.has(id));
+}
+
 export interface DataTableColumn<T> {
   id: string;
   label: string;
@@ -63,7 +69,7 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
     loading = false,
     loadingRows = 5,
     selectable = false,
-    selected = new Set(),
+    selected = EMPTY_SELECTION,
     onSelectionChange,
     getRowId,
     pagination,
@@ -80,7 +86,7 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
     const [selectedRows, setSelectedRows] = useState<Set<string>>(selected);
 
     useEffect(() => {
-      setSelectedRows(selected);
+      setSelectedRows((current) => sameSelection(current, selected) ? current : new Set(selected));
     }, [selected]);
 
     const handleRequestSort = (property: string) => {

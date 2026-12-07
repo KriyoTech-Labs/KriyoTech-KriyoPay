@@ -38,6 +38,7 @@ from django.db.models.functions import Abs, Coalesce
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import Membership
