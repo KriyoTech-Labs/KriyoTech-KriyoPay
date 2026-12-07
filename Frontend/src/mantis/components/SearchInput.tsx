@@ -46,30 +46,31 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        slotProps={{ htmlInput: { "aria-label": ariaLabel } }}
-        // @ts-expect-error - InputProps is valid for MUI TextField but not in types
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <Search color="action" sx={{ fontSize: 18 }} />
-            </InputAdornment>
-          ),
-          endAdornment: value ? (
-            <InputAdornment position="end">
-              <IconButton
-                onClick={() => {
-                  onChange("");
-                  onClear?.();
-                }}
-                edge="end"
-                color="secondary"
-                size="small"
-                aria-label="Clear search"
-              >
-                <Close fontSize="small" />
-              </IconButton>
-            </InputAdornment>
-          ) : undefined,
+        slotProps={{
+          htmlInput: { "aria-label": ariaLabel },
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search color="action" sx={{ fontSize: 18 }} />
+              </InputAdornment>
+            ),
+            endAdornment: value ? (
+              <InputAdornment position="end">
+                <IconButton
+                  onClick={() => {
+                    onChange("");
+                    onClear?.();
+                  }}
+                  edge="end"
+                  color="secondary"
+                  size="small"
+                  aria-label="Clear search"
+                >
+                  <Close fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            ) : undefined,
+          },
         }}
         style={style}
         {...props}

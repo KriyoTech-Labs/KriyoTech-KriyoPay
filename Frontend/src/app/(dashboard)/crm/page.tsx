@@ -6,21 +6,14 @@ import { Plus } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { MainCard } from "@/mantis";
 import { CommercialPage, CommercialResults, CommercialSearch, commercialRequest, leadStages, useCloseOnBranchChange, useCommercialList, useCommercialWriteAccess, type Lead } from "@/features/commercial/workspace";
 
 type Stage = Lead["stage"];
 const stages = Object.entries(leadStages) as [Stage, string][];
-const inputClass =
-  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
+const inputClass = "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 
 export default function CRMPage() {
   const { t } = useLanguage();
@@ -31,15 +24,9 @@ export default function CRMPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const list = useCommercialList<Lead>(
-    "leads",
-    new URLSearchParams({ search, stage }).toString(),
-  );
+  const list = useCommercialList<Lead>("leads", new URLSearchParams({ search, stage }).toString());
   const current = editor && editor !== "new" ? editor : null;
-  const closeEditor = useCallback(() => {
-    setEditor(null);
-    setError("");
-  }, []);
+  const closeEditor = useCallback(() => { setEditor(null); setError(""); }, []);
   useCloseOnBranchChange(closeEditor);
 
   function open(record: Lead | "new") {
@@ -55,17 +42,12 @@ export default function CRMPage() {
     setBusy(true);
     setError("");
     try {
-      await commercialRequest(current ? `leads/${current.id}` : "leads", {
-        method: current ? "PATCH" : "POST",
-        body: JSON.stringify(payload),
-      });
+      await commercialRequest(current ? `leads/${current.id}` : "leads", { method: current ? "PATCH" : "POST", body: JSON.stringify(payload) });
       closeEditor();
       setNotice(current ? "Lead updated." : "Lead created.");
       list.refresh();
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : "Could not save the lead.",
-      );
+      setError(failure instanceof Error ? failure.message : "Could not save the lead.");
     } finally {
       setBusy(false);
     }
@@ -118,127 +100,11 @@ export default function CRMPage() {
               {stages.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
             </select>
           </div>
-        )}
-      </CommercialResults>
-      <Dialog
-        open={editor !== null}
-        onOpenChange={(open) => {
-          if (!open && !busy) closeEditor();
-        }}
-      >
-        {editor && (
-          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle>{t(current ? "Edit lead" : "New lead")}</DialogTitle>
-              <DialogDescription>
-                {t("Record the opportunity and contact details.")}
-              </DialogDescription>
-            </DialogHeader>
-            <form
-              key={current?.id ?? "new"}
-              onSubmit={save}
-              className="grid gap-3 sm:grid-cols-2"
-            >
-              <label className="text-sm">
-                {t("Opportunity title")}
-                <Input
-                  name="title"
-                  defaultValue={current?.title}
-                  required
-                  maxLength={200}
-                  className="mt-1"
-                />
-              </label>
-              <label className="text-sm">
-                {t("Company name")}
-                <Input
-                  name="company_name"
-                  defaultValue={current?.company_name}
-                  required
-                  maxLength={200}
-                  className="mt-1"
-                />
-              </label>
-              <label className="text-sm">
-                {t("Contact name")}
-                <Input
-                  name="contact_name"
-                  defaultValue={current?.contact_name}
-                  maxLength={160}
-                  className="mt-1"
-                />
-              </label>
-              <label className="text-sm">
-                {t("Email")}
-                <Input
-                  name="email"
-                  type="email"
-                  defaultValue={current?.email}
-                  className="mt-1"
-                />
-              </label>
-              <label className="text-sm">
-                {t("Phone")}
-                <Input
-                  name="phone"
-                  type="tel"
-                  defaultValue={current?.phone}
-                  maxLength={40}
-                  className="mt-1"
-                />
-              </label>
-              <div>
-                <label htmlFor="lead-stage" className="text-sm">
-                  {t("Stage")}
-                </label>
-                <select
-                  id="lead-stage"
-                  name="stage"
-                  defaultValue={current?.stage ?? "NEW"}
-                  className={inputClass}
-                >
-                  {stages.map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {t(label)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <label className="text-sm sm:col-span-2">
-                {t("Notes")}
-                <textarea
-                  name="notes"
-                  rows={3}
-                  defaultValue={current?.notes}
-                  maxLength={4000}
-                  className={inputClass}
-                />
-              </label>
-              {error && (
-                <p
-                  role="alert"
-                  className="text-sm text-destructive sm:col-span-2"
-                >
-                  {t(error)}
-                </p>
-              )}
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button
-                  type="button"
-                  disabled={busy}
-                  variant="outline"
-                  onClick={closeEditor}
-                >
-                  {t("Cancel")}
-                </Button>
-                <Button type="submit" disabled={busy}>
-                  {t(busy ? "Saving…" : "Save lead")}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        )}
-      </Dialog>
-    </CommercialPage>
-  );
+          <label className="text-sm sm:col-span-2">{t("Notes")}<textarea name="notes" rows={3} defaultValue={current?.notes} maxLength={4000} className={inputClass} /></label>
+          {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t(error)}</p>}
+          <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" disabled={busy} variant="outline" onClick={closeEditor}>{t("Cancel")}</Button><Button type="submit" disabled={busy}>{t(busy ? "Saving…" : "Save lead")}</Button></div>
+        </form>
+      </DialogContent>}
+    </Dialog>
+  </CommercialPage>;
 }

@@ -5,20 +5,7 @@ import { GroupedFeatureAccess } from "@/components/admin/feature-catalog";
 import { ProductAccessControls } from "@/components/admin/product-access-controls";
 import { useAdminIdentity } from "@/components/admin/admin-context";
 import { PageSkeleton } from "@/components/content-skeleton";
-import {
-  UiAlert,
-  UiBox,
-  UiButton,
-  UiH1,
-  UiH2,
-  UiInput,
-  UiLabel,
-  UiSection,
-  UiSmall,
-  UiSpan,
-  UiStrong,
-  UiText,
-} from "@/components/admin/admin-ui";
+import { UiAlert, UiBox, UiButton, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSmall, UiSpan, UiStrong, UiText } from "@/components/admin/admin-ui";
 import { requestConfirmation } from "@/components/product-dialogs";
 import { AppLink as Link } from "@/components/admin/admin-ui";
 import { useParams, useRouter } from "next/navigation";
@@ -74,46 +61,24 @@ type Detail = {
         metric: string;
         used_count: number;
         limit_value: number | null;
-        source: string;
-        name?: string;
-        solution_name?: string;
-        monthly_price?: number | null;
-        price_basis?: string;
-      }
-    >;
-  };
-  usage: {
-    id: string;
-    metric: string;
-    used_count: number;
-    limit_value: number | null;
-    period_start: string;
-  }[];
-  payments?: {
-    id: string;
-    amount: number;
-    currency: string;
-    status: string;
-    created_at: string;
-  }[];
-  audit?: {
-    id: string;
-    action: string;
-    actor_email: string;
-    created_at: string;
-    reason: string;
-  }[];
+        period_start: string;
+    }[];
+    payments?: {
+        id: string;
+        amount: number;
+        currency: string;
+        status: string;
+        created_at: string;
+    }[];
+    audit?: {
+        id: string;
+        action: string;
+        actor_email: string;
+        created_at: string;
+        reason: string;
+    }[];
 };
-const states = [
-  "ONBOARDING",
-  "TRIAL",
-  "ACTIVE",
-  "PAST_DUE",
-  "GRACE_PERIOD",
-  "SUSPENDED",
-  "CANCELLED",
-  "CHURNED",
-];
+const states = ["ONBOARDING", "TRIAL", "ACTIVE", "PAST_DUE", "GRACE_PERIOD", "SUSPENDED", "CANCELLED", "CHURNED"];
 export default function CompanyDetailPage() {
     const { t } = useLanguage();
     const isSuperAdmin = useAdminIdentity()?.role === "SUPER_ADMIN";
@@ -163,21 +128,22 @@ export default function CompanyDetailPage() {
         } catch { setMessage("Could not update entitlement. Please retry."); }
         finally { setFeatureBusy(false); }
     }
-    if (
-      ["SUSPENDED", "CANCELLED", "CHURNED"].includes(status) &&
-      !(await requestConfirmation(
-        `Change ${data?.company.name} to ${status.replaceAll("_", " ")}? This restricts company access.`,
-      ))
-    )
-      return;
-    const r = await apiFetch(`/admin/companies/${tenantId}/lifecycle`, {
-      method: "POST",
-      body: JSON.stringify({ status, reason }),
-    });
-    const body = await r.json();
-    if (!r.ok) {
-      setMessage(body.error || "Lifecycle update failed.");
-      return;
+    async function resendInvitation(invitationId: string) {
+        if (inviteBusy || !(await requestConfirmation("Create a fresh invitation link? Any previous link for this invitation will stop working.")))
+            return;
+        setInviteBusy(invitationId);
+        try {
+            const response = await apiFetch(`/admin/companies/${tenantId}/invitations/${invitationId}/resend`, { method: "POST" });
+            const body = await response.json();
+            if (!response.ok)
+                throw new Error(body.error || "Could not resend invitation.");
+            setMessage(`A fresh invitation for ${body.email} is queued for delivery.`);
+            await load();
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Could not resend invitation.");
+        } finally {
+            setInviteBusy("");
+        }
     }
     async function deleteCompany() { if (deleteName !== data?.company.name || deleteReason.trim().length < 8) {
         setMessage("Type the exact company name and provide a reason of at least 8 characters.");

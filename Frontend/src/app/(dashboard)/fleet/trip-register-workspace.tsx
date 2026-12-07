@@ -2,33 +2,9 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
-import {
-  Alert,
-  Box,
-  Button,
-  ButtonBase,
-  InputAdornment,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Alert, Box, Button, ButtonBase, InputAdornment, TextField, Typography } from "@mui/material";
 import NextLink from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  CircleAlert,
-  ClipboardCheck,
-  ClipboardList,
-  Clock3,
-  Flag,
-  MapPin,
-  Plus,
-  RefreshCw,
-  Route,
-  Search,
-  Truck,
-  UserRound,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleAlert, ClipboardCheck, ClipboardList, Clock3, Flag, MapPin, Plus, RefreshCw, Route, Search, Truck, UserRound, Wallet } from "lucide-react";
 import { useContext, useState, type ReactNode } from "react";
 import { CollectionExplorer } from "@/components/collection-explorer";
 import { EnterpriseHeading, RegisterState } from "@/components/enterprise-page";
@@ -47,6 +23,8 @@ const statusTones: Record<string, StatusTone> = {
     DRAFT: "neutral", IN_PROGRESS: "information", COMPLETED: "warning",
     SUBMITTED: "information", APPROVED: "success", REJECTED: "critical",
 };
+const panel = { minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 2, boxShadow: "0 2px 6px #20372B08" };
+const iconTile = { display: "grid", placeItems: "center", width: 34, height: 34, flexShrink: 0, borderRadius: 1, bgcolor: "#E8F1E8", color: "#234A37" };
 const number = new Intl.NumberFormat("en-IN");
 const needsAttention = ["COMPLETED", "REJECTED"];
 
@@ -92,17 +70,13 @@ export function TripRegisterWorkspace({
         { label: "Finished", value: statusCounts.APPROVED ?? 0, filter: "APPROVED", icon: CheckCircle2 },
     ];
 
-  async function reload() {
-    setRefreshing(true);
-    setRefreshError("");
-    try {
-      await onRefresh();
-    } catch {
-      setRefreshError("Could not refresh the trip register. Try again.");
-    } finally {
-      setRefreshing(false);
+    async function reload() {
+        setRefreshing(true);
+        setRefreshError("");
+        try { await onRefresh(); }
+        catch { setRefreshError("Could not refresh the trip register. Try again."); }
+        finally { setRefreshing(false); }
     }
-  }
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
@@ -174,109 +148,20 @@ export function TripRegisterWorkspace({
             {pagination}
             </RegisterState>
         </Box>
-        {loading ? (
-          <ContentSkeleton
-            variant="table"
-            rows={4}
-            label={t("Loading trips")}
-          />
-        ) : rows.length ? (
-          <Box
-            sx={{
-              px: { xs: 1.25, sm: 1.75 },
-              pt: 1.25,
-              bgcolor: "#F6F8F2",
-              borderTop: "1px solid",
-              borderColor: "divider",
-              "& .MuiToggleButtonGroup-root": { bgcolor: "#FFFFFF" },
-              "& .MuiToggleButton-root.Mui-selected": {
-                bgcolor: "#E2F0E5",
-                color: "#174C35",
-              },
-            }}
-          >
-            <CollectionExplorer
-              rows={rows}
-              recordPrefix="trip-record-"
-              onOpen={onOpen}
-            >
-              {children}
-            </CollectionExplorer>
-          </Box>
-        ) : (
-          <Box
-            sx={{
-              textAlign: "center",
-              px: 2,
-              py: { xs: 3, sm: 4 },
-              borderTop: "1px solid",
-              borderColor: "divider",
-            }}
-          >
-            <Box
-              sx={{
-                ...iconTile,
-                mx: "auto",
-                width: 44,
-                height: 44,
-                borderRadius: 1.5,
-              }}
-            >
-              <Route size={21} aria-hidden />
-            </Box>
-            <Typography component="h3" sx={{ mt: 1, fontWeight: 700 }}>
-              {unavailable
-                ? t("Trips unavailable")
-                : filtered
-                  ? t("No matching trips")
-                  : t("No trips yet")}
-            </Typography>
-            {!unavailable &&
-              (filtered ? (
-                <Button size="small" onClick={onClear} sx={{ mt: 0.5 }}>
-                  {t("Show all trips")}
-                </Button>
-              ) : (
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ mt: 0.5 }}
-                >
-                  {t("Create a trip to start tracking a truck and driver.")}
-                </Typography>
-              ))}
-          </Box>
-        )}
-      </Box>
-    </Box>
-  );
+    </Box>;
 }
 
-export function TripRegisterCard({
-  trip,
-  nextStep,
-  actions,
-  children,
-}: {
-  trip: {
-    id: string;
-    trip_number: string;
-    status: string;
-    origin: string;
-    destination: string;
-    vehicle: { registration_number: string };
-    driver: { name: string };
-    transport_order: { order_number: string; customer_name: string } | null;
-    ends_at: string | null;
-    odometer_end: string | null;
-    review_note: string;
-    revenue_total: string;
-    expense_total: string;
-    margin: string | null;
-  };
-  nextStep?: string;
-  actions: ReactNode;
-  children: ReactNode;
+export function TripRegisterCard({ trip, nextStep, actions, children }: {
+    trip: {
+        id: string; trip_number: string; status: string; origin: string; destination: string;
+        vehicle: { registration_number: string }; driver: { name: string };
+        transport_order: { order_number: string; customer_name: string } | null;
+        ends_at: string | null; odometer_end: string | null; review_note: string;
+        revenue_total: string; expense_total: string; margin: string | null;
+    };
+    nextStep?: string;
+    actions: ReactNode;
+    children: ReactNode;
 }) {
     const { t } = useLanguage();
     return <Box component="article" id={`trip-record-${trip.id}`} tabIndex={-1} sx={{
@@ -290,299 +175,50 @@ export function TripRegisterCard({
             {trip.transport_order && <Typography variant="caption" color="text.secondary" sx={{ flex: "1 1 180px", overflowWrap: "anywhere" }}>{t("Order ")}{trip.transport_order.order_number} · {trip.transport_order.customer_name}
             </Typography>}
         </Box>
-        <Typography
-          component="h3"
-          sx={{
-            minWidth: 0,
-            fontSize: "1.0625rem",
-            fontWeight: 750,
-            overflowWrap: "anywhere",
-          }}
-        >
-          {trip.trip_number}
-        </Typography>
-        <Box
-          component="span"
-          sx={{
-            borderRadius: 99,
-            px: 0.875,
-            py: 0.375,
-            bgcolor: tone.bg,
-            color: tone.color,
-            fontSize: ".75rem",
-            fontWeight: 700,
-          }}
-        >
-          {tripStatusLabel[trip.status] || trip.status.replaceAll("_", " ")}
-        </Box>
-        {trip.transport_order && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ flex: "1 1 180px", overflowWrap: "anywhere" }}
-          >
-            {t("Order ")}
-            {trip.transport_order.order_number} ·{" "}
-            {trip.transport_order.customer_name}
-          </Typography>
-        )}
-      </Box>
 
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr)",
-          alignItems: "start",
-          gap: 1.5,
-          p: { xs: 1.5, sm: 2 },
-          "@container trip-register (min-width: 770px)": {
-            gridTemplateColumns: "minmax(0, 1fr) minmax(220px, 26%)",
-          },
-        }}
-      >
-        <Box sx={{ minWidth: 0, display: "grid", gap: 1.125 }}>
-          <Box
-            component="dl"
-            sx={{
-              m: 0,
-              position: "relative",
-              display: "grid",
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              alignItems: "center",
-              gap: 3,
-              p: 1,
-              borderRadius: 1.25,
-              bgcolor: "#F4F7F0",
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                component="dt"
-                variant="caption"
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                  color: "#53685C",
-                }}
-              >
-                <MapPin size={14} aria-hidden />
-                {t("Pickup")}
-                <Box
-                  component="span"
-                  aria-hidden
-                  sx={{
-                    position: "absolute",
-                    left: "50%",
-                    top: "50%",
-                    transform: "translate(-50%, -50%)",
-                    display: "flex",
-                  }}
-                >
-                  <ArrowRight size={15} />
+        <Box sx={{
+            display: "grid", gridTemplateColumns: "minmax(0, 1fr)", alignItems: "start", gap: 1.5, p: { xs: 1.5, sm: 2 },
+            "@container trip-register (min-width: 770px)": { gridTemplateColumns: "minmax(0, 1fr) minmax(220px, 26%)" },
+        }}>
+            <Box sx={{ minWidth: 0, display: "grid", gap: 1.125 }}>
+                <Box component="dl" sx={{ m: 0, position: "relative", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", alignItems: "center", gap: 3, p: 1, borderRadius: 1.25, bgcolor: "#F4F7F0" }}>
+                    <Box sx={{ minWidth: 0 }}>
+                        <Typography component="dt" variant="caption" sx={{ display: "flex", alignItems: "center", gap: .5, color: "#53685C" }}>
+                            <MapPin size={14} aria-hidden />{t("Pickup")}<Box component="span" aria-hidden sx={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", display: "flex" }}><ArrowRight size={15} /></Box>
+                        </Typography>
+                        <Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 700, overflowWrap: "anywhere" }}>{trip.origin || t("Not set")}</Typography>
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                        <Typography component="dt" variant="caption" sx={{ display: "flex", alignItems: "center", gap: .5, color: "#53685C" }}><Flag size={14} aria-hidden />{t("Delivery")}</Typography>
+                        <Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 700, overflowWrap: "anywhere" }}>{trip.destination || t("Not set")}</Typography>
+                    </Box>
                 </Box>
-              </Typography>
-              <Typography
-                component="dd"
-                variant="body2"
-                sx={{ m: 0, fontWeight: 700, overflowWrap: "anywhere" }}
-              >
-                {trip.origin || t("Not set")}
-              </Typography>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: { xs: 1, sm: 2 }, color: "#53685C" }}>
+                    <Typography variant="body2" sx={{ display: "flex", alignItems: "center", gap: .5 }}><Truck size={15} aria-hidden />{t(" Truck ")}<strong>{trip.vehicle.registration_number}</strong></Typography>
+                    <Typography variant="body2" sx={{ display: "flex", alignItems: "center", gap: .5 }}><UserRound size={15} aria-hidden />{t(" Driver ")}<strong>{trip.driver.name}</strong></Typography>
+                </Box>
+                {nextStep && <Typography variant="body2" sx={{ bgcolor: "#EAF4EA", color: "#234A37", borderRadius: 1, px: 1, py: .75, fontWeight: 600 }}>{nextStep}</Typography>}
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: .75, "&:empty": { display: "none" } }}>{actions}</Box>
+                {trip.ends_at && <Typography variant="caption" color="text.secondary">{t("Delivery finished ")}{new Date(trip.ends_at).toLocaleString()}{trip.odometer_end ? " · Ending odometer " + trip.odometer_end : ""}</Typography>}
+                {trip.review_note && <Alert severity="warning">{t("Manager’s note: ")}{trip.review_note}</Alert>}
             </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                component="dt"
-                variant="caption"
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                  color: "#53685C",
-                }}
-              >
-                <Flag size={14} aria-hidden />
-                {t("Delivery")}
-              </Typography>
-              <Typography
-                component="dd"
-                variant="body2"
-                sx={{ m: 0, fontWeight: 700, overflowWrap: "anywhere" }}
-              >
-                {trip.destination || t("Not set")}
-              </Typography>
+            <Box component="section" aria-label={t("Trip financial summary")} sx={{ minWidth: 0, border: "1px solid", borderColor: "divider", borderRadius: 1.5, bgcolor: "#FAF9F5", p: 1.25 }}>
+                <Typography variant="body2" sx={{ display: "flex", alignItems: "center", gap: .625, fontWeight: 750, color: "#234A37", mb: .75 }}><Wallet size={16} aria-hidden />{t(" Approved amounts")}</Typography>
+                <Box component="dl" sx={{ m: 0, display: "grid", gap: .5 }}>
+                    {[{ label: "Earned", value: trip.revenue_total }, { label: "Spent", value: trip.expense_total }].map(({ label, value }) => <Box key={label} sx={{ display: "flex", justifyContent: "space-between", gap: .75 }}>
+                        <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
+                        <Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 700, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>{formatMoney(value)}</Typography>
+                    </Box>)}
+                    <Box sx={{ display: "flex", justifyContent: "space-between", gap: .75, mt: .25, pt: .75, borderTop: "1px solid", borderColor: "divider" }}>
+                        <Typography component="dt" variant="body2" sx={{ fontWeight: 700 }}>{t("Balance")}</Typography>
+                        <Typography component="dd" variant="body2" sx={{
+                            m: 0, fontWeight: 750, color: trip.margin === null ? "#53685C" : Number(trip.margin) < 0 ? "#8A372C" : "#234A37",
+                            fontVariantNumeric: "tabular-nums", textAlign: "right", overflowWrap: "anywhere",
+                        }}>{trip.margin === null ? t("After approval") : formatMoney(trip.margin)}</Typography>
+                    </Box>
+                </Box>
             </Box>
-          </Box>
-          <Box
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: { xs: 1, sm: 2 },
-              color: "#53685C",
-            }}
-          >
-            <Typography
-              variant="body2"
-              sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
-            >
-              <Truck size={15} aria-hidden />
-              {t(" Truck ")}
-              <strong>{trip.vehicle.registration_number}</strong>
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
-            >
-              <UserRound size={15} aria-hidden />
-              {t(" Driver ")}
-              <strong>{trip.driver.name}</strong>
-            </Typography>
-          </Box>
-          {nextStep && (
-            <Typography
-              variant="body2"
-              sx={{
-                bgcolor: "#EAF4EA",
-                color: "#234A37",
-                borderRadius: 1,
-                px: 1,
-                py: 0.75,
-                fontWeight: 600,
-              }}
-            >
-              {nextStep}
-            </Typography>
-          )}
-          <Box
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 0.75,
-              "&:empty": { display: "none" },
-            }}
-          >
-            {actions}
-          </Box>
-          {trip.ends_at && (
-            <Typography variant="caption" color="text.secondary">
-              {t("Delivery finished ")}
-              {new Date(trip.ends_at).toLocaleString()}
-              {trip.odometer_end
-                ? " · Ending odometer " + trip.odometer_end
-                : ""}
-            </Typography>
-          )}
-          {trip.review_note && (
-            <Alert severity="warning">
-              {t("Manager’s note: ")}
-              {trip.review_note}
-            </Alert>
-          )}
         </Box>
-        <Box
-          component="section"
-          aria-label={t("Trip financial summary")}
-          sx={{
-            minWidth: 0,
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 1.5,
-            bgcolor: "#FAF9F5",
-            p: 1.25,
-          }}
-        >
-          <Typography
-            variant="body2"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.625,
-              fontWeight: 750,
-              color: "#234A37",
-              mb: 0.75,
-            }}
-          >
-            <Wallet size={16} aria-hidden />
-            {t(" Approved amounts")}
-          </Typography>
-          <Box component="dl" sx={{ m: 0, display: "grid", gap: 0.5 }}>
-            {[
-              { label: "Earned", value: trip.revenue_total },
-              { label: "Spent", value: trip.expense_total },
-            ].map(({ label, value }) => (
-              <Box
-                key={label}
-                sx={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 0.75,
-                }}
-              >
-                <Typography
-                  component="dt"
-                  variant="body2"
-                  color="text.secondary"
-                >
-                  {label}
-                </Typography>
-                <Typography
-                  component="dd"
-                  variant="body2"
-                  sx={{
-                    m: 0,
-                    fontWeight: 700,
-                    fontVariantNumeric: "tabular-nums",
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  {formatMoney(value)}
-                </Typography>
-              </Box>
-            ))}
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 0.75,
-                mt: 0.25,
-                pt: 0.75,
-                borderTop: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              <Typography
-                component="dt"
-                variant="body2"
-                sx={{ fontWeight: 700 }}
-              >
-                {t("Balance")}
-              </Typography>
-              <Typography
-                component="dd"
-                variant="body2"
-                sx={{
-                  m: 0,
-                  fontWeight: 750,
-                  color:
-                    trip.margin === null
-                      ? "#53685C"
-                      : Number(trip.margin) < 0
-                        ? "#8A372C"
-                        : "#234A37",
-                  fontVariantNumeric: "tabular-nums",
-                  textAlign: "right",
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {trip.margin === null
-                  ? t("After approval")
-                  : formatMoney(trip.margin)}
-              </Typography>
-            </Box>
-          </Box>
-        </Box>
-      </Box>
-      {children}
-    </Box>
-  );
+        {children}
+    </Box>;
 }

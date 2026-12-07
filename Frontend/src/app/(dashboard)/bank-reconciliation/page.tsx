@@ -42,54 +42,18 @@ import { GridDensityControl } from "@/components/grid-density-control";
 import { showNotice } from "@/components/product-dialogs";
 import { MainCard, TextField, SelectField, DateField, SearchInput, EmptyState as MantisEmptyState, LoadingSkeleton, StatusBadge, DataTable } from "@/mantis";
 
-type Action = {
-  action: "match" | "reconcile" | "unmatch";
-  candidate?: MatchCandidate;
-  manual?: { target_type: MatchCandidate["target_type"]; target_id: string };
-};
-const targetLabels = {
-  VENDOR_PAYMENT: "Vendor payment",
-  CUSTOMER_COLLECTION: "Customer collection",
-  DRIVER_SALARY_PAYMENT: "Driver salary payment",
-};
+type Action = { action:"match"|"reconcile"|"unmatch"; candidate?:MatchCandidate; manual?:{target_type:MatchCandidate["target_type"];target_id:string} };
+const targetLabels={VENDOR_PAYMENT:"Vendor payment",CUSTOMER_COLLECTION:"Customer collection",DRIVER_SALARY_PAYMENT:"Driver salary payment"};
 const statusLabels = {
-  REVIEW: "Needs review",
-  MATCHED: "Matched",
-  RECONCILED: "Reconciled",
-  ALL: "All transactions",
-  UNMATCHED: "Unmatched only",
-  DUPLICATE: "Duplicates only",
+  REVIEW: "Needs review", MATCHED: "Matched", RECONCILED: "Reconciled",
+  ALL: "All transactions", UNMATCHED: "Unmatched only", DUPLICATE: "Duplicates only",
 } as const;
 type StatusFilter = keyof typeof statusLabels;
 const queues = [
-  {
-    value: "REVIEW",
-    label: "Needs review",
-    detail: "Unmatched transactions and duplicates",
-    icon: CircleAlert,
-    tone: "warning.main",
-  },
-  {
-    value: "MATCHED",
-    label: "Matched",
-    detail: "Linked, awaiting confirmation",
-    icon: Link2,
-    tone: "info.main",
-  },
-  {
-    value: "RECONCILED",
-    label: "Reconciled",
-    detail: "Matches confirmed",
-    icon: CheckCircle2,
-    tone: "success.main",
-  },
-  {
-    value: "ALL",
-    label: "All transactions",
-    detail: "Every imported bank transaction",
-    icon: FileSpreadsheet,
-    tone: "text.secondary",
-  },
+  { value: "REVIEW", label: "Needs review", detail: "Unmatched transactions and duplicates", icon: CircleAlert, tone: "warning.main" },
+  { value: "MATCHED", label: "Matched", detail: "Linked, awaiting confirmation", icon: Link2, tone: "info.main" },
+  { value: "RECONCILED", label: "Reconciled", detail: "Matches confirmed", icon: CheckCircle2, tone: "success.main" },
+  { value: "ALL", label: "All transactions", detail: "Every imported bank transaction", icon: FileSpreadsheet, tone: "text.secondary" },
 ] as const;
 function reviewAction(row: BankRow, canReview: boolean) {
   if (row.status === "DUPLICATE") return "Review duplicate";
@@ -98,8 +62,7 @@ function reviewAction(row: BankRow, canReview: boolean) {
   if (row.status === "MATCHED") return "Review match";
   return "View details";
 }
-const validId =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const validId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function BankReconciliationPage() {
   const { t } = useLanguage();
@@ -128,58 +91,22 @@ export default function BankReconciliationPage() {
     if(writing.current||!row.statement_id)return;
     writing.current=true;setBusy(true);setCandidateError("");
     try {
-      const response = await apiFetch(
-        "/bank-reconciliation?source_for=" + row.statement_id,
-      );
-      if (!response.ok)
-        throw new Error(
-          apiError(await response.json(), "Original statement unavailable."),
-        );
-      const url = URL.createObjectURL(await response.blob()),
-        link = document.createElement("a");
-      link.href = url;
-      link.download = row.statement;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      setCandidateError(
-        financialErrorMessage(e, "Could not download statement."),
-      );
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+      const response=await apiFetch("/bank-reconciliation?source_for="+row.statement_id);
+      if(!response.ok)throw new Error(apiError(await response.json(),"Original statement unavailable."));
+      const url=URL.createObjectURL(await response.blob()),link=document.createElement("a");
+      link.href=url;link.download=row.statement;link.click();URL.revokeObjectURL(url);
+    } catch(e) {setCandidateError(financialErrorMessage(e,"Could not download statement."));}
+    finally {writing.current=false;setBusy(false);}
   }
-  const [columns, setColumns] = useState({
-    date: "date",
-    description: "description",
-    amount: "amount",
-    reference: "reference",
-  });
-  const [online, setOnline] = useState(true);
-  const mobile = useMediaQuery("(max-width:767px)");
-  const { ready: _ready, ...preferences } = useGridPreferences(
-    "bank-reconciliation",
-    [{ field: "date", sort: "desc" }],
-  );
-  const sort = preferences.sortModel[0];
-  const sortKey =
-    (sort?.sort === "asc" ? "" : "-") +
-    (["date", "description", "reference", "amount", "status"].includes(
-      sort?.field || "",
-    )
-      ? sort.field
-      : "date");
-  useEffect(() => {
-    const timer = setTimeout(() => setQuerySearch(search), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-  useEffect(() => {
-    setPaginationModel((current) => ({ ...current, page: 0 }));
-  }, [status, querySearch, direction, from, to, sortKey]);
-  const load = useCallback(async () => {
-    const request = ++loadSequence.current.value;
-    setRefreshing(true);
+  const [columns,setColumns]=useState({date:"date",description:"description",amount:"amount",reference:"reference"});
+  const [online,setOnline]=useState(true);const mobile=useMediaQuery("(max-width:767px)");
+  const {ready:_ready,...preferences}=useGridPreferences("bank-reconciliation",[{field:"date",sort:"desc"}]);
+  const sort=preferences.sortModel[0];
+  const sortKey=(sort?.sort==="asc"?"":"-")+(["date","description","reference","amount","status"].includes(sort?.field||"")?sort.field:"date");
+  useEffect(()=>{const timer=setTimeout(()=>setQuerySearch(search),300);return()=>clearTimeout(timer);},[search]);
+  useEffect(()=>{setPaginationModel(current=>({...current,page:0}));},[status,querySearch,direction,from,to,sortKey]);
+  const load=useCallback(async()=>{
+    const request=++loadSequence.current.value;setRefreshing(true);
     try {
       if(from&&to&&from>to){setRows([]);setRowCount(0);return;}
       const query=new URLSearchParams({page:String(paginationModel.page+1),page_size:String(paginationModel.pageSize),status,direction,search:querySearch,sort:sortKey});
@@ -213,104 +140,44 @@ export default function BankReconciliationPage() {
   const filtered=rows;
   const total=counts?Object.values(counts).reduce((sum,count)=>sum+count,0):0;
   const reviewCount = (counts?.UNMATCHED ?? 0) + (counts?.DUPLICATE ?? 0);
-  const currentQueue =
-    status === "UNMATCHED" || status === "DUPLICATE" ? "REVIEW" : status;
-  const visibleCounts = {
-    REVIEW: reviewCount,
-    MATCHED: counts?.MATCHED ?? 0,
-    RECONCILED: counts?.RECONCILED ?? 0,
-    ALL: total,
-  };
+  const currentQueue = status === "UNMATCHED" || status === "DUPLICATE" ? "REVIEW" : status;
+  const visibleCounts = { REVIEW: reviewCount, MATCHED: counts?.MATCHED ?? 0, RECONCILED: counts?.RECONCILED ?? 0, ALL: total };
   useEffect(() => {
     if (selectedId && !selected && !loading && !refreshing) setSelectedId("");
   }, [selectedId, selected, loading, refreshing]);
-  function rejectCandidate(item: MatchCandidate) {
-    setFeedback(item);
-    setFeedbackReason("");
-    setFeedbackKey(crypto.randomUUID());
-    setCandidateError("");
-  }
+  function rejectCandidate(item:MatchCandidate) {setFeedback(item);setFeedbackReason("");setFeedbackKey(crypto.randomUUID());setCandidateError("");}
   async function submitFeedback() {
-    if (
-      !selected ||
-      !feedback?.candidate_id ||
-      !feedbackReason.trim() ||
-      writing.current
-    )
-      return;
-    writing.current = true;
-    setBusy(true);
-    setCandidateError("");
-    try {
-      const response = await apiFetch("/bank-reconciliation", {
-        method: "PATCH",
-        body: JSON.stringify({
-          action: "reject_candidate",
-          transaction_id: selected.id,
-          candidate_id: feedback.candidate_id,
-          reason: feedbackReason.trim(),
-          request_key: feedbackKey,
-          expected_revision: selected.revision,
-        }),
-      });
-      if (!response.ok)
-        throw new Error(
-          apiError(await response.json(), "Could not reject candidate."),
-        );
-      setFeedback(null);
-      setCandidate(null);
-      setHistoryVersion((value) => value + 1);
-      await findCandidates(selected);
-    } catch (e) {
-      setCandidateError(financialErrorMessage(e, "Could not save feedback."));
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+    if(!selected||!feedback?.candidate_id||!feedbackReason.trim()||writing.current)return;
+    writing.current=true;setBusy(true);setCandidateError("");
+    try{const response=await apiFetch("/bank-reconciliation",{method:"PATCH",body:JSON.stringify({action:"reject_candidate",transaction_id:selected.id,candidate_id:feedback.candidate_id,reason:feedbackReason.trim(),request_key:feedbackKey,expected_revision:selected.revision})});if(!response.ok)throw new Error(apiError(await response.json(),"Could not reject candidate."));setFeedback(null);setCandidate(null);setHistoryVersion(value=>value+1);await findCandidates(selected);}catch(e){setCandidateError(financialErrorMessage(e,"Could not save feedback."));}finally{writing.current=false;setBusy(false);}
   }
-  function openRow(row: BankRow) {
-    setSelectedId(row.id);
-    setMutationError("");
+  function openRow(row:BankRow){setSelectedId(row.id);setMutationError("");}
+  async function findCandidates(row:BankRow){
+    if(suggesting)return;setSuggesting(row.id);setCandidateError("");
+    try{const response=await apiFetch(`/bank-reconciliation?suggestions_for=${row.id}`);const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Could not load candidates."));setSuggestions(current=>({...current,[row.id]:(data.suggestions||[]).map((item:MatchCandidate)=>({...item,amount:String(item.amount)}))}));setCandidateMeta(current=>({...current,[row.id]:{ambiguous:Boolean(data.ambiguous),limited:Boolean(data.candidate_limit_reached),at:data.generated_at}}));}
+    catch(e){setCandidateError(financialErrorMessage(e,"Could not load candidates."));}finally{setSuggesting("");}
   }
-  async function findCandidates(row: BankRow) {
-    if (suggesting) return;
-    setSuggesting(row.id);
-    setCandidateError("");
-    try {
-      const response = await apiFetch(
-        `/bank-reconciliation?suggestions_for=${row.id}`,
-      );
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(apiError(data, "Could not load candidates."));
-      setSuggestions((current) => ({
-        ...current,
-        [row.id]: (data.suggestions || []).map((item: MatchCandidate) => ({
-          ...item,
-          amount: String(item.amount),
-        })),
-      }));
-      setCandidateMeta((current) => ({
-        ...current,
-        [row.id]: {
-          ambiguous: Boolean(data.ambiguous),
-          limited: Boolean(data.candidate_limit_reached),
-          at: data.generated_at,
-        },
-      }));
-    } catch (e) {
-      setCandidateError(financialErrorMessage(e, "Could not load candidates."));
-    } finally {
-      setSuggesting("");
-    }
+  function begin(action:Action){if(busy)return;setAcknowledged(false);setMutationError("");setReason("");setRequestKey(crypto.randomUUID());setReview(action);}
+  async function confirm(){
+    if(!selected||!review||!acknowledged||writing.current)return;
+    const bankId=selected.id;const intent=review;writing.current=true;setBusy(true);setMutationError("");
+    try{
+      const target=intent.candidate?{candidate_id:intent.candidate.candidate_id,target_id:intent.candidate.target_id,target_type:intent.candidate.target_type}:intent.manual||{};
+      const response=await apiFetch("/bank-reconciliation",{method:"PATCH",body:JSON.stringify({transaction_id:bankId,action:intent.action,...target,reason,request_key:requestKey,expected_revision:selected.revision})});
+      const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Could not complete this action. Refresh before retrying."));
+      setRows(current=>current.map(row=>row.id===bankId?{...row,status:data.status,payment_id:data.payment_id||null,transport_collection_id:data.target_type==="CUSTOMER_COLLECTION"?data.target_id:null,driver_salary_payment_id:data.target_type==="DRIVER_SALARY_PAYMENT"?data.target_id:null}:row));setReview(null);setCandidate(null);setSuggestions(current=>{const next={...current};delete next[bankId];return next;});
+      showNotice(intent.action==="match"?"Match recorded. Review and confirm reconciliation next.":intent.action==="reconcile"?"Reconciliation confirmed.":"Match cleared. The bank row needs matching again.","success");
+      setHistoryVersion(value=>value+1);await load();
+    }catch(e){setMutationError(financialErrorMessage(e,"Could not complete this action."));}finally{writing.current=false;setBusy(false);}
   }
-  function begin(action: Action) {
-    if (busy) return;
-    setAcknowledged(false);
-    setMutationError("");
-    setReason("");
-    setRequestKey(crypto.randomUUID());
-    setReview(action);
+  async function importStatement(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();if(!file||writing.current)return;
+    if(!sourceAccountId){setImportError("Select the statement bank source account.");return;}
+    if(!/\.(csv|xlsx)$/i.test(file.name)||file.size>10*1024*1024){setImportError("Choose a CSV or XLSX statement up to 10 MB.");return;}
+    if(Object.values(columns).some(value=>!value.trim())){setImportError("Enter a column header for each field in Statement column mapping.");return;}
+    writing.current=true;setBusy(true);setImportError("");
+    try{const form=new FormData();form.set("file",file);form.set("account_id",sourceAccountId);Object.entries(columns).forEach(([key,value])=>form.set(`${key}_column`,value.trim()));const response=await apiFetch("/bank-reconciliation",{method:"POST",body:form});const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Statement import failed."));showNotice(data.duplicate_import?"This statement was already imported. No new rows were added.":`${data.imported_rows} statement rows imported. Review them before matching.`,data.duplicate_import?"info":"success");setFile(null);setImportOpen(false);await load();}
+    catch(e){setImportError(financialErrorMessage(e,"Import failed. Please retry with the same statement."));}finally{writing.current=false;setBusy(false);}
   }
   async function generateTestFeed(){
     if (!workspaceWide) return;

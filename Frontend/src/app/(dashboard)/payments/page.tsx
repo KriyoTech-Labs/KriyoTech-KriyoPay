@@ -35,57 +35,22 @@ type Invoice = {
 };
 type Vendor = { id: string; name: string };
 type PayoutInstruction = {
-  id: string;
-  invoice_id: string;
-  invoice_number: string;
-  vendor_name: string;
-  amount: string;
-  currency: string;
-  status: "AWAITING_APPROVAL" | "APPROVED" | "REJECTED" | "CANCELLED" | "STALE";
-  requested_by: string;
-  requested_by_id: string | null;
-  reviewed_by: string;
-  review_note: string;
-  created_at: string;
-  execution: string;
-};
-const paymentModes = {
-  BANK_TRANSFER: "Bank transfer",
-  UPI: "UPI",
-  CHEQUE: "Cheque",
-  CASH: "Cash",
-  OTHER: "Other",
-};
-const currency = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-});
-const dateFormat = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const holdLabels = {
-  missing_supplier: "Supplier missing",
-  unapproved_supplier: "Supplier needs approval",
-  blocking_exception: "Invoice needs review",
+    id:string; invoice_id:string; invoice_number:string; vendor_name:string; amount:string; currency:string;
+    status:"AWAITING_APPROVAL"|"APPROVED"|"REJECTED"|"CANCELLED"|"STALE";
+    requested_by:string; requested_by_id:string|null; reviewed_by:string; review_note:string; created_at:string;
+    execution:string;
 };
 
 async function loadPaymentQueue(fresh: boolean): Promise<Invoice[]> {
-  const invoices: Invoice[] = [];
-  for (let page = 1; ; page++) {
-    const response = await apiFetch(
-      `/invoices/?status__in=PAYMENT_READY,EXPORTED&payment_status__in=UNPAID,PARTIALLY_PAID&payment_queue=1&page_size=50&page=${page}`,
-      fresh ? { cache: "no-store" } : {},
-    );
-    if (!response.ok)
-      throw new Error("Could not load invoices ready for payment.");
-    const data = await response.json();
-    if (Array.isArray(data)) return data;
-    invoices.push(...data.results);
-    if (!data.next) return invoices;
-  }
+    const invoices: Invoice[] = [];
+    for (let page = 1; ; page++) {
+        const response = await apiFetch(`/invoices/?status__in=PAYMENT_READY,EXPORTED&payment_status__in=UNPAID,PARTIALLY_PAID&payment_queue=1&page_size=50&page=${page}`, fresh ? { cache: "no-store" } : {});
+        if (!response.ok) throw new Error("Could not load invoices ready for payment.");
+        const data = await response.json();
+        if (Array.isArray(data)) return data;
+        invoices.push(...data.results);
+        if (!data.next) return invoices;
+    }
 }
 
 export default function PaymentsPage() {
@@ -214,73 +179,6 @@ export default function PaymentsPage() {
             setBusy(false);
         }
     }
-  }
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (
-      !canRecord ||
-      busy ||
-      paymentInFlight.current ||
-      !selectedInvoice?.vendor ||
-      selectedInvoice.payment_hold
-    )
-      return;
-    const invoice = selectedInvoice;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidAt)) {
-      setDialogError("Choose a valid payment date.");
-      return;
-    }
-    paymentInFlight.current = true;
-    setBusy(true);
-    setDialogError("");
-    try {
-      if (
-        !(await requestConfirmation(
-          `Record ${currency.format(Number(amount))} paid to ${supplierName(invoice)} for invoice ${invoiceNumber(invoice)}?`,
-        ))
-      )
-        return;
-      const payload = {
-        vendor: invoice.vendor,
-        amount,
-        paid_at: paidAt,
-        reference_number: reference,
-        mode,
-        allocations: [{ invoice: invoice.id, amount }],
-      };
-      const signature = JSON.stringify(payload);
-      const key = paymentKeys.current.get(signature) ?? crypto.randomUUID();
-      paymentKeys.current.set(signature, key);
-      const response = await apiFetch("/payments", {
-        method: "POST",
-        body: JSON.stringify({ ...payload, idempotency_key: key }),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(
-          data.error?.message ||
-            data.detail ||
-            Object.values(data).flat().join(" ") ||
-            "Could not record payment.",
-        );
-      paymentKeys.current.delete(signature);
-      setInvoiceId("");
-      setInvoices((previous) =>
-        previous.filter((row) => row.id !== invoice.id),
-      );
-      setMessage(
-        `Payment recorded and allocated to invoice ${invoiceNumber(invoice)}.`,
-      );
-      await load();
-    } catch (error) {
-      setDialogError(
-        error instanceof Error ? error.message : "Could not record payment.",
-      );
-    } finally {
-      setBusy(false);
-      paymentInFlight.current = false;
-    }
-  }
 
     async function requestPayout(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();

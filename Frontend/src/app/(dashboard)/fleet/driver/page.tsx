@@ -1,108 +1,69 @@
 "use client";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 import { ProcessingStatus } from "@/components/processing-status";
-import {
-  DriverMobileNavigation,
-  DriverProfile,
-  type DriverTab,
-} from "@/components/driver-mobile-navigation";
+import { DriverMobileNavigation, DriverProfile, type DriverTab } from "@/components/driver-mobile-navigation";
 import { PageSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { TripProgress } from "@/components/workflow-progress";
-import {
-  UiArticle,
-  UiBox,
-  UiButton,
-  UiDetails,
-  UiForm,
-  UiH1,
-  UiH2,
-  UiH3,
-  UiHeader,
-  UiInput,
-  UiLabel,
-  UiMain,
-  UiSelect,
-  UiSmall,
-  UiSpan,
-  UiStrong,
-  UiSummary,
-  UiText,
-  UiTextarea,
-} from "@/components/product-ui";
+import { UiArticle, UiBox, UiButton, UiDetails, UiForm, UiH1, UiH2, UiH3, UiHeader, UiInput, UiLabel, UiMain, UiSelect, UiSmall, UiSpan, UiStrong, UiSummary, UiText, UiTextarea } from "@/components/product-ui";
 import { requestInput } from "@/components/product-dialogs";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 type Trip = {
-  id: string;
-  trip_number: string;
-  vehicle: {
-    registration_number: string;
-  };
-  driver: {
-    name: string;
-  };
-  origin: string;
-  destination: string;
-  starts_at: string | null;
-  odometer_start: string | null;
-  odometer_end: string | null;
-  pickup_at: string | null;
-  loaded_at: string | null;
-  delivery_at: string | null;
-  delivery_proof_name: string | null;
-  delivery_signature_name: string;
-  status: string;
-  review_note: string;
-  stops: {
     id: string;
-    sequence: number;
-    order_number: string;
-    kind: string;
-    address: string;
+    trip_number: string;
+    vehicle: {
+        registration_number: string;
+    };
+    driver: {
+        name: string;
+    };
+    origin: string;
+    destination: string;
+    starts_at: string | null;
+    odometer_start: string | null;
+    odometer_end: string | null;
+    pickup_at: string | null;
+    loaded_at: string | null;
+    delivery_at: string | null;
+    delivery_proof_name: string | null;
+    delivery_signature_name: string;
     status: string;
-    planned_at: string | null;
-    actual_at?: string | null;
-  }[];
-  expense_lines: {
-    id: string;
-    category: string;
-    description: string;
-    amount: string;
-    receipt_name: string | null;
-    status: string;
-  }[];
+    review_note: string;
+    stops: { id: string; sequence: number; order_number: string; kind: string; address: string; status: string; planned_at: string | null; actual_at?: string | null }[];
+    expense_lines: {
+        id: string;
+        category: string;
+        description: string;
+        amount: string;
+        receipt_name: string | null;
+        status: string;
+    }[];
 };
-type GpsStatus = {
-  state: "REQUESTING" | "SHARING" | "ERROR" | "OFFLINE";
-  message: string;
-  lastSentAt?: string;
-  accuracy?: number;
-};
-const input =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none focus:border-emerald-700";
+type GpsStatus = { state: "REQUESTING" | "SHARING" | "ERROR" | "OFFLINE"; message: string; lastSentAt?: string; accuracy?: number };
+const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none focus:border-emerald-700";
 export default function DriverPhonePage() {
-  const { t } = useLanguage();
-  const [driverTab, setDriverTab] = useState<DriverTab>("trips");
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState("");
-  const [pendingCount, setPendingCount] = useState(0);
-  const [gpsStatus, setGpsStatus] = useState<Record<string, GpsStatus>>({});
-  function getQueue(): {
-    path: string;
-    body: Record<string, unknown>;
-    label: string;
-  }[] {
-    try {
-      return JSON.parse(
-        localStorage.getItem("kriyopay_driver_offline_queue") || "[]",
-      );
-    } catch {
-      return [];
+    const { t } = useLanguage();
+    const [driverTab, setDriverTab] = useState<DriverTab>("trips");
+    const [initialLoading, setInitialLoading] = useState(true);
+    const [trips, setTrips] = useState<Trip[]>([]);
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+    const [busy, setBusy] = useState("");
+    const [pendingCount, setPendingCount] = useState(0);
+    const [gpsStatus, setGpsStatus] = useState<Record<string, GpsStatus>>({});
+    function getQueue(): {
+        path: string;
+        body: Record<string, unknown>;
+        label: string;
+    }[] {
+        try {
+            return JSON.parse(localStorage.getItem("kriyopay_driver_offline_queue") || "[]");
+        }
+        catch {
+            return [];
+        }
     }
     async function queueOffline(path: string, body: Record<string, unknown>, label: string, file?: File | null) {
         if (file?.size && file.size <= 1500000) {
@@ -263,315 +224,165 @@ export default function DriverPhonePage() {
             timers.forEach(window.clearInterval);
             stopTrackers.forEach(stop => stop());
         };
-      } catch {
-        label += " (file could not be saved offline)";
-      }
-    } else if (file?.size)
-      label += " (file is too large to save offline; attach it after sync)";
-    const queue = getQueue();
-    if (
-      !queue.some(
-        (item) =>
-          item.path === path &&
-          JSON.stringify(item.body) === JSON.stringify(body),
-      )
-    )
-      queue.push({ path, body, label });
-    try {
-      localStorage.setItem(
-        "kriyopay_driver_offline_queue",
-        JSON.stringify(queue),
-      );
-      setPendingCount(queue.length);
-      const actionName = path.split("/").pop();
-      setTrips((current) => {
-        const updated = current.map((trip) => {
-          if (!path.includes(`/${trip.id}/`)) return trip;
-          if (actionName === "start")
-            return {
-              ...trip,
-              status: "IN_PROGRESS",
-              pickup_at: new Date().toISOString(),
-              odometer_start:
-                String(body.odometer_start || trip.odometer_start || "") ||
-                null,
-            };
-          if (actionName === "load")
-            return { ...trip, loaded_at: new Date().toISOString() };
-          if (actionName === "complete")
-            return {
-              ...trip,
-              status: "COMPLETED",
-              delivery_at: new Date().toISOString(),
-              odometer_end: String(body.odometer_end || "") || null,
-              delivery_signature_name: String(
-                body.delivery_signature_name || trip.delivery_signature_name,
-              ),
-              delivery_proof_name: file?.name || trip.delivery_proof_name,
-            };
-          if (actionName === "submit") return { ...trip, status: "SUBMITTED" };
-          if (actionName === "expenses")
-            return {
-              ...trip,
-              expense_lines: [
-                ...trip.expense_lines,
-                {
-                  id: `offline:${crypto.randomUUID()}`,
-                  category: String(body.category || "Other"),
-                  description: String(
-                    body.description || "Pending offline expense",
-                  ),
-                  amount: String(body.amount || "0"),
-                  receipt_name: file?.name || null,
-                  status: "PENDING",
-                },
-              ],
-            };
-          return trip;
-        });
-        localStorage.setItem(
-          "kriyopay_driver_trip_cache",
-          JSON.stringify(updated),
-        );
-        return updated;
-      });
-      setNotice(
-        `${label} saved on this device. It will sync when you’re back online.`,
-      );
-    } catch {
-      setError(
-        "This update could not be saved offline because device storage is full.",
-      );
-    }
-  }
-  const refresh = useCallback(async () => {
-    try {
-      const response = await apiFetch("/fleet/my-trips");
-      const body = await response.json().catch(() => null);
-      if (!response.ok)
-        throw new Error(
-          body?.error || body?.detail || "Could not load your trips.",
-        );
-      setTrips(body);
-      localStorage.setItem("kriyopay_driver_trip_cache", JSON.stringify(body));
-    } catch (error) {
-      const cached = localStorage.getItem("kriyopay_driver_trip_cache");
-      if (!navigator.onLine && cached) {
-        setTrips(JSON.parse(cached));
-        return;
-      }
-      throw error;
-    }
-  }, []);
-  const syncPending = useCallback(async () => {
-    const queue = getQueue();
-    if (!queue.length || !navigator.onLine) return;
-    const remaining = [];
-    for (const item of queue) {
-      try {
-        const body = { ...item.body };
-        if (typeof body._offline_file === "string") {
-          const [header, encoded] = body._offline_file.split(",");
-          const mime =
-            header.match(/data:(.*?);base64/)?.[1] ||
-            "application/octet-stream";
-          const binary = atob(encoded);
-          const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-          const upload = new FormData();
-          upload.set(
-            "file",
-            new File(
-              [new Blob([bytes], { type: mime })],
-              String(body._offline_filename || "driver-upload"),
-              { type: mime },
-            ),
-          );
-          const uploaded = await apiFetch("/fleet/documents", {
-            method: "POST",
-            body: upload,
-          });
-          const document = await uploaded.json().catch(() => null);
-          if (!uploaded.ok) {
-            remaining.push(item);
-            continue;
-          }
-          body[
-            item.path.endsWith("/complete") ? "delivery_proof_id" : "receipt_id"
-          ] = document.id;
-          delete body._offline_file;
-          delete body._offline_filename;
-        }
-        const response = await apiFetch(item.path, {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
-        if (!response.ok) remaining.push(item);
-      } catch {
-        remaining.push(item);
-      }
-    }
-    localStorage.setItem(
-      "kriyopay_driver_offline_queue",
-      JSON.stringify(remaining),
-    );
-    setPendingCount(remaining.length);
-    if (queue.length > remaining.length) {
-      setNotice(`${queue.length - remaining.length} offline update(s) synced.`);
-      await refresh();
-    }
-  }, [refresh]);
-  useEffect(() => {
-    setPendingCount(getQueue().length);
-    void refresh()
-      .catch((e) =>
-        setError(e instanceof Error ? e.message : "Could not load trips."),
-      )
-      .finally(() => setInitialLoading(false));
-    const online = () => void syncPending();
-    window.addEventListener("online", online);
-    return () => window.removeEventListener("online", online);
-  }, [refresh, syncPending]);
-  useEffect(() => {
-    const timers: number[] = [];
-    const stopTrackers: Array<() => void> = [];
-    const activeTrips = trips.filter((trip) => trip.status === "IN_PROGRESS");
-    for (const trip of activeTrips) {
-      if (!navigator.geolocation) {
-        setGpsStatus((current) => ({
-          ...current,
-          [trip.id]: {
-            state: "ERROR",
-            message: "This browser does not support phone location.",
-          },
-        }));
-        continue;
-      }
-      let sending = false;
-      let disposed = false;
-      let stopped = false;
-      const capture = () => {
-        if (disposed || stopped || sending) return;
-        if (!navigator.onLine) {
-          setGpsStatus((current) => ({
-            ...current,
-            [trip.id]: {
-              state: "OFFLINE",
-              message:
-                "Waiting for internet; location is not being saved on this phone.",
-            },
-          }));
-          return;
-        }
-        sending = true;
-        setGpsStatus((current) =>
-          current[trip.id]?.state === "SHARING"
-            ? current
-            : {
-                ...current,
-                [trip.id]: {
-                  state: "REQUESTING",
-                  message: "Getting phone location…",
-                },
-              },
-        );
-        navigator.geolocation.getCurrentPosition(
-          async (position) => {
-            try {
-              const response = await apiFetch(
-                `/fleet/trips/${trip.id}/location`,
-                {
-                  method: "POST",
-                  body: JSON.stringify({
-                    latitude: position.coords.latitude,
-                    longitude: position.coords.longitude,
-                    accuracy_m: position.coords.accuracy,
-                    speed_mps: position.coords.speed,
-                    heading_degrees: position.coords.heading,
-                    captured_at: new Date(position.timestamp).toISOString(),
-                    client_event_id: crypto.randomUUID(),
-                  }),
-                },
-              );
-              const body = await response.json().catch(() => null);
-              if (!response.ok) {
-                const message =
-                  body?.error ||
-                  body?.detail ||
-                  "Could not send phone location.";
-                if (response.status === 409) {
-                  stopped = true;
-                  if (!disposed)
-                    setGpsStatus((current) => ({
-                      ...current,
-                      [trip.id]: {
-                        state: "ERROR",
-                        message:
-                          "This trip is no longer active. Phone GPS sharing has stopped.",
-                      },
-                    }));
-                  return;
-                }
-                throw new Error(message);
-              }
-              if (!disposed)
-                setGpsStatus((current) => ({
-                  ...current,
-                  [trip.id]: {
-                    state: "SHARING",
-                    message: "Live location is being shared with dispatch.",
-                    lastSentAt:
-                      body?.captured_at ||
-                      new Date(position.timestamp).toISOString(),
-                    accuracy: position.coords.accuracy,
-                  },
-                }));
-            } catch (e) {
-              if (!disposed)
-                setGpsStatus((current) => ({
-                  ...current,
-                  [trip.id]: {
-                    state: "ERROR",
-                    message:
-                      e instanceof Error
-                        ? e.message
-                        : "Could not send phone location.",
-                  },
-                }));
-            } finally {
-              sending = false;
+    }, [trips]);
+    async function action(trip: Trip, name: "start" | "load" | "complete" | "submit") {
+        let odometer_end: string | undefined;
+        let odometer_start: string | undefined;
+        if (name === "start") {
+            const value = (await requestInput("Enter the pickup odometer reading (optional):"));
+            if (value === null)
+                return;
+            odometer_start = value.trim() || undefined;
+            if (odometer_start && (!Number.isFinite(Number(odometer_start)) || Number(odometer_start) < 0)) {
+                setError("Enter a valid starting odometer reading.");
+                return;
             }
-          },
-          (error) => {
-            if (!disposed)
-              setGpsStatus((current) => ({
-                ...current,
-                [trip.id]: {
-                  state: "ERROR",
-                  message:
-                    error.code === error.PERMISSION_DENIED
-                      ? "Allow location access and open KriyoPay over HTTPS on your phone to share trip GPS."
-                      : error.code === error.TIMEOUT
-                        ? "Phone GPS timed out. KriyoPay will try again."
-                        : "Phone location is unavailable. Turn on Location Services and retry.",
-                },
-              }));
-            sending = false;
-          },
-          { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
-        );
-      };
-      setGpsStatus((current) => ({
-        ...current,
-        [trip.id]: {
-          state: "REQUESTING",
-          message: "Requesting phone location permission…",
-        },
-      }));
-      capture();
-      timers.push(window.setInterval(capture, 30000));
-      stopTrackers.push(() => {
-        disposed = true;
-      });
+        }
+        setBusy(`${trip.id}:${name}`);
+        setError("");
+        try {
+            const requestPayload = { ...(odometer_end ? { odometer_end } : {}), ...(odometer_start ? { odometer_start } : {}) };
+            const response = await apiFetch(`/fleet/trips/${trip.id}/${name}`, { method: "POST", body: JSON.stringify(requestPayload) });
+            const body = await response.json().catch(() => null);
+            if (!response.ok)
+                throw new Error(body?.error?.message || body?.error || "Trip update failed.");
+            await refresh();
+            setNotice(name === "start" ? "Pickup check-in recorded." : name === "load" ? "Load confirmation recorded." : name === "complete" ? "Trip completed." : "Trip sent for review.");
+        }
+        catch (e) {
+            if (!navigator.onLine)
+                queueOffline(`/fleet/trips/${trip.id}/${name}`, { ...(odometer_start ? { odometer_start } : {}) }, name === "start" ? "Pickup check-in" : name === "load" ? "Load confirmation" : "Trip update");
+            else
+                setError(e instanceof Error ? e.message : "Trip update failed.");
+        }
+        finally {
+            setBusy("");
+        }
+    }
+    async function stopAction(trip: Trip, stop: Trip["stops"][number], name: "arrive" | "complete") {
+        setBusy(`${trip.id}:stop:${stop.id}`); setError("");
+        try {
+            const response = await apiFetch(`/fleet/trips/${trip.id}/stops/${stop.id}/${name}`, { method: "POST", body: "{}" });
+            const body = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(body?.error?.message || body?.error || "Could not update the route stop.");
+            await refresh(); setNotice(name === "arrive" ? `Arrived at ${stop.kind.toLowerCase()} stop.` : `${stop.kind === "PICKUP" ? "Pickup" : "Delivery"} stop completed.`);
+        } catch (e) { setError(e instanceof Error ? e.message : "Could not update the route stop."); }
+        finally { setBusy(""); }
+    }
+    async function completeTrip(event: FormEvent<HTMLFormElement>, trip: Trip) {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        const odometer_end = String(values.get("odometer_end") || "").trim();
+        const delivery_signature_name = String(values.get("signature") || "").trim();
+        const file = values.get("proof");
+        if (odometer_end && (!Number.isFinite(Number(odometer_end)) || Number(odometer_end) < 0)) {
+            setError("Enter a valid ending odometer reading.");
+            return;
+        }
+        setBusy(`${trip.id}:complete`);
+        setError("");
+        try {
+            let delivery_proof_id: string | undefined;
+            if (file instanceof File && file.size) {
+                const upload = new FormData();
+                upload.set("file", file);
+                const uploaded = await apiFetch("/fleet/documents", { method: "POST", body: upload });
+                const doc = await uploaded.json().catch(() => null);
+                if (!uploaded.ok)
+                    throw new Error(doc?.error || "Delivery proof upload failed.");
+                delivery_proof_id = doc.id;
+            }
+            if (!delivery_signature_name && !delivery_proof_id) {
+                setError("Add a recipient name or delivery photo/document as proof.");
+                return;
+            }
+            const payload = { ...(odometer_end ? { odometer_end } : {}), ...(delivery_signature_name ? { delivery_signature_name } : {}), ...(delivery_proof_id ? { delivery_proof_id } : {}) };
+            const response = await apiFetch(`/fleet/trips/${trip.id}/complete`, { method: "POST", body: JSON.stringify(payload) });
+            const result = await response.json().catch(() => null);
+            if (!response.ok)
+                throw new Error(result?.error?.message || result?.error || "Could not complete trip.");
+            await refresh();
+            setNotice("Delivery time and proof recorded.");
+        }
+        catch (e) {
+            if (!navigator.onLine)
+                void queueOffline(`/fleet/trips/${trip.id}/complete`, { ...(odometer_end ? { odometer_end } : {}), ...(delivery_signature_name ? { delivery_signature_name } : {}) }, "Delivery check-out", file instanceof File ? file : null);
+            else
+                setError(e instanceof Error ? e.message : "Could not complete trip.");
+        }
+        finally {
+            setBusy("");
+        }
+    }
+    async function reportTripIssue(event: FormEvent<HTMLFormElement>, trip: Trip) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        setBusy(`${trip.id}:issue`);
+        setError("");
+        try {
+            const response = await apiFetch("/fleet/follow-ups", { method: "POST", body: JSON.stringify({ trip_id: trip.id, category: `DRIVER_${values.get("category")}`, description: values.get("description") }) });
+            const result = await response.json().catch(() => null);
+            if (!response.ok)
+                throw new Error(result?.error?.message || result?.error || "Could not report this issue.");
+            form.reset();
+            setNotice("Issue sent to the dispatch team.");
+        }
+        catch (e) {
+            setError(e instanceof Error ? e.message : "Could not report this issue.");
+        }
+        finally {
+            setBusy("");
+        }
+    }
+    async function addExpense(event: FormEvent<HTMLFormElement>, trip: Trip) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const file = values.get("receipt");
+        setBusy(`${trip.id}:expense`);
+        setError("");
+        try {
+            let receipt_id: string | undefined;
+            if (file instanceof File && file.size) {
+                const upload = new FormData();
+                upload.set("file", file);
+                const uploaded = await apiFetch("/fleet/documents", { method: "POST", body: upload });
+                const doc = await uploaded.json().catch(() => null);
+                if (!uploaded.ok)
+                    throw new Error(doc?.error || "Receipt upload failed.");
+                receipt_id = doc.id;
+            }
+            let key = sessionStorage.getItem(`fleet-expense:${trip.id}`);
+            if (!key) {
+                key = crypto.randomUUID();
+                sessionStorage.setItem(`fleet-expense:${trip.id}`, key);
+            }
+            const payload = { category: values.get("category"), description: values.get("description"), amount: values.get("amount"), incurred_at: values.get("incurred_at"), paid_by_driver: true, ...(values.get("quantity_litres") ? { quantity_litres: values.get("quantity_litres") } : {}), idempotency_key: key, ...(receipt_id ? { receipt_id } : {}) };
+            const response = await apiFetch(`/fleet/trips/${trip.id}/expenses`, { method: "POST", body: JSON.stringify(payload) });
+            const body = await response.json().catch(() => null);
+            if (!response.ok)
+                throw new Error(body?.error?.message || body?.error || "Could not save expense.");
+            sessionStorage.removeItem(`fleet-expense:${trip.id}`);
+            form.reset();
+            await refresh();
+            setNotice("Expense and receipt submitted.");
+        }
+        catch (e) {
+            if (!navigator.onLine) {
+                let key = sessionStorage.getItem(`fleet-expense:${trip.id}`);
+                if (!key) {
+                    key = crypto.randomUUID();
+                    sessionStorage.setItem(`fleet-expense:${trip.id}`, key);
+                }
+                void queueOffline(`/fleet/trips/${trip.id}/expenses`, { category: values.get("category"), description: values.get("description"), amount: values.get("amount"), incurred_at: values.get("incurred_at"), paid_by_driver: true, ...(values.get("quantity_litres") ? { quantity_litres: values.get("quantity_litres") } : {}), idempotency_key: key }, "Trip expense", file instanceof File ? file : null);
+            }
+            else
+                setError(e instanceof Error ? e.message : "Could not save expense.");
+        }
+        finally {
+            setBusy("");
+        }
     }
     if(initialLoading)return <PageSkeleton variant="cards" label={t("Loading your trips")}/>;
     return <UiBox sx={{"& [data-driver-tab=checkin] [data-driver-section=receipts]":{display:"none"},"& [data-driver-tab=receipts] [data-driver-section=checkin]":{display:"none"}}}><UiMain data-driver-tab={driverTab} style={{paddingBottom:100}} className="w-full min-w-0 min-h-screen bg-slate-50 px-4 py-6 sm:px-6">

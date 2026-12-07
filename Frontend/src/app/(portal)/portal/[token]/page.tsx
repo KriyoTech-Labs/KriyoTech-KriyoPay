@@ -1,51 +1,31 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { LanguagePicker } from "@/components/language-picker";
-import {
-  useLanguage,
-  translateLabel,
-  translateStatus,
-} from "@/components/language-provider";
+import { useLanguage, translateLabel, translateStatus } from "@/components/language-provider";
 import { DateField } from "@/components/date-field";
-import {
-  UiAlert,
-  UiBox,
-  UiButton,
-  UiForm,
-  UiH1,
-  UiH2,
-  UiHeader,
-  UiInput,
-  UiLabel,
-  UiMain,
-  UiSection,
-  UiSmall,
-  UiSpan,
-  UiStrong,
-  UiText,
-} from "@/components/product-ui";
+import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiHeader, UiInput, UiLabel, UiMain, UiSection, UiSmall, UiSpan, UiStrong, UiText } from "@/components/product-ui";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 type Invoice = {
-  id: string;
-  invoice_number: string;
-  invoice_date: string;
-  due_date: string;
-  amount: string;
-  status: string;
-  payment_status: string;
+    id: string;
+    invoice_number: string;
+    invoice_date: string;
+    due_date: string;
+    amount: string;
+    status: string;
+    payment_status: string;
 };
 type PortalMessage = {
-  direction: "INBOUND" | "OUTBOUND";
-  body: string;
-  created_at: string;
+    direction: "INBOUND" | "OUTBOUND";
+    body: string;
+    created_at: string;
 };
 type PortalData = {
-  vendor: string;
-  workspace: string;
-  expires_at: string;
-  invoices: Invoice[];
+    vendor: string;
+    workspace: string;
+    expires_at: string;
+    invoices: Invoice[];
 };
 export default function SupplierPortalPage() {
     const { locale, t } = useLanguage();
@@ -96,60 +76,26 @@ export default function SupplierPortalPage() {
             await load();
         }
     }
-    setBusy(true);
-    const form = new FormData();
-    form.set("file", file);
-    form.set("invoice_number", invoiceNumber);
-    form.set("invoice_date", invoiceDate);
-    form.set("due_date", dueDate);
-    form.set("invoice_total", amount);
-    const response = await apiFetch(`/vendor-portal/access/${token}`, {
-      method: "POST",
-      body: form,
-    });
-    const result = await response.json();
-    setNotice(
-      response.ok
-        ? `Invoice ${invoiceNumber} submitted for review.`
-        : result.error || "Could not submit invoice.",
-    );
-    setBusy(false);
-    if (response.ok) {
-      setFile(null);
-      setInvoiceNumber("");
-      setAmount("");
-      await load();
+    async function openConversation(invoice: Invoice) {
+        setActiveInvoice(invoice);
+        const response = await apiFetch(`/vendor-portal/access/${token}/invoices/${invoice.id}/messages`);
+        const result = await response.json();
+        if (response.ok)
+            setMessages(result.messages || []);
+        else
+            setNotice(result.error || "Could not load this conversation.");
     }
-  }
-  async function openConversation(invoice: Invoice) {
-    setActiveInvoice(invoice);
-    const response = await apiFetch(
-      `/vendor-portal/access/${token}/invoices/${invoice.id}/messages`,
-    );
-    const result = await response.json();
-    if (response.ok) setMessages(result.messages || []);
-    else setNotice(result.error || "Could not load this conversation.");
-  }
-  async function sendMessage(e: FormEvent) {
-    e.preventDefault();
-    if (!activeInvoice || !messageBody.trim()) return;
-    const response = await apiFetch(`/vendor-portal/access/${token}`, {
-      method: "POST",
-      body: JSON.stringify({
-        action: "message",
-        invoice_id: activeInvoice.id,
-        body: messageBody,
-      }),
-    });
-    const result = await response.json();
-    setNotice(
-      response.ok
-        ? "Your message was sent to the workspace team."
-        : result.error || "Message could not be sent.",
-    );
-    if (response.ok) {
-      setMessageBody("");
-      await openConversation(activeInvoice);
+    async function sendMessage(e: FormEvent) {
+        e.preventDefault();
+        if (!activeInvoice || !messageBody.trim())
+            return;
+        const response = await apiFetch(`/vendor-portal/access/${token}`, { method: "POST", body: JSON.stringify({ action: "message", invoice_id: activeInvoice.id, body: messageBody }) });
+        const result = await response.json();
+        setNotice(response.ok ? "Your message was sent to the workspace team." : result.error || "Message could not be sent.");
+        if (response.ok) {
+            setMessageBody("");
+            await openConversation(activeInvoice);
+        }
     }
     if (!data)
         return <UiMain className="mx-auto max-w-3xl px-5 py-16"><UiBox className="rounded-xl border border-line bg-white p-8 text-center"><UiStrong className="text-lg">{t("KriyoConnect supplier portal")}</UiStrong><UiText className="mt-3 text-sm text-slate-600">{translateLabel(notice, t) || t("Checking your secure link…")}</UiText></UiBox></UiMain>;
