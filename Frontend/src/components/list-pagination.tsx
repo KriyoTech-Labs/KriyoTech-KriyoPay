@@ -31,5 +31,10 @@ export function useListPagination<T>(items: T[], resetKey = "", label = "List pa
     reveal: (index: number) => setPage(Math.floor(Math.max(0, index) / pageSize)),
     controls: <ListPagination count={items.length} page={currentPage} pageSize={pageSize} label={label}
       onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(0); }}/>,
+    page: currentPage,
+    pageSize,
+    total: items.length,
+    setPage,
+    setPageSize,
   };
 }

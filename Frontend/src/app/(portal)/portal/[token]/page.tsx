@@ -29,9 +29,10 @@ type PortalData = {
 };
 export default function SupplierPortalPage() {
     const { locale, t } = useLanguage();
-    const { token } = useParams<{
+    const params = useParams<{
         token: string;
     }>();
+    const token = params?.token;
     const [data, setData] = useState<PortalData | null>(null);
     const [file, setFile] = useState<File | null>(null);
     const [invoiceNumber, setInvoiceNumber] = useState("");

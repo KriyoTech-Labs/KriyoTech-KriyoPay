@@ -15,10 +15,12 @@ import { publicIdentityPath } from "@/features/auth/identity";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { UiBox } from "@/components/product-ui";
 import { AppLink as Link } from "@/components/product-ui";
+import { MiniDrawer } from "@/mantis/layout/dashboard";
 import Drawer from "@mui/material/Drawer";
 import Avatar from "@mui/material/Avatar";
 import ButtonBase from "@mui/material/ButtonBase";
 import MenuListPopover from "@mui/material/Menu";
+import MenuList from "@mui/material/MenuList";
 import MenuItem from "@mui/material/MenuItem";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
@@ -41,7 +43,7 @@ export function WorkspaceShell({ children }: {
   children: React.ReactNode;
 }) {
   const { t } = useLanguage();
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null);
   const [accessError, setAccessError] = useState("");
   const [workspaces, setWorkspaces] = useState<WorkspaceChoice[]>([]);
@@ -239,7 +241,7 @@ export function WorkspaceShell({ children }: {
       <BreadcrumbRecordContext.Provider value={setBreadcrumbRecord}>
       <UiBox sx={{ "--workspace-navbar-height": { xs: "56px", md: "64px" }, pl: { lg: sidebarWidth } }} className="workspace-shell min-h-screen transition-[padding] duration-200 motion-reduce:transition-none">
         <a className="workspace-skip-link" href="#workspace-content">{t("Skip to workspace content")}</a>
-        <Drawer variant="permanent" sx={{ display: { xs: "none", lg: "block" }, "& .MuiDrawer-paper": { ...sidebarSurface, width: sidebarWidth, boxSizing: "border-box", overflow: "hidden", pt: 1.5, pb: .5, px: sidebarCollapsed ? .75 : 1.5, borderRight: '1px solid var(--rail-line)', transition: "width 200ms", '@media (prefers-reduced-motion: reduce)': { transition: 'none' } } }}>
+        <MiniDrawer variant="permanent" expanded={!sidebarCollapsed} railWidth={sidebarWidth} sx={{ display: { xs: "none", lg: "block" }, "& .MuiDrawer-paper": { ...sidebarSurface, pt: 1.5, pb: .5, px: sidebarCollapsed ? .75 : 1.5 } }}>
           <UiBox sx={{ flexShrink: 0, mb: 1.5 }}>
             <UiBox sx={{
               display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'space-between',
@@ -256,7 +258,7 @@ export function WorkspaceShell({ children }: {
             {desktop && workspaceCard(sidebarCollapsed)}
           </UiBox>
           {desktop && <WorkspaceSidebar key={sidebarCollapsed ? "rail" : "expanded"} {...sidebarProps} collapsed={sidebarCollapsed} />}
-        </Drawer>
+        </MiniDrawer>
         <WorkspaceNavbar profile={profile} pathname={pathname} scope={scope} branch={financeBranch} breadcrumbs={breadcrumbs}
           desktop={desktop} collapsed={sidebarCollapsed} drawerOpen={menuOpen} actions={actions}
           onToggleSidebar={toggleCollapsed} onToggleDrawer={() => setMenuOpen(open => !open)}
@@ -273,8 +275,10 @@ export function WorkspaceShell({ children }: {
         </Drawer>
         <MenuListPopover anchorEl={workspaceAnchor} open={Boolean(workspaceAnchor)} onClose={() => setWorkspaceAnchor(null)}
           slotProps={{ list: { id: workspaceMenuId, "aria-labelledby": `${workspaceMenuId}-button` }, paper: { sx: { minWidth: 200, maxWidth: 300 } } }}>
-          {workspaces.map(workspace => <MenuItem key={workspace.workspace_key} selected={workspace.workspace_key === selectedWorkspaceKey}
-            onClick={() => { setWorkspaceAnchor(null); switchWorkspace(workspace.workspace_key); }}>{workspace.tenant}</MenuItem>)}
+          <MenuList>
+            {workspaces.map(workspace => <MenuItem key={workspace.workspace_key} selected={workspace.workspace_key === selectedWorkspaceKey}
+              onClick={() => { setWorkspaceAnchor(null); switchWorkspace(workspace.workspace_key); }}>{workspace.tenant}</MenuItem>)}
+          </MenuList>
         </MenuListPopover>
         {paletteOpen && profile && <CommandPalette navigation={navigation} favorites={favoriteEntries} recent={recentEntries} actions={actions}
           branch={financeBranch} category={active?.category} recentSearches={recentSearches}

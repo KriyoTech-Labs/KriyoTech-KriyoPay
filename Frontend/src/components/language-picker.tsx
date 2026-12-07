@@ -4,7 +4,7 @@ import { ChevronDown, Languages } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { languages, useLanguage } from "@/components/language-provider";
@@ -62,14 +62,12 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="z-[1301] max-w-[min(19rem,calc(100vw-1rem))]">
-        <DropdownMenuRadioGroup value={language}>
           {options.map(option => (
-            <DropdownMenuRadioItem key={option} value={option} lang={option}
+            <DropdownMenuRadioItem key={option} selected={language === option} lang={option}
               onSelect={() => setLanguage(option)}>
               {languages[option]}
             </DropdownMenuRadioItem>
           ))}
-        </DropdownMenuRadioGroup>
         {offlineAvailable && (
           <>
             <DropdownMenuSeparator />

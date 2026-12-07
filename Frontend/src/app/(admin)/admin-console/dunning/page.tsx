@@ -3,9 +3,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
+import { UiAlert, UiBadge, UiBox, UiButton, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
 import { apiFetch } from "@/lib/api";
-import { Search, RefreshCw, RotateCcw, AlertTriangle, Bell, Mail, Shield, ExternalLink, Play, Pause, Eye, Edit2, Trash2, Clock, Loader2 } from "lucide-react";
+import { Search, Plus, RefreshCw, RotateCcw, AlertTriangle, Bell, Mail, Shield, ExternalLink, Play, Pause, Eye, Edit2, Trash2, Clock, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type DunningPayment = {
@@ -81,7 +81,9 @@ export default function DunningPage() {
     const [logs, setLogs] = useState<DunningLog[]>([]);
     const [stats, setStats] = useState<DunningStats | null>(null);
     const [loadingStats, setLoadingStats] = useState(false);
-    const [message, setMessage] = useState("");
+    const [search, setSearch] = useState("");
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+    const [deleteScheduleDay, setDeleteScheduleDay] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const [detailPayment, setDetailPayment] = useState<DunningPayment | null>(null);
     const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -189,6 +191,7 @@ export default function DunningPage() {
         if (!scheduleForm.email_template.trim()) errors.email_template = "Email template is required";
         if (Object.keys(errors).length > 0) { setFormErrors(errors); return; }
 
+        setFormErrors({});
         setBusy(true);
         try {
             const payload = {
@@ -228,14 +231,17 @@ export default function DunningPage() {
     };
 
     const deleteSchedule = async (day: number) => {
-        if (!confirm("Are you sure you want to delete this schedule item?")) return;
+        setBusy(true);
         try {
             const response = await apiFetch(`/admin/billing/dunning/schedule/${day}`, { method: "DELETE" });
             if (!response.ok) throw new Error("Delete failed");
+            setDeleteScheduleDay(null);
             setMessage("Schedule item deleted");
             void loadSchedule();
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Delete failed");
+        } finally {
+            setBusy(false);
         }
     };
 
@@ -307,7 +313,7 @@ export default function DunningPage() {
                                     <UiTd className="w-[120px] text-center">
                                         <div className="inline-flex items-center justify-center gap-1">
                                             <button onClick={() => openEditSchedule(item, index)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-forest" title={t("Edit")}><Edit2 size={14} /></button>
-                                            <button onClick={() => deleteSchedule(item.day)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-rose-600" title={t("Delete")}><Trash2 size={14} /></button>
+                                            <button onClick={() => setDeleteScheduleDay(item.day)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-rose-600" title={t("Delete")}><Trash2 size={14} /></button>
                                         </div>
                                     </UiTd>
                                 </UiTableRow>
@@ -403,10 +409,8 @@ export default function DunningPage() {
                     </UiTable>
                 </div>
             </UiSection>
-        </UiBox>
-    );
 
-    // Detail Dialog
+    {/* Detail Dialog */}
     {detailPayment && (
         <Dialog open onOpenChange={open => { if (!open) setDetailPayment(null); }}>
             <DialogContent className="max-w-lg">
@@ -438,6 +442,7 @@ export default function DunningPage() {
             <DialogContent>
                 <DialogHeader><DialogTitle>{editScheduleIndex !== null ? t("Edit Schedule Item") : t("Add Schedule Item")}</DialogTitle></DialogHeader>
                 <form onSubmit={e => handleScheduleSubmit(e, editScheduleIndex !== null)} className="space-y-4">
+                    {Object.values(formErrors).map(error => <UiAlert key={error} role="alert">{t(error)}</UiAlert>)}
                     <label className="block text-xs font-semibold">{t("Day Overdue")}<input required type="number" min="1" max="90" value={scheduleForm.day} onChange={e => setScheduleForm({ ...scheduleForm, day: Number(e.target.value) || 0 })} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" /></label>
                     <label className="block text-xs font-semibold">{t("Action")}<select value={scheduleForm.action} onChange={e => setScheduleForm({ ...scheduleForm, action: e.target.value })} className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm"><option value="retry">{t("Retry Payment")}</option><option value="final_notice">{t("Final Notice")}</option><option value="suspend">{t("Suspend Workspace")}</option></select></label>
                     <label className="block text-xs font-semibold">{t("Email Template")}<input value={scheduleForm.email_template} onChange={e => setScheduleForm({ ...scheduleForm, email_template: e.target.value })} placeholder="payment_failed_day_1" className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm" /><span className="mt-1 block text-[10px] text-slate-500">{t("Template name in communications system")}</span></label>
@@ -451,31 +456,17 @@ export default function DunningPage() {
     )}
 
     {/* Delete Confirmation Dialog */}
-    {deleteScheduleDay && (
+    {deleteScheduleDay !== null && (
         <Dialog open onOpenChange={open => { if (!open) setDeleteScheduleDay(null); }}>
             <DialogContent>
                 <DialogHeader><DialogTitle>{t("Delete Schedule Item")}</DialogTitle><DialogDescription>{t("Are you sure you want to remove the schedule item for day ")}{deleteScheduleDay}{t("?")}</DialogDescription></DialogHeader>
                 <div className="mx-4 mb-4 flex justify-end gap-2">
                     <UiButton variant="outline" onClick={() => setDeleteScheduleDay(null)} disabled={busy}>{t("Cancel")}</UiButton>
-                    <UiButton onClick={() => { deleteSchedule(deleteScheduleDay!); setDeleteScheduleDay(null); }} disabled={busy} className="bg-rose-600 hover:bg-rose-700">{busy ? t("Deleting…") : t("Delete")}</UiButton>
+                    <UiButton onClick={() => void deleteSchedule(deleteScheduleDay)} disabled={busy} className="bg-rose-600 hover:bg-rose-700">{busy ? t("Deleting…") : t("Delete")}</UiButton>
                 </div>
             </DialogContent>
         </Dialog>
     )}
 </UiBox>
 );
-
-function useState<T>(initial: T): [T, (value: T | ((prev: T) => T)) => void] {
-    const [state, setState] = React.useState(initial);
-    return [state, setState];
 }
-
-function useEffect(effect: () => void | (() => void), deps: React.DependencyList) {
-    React.useEffect(effect, deps);
-}
-
-function useCallback<T extends (...args: any[]) => any>(callback: T, deps: React.DependencyList): T {
-    return React.useCallback(callback, deps);
-}
-
-import React from "react";

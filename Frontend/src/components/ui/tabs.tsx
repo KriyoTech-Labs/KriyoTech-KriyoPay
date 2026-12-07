@@ -1,55 +1,46 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import * as TabsPrimitive from "@radix-ui/react-tabs"
+import { createContext, forwardRef, useContext, useId, useState, type HTMLAttributes } from "react";
+import Box from "@mui/material/Box";
+import MuiTabs from "@mui/material/Tabs";
+import MuiTab from "@mui/material/Tab";
 
-import { cn } from "@/lib/utils"
+const TabContext = createContext({ value: "", id: "", change: (_value: string) => {} });
 
-const Tabs = TabsPrimitive.Root
+type RootProps = HTMLAttributes<HTMLDivElement> & {
+  value?: string; defaultValue?: string; onValueChange?: (value: string) => void;
+};
 
-const TabsList = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      "inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground",
-      className
-    )}
-    {...props}
-  />
-))
-TabsList.displayName = TabsPrimitive.List.displayName
+export function Tabs({ value, defaultValue = "", onValueChange, ...props }: RootProps) {
+  const [internalValue, setValue] = useState(defaultValue);
+  const id = useId();
+  function change(next: string) {
+    if (value === undefined) setValue(next);
+    onValueChange?.(next);
+  }
+  return <TabContext.Provider value={{ value: value ?? internalValue, id, change }}><Box {...props}/></TabContext.Provider>;
+}
 
-const TabsTrigger = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Trigger
-    ref={ref}
-    className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow",
-      className
-    )}
-    {...props}
-  />
-))
-TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
+export const TabsList = forwardRef<HTMLDivElement, Omit<HTMLAttributes<HTMLDivElement>, "onChange">>(function TabsList(props, ref) {
+  const { value, change } = useContext(TabContext);
+  return <MuiTabs ref={ref} value={value || false} onChange={(_, next: string) => change(next)} variant="scrollable"
+    scrollButtons="auto" allowScrollButtonsMobile sx={{ borderBottom: 1, borderColor: "divider" }} {...props}/>;
+});
 
-const TabsContent = React.forwardRef<
-  React.ElementRef<typeof TabsPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Content
-    ref={ref}
-    className={cn(
-      "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-      className
-    )}
-    {...props}
-  />
-))
-TabsContent.displayName = TabsPrimitive.Content.displayName
+type TriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "value"> & { value: string };
+export const TabsTrigger = forwardRef<HTMLButtonElement, TriggerProps>(function TabsTrigger({
+  children, value, color: _color, ...props
+}, ref) {
+  const { id } = useContext(TabContext);
+  return <MuiTab component="button" ref={ref} value={value} id={id + "-tab-" + value} aria-controls={id + "-panel-" + value}
+    label={<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>{children}</Box>} {...props}/>;
+});
 
-export { Tabs, TabsList, TabsTrigger, TabsContent }
+export const TabsContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { value: string }>(function TabsContent({
+  children, value, ...props
+}, ref) {
+  const tabs = useContext(TabContext);
+  const active = tabs.value === value;
+  return <Box ref={ref} role="tabpanel" id={tabs.id + "-panel-" + value} aria-labelledby={tabs.id + "-tab-" + value}
+    hidden={!active} tabIndex={0} sx={{ mt: 1 }} {...props}>{active ? children : null}</Box>;
+});

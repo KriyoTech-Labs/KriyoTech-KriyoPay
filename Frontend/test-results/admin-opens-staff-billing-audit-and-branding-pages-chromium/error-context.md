@@ -12,43 +12,21 @@
 # Error details
 
 ```
-Error: expect(locator).toBeVisible() failed
-
-Locator: getByRole('heading', { name: 'Your business, at a glance.' })
-Expected: visible
-Timeout: 25000ms
-Error: element(s) not found
-
+Error: page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:3101/login
 Call log:
-  - Expect "toBeVisible" getByRole('heading', { name: 'Your business, at a glance.' }) with timeout 25000ms
-  - waiting for getByRole('heading', { name: 'Your business, at a glance.' })
+  - navigating to "http://127.0.0.1:3101/login", waiting until "load"
 
-```
-
-```yaml
-- alert
-- main:
-  - link "KriyoConnect sign in":
-    - /url: /login
-    - strong: KriyoConnect
-    - text: KriyoTech Labs
-  - button "Language"
-  - region "Verify your sign-in":
-    - heading "Verify your sign-in" [level=1]
-    - paragraph: Enter the current six-digit code from your authenticator app.
-    - text: Six-digit code
-    - textbox "Six-digit code": "123456"
-    - alert: Verification could not be completed. Check your connection and try again.
-    - button "Verify and continue"
-    - button "Return to sign in"
-  - text: © 2026 KriyoTech Labs
-  - link "Contact support":
-    - /url: mailto:info@kriyotechlabs.com
 ```
 
 # Test source
 
 ```ts
+  51  |       '/dashboard/summary': { by_status: {}, monthly_volume: 0, pending_approvals: 0, exceptions: 0 },
+  52  |       '/analytics/overview': {
+  53  |         organization: workspace.tenant, workspace: workspace.workspace_key, role: workspace.role, branch: null, branches,
+  54  |         as_of: new Date().toISOString(), start: "2026-01-01", end: "2026-01-30", previous: null,
+  55  |         timezone: "Asia/Kolkata", currency: "INR", granularity: "day", sections: [], alerts: [], insights: [],
+  56  |         forecast: null, aging: null, export_allowed: true,
   57  |       },
   58  |       '/branches': { branches },
   59  |       '/users': [],
@@ -143,14 +121,14 @@ Call log:
   148 | }
   149 | 
   150 | export async function signIn(page: Page, as: 'owner' | 'staff' = 'owner') {
-  151 |   await page.goto('/login');
+> 151 |   await page.goto('/login');
+      |              ^ Error: page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:3101/login
   152 |   await submitLogin(page, as === 'staff' ? staffEmail : ownerEmail);
   153 |   if (as === 'staff') {
   154 |     await expect(page).toHaveURL(/\/admin-mfa$/);
   155 |     await page.getByLabel('Six-digit code').fill('123456');
   156 |     await page.getByRole('button', { name: 'Verify and continue' }).click();
-> 157 |     await expect(page.getByRole('heading', { name: 'Your business, at a glance.' })).toBeVisible();
-      |                                                                                      ^ Error: expect(locator).toBeVisible() failed
+  157 |     await expect(page.getByRole('heading', { name: 'Your business, at a glance.' })).toBeVisible();
   158 |   } else {
   159 |     await expect(page).toHaveURL(/\/$/);
   160 |     await expect(page.getByRole('navigation', { name: 'Page location' }).getByText('Overview', { exact: true })).toBeVisible();

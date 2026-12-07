@@ -1,94 +1,161 @@
 "use client";
-import { ProviderMessage } from "@/components/provider-message";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Activity, Building2, ChevronRight, CreditCard, HeartPulse, LayoutDashboard, LogOut, Menu, Package, Palette, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { Alert, Avatar, Box, Button, Chip, CssBaseline, Dialog, DialogContent, DialogTitle, Divider, Drawer, IconButton, List, ListItemIcon, ListItemText, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useLanguage } from "@/components/language-provider";
 import { LanguagePicker } from "@/components/language-picker";
 import { ProductName } from "@/components/partner-brand";
-import { authStorage } from "@/lib/partner";
-import { iconProducts } from "@/lib/icon-products";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Activity, Building2, CreditCard, HeartPulse, LayoutDashboard, LogOut, Package, ShieldCheck, UsersRound, Settings, PanelLeftClose, PanelLeftOpen, Search, ChevronRight, ChevronDown, Menu, Command, ArrowUpRight, Palette } from "lucide-react";
-import { accessToken, apiFetch, refreshToken, signOut } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AdminIdentityContext, type AdminIdentity } from "@/components/admin/admin-context";
 import { SystemHealthAlertBell } from "@/components/admin/system-health-alert-bell";
+import { authStorage } from "@/lib/partner";
+import { iconProducts } from "@/lib/icon-products";
+import { accessToken, apiFetch, refreshToken, signOut } from "@/lib/api";
+import { DashboardAppBar, MiniDrawer } from "@/mantis/layout/dashboard";
+import { NavItem } from "@/mantis/layout/nav-item";
+import { MainCard } from "@/mantis/components/main-card";
 import "./admin.css";
-const navigation=[
-  {label:"Overview",href:"/admin-console",icon:LayoutDashboard,group:"Workspace",description:"Platform performance and priorities"},
-  {label:"Companies",href:"/admin-console/companies",icon:Building2,group:"Workspace",description:"Onboarding, access and company accounts"},
-  {label:"White Label",href:"/admin-console/white-label",icon:Palette,group:"Workspace",description:"Branding, domains and partner configuration"},
-  {label:"Plans & features",href:"/admin-console/plans",icon:Package,group:"Workspace",description:"Kriyo Products, pricing, limits, and access",keywords:iconProducts.map(product=>product.name)},
-  {label:"Subscriptions",href:"/admin-console/subscriptions",icon:UsersRound,group:"Billing & revenue",description:"Subscription records and lifecycle"},
-  {label:"Payments",href:"/admin-console/payments",icon:CreditCard,group:"Billing & revenue",description:"Payments, refunds and provider events"},
-  {label:"Settlement sources",href:"/admin-console/settlements",icon:Activity,group:"Billing & revenue",description:"Reviewed platform settlement evidence"},
-  {label:"Usage",href:"/admin-console/usage",icon:Activity,group:"Operations",description:"Company usage and limits"},
-  {label:"System Health",href:"/admin-console/system-health",icon:HeartPulse,group:"Operations",description:"API, sign-in, payment webhooks and background jobs"},
-  {label:"Audit log",href:"/admin-console/audit-logs",icon:ShieldCheck,group:"Governance",description:"Recorded administrative activity"},
-  {label:"Security",href:"/admin-console/security",icon:Settings,group:"Governance",description:"Staff access, passwords and service health"}
+
+const navigation = [
+  { label: "Overview", href: "/admin-console", icon: LayoutDashboard, group: "Workspace", description: "Platform performance and priorities" },
+  { label: "Companies", href: "/admin-console/companies", icon: Building2, group: "Workspace", description: "Onboarding, access and company accounts" },
+  { label: "White Label", href: "/admin-console/white-label", icon: Palette, group: "Workspace", description: "Branding, domains and partner configuration" },
+  { label: "Plans & features", href: "/admin-console/plans", icon: Package, group: "Workspace", description: "Kriyo Products, pricing, limits, and access", keywords: iconProducts.map(product => product.name) },
+  { label: "Subscriptions", href: "/admin-console/subscriptions", icon: UsersRound, group: "Billing & revenue", description: "Subscription records and lifecycle" },
+  { label: "Payments", href: "/admin-console/payments", icon: CreditCard, group: "Billing & revenue", description: "Payments, refunds and provider events" },
+  { label: "Settlement sources", href: "/admin-console/settlements", icon: Activity, group: "Billing & revenue", description: "Reviewed platform settlement evidence" },
+  { label: "Usage", href: "/admin-console/usage", icon: Activity, group: "Operations", description: "Company usage and limits" },
+  { label: "System Health", href: "/admin-console/system-health", icon: HeartPulse, group: "Operations", description: "API, sign-in, payment webhooks and background jobs" },
+  { label: "Audit log", href: "/admin-console/audit-logs", icon: ShieldCheck, group: "Governance", description: "Recorded administrative activity" },
+  { label: "Security", href: "/admin-console/security", icon: Settings, group: "Governance", description: "Staff access, passwords and service health" },
 ];
-const roleNavigation:Record<string,string[]>={
-  SUPER_ADMIN:navigation.map(item=>item.label),
-  ADMIN:["Overview","Companies","Plans & features","Subscriptions","Usage","Payments","Audit log"],
-  SUPPORT:["Overview","Companies","Subscriptions","Usage"],
-  BILLING_ADMIN:["Overview","White Label","Plans & features","Subscriptions","Usage","Payments","Settlement sources","Audit log"],
-  READ_ONLY:["Overview","Companies","Subscriptions","Usage","Audit log"]
+const roleNavigation: Record<string, string[]> = {
+  SUPER_ADMIN: navigation.map(item => item.label),
+  ADMIN: ["Overview", "Companies", "Plans & features", "Subscriptions", "Usage", "Payments", "Audit log"],
+  SUPPORT: ["Overview", "Companies", "Subscriptions", "Usage"],
+  BILLING_ADMIN: ["Overview", "White Label", "Plans & features", "Subscriptions", "Usage", "Payments", "Settlement sources", "Audit log"],
+  READ_ONLY: ["Overview", "Companies", "Subscriptions", "Usage", "Audit log"],
 };
-export default function AdminLayout({children}:{children:React.ReactNode}) {
+const groups = ["Workspace", "Billing & revenue", "Operations", "Governance"];
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
-  const path=usePathname();
-  const [staff,setStaff]=useState<AdminIdentity|null>(null),[error,setError]=useState("");
-  const [collapsed,setCollapsed]=useState(false),[mobile,setMobile]=useState(false),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState("");
-  const [attempt,setAttempt]=useState(0);
-  useEffect(()=>{try{setCollapsed(authStorage.getItem("kriyopay:admin:collapsed")==="true");}catch{}},[]);
-  useEffect(()=>{
-    let active=true;setError("");
-    if(!accessToken()&&!refreshToken()){window.location.assign("/login?next="+encodeURIComponent(window.location.pathname+window.location.search));return;}
-    apiFetch("/admin/auth/me").then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.detail||body.error|| (response.status===403?"Your account does not have internal administrator access.":"The admin service is unavailable. Please retry."));if(active)setStaff(body);}).catch(e=>{if(active)setError(e.message);});
-    return()=>{active=false;};
-  },[attempt]);
-  useEffect(()=>{setMobile(false);setSearchOpen(false);setQuery("");},[path]);
-  useEffect(()=>{function shortcut(event:KeyboardEvent){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setSearchOpen(value=>!value);}}window.addEventListener("keydown",shortcut);return()=>window.removeEventListener("keydown",shortcut);},[]);
-  const allowed=navigation.filter(item=>roleNavigation[staff?.role||""]?.includes(item.label)&&(item.label!=="Resellers"||staff?.is_platform===true)&&(item.label!=="Brand settings"||staff?.is_platform===false));
-  const matchesSearch = (item: typeof navigation[number]) => [item.label, item.description, t(item.label), t(item.description), ...(item.keywords ?? [])].some(text => text.toLowerCase().includes(query.trim().toLowerCase()));
-  const current=navigation.find(item=>item.href===path)||navigation.find(item=>item.href!=="/admin-console"&&path.startsWith(item.href));
-  function toggle(){setCollapsed(value=>{try{authStorage.setItem("kriyopay:admin:collapsed",String(!value));}catch{}return !value;});}
-  function logout(){void signOut(true);}
-  function sidebar(compact=false){return <div className="flex h-full flex-col">
-    <Link href="/admin-console" className={cn("flex h-[76px] shrink-0 items-center gap-3 px-5",compact&&"justify-center px-0")} aria-label={t("KriyoConnect admin home")}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-forest text-white shadow-sm"><ShieldCheck size={19}/></span>{!compact&&<span><strong className="block text-[17px] tracking-tight text-foreground"><ProductName/></strong><span className="text-[9px] font-semibold uppercase tracking-[.2em] text-muted-foreground">{t("Administration")}</span></span>}</Link>
-    <Separator/>
-    <div className={cn("mx-4 mt-5 flex items-center gap-2.5 rounded-xl border bg-secondary/60 p-3",compact&&"mx-3 justify-center p-2")}><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white text-forest"><Building2 size={15}/></span>{!compact&&<div><p className="text-xs font-semibold">{t("Administration workspace")}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{t("Company access and operations")}</p></div>}</div>
-    <nav aria-label={t("Admin navigation")} className="flex-1 overflow-y-auto px-3 py-4">{["Workspace","Billing & revenue","Operations","Governance"].map(group=>{
-      const items=allowed.filter(item=>item.group===group);return items.length?<div key={group} className="mb-5">{!compact&&<p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.13em] text-muted-foreground">{t(group)}</p>}{items.map(item=>{
-        const active=item.href===path||(item.href!=="/admin-console"&&path.startsWith(item.href));
-        const link=<Link href={item.href} onClick={()=>setMobile(false)} aria-current={active?"page":undefined} aria-label={compact?t(item.label):undefined} className={cn("mb-1 flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium text-slate-600 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",active&&"bg-forest font-semibold text-white shadow-sm hover:bg-forest hover:text-white",compact&&"justify-center px-0")}><item.icon size={17} className="shrink-0"/>{!compact&&<><span className="flex-1">{t(item.label)}</span>{active&&<ChevronRight size={14} className="opacity-70"/>}</>}</Link>;
-        return compact?<Tooltip key={item.href}><TooltipTrigger asChild>{link}</TooltipTrigger><TooltipContent side="right">{t(item.label)}</TooltipContent></Tooltip>:<div key={item.href}>{link}</div>;
-      })}</div>:null;
-    })}{!staff&&!error&&Array.from({length:6},(_,i)=><Skeleton key={i} className="my-3 h-9 w-full"/>)}</nav>
-    <div className={cn("m-4 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3",compact&&"mx-3 p-2")}><div className="flex items-center gap-2 text-forest"><ShieldCheck size={15}/>{!compact&&<span className="text-xs font-semibold">{t("Controlled access")}</span>}</div>{!compact&&<p className="mt-1.5 text-[10px] leading-4 text-slate-500">{t("Actions and access follow your staff role.")}</p>}</div>
-    <Separator/><Button variant="ghost" className={cn("m-3 justify-start gap-3 text-muted-foreground",compact&&"justify-center px-0")} onClick={()=>void logout()} aria-label={t("Sign out")}><LogOut size={16}/>{!compact&&t("Sign out")}</Button>
-  </div>;}
-  return <TooltipProvider delayDuration={150}><div className="admin-portal min-h-screen bg-[#F5F7F5] text-foreground">
-    <aside className={cn("fixed inset-y-0 left-0 z-40 hidden border-r border-border product-sidebar transition-[width] duration-200 lg:block",collapsed?"w-[76px]":"w-[244px]")}>{sidebar(collapsed)}</aside>
-    <Sheet open={mobile} onOpenChange={setMobile}><SheetContent side="left" className="product-sidebar w-[280px] p-0"><SheetTitle className="sr-only">{t("Admin navigation")}</SheetTitle><SheetDescription className="sr-only">{t("Navigate your authorized administration pages.")}</SheetDescription>{sidebar()}</SheetContent></Sheet>
-    <div className={cn("min-w-0 transition-[padding] duration-200",collapsed?"lg:pl-[76px]":"lg:pl-[244px]")}>
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-md md:px-7">
-        <div className="flex min-w-0 items-center gap-3"><Button size="icon" variant="ghost" className="hidden text-muted-foreground lg:inline-flex" onClick={toggle} aria-label={collapsed?t("Expand sidebar"):t("Collapse sidebar")}>{collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</Button><Button size="icon" variant="ghost" className="lg:hidden" onClick={()=>setMobile(true)} aria-label={t("Open navigation")}><Menu size={19}/></Button><Separator orientation="vertical" className="hidden h-5 lg:block"/><span className="hidden text-xs text-muted-foreground sm:inline">{t("Administration")}</span><ChevronRight size={13} className="hidden text-muted-foreground sm:block"/><span className="truncate text-sm font-medium">{t(current?.label || "Company details")}</span></div>
-        <div className="flex items-center gap-2 sm:gap-3"><LanguagePicker />{staff?.role === "SUPER_ADMIN" && <SystemHealthAlertBell />}<Button variant="outline" className="hidden w-56 justify-between rounded-lg font-normal text-muted-foreground shadow-none md:flex" onClick={()=>setSearchOpen(true)}><span className="flex items-center gap-2"><Search size={15}/>{t("Find a page…")}</span><kbd className="flex items-center gap-0.5 rounded border bg-secondary px-1 text-[10px]"><Command size={10}/>K</kbd></Button><Button size="icon" variant="ghost" className="md:hidden" onClick={()=>setSearchOpen(true)} aria-label={t("Search admin pages")}><Search size={18}/></Button><Badge variant="outline" className="hidden gap-1.5 border-emerald-200 bg-emerald-50 text-forest sm:flex"><ShieldCheck size={11}/>{t("Staff access")}</Badge><Separator orientation="vertical" className="h-6"/><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" className="gap-2 px-1.5" aria-label={t("Open account menu")}><span className="grid size-8 place-items-center rounded-full border border-emerald-200 bg-mint text-[11px] font-bold text-forest">{staff?.email.slice(0,2).toUpperCase()||"KP"}</span><ChevronDown size={13} className="text-muted-foreground"/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64"><DropdownMenuLabel><p className="truncate text-xs">{staff?.email||t("Checking access…")}</p><p className="mt-1 text-[10px] font-normal text-muted-foreground">{staff?.role.replaceAll("_"," ")}</p></DropdownMenuLabel><DropdownMenuSeparator/>{staff?.role==="SUPER_ADMIN"&&<DropdownMenuItem asChild><Link href="/admin-console/security"><Settings className="mr-2 size-4"/>{t("Security settings")}</Link></DropdownMenuItem>}<DropdownMenuItem onSelect={()=>void logout()}><LogOut className="mr-2 size-4"/>{t("Sign out")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div>
-      </header>
-      <main className="admin-content w-full min-w-0 px-4 py-6 md:px-7 lg:px-8 lg:py-7">{error?<div role="alert" className="mx-auto mt-12 max-w-lg rounded-2xl border bg-white p-8"><ShieldCheck className="mb-4 text-forest"/><h1 className="text-xl font-semibold">{t("Admin access unavailable")}</h1><p className="my-3 text-sm leading-6 text-muted-foreground"><ProviderMessage message={error} /></p><Button variant="outline" onClick={()=>setAttempt(value=>value+1)}>{t("Retry connection")}</Button></div>:staff?<AdminIdentityContext.Provider value={staff}>{children}</AdminIdentityContext.Provider>:<div className="space-y-6"><Skeleton className="h-12 w-72"/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({length:4},(_,i)=><Skeleton key={i} className="h-32 rounded-xl"/>)}</div><Skeleton className="h-80 rounded-xl"/></div>}</main>
-      <footer className="flex items-center justify-between border-t border-border px-5 py-4 text-[10px] text-muted-foreground md:px-8"><span><ProductName/>{t(" · Administration")}</span><span>{t("Access controlled · Actions recorded")}</span></footer>
-    </div>
-    <Dialog open={searchOpen} onOpenChange={setSearchOpen}><DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg"><div className="border-b p-5"><DialogTitle className="text-base">{t("Find an admin page")}</DialogTitle><DialogDescription className="mt-1 text-xs">{t("Search the pages available to your staff role.")}</DialogDescription><Input autoFocus placeholder={t("Companies, payments, security…")} className="mt-4" value={query} onChange={event=>setQuery(event.target.value)}/></div><div className="max-h-80 overflow-y-auto p-2">{allowed.filter(matchesSearch).map(item=><Link key={item.href} href={item.href} onClick={()=>setSearchOpen(false)} className="flex items-center gap-3 rounded-lg p-3 hover:bg-accent focus:bg-accent focus:outline-none"><span className="grid size-9 place-items-center rounded-lg border"><item.icon size={17}/></span><span className="flex-1"><span className="block text-sm font-medium">{t(item.label)}</span><span className="text-[11px] text-muted-foreground">{t(item.description)}</span></span><ArrowUpRight size={14} className="text-muted-foreground"/></Link>)}{!allowed.some(matchesSearch)&&<p className="p-8 text-center text-sm text-muted-foreground">{t("No matching pages. Try another name.")}</p>}</div></DialogContent></Dialog>
-  </div></TooltipProvider>;
+  const pathname = usePathname();
+  const [staff, setStaff] = useState<AdminIdentity | null>(null);
+  const [error, setError] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => { try { setCollapsed(authStorage.getItem("kriyopay:admin:collapsed") === "true"); } catch { /* storage may be unavailable */ } }, []);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    if (!accessToken() && !refreshToken()) {
+      window.location.assign("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
+      return () => { active = false; };
+    }
+    apiFetch("/admin/auth/me").then(async response => {
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || body.error || (response.status === 403 ? "Your account does not have internal administrator access." : "The admin service is unavailable. Please retry."));
+      if (active) setStaff(body);
+    }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "The admin service is unavailable. Please retry."); });
+    return () => { active = false; };
+  }, [attempt]);
+  useEffect(() => { setMobileOpen(false); setSearchOpen(false); setQuery(""); }, [pathname]);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearchOpen(value => !value); } };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+
+  const allowed = useMemo(() => navigation.filter(item => roleNavigation[staff?.role || ""]?.includes(item.label)), [staff?.role]);
+  const current = navigation.find(item => item.href === pathname) || navigation.find(item => item.href !== "/admin-console" && pathname?.startsWith(item.href));
+  const searchResults = allowed.filter(item => [item.label, item.description, t(item.label), t(item.description), ...(item.keywords ?? [])].some(value => value.toLowerCase().includes(query.trim().toLowerCase())));
+  const toggleCollapsed = useCallback(() => setCollapsed(value => {
+    const next = !value;
+    try { authStorage.setItem("kriyopay:admin:collapsed", String(next)); } catch { /* storage may be unavailable */ }
+    return next;
+  }), []);
+  const logout = () => { void signOut(true); };
+
+  const sidebar = (compact = false) => (
+    <Box className="admin-sidebar" sx={{ height: "100dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <Box component={Link} href="/admin-console" aria-label={t("KriyoConnect admin home")} sx={{ minHeight: 68, px: compact ? 1 : 2.25, display: "flex", alignItems: "center", justifyContent: compact ? "center" : "flex-start", gap: 1.5, color: "text.primary", textDecoration: "none" }}>
+        <Avatar variant="rounded" sx={{ bgcolor: "primary.main", color: "primary.contrastText", width: 38, height: 38 }}><ShieldCheck size={20} /></Avatar>
+        {!compact && <Box sx={{ minWidth: 0 }}><Typography component="span" sx={{ display: "block", fontWeight: 700 }} noWrap><ProductName /></Typography><Typography component="span" variant="overline" color="text.secondary" sx={{ display: "block", lineHeight: 1.2 }}>{t("Administration")}</Typography></Box>}
+      </Box>
+      <Divider />
+      {!compact && <Paper variant="outlined" sx={{ m: 1.5, p: 1.25, display: "flex", gap: 1.25, alignItems: "center", bgcolor: "background.default" }}>
+        <Avatar variant="rounded" sx={{ width: 30, height: 30, bgcolor: "action.selected", color: "primary.main" }}><Building2 size={16} /></Avatar>
+        <Box><Typography component="span" variant="body2" sx={{ display: "block", fontWeight: 600 }}>{t("Administration workspace")}</Typography><Typography component="span" variant="caption" color="text.secondary">{t("Company access and operations")}</Typography></Box>
+      </Paper>}
+      <Box component="nav" aria-label={t("Admin navigation")} sx={{ flex: 1, overflowY: "auto", px: 1, py: 1 }}>
+        {groups.map(group => {
+          const items = allowed.filter(item => item.group === group);
+          if (!items.length) return null;
+          return <Box key={group} sx={{ mb: 1.25 }}>
+            {!compact && <Typography component="span" variant="overline" color="text.secondary" sx={{ display: "block", px: 1.25, pb: 0.5 }}>{t(group)}</Typography>}
+            <List disablePadding>{items.map(item => {
+              const active = item.href === pathname || (item.href !== "/admin-console" && Boolean(pathname?.startsWith(item.href)));
+              const link = <NavItem component={Link} href={item.href} key={item.href} selected={active} aria-current={active ? "page" : undefined} aria-label={compact ? t(item.label) : undefined} onClick={() => setMobileOpen(false)} sx={{ minHeight: 42, mb: 0.25, px: compact ? 0 : 1.25, justifyContent: compact ? "center" : "flex-start", borderRadius: 1.5 }}>
+                <ListItemIcon sx={{ minWidth: compact ? 0 : 36, color: "inherit" }}><item.icon size={18} /></ListItemIcon>
+                {!compact && <><ListItemText primary={<Typography component="span" variant="body2" sx={{ fontWeight: active ? 600 : 500 }}>{t(item.label)}</Typography>} />{active && <ChevronRight size={15} />}</>}
+              </NavItem>;
+              return compact ? <Tooltip key={item.href} title={t(item.label)} placement="right">{link}</Tooltip> : link;
+            })}</List>
+          </Box>;
+        })}
+        {!staff && !error && <Stack spacing={1} sx={{ p: 1 }}>{Array.from({ length: 5 }, (_, i) => <Paper key={i} variant="outlined" sx={{ height: 36, opacity: 0.45 }} />)}</Stack>}
+      </Box>
+      {!compact && <Alert severity="success" icon={<ShieldCheck size={18} />} sx={{ mx: 1.5, mb: 1.5, py: 0.25 }}><Typography component="span" variant="caption" sx={{ display: "block", fontWeight: 600 }}>{t("Controlled access")}</Typography><Typography component="span" variant="caption" sx={{ display: "block" }}>{t("Actions and access follow your staff role.")}</Typography></Alert>}
+      <Divider />
+      <Button onClick={logout} startIcon={!compact && <LogOut size={17} />} aria-label={t("Sign out")} sx={{ m: 1, minWidth: 0, justifyContent: compact ? "center" : "flex-start", color: "text.secondary" }}>{compact ? <LogOut size={18} /> : t("Sign out")}</Button>
+    </Box>
+  );
+
+  if (error) return <Box className="admin-portal" sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}><MainCard sx={{ maxWidth: 520, width: "100%" }}><Alert severity="error" action={<Button color="inherit" onClick={() => { setStaff(null); setAttempt(value => value + 1); }}>{t("Retry")}</Button>}>{error}</Alert></MainCard></Box>;
+  if (!staff) return <Box className="admin-portal" sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}><Stack spacing={1} sx={{ width: "min(480px, 90vw)" }}>{[64, 36, 220].map(height => <Paper key={height} variant="outlined" sx={{ height, opacity: 0.5 }} />)}</Stack></Box>;
+
+  return <AdminIdentityContext.Provider value={staff}>
+    <CssBaseline />
+    <Box className="admin-portal" sx={{ minHeight: "100vh", bgcolor: "background.default", color: "text.primary" }}>
+      <MiniDrawer variant="permanent" expanded={!collapsed} railWidth={collapsed ? "76px" : "244px"} sx={{ display: { xs: "none", lg: "block" }, width: collapsed ? 76 : 244, flexShrink: 0, "& .MuiDrawer-paper": { width: collapsed ? 76 : 244 } }}>{sidebar(collapsed)}</MiniDrawer>
+      <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} sx={{ display: { xs: "block", lg: "none" }, "& .MuiDrawer-paper": { width: "min(280px, 88vw)" } }}>{sidebar(false)}</Drawer>
+      <Box sx={{ minWidth: 0, ml: { xs: 0, lg: collapsed ? "76px" : "244px" }, transition: theme => theme.transitions.create("margin", { duration: theme.transitions.duration.shorter }) }}>
+        <DashboardAppBar position="sticky" elevation={0} sx={{ zIndex: theme => theme.zIndex.drawer - 1, minHeight: 64, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 1, px: { xs: 1.5, md: 3 } }}>
+          <Stack sx={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 1, minWidth: 0 }}>
+            <IconButton aria-label={collapsed ? t("Expand sidebar") : t("Collapse sidebar")} onClick={toggleCollapsed} sx={{ display: { xs: "none", lg: "inline-flex" } }}>{collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}</IconButton>
+            <IconButton aria-label={t("Open navigation")} onClick={() => setMobileOpen(true)} sx={{ display: { xs: "inline-flex", lg: "none" } }}><Menu size={20} /></IconButton>
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+            <Typography component="span" variant="body2" color="text.secondary" noWrap sx={{ display: { xs: "none", sm: "block" } }}>{t("Administration")}</Typography>
+            <ChevronRight size={15} />
+            <Typography component="span" variant="body2" sx={{ fontWeight: 600 }} noWrap>{t(current?.label || "Company details")}</Typography>
+          </Stack>
+          <Stack sx={{ display: "flex", flexDirection: "row", alignItems: "center", gap: { xs: 0.5, sm: 1 } }}>
+            <LanguagePicker />
+            {staff.role === "SUPER_ADMIN" && <SystemHealthAlertBell />}
+            <Button variant="outlined" color="inherit" startIcon={<Search size={16} />} onClick={() => setSearchOpen(true)} sx={{ display: { xs: "none", md: "inline-flex" }, color: "text.secondary", textTransform: "none", minWidth: 180, justifyContent: "flex-start" }}>{t("Find a page...")}<Box component="kbd" sx={{ ml: "auto", pl: 1, fontSize: 10 }}>⌘K</Box></Button>
+            <IconButton aria-label={t("Search admin pages")} onClick={() => setSearchOpen(true)} sx={{ display: { xs: "inline-flex", md: "none" } }}><Search size={19} /></IconButton>
+            <Chip size="small" variant="outlined" color="success" icon={<ShieldCheck size={14} />} label={t("Staff access")} sx={{ display: { xs: "none", sm: "inline-flex" } }} />
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+            <Tooltip title={staff.email}><Avatar sx={{ width: 32, height: 32, bgcolor: "primary.main", fontSize: 12, fontWeight: 700 }}>{staff.email?.slice(0, 2).toUpperCase() || "KP"}</Avatar></Tooltip>
+          </Stack>
+        </DashboardAppBar>
+        <Box component="main" className="admin-content" sx={{ width: "100%", minWidth: 0, px: { xs: 2, md: 3.5 }, py: { xs: 2.5, md: 3.5 } }}>{children}</Box>
+        <Stack component="footer" sx={{ display: "flex", flexDirection: "row", justifyContent: "space-between", borderTop: 1, borderColor: "divider", px: { xs: 2, md: 3.5 }, py: 1.5, color: "text.secondary" }}><Typography component="span" variant="caption"><ProductName />{t(" · Administration")}</Typography><Typography component="span" variant="caption">{t("Access controlled · Actions recorded")}</Typography></Stack>
+      </Box>
+      <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} fullWidth maxWidth="sm" aria-labelledby="admin-page-search-title">
+        <DialogTitle id="admin-page-search-title">{t("Find a page")}</DialogTitle>
+        <DialogContent>
+          <TextField autoFocus fullWidth placeholder={t("Search admin pages...")} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setSearchOpen(false); }} />
+          <List sx={{ mt: 1 }}>{searchResults.map(item => <MenuItem key={item.href} component={Link} href={item.href} onClick={() => setSearchOpen(false)} sx={{ borderRadius: 1.5, mb: 0.25 }}><ListItemText primary={<Typography component="span" variant="body2">{t(item.label)}</Typography>} secondary={<Typography component="span" variant="caption" color="text.secondary">{t(item.description)}</Typography>} /><ChevronRight size={16} /></MenuItem>)}{searchResults.length === 0 && <Typography component="p" color="text.secondary" variant="body2" sx={{ px: 2, py: 3 }}>{t("No pages found.")}</Typography>}</List>
+        </DialogContent>
+      </Dialog>
+    </Box>
+  </AdminIdentityContext.Provider>;
 }

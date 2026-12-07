@@ -9,11 +9,10 @@ import Stack from "@mui/material/Stack";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
-import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
 import Alert from "@mui/material/Alert";
-import Chip from "@mui/material/Chip";
 import TablePagination from "@mui/material/TablePagination";
+import MuiTextField from "@mui/material/TextField";
 import { ReconciliationGroups } from "@/components/reconciliation-groups";
 import { ReconciliationHistory } from "@/components/reconciliation-history";
 import Drawer from "@mui/material/Drawer";
@@ -31,17 +30,17 @@ import Radio from "@mui/material/Radio";
 import LinearProgress from "@mui/material/LinearProgress";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { type GridColDef } from "@mui/x-data-grid";
-import { LocalizedDataGrid } from "@/components/localized-data-grid";
+import Chip from "@mui/material/Chip";
 import { Upload, RefreshCw, X, ChevronDown, ArrowDownLeft, ArrowUpRight, FileSpreadsheet, Link2, CheckCircle2, CircleAlert, FlaskConical } from "lucide-react";
 import { activeBranchId, apiFetch } from "@/lib/api";
 import { apiError, financialErrorMessage, absoluteAmount, compareCandidate, financialDate, moneyDirection, type BankRow, type MatchCandidate } from "@/lib/finance";
 import { FinancialHeader, Money, FinancialStatus, DetailGroup, CopyReference } from "@/components/financial-ui";
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { UiForm } from "@/components/product-ui";
 import { useGridPreferences } from "@/components/grid-preferences";
 import { GridDensityControl } from "@/components/grid-density-control";
 import { showNotice } from "@/components/product-dialogs";
+import { MainCard, TextField, SelectField, DateField, SearchInput, EmptyState as MantisEmptyState, LoadingSkeleton, StatusBadge, DataTable } from "@/mantis";
 
 type Action = { action:"match"|"reconcile"|"unmatch"; candidate?:MatchCandidate; manual?:{target_type:MatchCandidate["target_type"];target_id:string} };
 const targetLabels={VENDOR_PAYMENT:"Vendor payment",CUSTOMER_COLLECTION:"Customer collection",DRIVER_SALARY_PAYMENT:"Driver salary payment"};
@@ -200,12 +199,30 @@ export default function BankReconciliationPage() {
     {field:"reference",headerName:t("Bank reference"),minWidth:120,flex:.6},
     {field:"actions",headerName:t("Next step"),width:145,sortable:false,filterable:false,disableExport:true,renderCell:({row})=><Button type="button" size="small" onClick={()=>openRow(row)}>{reviewAction(row,canReview)}</Button>},
   ],[canReview, t]);
+
+  // DataTable columns for Mantis DataTable
+  const dataTableColumns = [
+    { id: "status", label: t("Status"), minWidth: 200, render: (row: BankRow) => <FinancialStatus status={row.status}/> },
+    { id: "description", label: t("Bank transaction"), minWidth: 195, render: (row: BankRow) => (
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+        {row.is_test_data && <Chip size="small" color="warning" variant="outlined" label={t("Test data")}/>}
+        <Typography variant="body2" noWrap title={row.description}>{row.description}</Typography>
+      </Box>
+    )},
+    { id: "amount", label: t("Amount"), minWidth: 145, align: "right" as const, render: (row: BankRow) => <Money value={row.amount} currency={row.currency||""}/> },
+    { id: "date", label: t("Bank date"), minWidth: 112, render: (row: BankRow) => financialDate(row.date) },
+    { id: "reference", label: t("Bank reference"), minWidth: 120, render: (row: BankRow) => row.reference || "—" },
+    { id: "actions", label: t("Next step"), minWidth: 145, render: (row: BankRow) => (
+      <Button size="small" onClick={() => openRow(row)}>{reviewAction(row, canReview)}</Button>
+    )},
+  ];
+
   const comparison=selected&&review?.candidate?compareCandidate(selected,review.candidate):null;
   return <Box component="main" sx={{p:{xs:2,md:3},width:"100%",minWidth:0}}>
     <FinancialHeader title="Bank reconciliation" description="See which bank transactions need review, which are matched, and which matches are confirmed." action={<Stack direction="row" spacing={1} sx={{flexWrap:"wrap"}}><Button variant="outlined" disabled={refreshing||busy} startIcon={<RefreshCw size={16}/>} onClick={()=>void load()}>{t("Refresh")}</Button>{canReview&&<>{workspaceWide && <Button variant="outlined" color="warning" disabled={!online||busy} startIcon={<FlaskConical size={16}/>} onClick={()=>void generateTestFeed()}>{t("Generate test bank feed")}</Button>}<Button variant="contained" disabled={!online||busy} startIcon={<Upload size={16}/>} onClick={()=>{setImportError("");setFile(null);setImportOpen(true);}}>{t("Import statement")}</Button></>}</Stack>}/>
     {!online&&<Alert severity="warning" sx={{mb:2}}>{t("You are offline. Previously loaded records remain visible. Matching and import actions are paused.")}</Alert>}
     {error&&<Alert severity="error" action={<Button color="inherit" disabled={refreshing} onClick={()=>void load()}>{t("Retry")}</Button>} sx={{mb:2}}><ProviderMessage message={error} /> {rows.length>0&&t("Previously loaded records may be out of date.")}</Alert>}
-    {loading?<ContentSkeleton variant="cards" rows={3} label={t("Loading reconciliation workspace")}/>:<>
+    {loading?<LoadingSkeleton variant="card" rows={3} />:<>
       {!canReview&&<Alert severity="info" sx={{mb:2}}>{t("Read-only view. Only workspace owners and finance users can import, match or confirm records.")}</Alert>}
       <Box role="group" aria-label={t("Bank transaction queues")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {queues.map(({ value, label, detail, icon: Icon, tone }) => (
@@ -237,60 +254,49 @@ export default function BankReconciliationPage() {
               </Typography>
             </Box>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-              <TextField size="small" label={t("Search transactions")} placeholder={t("Description, reference, or statement")} value={search}
-                slotProps={{ htmlInput: { maxLength: 120 } }} onChange={event => setSearch(event.target.value)} sx={{ minWidth: { sm: 245 } }}/>
-              <TextField select size="small" label={t("Status")} value={status} onChange={event => setStatus(event.target.value as StatusFilter)} sx={{ minWidth: 165 }}>
-                {Object.entries(statusLabels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
-              </TextField>
+              <TextField name="search" size="small" label={t("Search transactions")} placeholder={t("Description, reference, or statement")} value={search}
+                onChange={event => setSearch(event.target.value)} sx={{ minWidth: { sm: 245 } }} inputProps={{ maxLength: 120 }}/>
+              <SelectField name="status_filter" size="small" label={t("Status")} value={status} onChange={event => setStatus((event.target as HTMLSelectElement).value as StatusFilter)} sx={{ minWidth: 165 }} native options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))} />
             </Stack>
           </Stack>
           <Box component="details" sx={{ mt: 1.5 }}>
             <Typography component="summary" variant="body2" sx={{ cursor: "pointer", fontWeight: 600 }}>{t("Date and direction filters")}{(from || to || direction !== "ALL") && t(" · Active")}
             </Typography>
             <Stack direction={{ xs: "column", sm: "row" }} useFlexGap spacing={1.5} sx={{ mt: 1.5, flexWrap: "wrap" }}>
-              <TextField select size="small" label={t("Direction")} value={direction} onChange={event => setDirection(event.target.value)} sx={{ minWidth: 155 }}>
-                <MenuItem value="ALL">{t("All directions")}</MenuItem><MenuItem value="IN">{t("Money in")}</MenuItem><MenuItem value="OUT">{t("Money out")}</MenuItem>
-              </TextField>
-              <TextField size="small" label={t("From date")} type="date" value={from} onChange={event => setFrom(event.target.value)} slotProps={{ inputLabel: { shrink: true } }}/>
-              <TextField size="small" label={t("To date")} type="date" value={to} error={dateError} helperText={dateError ? t("End date must follow start date.") : undefined}
-                onChange={event => setTo(event.target.value)} slotProps={{ inputLabel: { shrink: true } }}/>
+              <SelectField name="direction" size="small" label={t("Direction")} value={direction} onChange={event => setDirection((event.target as HTMLSelectElement).value)} sx={{ minWidth: 155 }} native options={[
+                { value: "ALL", label: t("All directions") },
+                { value: "IN", label: t("Money in") },
+                { value: "OUT", label: t("Money out") },
+              ]} />
+              <DateField name="from" size="small" label={t("From date")} value={from} onChange={setFrom} />
+              <DateField name="to" size="small" label={t("To date")} value={to} error={dateError} helperText={dateError ? t("End date must follow start date.") : undefined} onChange={setTo} />
             </Stack>
           </Box>
           {(search || from || to || direction !== "ALL") && <Button size="small" sx={{ mt: 1 }} onClick={() => { setSearch(""); setFrom(""); setTo(""); setDirection("ALL"); }}>{t("Clear search and filters")}</Button>}
         </Box>
         {refreshing && <LinearProgress aria-label={t("Refreshing bank records")}/>}
-        {dateError ? <EmptyState kind="search" title={t("Check the date range")} description={t("The end date must be on or after the start date.")}/> :
-          !filtered.length ? !refreshing && <EmptyState
-            kind={error ? "error" : total ? "search" : "empty"}
+        {dateError ? <MantisEmptyState variant="search" title={t("Check the date range")} description={t("The end date must be on or after the start date.")}/> :
+          !filtered.length ? !refreshing && <MantisEmptyState
+            variant={error ? "error" : total ? "search" : "empty"}
             title={error ? t("Reconciliation records unavailable") : !total ? t("No statements imported") : !search && !from && !to && direction === "ALL" && status === "REVIEW" ? t("No transactions need matching or duplicate review") : t("No transactions in this view")}
             description={translateLabel(error, t) || (total ? t("Choose another status or adjust your filters.") : t("Import a CSV or XLSX bank statement to get started."))}
             actionLabel={error ? t("Retry") : total ? t("Show all transactions") : canReview ? t("Import statement") : undefined}
             onAction={error ? () => void load() : total ? () => { setStatus("ALL"); setSearch(""); setFrom(""); setTo(""); setDirection("ALL"); } :
               canReview ? () => { setFile(null); setImportError(""); setImportOpen(true); } : undefined}/> :
-          mobile ? <Box sx={{ px: 2 }}>
-            {filtered.map(row => <Box key={row.id} sx={{ py: 2, borderBottom: 1, borderColor: "divider" }}>
-              <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-                <FinancialStatus status={row.status}/>
-                <Money value={row.amount} currency={row.currency || ""}/>
-              </Stack>
-              <Typography variant="subtitle2" sx={{ mt: 1, overflowWrap: "anywhere" }}>{row.description}</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", overflowWrap: "anywhere" }}>
-                {financialDate(row.date)}{row.reference ? t(" · Ref {value1}", { value1: String(row.reference) }) : ""}{row.is_test_data ? t(" · Test data") : ""}
-              </Typography>
-              <Button size="small" sx={{ mt: .75 }} onClick={() => openRow(row)}>{reviewAction(row, canReview)}</Button>
-            </Box>)}
-            <TablePagination component="div" count={rowCount} page={paginationModel.page} rowsPerPage={paginationModel.pageSize}
-              rowsPerPageOptions={[10, 25, 50, 100]} onPageChange={(_, page) => setPaginationModel(current => ({ ...current, page }))}
-              onRowsPerPageChange={event => setPaginationModel({ page: 0, pageSize: Number(event.target.value) })}/>
-          </Box> :
-          <Box sx={{ height: 580, display: "flex", flexDirection: "column" }}>
-            <GridDensityControl value={preferences.density} onChange={preferences.onDensityChange}/>
-            <LocalizedDataGrid {...preferences} columnVisibilityModel={{ ...preferences.columnVisibilityModel, status: true }}
-              showToolbar slotProps={{ toolbar: { showQuickFilter: false, csvOptions: { disableToolbarButton: true }, printOptions: { disableToolbarButton: true } } }}
-              rows={filtered} columns={gridColumns} rowCount={rowCount} paginationMode="server" sortingMode="server"
-              disableColumnFilter paginationModel={paginationModel} onPaginationModelChange={setPaginationModel} disableRowSelectionOnClick
-              pageSizeOptions={[10, 25, 50, 100]} sx={{ border: 0, minHeight: 0, flex: 1, fontSize: 13 }}/>
-          </Box>}
+          <DataTable
+            columns={dataTableColumns}
+            rows={filtered}
+            getRowId={(row) => row.id}
+            pagination={{
+              page: paginationModel.page,
+              pageSize: paginationModel.pageSize,
+              total: rowCount,
+              onPageChange: (page) => setPaginationModel(current => ({ ...current, page })),
+              onPageSizeChange: (pageSize) => setPaginationModel({ page: 0, pageSize }),
+              pageSizeOptions: [10, 25, 50, 100]
+            }}
+            emptyMessage={t("No transactions in this view")}
+          />}
         {loadedAt && <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1 }}>{t("Updated ")}{financialDate(loadedAt, true)}{t(" · Queue counts cover the workspace")}</Typography>}
       </Paper>
     </>}
@@ -300,11 +306,11 @@ export default function BankReconciliationPage() {
         {selected.status==="DUPLICATE"&&<Alert severity="warning">{t("The importer flagged this row as a duplicate. Compare the source statement with the original row before taking any action. Duplicates require a separate review; no dismissal action is available here.")}</Alert>}
         {(selected.payment_id||selected.transport_collection_id||selected.driver_salary_payment_id)&&<DetailGroup title={t("Linked internal record")} fields={{"Record type":selected.payment_id?"Vendor payment":selected.transport_collection_id?"Customer collection":"Driver salary payment","Record ID":<CopyReference value={selected.payment_id||selected.transport_collection_id||selected.driver_salary_payment_id} label={t("linked record ID")}/>}}/>}
         {selected.status==="UNMATCHED"&&canReview&&selected.source_verified!==false&&<Box component="section"><Typography component="h3" variant="subtitle2">{t("Find an internal record")}</Typography><Typography variant="body2" color="text.secondary" sx={{my:1}}>{t("Saved candidates require the same account, currency, amount and direction, with dates within seven days. Multiple options remain ambiguous. A rule score is an evidence hint, not a verified match.")}</Typography><Button variant="outlined" disabled={!online||Boolean(suggesting)||busy} onClick={()=>void findCandidates(selected)}>{suggesting===selected.id?t("Finding candidates…"):t("Find candidates")}</Button>
-          {suggesting===selected.id&&<ContentSkeleton variant="cards" rows={1} label={t("Finding matching records")}/>}
+          {suggesting===selected.id&&<LoadingSkeleton variant="card" rows={1} />}
           {candidateMeta[selected.id]?.ambiguous&&<Alert severity="warning" sx={{my:1}}>{t("Several eligible records remain ambiguous. Verify the source reference before choosing; the first result is not an automatic match.")}</Alert>}{candidateMeta[selected.id]?.limited&&<Alert severity="info" sx={{my:1}}>{t("Candidate search or display reached its limit. Use the full payment register and manual record link if the correct record is missing.")}</Alert>}{candidateMeta[selected.id]?.at&&<Typography variant="caption">{t("Evidence saved ")}{financialDate(candidateMeta[selected.id].at,true)}</Typography>}{suggestions[selected.id]?.map(item=><Paper key={`${item.target_type}:${item.target_id}`} variant="outlined" sx={{p:2,my:1.5,borderColor:candidate?.target_id===item.target_id?"primary.main":"divider"}}><FormControlLabel sx={{m:0,alignItems:"flex-start"}} control={<Radio name="match-candidate" disabled={item.rejected||busy} checked={candidate?.target_id===item.target_id&&candidate.target_type===item.target_type} onChange={()=>setCandidate(item)}/>} label={<Box><Typography component="div" variant="subtitle2">{item.vendor}</Typography><Typography variant="body2"><Money value={item.amount} currency={item.currency||selected.currency||""}/> · {financialDate(item.paid_at)}</Typography><Typography variant="caption" color="text.secondary">{targetLabels[item.target_type]}{t(" · Rule score ")}{item.score}/100</Typography></Box>}/><CopyReference value={item.payment_reference} label={t("candidate reference")}/><Typography variant="caption" color="text.secondary">{item.reasons.join(" · ")}</Typography>{item.rejected?<Chip size="small" label={t("Rejected by reviewer")}/>:item.candidate_id&&<Button color="warning" disabled={busy} onClick={()=>void rejectCandidate(item)}>{t("Reject candidate")}</Button>}</Paper>)}
-          {suggestions[selected.id]?.length===0&&<EmptyState title={t("No candidates in the suggestion window")} description={t("Check the transaction date, reference and internal payment records. You can link a known record using its ID below.")}/>}
+          {suggestions[selected.id]?.length===0&&<MantisEmptyState variant="search" title={t("No candidates in the suggestion window")} description={t("Check the transaction date, reference and internal payment records. You can link a known record using its ID below.")}/>}
           {candidate&&<Button variant="contained" disabled={busy||!online} onClick={()=>begin({action:"match",candidate})}>{t("Review selected match")}</Button>}
-          <Accordion disableGutters sx={{mt:2,boxShadow:"none",border:"1px solid",borderColor:"divider"}}><AccordionSummary expandIcon={<ChevronDown size={16}/>}>{t("Link a known record by ID")}</AccordionSummary><AccordionDetails><Typography variant="caption" color="text.secondary">{t("Use an ID copied from the payment or fleet record. Matching checks its account, currency, amount, direction, workspace and existing links.")}</Typography><UiForm onSubmit={event=>{event.preventDefault();if(validId.test(manualId.trim()))begin({action:"match",manual:{target_type:manualType,target_id:manualId.trim()}});}}><TextField select label={t("Internal record type")} fullWidth value={manualType} onChange={event=>setManualType(event.target.value as MatchCandidate["target_type"])} slotProps={{select:{native:true}}} sx={{my:2}}>{Object.entries(targetLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</TextField><TextField label={t("Internal record ID")} fullWidth required value={manualId} onChange={event=>setManualId(event.target.value)} error={Boolean(manualId&&!validId.test(manualId.trim()))} helperText={t("Paste the record UUID, not its bank reference.")}/><Button type="submit" disabled={!validId.test(manualId.trim())||busy||!online} sx={{mt:1}}>{t("Review manual link")}</Button></UiForm></AccordionDetails></Accordion>
+          <Accordion disableGutters sx={{mt:2,boxShadow:"none",border:"1px solid",borderColor:"divider"}}><AccordionSummary expandIcon={<ChevronDown size={16}/>}>{t("Link a known record by ID")}</AccordionSummary><AccordionDetails><Typography variant="caption" color="text.secondary">{t("Use an ID copied from the payment or fleet record. Matching checks its account, currency, amount, direction, workspace and existing links.")}</Typography><UiForm onSubmit={event=>{event.preventDefault();if(validId.test(manualId.trim()))begin({action:"match",manual:{target_type:manualType,target_id:manualId.trim()}});}}><SelectField name="internal_record_type" label={t("Internal record type")} fullWidth value={manualType} onChange={event => setManualType((event.target as HTMLSelectElement).value as MatchCandidate["target_type"])} native sx={{my:2}} options={Object.entries(targetLabels).map(([key,label]) => ({ value: key, label }))} /><TextField name="internal_record_id" label={t("Internal record ID")} fullWidth required value={manualId} onChange={event=>setManualId(event.target.value)} error={Boolean(manualId&&!validId.test(manualId.trim()))} helperText={t("Paste the record UUID, not its bank reference.")}/><Button type="submit" disabled={!validId.test(manualId.trim())||busy||!online} sx={{mt:1}}>{t("Review manual link")}</Button></UiForm></AccordionDetails></Accordion>
         </Box>}
         {canReview&&selected.status==="MATCHED"&&<Alert severity="info" sx={{mb:2}}>{t("An internal record is linked. Confirm reconciliation only after checking it against the bank statement.")}</Alert>}
         <ReconciliationGroups selected={selected} canReview={canReview&&online} onChanged={async()=>{setHistoryVersion(value=>value+1);await load();}}/>
@@ -318,11 +324,14 @@ export default function BankReconciliationPage() {
       <DetailGroup title={t("Compare before confirming")} fields={{"Bank reference":<CopyReference value={selected.reference} label={t("bank reference")}/>,"Bank date":financialDate(selected.date),"Bank amount (absolute)":<Money value={absoluteAmount(selected.amount)} currency={selected.currency||""}/>,"Internal record":<CopyReference value={review.candidate?.target_id||review.manual?.target_id||selected.payment_id||selected.transport_collection_id||selected.driver_salary_payment_id} label={t("internal record ID")}/>,"Expected amount":review.candidate?<Money value={review.candidate.amount} currency={review.candidate.currency||selected.currency||""}/>:"Not loaded here; the amount is checked when the record is linked","Amount difference":comparison?<Money value={comparison.difference} currency={selected.currency||""}/>:"Not available","Internal payment date":review.candidate?financialDate(review.candidate.paid_at):"Not retrieved"}}/>
       {comparison&&(!comparison.amountMatches||!comparison.directionMatches)&&<Alert severity="error">{t("Amount or direction differs. This candidate cannot be linked.")}</Alert>}
       {mutationError&&<Alert severity="error" sx={{my:2}}><ProviderMessage message={mutationError} /></Alert>}
-      <TextField label={t("Review / correction reason")} value={reason} onChange={event=>setReason(event.target.value)} required={review?.action==="unmatch"} fullWidth multiline minRows={2} slotProps={{htmlInput:{maxLength:500}}} sx={{my:2}}/>
+      {/* @ts-expect-error - MUI TextField multiline accepts inputProps */}
+        <MuiTextField label={t("Review / correction reason")} value={reason} onChange={event=>setReason(event.target.value)} required={review?.action==="unmatch"} fullWidth multiline minRows={2} inputProps={{ maxLength: 500 }} sx={{my:2}}/>
       <FormControlLabel control={<Checkbox checked={acknowledged} disabled={busy} onChange={event=>setAcknowledged(event.target.checked)}/>} label={t("I checked the statement, record reference, amount and direction.")}/>
       <Typography variant="caption" color="text.secondary" sx={{display:"block",mt:1}}>{t("This action does not transfer funds or initiate a refund.")}</Typography>
     </>}</DialogContent><DialogActions><Button disabled={busy} onClick={()=>setReview(null)}>{t("Cancel")}</Button><Button variant="contained" disabled={!acknowledged||busy||!online||Boolean(review?.action==="unmatch"&&!reason.trim())||Boolean(selected&&moneyDirection(selected.amount)==="UNKNOWN")||Boolean(comparison&&(!comparison.amountMatches||!comparison.directionMatches))} onClick={()=>void confirm()}>{busy?t("Saving…"):review?.action==="match"?t("Record match"):review?.action==="reconcile"?t("Confirm reconciliation"):t("Clear match")}</Button></DialogActions>{busy&&<LinearProgress aria-label={t("Saving reconciliation action")}/>}</Dialog>
-    <Dialog open={Boolean(feedback)} onClose={()=>{if(!busy)setFeedback(null);}} fullWidth maxWidth="sm"><DialogTitle>{t("Reject this candidate")}</DialogTitle><DialogContent><Typography variant="body2" sx={{mb:2}}>{t("The payment is unchanged. Your reason is retained with the saved matching evidence.")}</Typography>{candidateError&&<Alert severity="error" sx={{mb:2}}><ProviderMessage message={candidateError} /></Alert>}<TextField label={t("Rejection reason")} value={feedbackReason} onChange={event=>setFeedbackReason(event.target.value)} multiline minRows={2} fullWidth required slotProps={{htmlInput:{maxLength:500}}}/></DialogContent><DialogActions><Button disabled={busy} onClick={()=>setFeedback(null)}>{t("Cancel")}</Button><Button color="warning" disabled={busy||!feedbackReason.trim()||!online} onClick={()=>void submitFeedback()}>{t("Save rejection")}</Button></DialogActions></Dialog>
-    <Dialog open={importOpen} onClose={()=>{if(!busy)setImportOpen(false);}} fullWidth maxWidth="sm" aria-labelledby="import-statement-title"><UiForm onSubmit={importStatement}><DialogTitle id="import-statement-title">{t("Import bank statement")}</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary" sx={{mb:2}}>{t("CSV or XLSX, up to 10 MB. Positive amounts are money in; negative amounts are money out. Importing does not automatically match or reconcile rows.")}</Typography><TextField select fullWidth label={t("Bank source account")} required disabled={busy} value={sourceAccountId} onChange={event=>setSourceAccountId(event.target.value)} sx={{mb:2}}>{sourceAccounts.map(account=><MenuItem key={account.id} value={account.id}>{account.name+" · "+account.currency}</MenuItem>)}</TextField>{!sourceAccounts.length && <Alert severity="info" sx={{ mb: 2 }}>{t("No eligible bank accounts. Ask a workspace-wide finance user to configure a bank account for this branch.")}</Alert>}{canManageSources && <Button component={NextLink} href="/settlements" sx={{mb:2}}>{t("Manage source accounts")}</Button>}<TextField type="file" fullWidth required disabled={busy} slotProps={{htmlInput:{accept:".csv,.xlsx","aria-label":"Bank statement file"}}} onChange={event=>setFile((event.target as HTMLInputElement).files?.[0]||null)}/><Accordion disableGutters sx={{mt:2,boxShadow:"none",border:"1px solid",borderColor:"divider"}}><AccordionSummary expandIcon={<ChevronDown size={16}/>}>{t("Statement column mapping")}</AccordionSummary><AccordionDetails><Stack spacing={2}>{Object.entries(columns).map(([key,value])=><TextField key={key} label={t("{value1} column header", { value1: String(key[0].toUpperCase()+key.slice(1)) })} value={value} disabled={busy} onChange={event=>setColumns(current=>({...current,[key]:event.target.value}))}/>)}</Stack></AccordionDetails></Accordion>{importError&&<Alert severity="error" sx={{mt:2}}><ProviderMessage message={importError} /></Alert>}</DialogContent><DialogActions><Button disabled={busy} onClick={()=>setImportOpen(false)}>{t("Cancel")}</Button><Button type="submit" variant="contained" disabled={!file||!sourceAccountId||busy||!online}>{busy?t("Importing…"):t("Import statement")}</Button></DialogActions>{busy&&<LinearProgress aria-label={t("Importing bank statement")}/>}</UiForm></Dialog>
+    <Dialog open={Boolean(feedback)} onClose={()=>{if(!busy)setFeedback(null);}} fullWidth maxWidth="sm"><DialogTitle>{t("Reject this candidate")}</DialogTitle><DialogContent><Typography variant="body2" sx={{mb:2}}>{t("The payment is unchanged. Your reason is retained with the saved matching evidence.")}</Typography>{candidateError&&<Alert severity="error" sx={{mb:2}}><ProviderMessage message={candidateError} /></Alert>}{/* @ts-expect-error - MUI TextField multiline accepts inputProps */}
+        <MuiTextField label={t("Rejection reason")} value={feedbackReason} onChange={event=>setFeedbackReason(event.target.value)} fullWidth multiline minRows={2} inputProps={{ maxLength: 500 }} required/></DialogContent><DialogActions><Button disabled={busy} onClick={()=>setFeedback(null)}>{t("Cancel")}</Button><Button color="warning" disabled={busy||!feedbackReason.trim()||!online} onClick={()=>void submitFeedback()}>{t("Save rejection")}</Button></DialogActions></Dialog>
+    <Dialog open={importOpen} onClose={()=>{if(!busy)setImportOpen(false);}} fullWidth maxWidth="sm" aria-labelledby="import-statement-title"><UiForm onSubmit={importStatement}><DialogTitle id="import-statement-title">{t("Import bank statement")}</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary" sx={{mb:2}}>{t("CSV or XLSX, up to 10 MB. Positive amounts are money in; negative amounts are money out. Importing does not automatically match or reconcile rows.")}</Typography><SelectField name="source_account" fullWidth label={t("Bank source account")} required disabled={busy} value={sourceAccountId} onChange={event => setSourceAccountId((event.target as HTMLSelectElement).value)} native sx={{mb:2}} options={sourceAccounts.map(account => ({ value: account.id, label: account.name + " · " + account.currency }))} />{!sourceAccounts.length && <Alert severity="info" sx={{ mb: 2 }}>{t("No eligible bank accounts. Ask a workspace-wide finance user to configure a bank account for this branch.")}</Alert>}{canManageSources && <Button component={NextLink} href="/settlements" sx={{mb:2}}>{t("Manage source accounts")}</Button>}{/* @ts-expect-error - MUI TextField accepts inputProps */}
+        <MuiTextField type="file" fullWidth required disabled={busy} inputProps={{ accept: ".csv,.xlsx", "aria-label": "Bank statement file" }} onChange={event=>setFile((event.target as HTMLInputElement).files?.[0]||null)}/><Accordion disableGutters sx={{mt:2,boxShadow:"none",border:"1px solid",borderColor:"divider"}}><AccordionSummary expandIcon={<ChevronDown size={16}/>}>{t("Statement column mapping")}</AccordionSummary><AccordionDetails><Stack spacing={2}>{Object.entries(columns).map(([key,value])=><TextField key={key} label={t("{value1} column header", { value1: String(key[0].toUpperCase()+key.slice(1)) })} value={value} disabled={busy} onChange={event=>setColumns(current=>({...current,[key]:event.target.value}))}/>)}</Stack></AccordionDetails></Accordion>{importError&&<Alert severity="error" sx={{mt:2}}><ProviderMessage message={importError} /></Alert>}</DialogContent><DialogActions><Button disabled={busy} onClick={()=>setImportOpen(false)}>{t("Cancel")}</Button><Button type="submit" variant="contained" disabled={!file||!sourceAccountId||busy||!online}>{busy?t("Importing…"):t("Import statement")}</Button></DialogActions>{busy&&<LinearProgress aria-label={t("Importing bank statement")}/>}</UiForm></Dialog>
   </Box>;
 }

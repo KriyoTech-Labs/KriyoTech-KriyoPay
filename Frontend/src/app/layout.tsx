@@ -8,7 +8,7 @@ import { MuiProvider } from "@/components/mui-provider";
 import { PartnerBrandProvider } from "@/components/partner-brand";
 import { ProductDialogs } from "@/components/product-dialogs";
 import { WhiteLabelThemeProvider } from "@/components/WhiteLabelThemeProvider";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { WorkspaceLayout } from "@/components/WorkspaceLayout";
 import { IdentityGate } from "@/features/auth/identity-gate";
 import { brandColors } from "@/lib/brand-colors";
 import { productName, productTagline } from "@/lib/product-brand";
@@ -69,7 +69,7 @@ export default function RootLayout({
                 <MuiProvider>
                   <ProductDialogs>
                     <FormNavigationGuard>
-                      <IdentityGate><WorkspaceShell>{children}</WorkspaceShell></IdentityGate>
+                      <IdentityGate><WorkspaceLayout>{children}</WorkspaceLayout></IdentityGate>
                     </FormNavigationGuard>
                   </ProductDialogs>
                 </MuiProvider>

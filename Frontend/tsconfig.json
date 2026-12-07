@@ -72,7 +72,10 @@
     ".next-preview/types/**/*.ts",
     ".next-admin-preview/types/**/*.ts",
     ".next-ui-audit/types/**/*.ts",
-    ".next-analytics-verify/types/**/*.ts"
+    ".next-analytics-verify/types/**/*.ts",
+    ".next-mantis-e2e/types/**/*.ts",
+    ".next-mantis-prod/types/**/*.ts",
+    ".next-security-fix-build/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

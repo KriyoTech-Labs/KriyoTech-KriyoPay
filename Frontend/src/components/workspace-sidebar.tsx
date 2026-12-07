@@ -4,7 +4,8 @@ import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Search, Star, Clock3 } from "lucide-react";
-import { Box, ButtonBase, Chip, Collapse, IconButton, ListItemButton, Popover, Tooltip } from "@mui/material";
+import { Box, ButtonBase, Chip, Collapse, IconButton, Popover, Tooltip } from "@mui/material";
+import { NavItem } from "@/mantis/layout/nav-item";
 import { AppLink } from "@/components/product-ui";
 import { useLanguage } from "@/components/language-provider";
 import { canonicalNavigationPath, type NavigationEntry, type NavigationItem, type NavigationSummary, type WorkspaceNavigation } from "@/lib/workspace-navigation";
@@ -75,7 +76,7 @@ export function WorkspaceSidebar({
     const count = item.count && summary?.[item.count];
     return (
       <Tooltip title={rail ? t(item.label) : ""} placement="right">
-        <ListItemButton component={AppLink} href={item.href} prefetch={false}
+        <NavItem component={AppLink} href={item.href} prefetch={false} selected={selected}
           aria-label={rail || count ? t(item.label) : undefined}
           aria-description={typeof count === "number" && count > 0 ? String(count) : undefined}
           aria-current={selected ? (canonicalNavigationPath(pathname) === item.href ? "page" : "location") : rail && parent ? "location" : undefined}
@@ -87,9 +88,7 @@ export function WorkspaceSidebar({
             flex: 1, position: "relative", minWidth: 0, minHeight: mobile ? 44 : 36, px: rail ? .5 : 1,
             py: .5, gap: 1, borderRadius: 1.25, justifyContent: rail ? "center" : "flex-start",
             color: selected ? "var(--brand-green)" : nested && !parent ? "var(--rail-muted)" : "var(--rail-text)",
-            bgcolor: selected ? "var(--rail-active)" : parent ? "var(--rail-hover)" : undefined,
-            "&:hover": { bgcolor: selected ? "var(--rail-active)" : "var(--rail-hover)" },
-            ...(selected && { "&::before": { content: '""', position: "absolute", insetInlineStart: 0, top: "24%", bottom: "24%", width: 3, borderRadius: 2, bgcolor: "var(--brand-green)" } }),
+            bgcolor: parent ? "action.hover" : undefined,
           }}>
           {item.iconSrc ? (
             <Image src={item.iconSrc} alt="" width={iconSize} height={iconSize} style={{ flexShrink: 0 }} />
@@ -97,7 +96,7 @@ export function WorkspaceSidebar({
           {!rail && <Box component="span" sx={{ flex: 1, fontSize: ".8125rem", lineHeight: 1.3, fontWeight: selected || parent ? 700 : 550, overflowWrap: "anywhere" }}>{t(item.label)}</Box>}
           {!rail && typeof count === "number" && count > 0 && <Chip size="small" label={count > 99 ? "99+" : count} aria-label={String(count)}
             sx={{ height: 19, fontSize: ".6875rem", fontWeight: 700, color: item.alert ? "error.dark" : "var(--rail-text)", bgcolor: item.alert ? "#F7E6DF" : "var(--rail-active)", "& .MuiChip-label": { px: .75 } }} />}
-        </ListItemButton>
+        </NavItem>
       </Tooltip>
     );
   }

@@ -22,11 +22,11 @@ const transitions = {
 function Quotations() {
   const { t } = useLanguage();
   const params = useSearchParams();
-  const leadId = params.get("lead") ?? "";
-  const startNew = params.get("new") === "1";
+  const leadId = params?.get("lead") ?? "";
+  const startNew = params?.get("new") === "1";
   const canWrite = useCommercialWriteAccess();
   const [search, setSearch] = useState("");
-  const requestedStatus = params.get("status") ?? "";
+  const requestedStatus = params?.get("status") ?? "";
   const [status, setStatus] = useState(requestedStatus);
   const [modal, setModal] = useState<"new" | "edit" | "detail" | null>(null);
   const [selectedId, setSelectedId] = useState("");

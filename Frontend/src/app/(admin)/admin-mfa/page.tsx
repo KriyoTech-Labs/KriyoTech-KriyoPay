@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { IdentityAlert, IdentityFrame, IdentitySubmit } from "@/features/auth/identity-frame";
+import { IdentityAlert, IdentityFrame, IdentitySubmit, IdentityInput } from "@/features/auth/identity-frame";
 import { adminLanding, safeReturnPath } from "@/features/auth/identity";
 import { applyIdentity, identityRequest } from "@/lib/api";
 import { authSessionStorage } from "@/lib/partner";
@@ -97,9 +97,8 @@ export default function AdminMfaPage() {
       </details>
     </div>}
     <form className="identity-form" onSubmit={submit} aria-busy={busy || loading}>
-      <div className="identity-field"><label htmlFor="identity-mfa-code">{t("Six-digit code")}</label>
-        <input id="identity-mfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
-          required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={loading || busy || !pending} /></div>
+      <IdentityInput label={t("Six-digit code")} id="identity-mfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
+          required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={loading || busy || !pending} />
       <IdentityAlert>{error}</IdentityAlert>
       <IdentitySubmit label={t(setup ? "Enable two-factor access" : "Verify and continue")} working={t("Verifying…")}
         busy={busy} disabled={loading || !pending || code.length !== 6 || Boolean(setup && !secret)} />

@@ -20,7 +20,7 @@ const modules = [
 
 export function FleetWorkspaceNav() {
   const { t } = useLanguage();
-  const pathname = usePathname();
+  const pathname = usePathname() || "/fleet";
   const access = useContext(WorkspaceAccessContext);
   const current = modules.find(item => item.matches(pathname));
   const links = modules.flatMap(item => {

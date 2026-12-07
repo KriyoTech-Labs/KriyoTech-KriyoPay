@@ -37,7 +37,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [currentPath, setCurrentPath] = useState('/');
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() || "/driver/trips";
 
   const offlineStatus = useOfflineStatus();
   const pendingActions = usePendingActions();

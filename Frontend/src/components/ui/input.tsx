@@ -1,22 +1,14 @@
-import * as React from "react"
+"use client";
 
-import { cn } from "@/lib/utils"
+import { forwardRef, type ComponentProps } from "react";
+import OutlinedInput from "@mui/material/OutlinedInput";
 
-const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
-    return (
-      <input
-        type={type}
-        className={cn(
-          "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-          className
-        )}
-        ref={ref}
-        {...props}
-      />
-    )
-  }
-)
-Input.displayName = "Input"
-
-export { Input }
+export const Input = forwardRef<HTMLInputElement, ComponentProps<"input">>(function Input({
+  className, type = "text", style, id, name, disabled, autoFocus, required, value, defaultValue, onChange,
+  onBlur, onFocus, placeholder, readOnly, ...inputProps
+}, ref) {
+  return <OutlinedInput fullWidth size="small" className={className} style={style} type={type}
+    id={id} name={name} disabled={disabled} autoFocus={autoFocus} required={required} value={value}
+    defaultValue={defaultValue} onChange={onChange} onBlur={onBlur} onFocus={onFocus} placeholder={placeholder}
+    readOnly={readOnly} inputRef={ref} inputProps={inputProps}/>;
+});

@@ -12,38 +12,10 @@
 # Error details
 
 ```
-Error: expect(locator).toBeVisible() failed
-
-Locator: getByText('Invalid two-factor authentication code.')
-Expected: visible
-Timeout: 25000ms
-Error: element(s) not found
-
+Error: page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:3101/admin-login
 Call log:
-  - Expect "toBeVisible" getByText('Invalid two-factor authentication code.') with timeout 25000ms
-  - waiting for getByText('Invalid two-factor authentication code.')
+  - navigating to "http://127.0.0.1:3101/admin-login", waiting until "load"
 
-```
-
-```yaml
-- alert
-- main:
-  - link "KriyoConnect sign in":
-    - /url: /login
-    - strong: KriyoConnect
-    - text: KriyoTech Labs
-  - button "Language"
-  - region "Verify your sign-in":
-    - heading "Verify your sign-in" [level=1]
-    - paragraph: Enter the current six-digit code from your authenticator app.
-    - text: Six-digit code
-    - textbox "Six-digit code"
-    - alert: The six-digit code was not accepted. Enter a current code.
-    - button "Verify and continue" [disabled]
-    - button "Return to sign in"
-  - text: © 2026 KriyoTech Labs
-  - link "Contact support":
-    - /url: mailto:info@kriyotechlabs.com
 ```
 
 # Test source
@@ -52,14 +24,14 @@ Call log:
   1  | import { expect, expectNoPageOverflow, signIn, staffEmail, submitLogin, test } from './fixtures';
   2  | 
   3  | test('requires a valid verification code before issuing a staff session', async ({ page }) => {
-  4  |   await page.goto('/admin-login');
+> 4  |   await page.goto('/admin-login');
+     |              ^ Error: page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:3101/admin-login
   5  |   await expect(page).toHaveURL(/\/login$/);
   6  |   await submitLogin(page, staffEmail);
   7  |   await expect(page).toHaveURL(/\/admin-mfa$/);
   8  |   await page.getByLabel('Six-digit code').fill('654321');
   9  |   await page.getByRole('button', { name: 'Verify and continue' }).click();
-> 10 |   await expect(page.getByText('Invalid two-factor authentication code.')).toBeVisible();
-     |                                                                           ^ Error: expect(locator).toBeVisible() failed
+  10 |   await expect(page.getByText('Invalid two-factor authentication code.')).toBeVisible();
   11 |   await page.getByLabel('Six-digit code').fill('123456');
   12 |   await page.getByRole('button', { name: 'Verify and continue' }).click();
   13 |   await expect(page.getByRole('heading', { name: 'Your business, at a glance.' })).toBeVisible();

@@ -2,7 +2,7 @@
 import NextLink from "next/link";
 import { forwardRef, type HTMLAttributes, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type ComponentProps } from "react";
 import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -25,9 +25,10 @@ export function UiStrong(props:HTMLAttributes<HTMLElement>){return <strong {...p
 export function UiSmall(props:HTMLAttributes<HTMLElement>){return <small {...props}/>;}
 export function UiSpan({className,children,...props}:HTMLAttributes<HTMLSpanElement>){return className?.includes("rounded-full")&&!className.includes("grid")?<Badge variant="secondary" className={className} {...props}>{children}</Badge>:<span className={className} {...props}>{children}</span>;}
 export function UiLabel({className,...props}:HTMLAttributes<HTMLLabelElement>&{htmlFor?:string}){return <Label className={cn("block text-xs font-medium text-foreground",className)} {...props}/>;}
-export const UiButton=forwardRef<HTMLButtonElement,ButtonHTMLAttributes<HTMLButtonElement>>(function UiButton({className,type="submit",...props},ref){
+export { Badge as UiBadge };
+export const UiButton=forwardRef<HTMLButtonElement,ButtonProps>(function UiButton({className,type="submit",variant: explicitVariant,...props},ref){
   const variant=/bg-(?:rose|red)/.test(className||"")?"destructive":/bg-(?:forest|emerald-[6789])/.test(className||"")?"default":className?.includes("border")?"outline":"ghost";
-  return <Button ref={ref} type={type} variant={variant} className={cn("rounded-lg",className)} {...props}/>;
+  return <Button ref={ref} type={type} variant={explicitVariant ?? variant} className={cn("rounded-lg",className)} {...props}/>;
 });
 export const UiInput=forwardRef<HTMLInputElement,InputHTMLAttributes<HTMLInputElement>&{helperText?:string;error?:boolean}>(function UiInput({name,className,helperText,error,onChange,onInvalid,...props},ref){
   const { t } = useLanguage();

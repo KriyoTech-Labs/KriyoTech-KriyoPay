@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { IdentityAlert, IdentityBack, IdentityFrame, IdentitySubmit, PasswordField, useSecretLink } from "@/features/auth/identity-frame";
+import { IdentityAlert, IdentityBack, IdentityFrame, IdentitySubmit, PasswordField, useSecretLink, IdentityInput } from "@/features/auth/identity-frame";
 import { identityRequest } from "@/lib/api";
 import { apiError } from "@/lib/finance";
 
@@ -43,8 +43,7 @@ export default function AcceptInvitePage() {
       : !link ? <IdentityAlert success>{t("Opening your invitation…")}</IdentityAlert>
       : !link.token ? <IdentityAlert>{t("This invitation link is missing its token. Ask your administrator for a new invitation.")}</IdentityAlert>
       : <form className="identity-form" onSubmit={submit} aria-busy={busy}>
-        <div className="identity-field"><label htmlFor="invite-name">{t("Your name")}</label>
-          <input id="invite-name" name="name" autoComplete="name" maxLength={150} required disabled={busy} /></div>
+        <IdentityInput label={t("Your name")} id="invite-name" name="name" autoComplete="name" maxLength={150} required disabled={busy} />
         <PasswordField name="password" label={t("Password")} hint={t("Use at least 12 characters.")} disabled={busy} />
         <IdentityAlert>{error}</IdentityAlert>
         <IdentitySubmit label={t("Accept invitation")} working={t("Accepting invitation…")} busy={busy} />

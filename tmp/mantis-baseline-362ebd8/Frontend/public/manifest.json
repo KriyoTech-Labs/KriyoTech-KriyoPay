@@ -1,0 +1,100 @@
+{
+  "name": "KriyoConnect Driver App",
+  "short_name": "KriyoDriver",
+  "description": "Driver mobile app for KriyoConnect fleet management",
+  "start_url": "/driver/trips",
+  "display": "standalone",
+  "background_color": "#F5F7F5",
+  "theme_color": "#16734A",
+  "orientation": "portrait-primary",
+  "scope": "/driver/",
+  "icons": [
+    {
+      "src": "/icons/icon-72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity", "transportation"],
+  "shortcuts": [
+    {
+      "name": "Start Trip",
+      "short_name": "Start",
+      "description": "Start a new trip",
+      "url": "/driver/trips?action=start",
+      "icons": [{ "src": "/icons/shortcut-start.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Scan QR",
+      "short_name": "Scan",
+      "description": "Scan QR code for trip actions",
+      "url": "/driver/scan",
+      "icons": [{ "src": "/icons/shortcut-scan.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Log Fuel",
+      "short_name": "Fuel",
+      "description": "Log fuel entry",
+      "url": "/driver/fuel",
+      "icons": [{ "src": "/icons/shortcut-fuel.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Log Toll",
+      "short_name": "Toll",
+      "description": "Log toll entry",
+      "url": "/driver/tolls",
+      "icons": [{ "src": "/icons/shortcut-toll.png", "sizes": "192x192" }]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false,
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  }
+}

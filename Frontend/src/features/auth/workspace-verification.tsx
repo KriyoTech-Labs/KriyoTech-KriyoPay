@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/components/language-provider";
-import { IdentityAlert, IdentitySubmit } from "@/features/auth/identity-frame";
+import { IdentityAlert, IdentitySubmit, IdentityInput } from "@/features/auth/identity-frame";
 import { identityRequest, refreshAccessToken } from "@/lib/api";
 
 type Options = Record<string, unknown>;
@@ -85,13 +85,10 @@ export function TotpEnrollment({ setup }: { setup: TotpSetup }) {
 
 export function VerificationCode({ recovery = false, disabled }: { recovery?: boolean; disabled: boolean }) {
   const { t } = useLanguage();
-  return <div className="identity-field">
-    <label htmlFor="workspace-verification-code">{t(recovery ? "Recovery code" : "Six-digit code")}</label>
-    <input key={recovery ? "recovery" : "totp"} id="workspace-verification-code" name="code" required
+  return <IdentityInput label={t(recovery ? "Recovery code" : "Six-digit code")} key={recovery ? "recovery" : "totp"} id="workspace-verification-code" name="code" required
       autoComplete={recovery ? "off" : "one-time-code"} autoCorrect="off" autoCapitalize="characters"
       inputMode={recovery ? "text" : "numeric"} minLength={recovery ? 24 : 6} maxLength={recovery ? 27 : 6}
-      pattern={recovery ? undefined : "[0-9]{6}"} disabled={disabled} />
-  </div>;
+      pattern={recovery ? undefined : "[0-9]{6}"} disabled={disabled} />;
 }
 
 export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {

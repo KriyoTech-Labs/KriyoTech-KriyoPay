@@ -2,12 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BarChart3, Eye, EyeOff, Layers3, LoaderCircle, Workflow } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ArrowLeft, BarChart3, Eye, EyeOff, Layers3, Workflow } from "lucide-react";
 import { LanguagePicker } from "@/components/language-picker";
 import { ProductName, usePartnerBrand } from "@/components/partner-brand";
 import { useLanguage } from "@/components/language-provider";
 import { ProviderMessage } from "@/components/provider-message";
+import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
+import { MainCard } from "@/mantis/components/main-card";
+import AuthBackground from "@/mantis/layout/auth-background";
 import "./identity.css";
 
 function ProductPreview() {
@@ -42,7 +45,8 @@ export function IdentityFrame({ title, description, showcase = false, children }
         <span><BarChart3 size={16} aria-hidden />{t("Business analytics")}</span>
       </div>
     </aside>}
-    <div className="identity-access">
+    <Box className="identity-access" sx={{ position: "relative", isolation: "isolate", overflow: "clip" }}>
+      <AuthBackground />
       <header className="identity-header">
         <Link className="identity-brand" href="/login" aria-label={t("KriyoConnect sign in")}>
           <Image src="/kriyotech-monogram-ivory.jpg" width={36} height={36} alt="" priority />
@@ -50,33 +54,42 @@ export function IdentityFrame({ title, description, showcase = false, children }
         </Link>
         <LanguagePicker compact />
       </header>
-      <section aria-labelledby="identity-heading" className="identity-content">
-        <h1 id="identity-heading" tabIndex={-1}>{title}</h1>
-        <p className="identity-description">{description}</p>
+      <MainCard component="section" aria-labelledby="identity-heading" className="identity-content" withContent={false} boxShadow
+        sx={{ m: 2, width: "min(calc(100% - 32px), 475px)", p: { xs: 2.5, sm: 4 } }}>
+        <Typography component="h1" variant="h3" id="identity-heading" tabIndex={-1}>{title}</Typography>
+        <Typography variant="body2" className="identity-description">{description}</Typography>
         {children}
-      </section>
+      </MainCard>
       <footer className="identity-footer">
         <span>© {new Date().getFullYear()} KriyoTech Labs</span>
         <a href={`mailto:${brand.support_email}`}>{t("Contact support")}</a>
       </footer>
-    </div>
+    </Box>
   </main>;
 }
 
 export function IdentityAlert({ children, success = false }: { children: string; success?: boolean }) {
   if (!children) return null;
-  return <p role={success ? "status" : "alert"} className={`identity-message ${success ? "identity-message--status" : ""}`}><ProviderMessage message={children} /></p>;
+  return <Alert severity={success ? "success" : "error"} role={success ? "status" : "alert"}><ProviderMessage message={children} /></Alert>;
 }
 
 export function IdentitySubmit({ busy, label, working, disabled = false }: { busy: boolean; label: string; working: string; disabled?: boolean }) {
-  return <button type="submit" className="identity-submit" disabled={busy || disabled}>
-    {busy && <LoaderCircle size={17} className="identity-spinner" aria-hidden />}{busy ? working : label}
-  </button>;
+  return <Button type="submit" variant="contained" fullWidth disabled={busy || disabled} sx={{ minHeight: 46 }}
+    startIcon={busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : undefined}>{busy ? working : label}</Button>;
 }
 
 export function IdentityBack({ label }: { label?: string }) {
   const { t } = useLanguage();
-  return <Link className="identity-back" href="/login"><ArrowLeft size={16} aria-hidden />{label || t("Back to sign in")}</Link>;
+  return <Button component={Link} href="/login" startIcon={<ArrowLeft size={16} aria-hidden />}>{label || t("Back to sign in")}</Button>;
+}
+
+export function IdentityInput({
+  label, id, name, type, value, defaultValue, required, disabled, autoComplete, onChange, ...inputProps
+}: ComponentProps<"input"> & { label: string }) {
+  return <TextField label={label} id={id} name={name} type={type} value={value} defaultValue={defaultValue}
+    required={required} disabled={disabled} autoComplete={autoComplete} fullWidth
+    onChange={event => onChange?.(event as React.ChangeEvent<HTMLInputElement>)}
+    slotProps={{ htmlInput: inputProps }}/>;
 }
 
 export function PasswordField({ label, name, disabled, current = false, hint }: {
@@ -85,17 +98,17 @@ export function PasswordField({ label, name, disabled, current = false, hint }: 
   const { t } = useLanguage();
   const id = useId();
   const [visible, setVisible] = useState(false);
-  return <div className="identity-field">
-    <label htmlFor={id}>{label}</label>
-    <div className="identity-password">
-      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={current ? "current-password" : "new-password"}
-        minLength={current ? undefined : 12} maxLength={1024} required disabled={disabled} aria-describedby={hint ? `${id}-hint` : undefined} />
-      <button type="button" disabled={disabled} aria-label={t(visible ? "Hide password" : "Show password")} aria-pressed={visible} onClick={() => setVisible(value => !value)}>
-        {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
-      </button>
-    </div>
-    {hint && <small id={`${id}-hint`}>{hint}</small>}
-  </div>;
+  return <TextField id={id} name={name} label={label} type={visible ? "text" : "password"}
+    autoComplete={current ? "current-password" : "new-password"} fullWidth required disabled={disabled} helperText={hint}
+    slotProps={{
+      htmlInput: { minLength: current ? undefined : 12, maxLength: 1024 },
+      input: { endAdornment: <InputAdornment position="end">
+        <IconButton type="button" edge="end" disabled={disabled} aria-label={t(visible ? "Hide password" : "Show password")}
+          aria-pressed={visible} onClick={() => setVisible(value => !value)}>
+          {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+        </IconButton>
+      </InputAdornment> },
+    }}/>;
 }
 
 export function useSecretLink(keys: string[]) {

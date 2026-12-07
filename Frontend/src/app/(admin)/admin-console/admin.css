@@ -1,4 +1,4 @@
-.admin-portal { font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
+.admin-portal { min-height: 100vh; }
 .admin-portal button { cursor: pointer; }
 .admin-portal button:disabled { cursor: not-allowed; }
 .admin-content > div > h1, .admin-content > h1 { line-height: 1.25; }

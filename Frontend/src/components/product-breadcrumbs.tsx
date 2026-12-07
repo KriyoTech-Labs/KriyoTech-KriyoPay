@@ -21,7 +21,7 @@ interface ProductBreadcrumbsProps {
 export const BreadcrumbRecordContext = createContext<((record: { path: string; name: string } | null) => void) | null>(null);
 
 export function useBreadcrumbRecord(name?: string) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const setRecord = useContext(BreadcrumbRecordContext);
   useEffect(() => {
     if (!name || !setRecord) return;
@@ -32,7 +32,7 @@ export function useBreadcrumbRecord(name?: string) {
 
 function ProductBreadcrumbsInner({ workspace, compact = false }: ProductBreadcrumbsProps) {
   const { t } = useLanguage();
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
 
   const ancestors = useMemo(() => {
     if (workspace) {

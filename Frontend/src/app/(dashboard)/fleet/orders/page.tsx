@@ -77,9 +77,9 @@ function TransportOrders() {
     const access = useContext(WorkspaceAccessContext);
     const router = useRouter();
     const params = useSearchParams();
-    const quotationId = params.get("quotation") ?? "";
-    const selectedOrder = params.get("order") ?? "";
-    const createRequested = params.get("create") === "1" && !quotationId;
+    const quotationId = params?.get("quotation") ?? "";
+    const selectedOrder = params?.get("order") ?? "";
+    const createRequested = params?.get("create") === "1" && !quotationId;
     const canStartCreate = canQuickCreate("/fleet/orders", access);
     const canConvert = useCommercialWriteAccess();
     const canCreate = Boolean(access?.role && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access.role));

@@ -69,7 +69,7 @@ function MoreIcon({ active }: { active: boolean }) {
 }
 
 export function DriverBottomNav() {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/driver/trips";
   const { pendingCount, failedCount } = usePendingActions();
   const { isOnline } = useOfflineStatus();
 

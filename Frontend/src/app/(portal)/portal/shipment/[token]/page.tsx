@@ -17,14 +17,14 @@ export default function ShipmentPage() {
     ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
     : t("Not recorded yet");
   const params = useParams<{ token: string }>();
-  const token = params.token;
+  const token = params?.token;
   const [data, setData] = useState<Shipment | null>(null);
   const [error, setError] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
-  const endpoint = `${API_URL}/fleet/public/shipment/${encodeURIComponent(token)}`;
+  const endpoint = token ? `${API_URL}/fleet/public/shipment/${encodeURIComponent(token)}` : "";
 
   const load = useCallback(async () => {
     const response = await fetch(endpoint, { cache: "no-store", headers: partnerHeaders(), credentials: "omit", referrerPolicy: "no-referrer" });

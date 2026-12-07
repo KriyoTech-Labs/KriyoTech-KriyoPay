@@ -82,9 +82,10 @@ const states = ["ONBOARDING", "TRIAL", "ACTIVE", "PAST_DUE", "GRACE_PERIOD", "SU
 export default function CompanyDetailPage() {
     const { t } = useLanguage();
     const isSuperAdmin = useAdminIdentity()?.role === "SUPER_ADMIN";
-    const { tenantId } = useParams<{
+    const params = useParams<{
         tenantId: string;
     }>();
+    const tenantId = params?.tenantId;
     const router = useRouter();
     const [data, setData] = useState<Detail | null>(null);
     const [reason, setReason] = useState("");
@@ -168,7 +169,7 @@ export default function CompanyDetailPage() {
       </UiBox>}
     </UiBox>
     {message && <UiAlert role="status" className="mt-4 rounded-lg border border-line bg-white p-3 text-sm"><ProviderMessage message={message} /></UiAlert>}
-    {isSuperAdmin && <div className="mt-5">
+    {isSuperAdmin && tenantId && <div className="mt-5">
       <ProductAccessControls key={tenantId} companyId={tenantId}
         summary={{ planName: subscription?.plan_name, status: subscription?.status, products: data.entitlements.products }}
         onSaved={products => setData(current => current && current.company.id === tenantId

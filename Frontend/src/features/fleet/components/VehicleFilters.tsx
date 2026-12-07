@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { MenuItem, TextField } from '@mui/material'
 import { Button } from '@/components/ui/button'
 import { Filter, X } from 'lucide-react'
 
@@ -43,17 +43,12 @@ export function VehicleFilters({ onFilterChange = () => {} }: VehicleFiltersProp
           className="pl-10"
         />
       </div>
-      <Select value={status} onValueChange={handleStatusChange}>
-        <SelectTrigger className="w-full sm:w-[200px]">
-          <SelectValue placeholder="All Statuses" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="">All Statuses</SelectItem>
-          <SelectItem value="active">Active</SelectItem>
-          <SelectItem value="inactive">Inactive</SelectItem>
-          <SelectItem value="maintenance">Maintenance</SelectItem>
-        </SelectContent>
-      </Select>
+      <TextField select label="Status" value={status} onChange={event => handleStatusChange(event.target.value)} sx={{ minWidth: 200 }}>
+        <MenuItem value="">All Statuses</MenuItem>
+        <MenuItem value="active">Active</MenuItem>
+        <MenuItem value="inactive">Inactive</MenuItem>
+        <MenuItem value="maintenance">Maintenance</MenuItem>
+      </TextField>
       {hasFilters && (
         <Button variant="ghost" size="icon" onClick={handleClear}>
           <X className="h-4 w-4" />

@@ -1,31 +1,36 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Box, Stack, Typography } from "@mui/material";
 import { EmptyState } from "@/components/empty-state";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { useLanguage } from "@/components/language-provider";
-import { cn } from "@/lib/utils";
 
 export function EnterpriseHeading({ title, titleIcon, description, actions, className }: {
   title: string; titleIcon?: ReactNode; description?: string; actions?: ReactNode; className?: string;
 }) {
   const { t } = useLanguage();
-  return <header className={cn("enterprise-heading", className)}>
-    <div className="min-w-0">
-      <h1 className={titleIcon ? "flex items-center gap-3" : undefined}>{titleIcon}{t(title)}</h1>
-      {description && <p>{t(description)}</p>}
-    </div>
-    {actions && <div className="enterprise-actions">{actions}</div>}
-  </header>;
+  return <Box component="header" className={className}
+    sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: "12px 24px", minWidth: 0 }}>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography component="h1" variant="h3"
+        sx={{ display: "flex", alignItems: "center", gap: 1.5, overflowWrap: "anywhere" }}>{titleIcon}{t(title)}</Typography>
+      {description && <Typography color="text.secondary" sx={{ mt: 0.75 }}>{t(description)}</Typography>}
+    </Box>
+    {actions && <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>{actions}</Stack>}
+  </Box>;
 }
 
 export function EnterprisePage({ title, titleIcon, description, actions, children, className }: {
   title: string; titleIcon?: ReactNode; description?: string; actions?: ReactNode; children: ReactNode; className?: string;
 }) {
-  return <main className={cn("enterprise-page", className)}>
+  return <Box component="main" className={className} sx={{
+    display: "grid", gap: { xs: 2, sm: 3 }, width: "100%", minWidth: 0, maxWidth: "96rem",
+    mx: "auto", p: "clamp(16px, 2.25vw, 28px)",
+  }}>
     <EnterpriseHeading title={title} titleIcon={titleIcon} description={description} actions={actions} />
     {children}
-  </main>;
+  </Box>;
 }
 
 export function RegisterState({ loading, error, empty, filtered, onRetry, onClear, children }: {

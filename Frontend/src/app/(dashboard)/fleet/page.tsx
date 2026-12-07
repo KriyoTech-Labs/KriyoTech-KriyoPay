@@ -2,7 +2,6 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { applyFieldErrors } from "@/components/form-validation";
-import { EmptyState } from "@/components/empty-state";
 import { PageSkeleton } from "@/components/content-skeleton";
 import { AppLink as Link, UiAlert, UiArticle, UiBox, UiButton, UiForm, UiH1, UiH2, UiH3, UiInput, UiLabel, UiMain, UiSection, UiSelect, UiSpan, UiStrong, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/product-ui";
 import { requestInput } from "@/components/product-dialogs";
@@ -26,6 +25,8 @@ import { canOpenWorkspacePage, canShowNavigation, isProductEnabled, type Navigat
 import { tripBillingHref, tripTrackingHref } from "@/lib/fleet-workflow-links";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { useBranchFilter } from "@/hooks/use-branch-filter";
+import { MainCard, TextField, SelectField, DateField, SearchInput, EmptyState, LoadingSkeleton } from "@/mantis";
+import { Button, Box, Typography, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TablePagination, TableSortLabel, Checkbox, FormControl, InputLabel, Select, MenuItem, Alert } from "@mui/material";
 type TrackingTrip = FleetMapVehicle & { trip_number: string; driver: string; origin: string; destination: string; age_seconds: number | null };
 type TransportOrder = {
     id: string;
@@ -163,7 +164,7 @@ const emptyTripFilters: TripFilters = { search: "", vehicle_id: "", driver_id: "
 export default function FleetPage() {
     const { t } = useLanguage();
     const [initialLoading, setInitialLoading] = useState(true);
-    const pathname = usePathname();
+    const pathname = usePathname() || "/fleet";
     const workspaceAccess = useContext(WorkspaceAccessContext);
     const showRouteProfitability = isProductEnabled(workspaceAccess, "kriyoroute");
     const showBudgets = isProductEnabled(workspaceAccess, "kriyobudget");

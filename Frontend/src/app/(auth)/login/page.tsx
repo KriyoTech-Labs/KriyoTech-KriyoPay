@@ -1,15 +1,18 @@
 "use client";
 
+import { Button, ButtonBase, Checkbox, FormControlLabel, Typography, Link as MuiLink, Box } from "@mui/material";
+
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { IdentityAlert, IdentityFrame, IdentitySubmit, PasswordField } from "@/features/auth/identity-frame";
+import { IdentityAlert } from "@/features/auth/identity-frame";
 import { adminLanding, safeReturnPath, workspaceLanding } from "@/features/auth/identity";
 import { passkeyCeremony, securityRequest, supportsPasskeys, WorkspaceVerification, type Challenge, type VerifiedWorkspace } from "@/features/auth/workspace-verification";
 import { applyIdentity, clearIdentity, identityRequest, refreshAccessToken } from "@/lib/api";
 import { authStorage, authSessionStorage } from "@/lib/partner";
 import { getWorkspaceProfile, listWorkspaces, passwordSignIn, type SignInResponse, type Workspace } from "@/features/auth/services/authService";
+import { AuthWrapper, AuthLogin } from "@/mantis";
 
 const googleReturnKey = "kriyo_google_return";
 
@@ -218,49 +221,232 @@ export default function LoginPage() {
   }
 
   const selecting = choices.length > 0;
-  return <IdentityFrame showcase
-    title={t(challenge ? challenge.workspace_mfa_setup ? "Set up two-factor access" : "Verify your sign-in" : selecting ? "Choose a workspace" : googleOpen ? "Sign in with Google" : "Sign in to KriyoConnect")}
-    description={t(challenge ? challenge.workspace_mfa_setup ? "Choose a verification method to access your workspace." : "Complete your account verification." : selecting ? "Select the company you want to work with." : googleOpen ? "Enter the workspace ID supplied by your administrator." : "Access your enterprise workspace.")}>
-    {!challenge && !selecting && !googleOpen && expired && <div className="mb-4"><IdentityAlert success>{t("Your session expired. Sign in to continue where you left off.")}</IdentityAlert></div>}
-    {challenge ? <WorkspaceVerification challenge={challenge} passkeys={passkeys} onVerified={verified}
-      onBack={() => { setChallenge(undefined); setError(""); }} /> : selecting ? <>
-      <IdentityAlert>{error}</IdentityAlert>
-      <div className="identity-choices">
-        {choices.map(workspace => <button type="button" className="identity-choice" key={workspace.workspace_key} disabled={busy} onClick={() => void choose(workspace)}>
-          <span aria-hidden className="identity-choice-icon">{workspace.tenant.split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("")}</span>
-          <span><strong>{workspace.tenant}</strong><small>{t(workspace.role.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase()))}</small></span>
-          <ArrowRight size={16} aria-hidden />
-        </button>)}
-      </div>
-      <button type="button" className="identity-back" disabled={busy} onClick={() => {
-        pending.current = "";
-        setChoices([]);
-        setError("");
-        void identityRequest("/auth/logout", {}).catch(() => {});
-      }}>{t("Back to sign in")}</button>
-    </> : googleOpen ? <>
-      <form className="identity-form" onSubmit={signInWithGoogle} aria-busy={busy}>
-        <div className="identity-field"><label htmlFor="google-workspace">{t("Workspace ID")}</label>
-          <input id="google-workspace" name="workspace" autoCapitalize="none" spellCheck={false} pattern="[A-Za-z0-9_-]{1,100}" required disabled={busy} /></div>
-        <IdentityAlert>{error}</IdentityAlert>
-        <IdentitySubmit label={t("Continue with Google")} working={t("Opening Google…")} busy={busy} />
-      </form>
-      <button type="button" className="identity-back" disabled={busy} onClick={() => { setGoogleOpen(false); setError(""); }}>{t("Use your password")}</button>
-    </> : <>
-      <form className="identity-form" onSubmit={submit} aria-busy={busy}>
-        <div className="identity-field"><label htmlFor="identity-email">{t("Work email")}</label>
-          <input id="identity-email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required disabled={busy} /></div>
-        <PasswordField name="password" label={t("Password")} current disabled={busy} />
-        <div className="identity-form-options">
-          <label><input type="checkbox" name="remember" disabled={busy} checked={remember} onChange={event => setRemember(event.target.checked)} />{t("Remember me")}</label>
-          <Link href="/forgot-password">{t("Forgot password?")}</Link>
-        </div>
-        <IdentityAlert>{error}</IdentityAlert>
-        <IdentitySubmit label={t("Sign in to your workspace")} working={t("Signing in…")} busy={busy} />
-        {passkeys && <button type="button" className="identity-secondary" disabled={busy} onClick={() => void signInWithPasskey()}>{t("Sign in with a passkey")}</button>}
-        {google && <button type="button" className="identity-secondary" disabled={busy} onClick={() => { setError(""); setGoogleOpen(true); }}>{t("Sign in with Google")}</button>}
-      </form>
-      <p className="identity-help">{t("New to KriyoConnect? Contact your organization administrator.")}</p>
-    </>}
-  </IdentityFrame>;
+
+  return (
+    <AuthWrapper>
+      <Box sx={{ textAlign: "center", mb: 3 }}>
+        <Typography variant="h4" component="h1" id="identity-heading" sx={{ mb: 1 }}>
+          {t(challenge ? challenge.workspace_mfa_setup ? "Set up two-factor access" : "Verify your sign-in" : selecting ? "Choose a workspace" : googleOpen ? "Sign in with Google" : "Sign in to KriyoConnect")}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t(challenge ? challenge.workspace_mfa_setup ? "Choose a verification method to access your workspace." : "Complete your account verification." : selecting ? "Select the company you want to work with." : googleOpen ? "Enter the workspace ID supplied by your administrator." : "Access your enterprise workspace.")}
+        </Typography>
+      </Box>
+
+      {!challenge && !selecting && !googleOpen && expired && (
+        <Box sx={{ mb: 4 }}>
+          <IdentityAlert success>{t("Your session expired. Sign in to continue where you left off.")}</IdentityAlert>
+        </Box>
+      )}
+
+      {challenge ? (
+        <WorkspaceVerification challenge={challenge} passkeys={passkeys} onVerified={verified}
+          onBack={() => { setChallenge(undefined); setError(""); }} />
+      ) : selecting ? (
+        <>
+          <IdentityAlert>{error}</IdentityAlert>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
+            {choices.map(workspace => (
+              <ButtonBase
+                type="button"
+                key={workspace.workspace_key}
+                disabled={busy}
+                onClick={() => void choose(workspace)}
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "auto 1fr auto",
+                  alignItems: "center",
+                  gap: 2,
+                  p: 2,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  "&:hover": { bgcolor: "action.hover" },
+                  "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+                }}
+              >
+                <Box
+                  aria-hidden
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 1.5,
+                    bgcolor: "primary.light",
+                    color: "primary.main",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 700,
+                    fontSize: "1rem",
+                  }}
+                >
+                  {workspace.tenant.split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("")}
+                </Box>
+                <Box sx={{ textAlign: "left" }}>
+                  <strong>{workspace.tenant}</strong>
+                  <Box component="small" sx={{ display: "block", color: "text.secondary" }}>
+                    {t(workspace.role.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase()))}
+                  </Box>
+                </Box>
+                <ArrowRight size={20} aria-hidden />
+              </ButtonBase>
+            ))}
+          </Box>
+          <Button
+            fullWidth
+            disabled={busy}
+            onClick={() => {
+              pending.current = "";
+              setChoices([]);
+              setError("");
+              void identityRequest("/auth/logout", {}).catch(() => {});
+            }}
+            variant="outlined"
+          >
+            {t("Back to sign in")}
+          </Button>
+        </>
+      ) : googleOpen ? (
+        <>
+          <Box component="form" onSubmit={signInWithGoogle} aria-busy={busy} sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
+            <Box>
+              <Typography variant="body2" component="label" sx={{ display: "block", mb: 1, textAlign: "left" }}>
+                {t("Workspace ID")}
+              </Typography>
+              <Box sx={{
+                width: "100%",
+                padding: "10px 14px",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                fontSize: "0.875rem",
+                "&:focus-within": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}>
+                <input
+                  type="text"
+                  id="google-workspace"
+                  name="workspace"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  pattern="[A-Za-z0-9_-]{1,100}"
+                  required
+                  disabled={busy}
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    fontSize: "0.875rem",
+                    color: "inherit",
+                  }}
+                />
+              </Box>
+            </Box>
+            <IdentityAlert>{error}</IdentityAlert>
+            <Button fullWidth type="submit" variant="contained" disabled={busy}>
+              {busy ? t("Opening Google…") : t("Continue with Google")}
+            </Button>
+          </Box>
+          <Button fullWidth variant="outlined" disabled={busy} onClick={() => { setGoogleOpen(false); setError(""); }}>
+            {t("Use your password")}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Box component="form" onSubmit={submit} aria-busy={busy} sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
+            <Box>
+              <Typography variant="body2" component="label" sx={{ display: "block", mb: 1, textAlign: "left" }}>
+                {t("Work email")}
+              </Typography>
+              <Box sx={{
+                width: "100%",
+                padding: "10px 14px",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                fontSize: "0.875rem",
+                "&:focus-within": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}>
+                <input
+                  type="email"
+                  id="identity-email"
+                  name="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  required
+                  disabled={busy}
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    fontSize: "0.875rem",
+                    color: "inherit",
+                  }}
+                />
+              </Box>
+            </Box>
+            <Box>
+              <Typography variant="body2" component="label" sx={{ display: "block", mb: 1, textAlign: "left" }}>
+                {t("Password")}
+              </Typography>
+              <Box sx={{
+                width: "100%",
+                padding: "10px 14px",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                fontSize: "0.875rem",
+                "&:focus-within": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}>
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  disabled={busy}
+                  required
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    fontSize: "0.875rem",
+                    color: "inherit",
+                  }}
+                />
+              </Box>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+              <FormControlLabel
+                label={t("Remember me")}
+                control={<Checkbox size="small" name="remember" disabled={busy} checked={remember} onChange={event => setRemember(event.target.checked)} />}
+              />
+              <MuiLink component={Link} href="/forgot-password" sx={{ color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}>
+                {t("Forgot password?")}
+              </MuiLink>
+            </Box>
+            <IdentityAlert>{error}</IdentityAlert>
+            <Button fullWidth type="submit" variant="contained" disabled={busy}>
+              {busy ? t("Signing in…") : t("Sign in to your workspace")}
+            </Button>
+            {passkeys && (
+              <Button fullWidth variant="outlined" disabled={busy} onClick={() => void signInWithPasskey()}>
+                {t("Sign in with a passkey")}
+              </Button>
+            )}
+            {google && (
+              <Button fullWidth variant="outlined" disabled={busy} onClick={() => { setError(""); setGoogleOpen(true); }}>
+                {t("Sign in with Google")}
+              </Button>
+            )}
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            {t("New to KriyoConnect? Contact your organization administrator.")}
+          </Typography>
+        </>
+      )}
+    </AuthWrapper>
+  );
 }

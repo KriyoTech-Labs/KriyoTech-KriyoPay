@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
+import { UiAlert, UiBadge, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
 import { apiFetch } from "@/lib/api";
 import { Search, Plus, ChevronUp, ChevronDown, Eye, Edit2, Trash2, RotateCcw, Send, Shield, AlertCircle, CheckCircle, XCircle, Clock, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,8 @@ type WebhookEndpoint = {
     event_types: string[];
     is_active: boolean;
     is_test_mode: boolean;
+    headers?: Record<string, string>;
+    timeout_seconds?: number;
     max_retries: number;
     retry_backoff_seconds: number;
     created_by: string | null;
@@ -76,7 +78,6 @@ const actionLabels: Record<string, string> = {
     WEBHOOK_CREATED: "Created",
     WEBHOOK_UPDATED: "Updated",
     WEBHOOK_DELETED: "Deleted",
-    SECRET_ROTATED: "Secret rotated",
 };
 
 const statusLabels: Record<string, { label: string; color: string }> = {
@@ -106,79 +107,6 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
     "test": "Test",
 };
 
-const money = (paise: number | null | undefined, currency = "INR") => paise == null ? "—" : new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(paise / 100);
-const pct = (val: number | null | undefined) => val == null ? "—" : `${val >= 0 ? "+" : ""}${val.toFixed(1)}%`;
-const pctColor = (val: number | null | undefined) => val == null ? "text-slate-500" : val > 0 ? "text-emerald-600" : val < 0 ? "text-rose-600" : "text-slate-500";
-
-interface WebhookEndpoint {
-    id: string;
-    name: string;
-    url: string;
-    event_types: string[];
-    is_active: boolean;
-    is_test_mode: boolean;
-    max_retries: number;
-    retry_backoff_seconds: number;
-    created_by: string | null;
-    created_at: string;
-    updated_at: string;
-    delivery_stats: {
-        total: number;
-        success: number;
-        failed: number;
-        pending: number;
-    };
-}
-
-interface WebhookDeliveryItem {
-    id: string;
-    event_type: string;
-    attempt: number;
-    status: string;
-    response_status: number | null;
-    error_message: string;
-    duration_ms: number | null;
-    requested_at: string;
-    completed_at: string | null;
-    next_retry_at: string | null;
-}
-
-interface WebhookDetail extends WebhookEndpoint {
-    headers: Record<string, string>;
-    timeout_seconds: number;
-    delivery_stats: {
-        total: number;
-        success: number;
-        failed: number;
-        pending: number;
-        exhausted: number;
-    };
-    audit_log?: {
-        id: string;
-        action: string;
-        changed_by: string | null;
-        before: Record<string, unknown>;
-        after: Record<string, unknown>;
-        reason: string;
-        created_at: string;
-    }[];
-    deliveries?: WebhookDelivery[];
-}
-
-const actionLabels: Record<string, string> = {
-    CREATED: "Created",
-    ENABLED: "Enabled",
-    DISABLED: "Disabled",
-    ROLLOUT_CHANGED: "Rollout changed",
-    TARGETING_CHANGED: "Targeting changed",
-    UPDATED: "Updated",
-    DELETED: "Deleted",
-    SECRET_ROTATED: "Secret rotated",
-    WEBHOOK_CREATED: "Created",
-    WEBHOOK_UPDATED: "Updated",
-    WEBHOOK_DELETED: "Deleted",
-    SECRET_ROTATED: "Secret rotated",
-};
 
 const money = (paise: number | null | undefined, currency = "INR") => paise == null ? "—" : new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(paise / 100);
 const moneyShort = (paise: number | null | undefined) => {
@@ -247,7 +175,6 @@ export default function WebhooksPage() {
         }
         if (!formData.secret.trim()) errors.secret = "Secret is required";
         else if (formData.secret.length < 16) errors.secret = "Secret must be at least 16 characters";
-        if (formData.rollout_percentage < 0 || formData.rollout_percentage > 100) errors.rollout_percentage = "Must be 0-100";
         if (!formData.reason.trim()) errors.reason = "Reason is required (8-500 chars)";
         else if (formData.reason.length < 8) errors.reason = "Reason must be at least 8 characters";
         if (Object.keys(errors).length > 0) {
@@ -308,7 +235,7 @@ export default function WebhooksPage() {
             secret: "••••••••••••••••", // Masked - will need to enter new secret if changing
             is_test_mode: wh.is_test_mode,
             headers: JSON.stringify(wh.headers, null, 2),
-            timeout_seconds: wh.timeout_seconds,
+            timeout_seconds: wh.timeout_seconds ?? 10,
             max_retries: wh.max_retries,
             retry_backoff_seconds: wh.retry_backoff_seconds,
             reason: "",
@@ -567,7 +494,7 @@ export default function WebhooksPage() {
                                                         <UiText className="text-xs text-slate-500">{new Date(entry.created_at).toLocaleString()}</UiText>
                                                         {entry.changed_by && <UiText className="text-xs text-slate-500">by {entry.changed_by}</UiText>}
                                                     </div>
-                                                    {entry.reason && <UiText className="text-xs text-slate-500 italic">"{entry.reason}"</UiText>}
+                                                    {entry.reason && <UiText className="text-xs text-slate-500 italic">&quot;{entry.reason}&quot;</UiText>}
                                                 </div>
                                                 <div className="mt-2 grid gap-2 sm:grid-cols-2 text-xs">
                                                     <div><UiText className="font-medium">{t("Before")}</UiText><pre className="mt-1 text-[10px] text-slate-500 bg-slate-50 p-2 rounded">{JSON.stringify(entry.before, null, 2)}</pre></div>

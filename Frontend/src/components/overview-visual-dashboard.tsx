@@ -2,6 +2,7 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
+import { MainCard } from "@/mantis/components/main-card";
 import NextLink from "next/link";
 import { Alert, Box, Button, Chip, Skeleton, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { ArrowRight, CheckCircle2, ClipboardList, FileText, MapPin, Route, Truck, UsersRound, Wallet, TrendingUp, TrendingDown, Minus, type LucideIcon } from "lucide-react";
@@ -65,7 +66,7 @@ interface SectionProps {
 
 const Section = memo(function Section({ title, icon: Icon, action, children, variant = "default" }: SectionProps) {
   return (
-    <Box component="section" sx={variant === "elevated" ? sectionSxElevated : sectionSxDefault}>
+    <MainCard component="section" withContent={false} sx={variant === "elevated" ? sectionSxElevated : sectionSxDefault}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box sx={{ display: "grid", placeItems: "center", width: 36, height: 36, borderRadius: 1.25, bgcolor: "#EDF3E9", color: "#234A37" }}>
@@ -76,7 +77,7 @@ const Section = memo(function Section({ title, icon: Icon, action, children, var
         {action && <Box>{action}</Box>}
       </Box>
       <Box sx={{ flex: 1, minHeight: 0 }}>{children}</Box>
-    </Box>
+    </MainCard>
   );
 });
 
@@ -162,7 +163,7 @@ interface StatCardProps {
 
 const StatCard = memo(function StatCard({ label, value, color, icon: Icon }: StatCardProps) {
   return (
-    <Box sx={statCardSx}>
+    <MainCard withContent={false} sx={statCardSx}>
       <Box sx={{ display: "grid", placeItems: "center", width: 40, height: 40, borderRadius: 1.25, bgcolor: `${color}15`, color: color }}>
         <Icon size={18} aria-hidden />
       </Box>
@@ -170,7 +171,7 @@ const StatCard = memo(function StatCard({ label, value, color, icon: Icon }: Sta
         <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "var(--font-industrial)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", fontSize: "0.6875rem" }}>{label}</Typography>
         <Typography variant="h6" sx={{ fontFamily: "var(--font-display)", fontWeight: 700, lineHeight: 1.15, overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>{typeof value === "number" ? value.toLocaleString("en-IN") : value}</Typography>
       </Box>
-    </Box>
+    </MainCard>
   );
 });
 

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
+import { UiAlert, UiBadge, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
 import { apiFetch } from "@/lib/api";
 import { Search, Plus, ChevronUp, ChevronDown, Eye, Edit2, Trash2, RotateCcw, Percent, Tag, Tag as TagIcon, Calendar, Minus, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -83,6 +83,7 @@ export default function CouponsPage() {
     const [createOpen, setCreateOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
     const [editCoupon, setEditCoupon] = useState<Coupon | null>(null);
+    const [deleteCoupon, setDeleteCoupon] = useState<Coupon | null>(null);
     const [busy, setBusy] = useState(false);
     const [formData, setFormData] = useState({
         code: "",
@@ -195,10 +196,10 @@ export default function CouponsPage() {
             target_plans: coupon.target_plans.join(", "),
             target_tenant_ids: coupon.target_tenant_ids.join(", "),
             max_uses: coupon.max_uses?.toString() || "",
-            max_uses_per_tenant: coupon.max_uses_per_tenant.toString(),
+            max_uses_per_tenant: coupon.max_uses_per_tenant,
             valid_from: coupon.valid_from ? coupon.valid_from.slice(0, 16) : "",
             valid_until: coupon.valid_until ? coupon.valid_until.slice(0, 16) : "",
-            min_invoice_amount: coupon.min_invoice_amount.toString(),
+            min_invoice_amount: coupon.min_invoice_amount,
             is_active: coupon.is_active,
             reason: "",
         });
@@ -215,11 +216,11 @@ export default function CouponsPage() {
     };
 
     const confirmDelete = async (couponId: string) => {
-        if (!confirm("Are you sure you want to delete this coupon?")) return;
         setBusy(true);
         try {
             const response = await apiFetch(`/admin/coupons/${couponId}`, { method: "DELETE" });
             if (!response.ok) throw new Error("Delete failed");
+            setDeleteCoupon(null);
             setMessage("Coupon deleted");
             void load();
         } catch (error) {
@@ -311,8 +312,8 @@ export default function CouponsPage() {
                                     <UiTd className="w-[120px] text-center">
                                         <div className="inline-flex items-center justify-center gap-1">
                                             <button onClick={() => openDetail(coupon.id)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-forest" title={t("View details")}><Eye size={14} /></button>
-                                            <button onClick={() => { setEditCoupon(coupon); setEditOpen(true); }} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-forest" title={t("Edit")}><Edit2 size={14} /></button>
-                                            <button onClick={() => confirmDelete(coupon.id)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-rose-600" title={t("Delete")}><Trash2 size={14} /></button>
+                                            <button onClick={() => openEdit(coupon)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-forest" title={t("Edit")}><Edit2 size={14} /></button>
+                                            <button onClick={() => setDeleteCoupon(coupon)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-rose-600" title={t("Delete")}><Trash2 size={14} /></button>
                                         </div>
                                     </UiTd>
                                 </UiTableRow>
@@ -321,7 +322,6 @@ export default function CouponsPage() {
                     </UiTable>
                 </div>
             </UiSection>
-        </UiBox>
 
         {/* Detail Dialog */}
         {detailCoupon && (
@@ -375,7 +375,7 @@ export default function CouponsPage() {
                                                     <UiText className="text-xs text-slate-500">{new Date(entry.created_at).toLocaleString()}</UiText>
                                                     {entry.changed_by && <UiText className="text-xs text-slate-500">by {entry.changed_by}</UiText>}
                                                 </div>
-                                                {entry.reason && <UiText className="text-xs text-slate-500 italic">"{entry.reason}"</UiText>}
+                                                {entry.reason && <UiText className="text-xs text-slate-500 italic">&quot;{entry.reason}&quot;</UiText>}
                                             </div>
                                             <div className="mt-2 grid gap-2 sm:grid-cols-2 text-xs">
                                                 <div><UiText className="font-medium">{t("Before")}</UiText><pre className="mt-1 text-[10px] text-slate-500 bg-slate-50 p-2 rounded">{JSON.stringify(entry.before, null, 2)}</pre></div>
@@ -464,7 +464,7 @@ export default function CouponsPage() {
                     </DialogHeader>
                     <div className="mx-4 mb-4 flex justify-end gap-2">
                         <UiButton variant="outline" onClick={() => setDeleteCoupon(null)} disabled={busy}>{t("Cancel")}</UiButton>
-                        <UiButton onClick={confirmDelete} disabled={busy} className="bg-rose-600 hover:bg-rose-700">{busy ? t("Deleting…") : t("Delete")}</UiButton>
+                        <UiButton onClick={() => void confirmDelete(deleteCoupon.id)} disabled={busy} className="bg-rose-600 hover:bg-rose-700">{busy ? t("Deleting…") : t("Delete")}</UiButton>
                     </div>
                 </DialogContent>
             </Dialog>
@@ -472,24 +472,3 @@ export default function CouponsPage() {
     </UiBox>
 );
 }
-
-const discountTypeLabels: Record<string, string> = {
-    PERCENTAGE: "% Off",
-    FIXED: "Fixed ₹",
-    TRIAL_EXTENSION: "Trial Days",
-};
-
-const appliesToLabels: Record<string, string> = {
-    ALL: "All Plans",
-    SPECIFIC_PLANS: "Specific Plans",
-    SPECIFIC_TENANTS: "Specific Companies",
-};
-
-const actionLabels: Record<string, string> = {
-    CREATED: "Created",
-    ENABLED: "Enabled",
-    DISABLED: "Disabled",
-    UPDATED: "Updated",
-    DELETED: "Deleted",
-    USAGE: "Used",
-};

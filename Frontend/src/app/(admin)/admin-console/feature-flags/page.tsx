@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
+import { UiAlert, UiBadge, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
 import { apiFetch } from "@/lib/api";
 import { Search, Plus, ChevronUp, ChevronDown, Eye, Edit2, Trash2, Percent, Target, Users, AlertTriangle, Clock, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -282,7 +282,6 @@ export default function FeatureFlagsPage() {
                     </UiTable>
                 </div>
             </UiSection>
-        </UiBox>
 
         {/* Detail Dialog */}
         {detailFlag && (
@@ -326,7 +325,7 @@ export default function FeatureFlagsPage() {
                                                     <UiText className="text-xs text-slate-500">{new Date(entry.created_at).toLocaleString()}</UiText>
                                                     {entry.changed_by && <UiText className="text-xs text-slate-500">by {entry.changed_by}</UiText>}
                                                 </div>
-                                                {entry.reason && <UiText className="text-xs text-slate-500 italic">"{entry.reason}"</UiText>}
+                                                {entry.reason && <UiText className="text-xs text-slate-500 italic">&quot;{entry.reason}&quot;</UiText>}
                                             </div>
                                             <div className="mt-2 grid gap-2 sm:grid-cols-2 text-xs">
                                                 <div><UiText className="font-medium">{t("Before")}</UiText><pre className="mt-1 text-[10px] text-slate-500 bg-slate-50 p-2 rounded">{JSON.stringify(entry.before, null, 2)}</pre></div>
@@ -388,18 +387,3 @@ export default function FeatureFlagsPage() {
     </UiBox>
     );
 }
-
-function useState<T>(initial: T): [T, (value: T | ((prev: T) => T)) => void] {
-    const [state, setState] = React.useState(initial);
-    return [state, setState];
-}
-
-function useEffect(effect: () => void | (() => void), deps: React.DependencyList) {
-    React.useEffect(effect, deps);
-}
-
-function useCallback<T extends (...args: any[]) => any>(callback: T, deps: React.DependencyList): T {
-    return React.useCallback(callback, deps);
-}
-
-import React from "react";

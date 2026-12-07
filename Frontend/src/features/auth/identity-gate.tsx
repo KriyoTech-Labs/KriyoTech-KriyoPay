@@ -8,7 +8,7 @@ import { useLanguage } from "@/components/language-provider";
 import { WorkspaceLoading } from "@/components/workspace-loading";
 
 export function IdentityGate({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const { t } = useLanguage();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);

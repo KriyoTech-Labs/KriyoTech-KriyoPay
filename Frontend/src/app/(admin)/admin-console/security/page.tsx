@@ -3,9 +3,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiH1, UiH2, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
+import { UiAlert, UiBox, UiButton, UiH1, UiH2, UiInput as Input, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
 import { apiFetch } from "@/lib/api";
-import { TrendingUp, TrendingDown, DollarSign, Users, Activity, ArrowUpRight, ArrowDownRight, Minus, Plus, RefreshCw, Calendar, BarChart3, AlertTriangle, Shield, Lock, AlertCircle, Search, Filter, X, ChevronDown, ChevronUp, ExternalLink, Download, Bell, UserCheck, UserX, Clock, Globe, MapPin, ShieldCheck, Eye, Edit, Trash2, MoreHorizontal } from "lucide-react";
+import { TrendingUp, TrendingDown, DollarSign, Users, Activity, ArrowUpRight, ArrowDownRight, Minus, Plus, RefreshCw, Calendar, BarChart3, AlertTriangle, Shield, Lock, AlertCircle, Search, Filter, X, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink, Download, Bell, UserCheck, UserX, Clock, Globe, MapPin, ShieldCheck, Eye, Edit, Trash2, MoreHorizontal } from "lucide-react";
 import {
   AreaChart,
   Area,
@@ -285,12 +285,14 @@ export default function AdminSecurityPage() {
       setDashboard(await response.json());
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load dashboard");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   const loadFailedLoginStats = useCallback(async () => {
     try {
-      const response = await apiFetch(`/admin/security/failed-login-stats?days=${timeRange}`);
+      const response = await apiFetch(`/admin/security/failed-logins/stats?days=${timeRange}`);
       if (!response.ok) throw new Error("Failed to load failed login stats");
       setFailedLoginStats(await response.json());
     } catch (error) {
@@ -433,7 +435,7 @@ export default function AdminSecurityPage() {
           </UiText>
         </UiBox>
         <UiBox className="flex items-center gap-2">
-          <UiLabel className="text-xs font-semibold">{t("Time Range")}<UiSelect value={timeRange} onChange={e => { setTimeRange(e.target.value); loadFailedLoginStats(); }} className="mt-1.5 min-h-10 w-[160px] rounded-lg border border-line bg-white px-3 text-sm"><option value="7">{t("7 days")}</option><option value="30">{t("30 days")}</option><option value="90">{t("90 days")}</option></UiSelect></UiLabel>
+          <UiLabel className="text-xs font-semibold">{t("Time Range")}<UiSelect value={timeRange} onChange={e => setTimeRange(e.target.value)} className="mt-1.5 min-h-10 w-[160px] rounded-lg border border-line bg-white px-3 text-sm"><option value="7">{t("7 days")}</option><option value="30">{t("30 days")}</option><option value="90">{t("90 days")}</option></UiSelect></UiLabel>
           <UiButton className="border px-3 py-2" onClick={() => { loadDashboard(); loadFailedLoginStats(); loadFailedLogins(); loadSessions(); loadGdprRequests(); loadAlerts(); }}><RefreshCw size={16} className="mr-1" /> {t("Refresh")}</UiButton>
         </UiBox>
       </UiBox>

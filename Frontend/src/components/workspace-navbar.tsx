@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import NextLink from "next/link";
-import { AppBar, Avatar, Box, ButtonBase, Divider, ListItemIcon, Menu as MuiMenu, MenuItem, Popover, Toolbar, Tooltip, useMediaQuery } from "@mui/material";
+import { DashboardAppBar } from "@/mantis/layout/dashboard";
+import { Avatar, Box, ButtonBase, Divider, ListItemIcon, Menu as MuiMenu, MenuList, MenuItem, Popover, Toolbar, Tooltip, useMediaQuery } from "@mui/material";
 import { Ellipsis, ExternalLink, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, X } from "lucide-react";
 import { ApprovalCenter } from "@/components/approval-center";
 import { BranchSwitcher } from "@/components/branch-switcher";
@@ -79,8 +80,7 @@ export function WorkspaceNavbar({
     </>;
   }
 
-  return <AppBar component="header" position="sticky" color="inherit" elevation={0}
-    sx={{ bgcolor: "var(--brand-surface)", borderBottom: "1px solid var(--brand-border)", color: "var(--brand-text)", fontFamily: "var(--font-sans)" }}>
+  return <DashboardAppBar position="sticky" elevation={0}>
     <Toolbar disableGutters sx={{
       height: "calc(var(--workspace-navbar-height) - 1px)", minHeight: "0 !important",
       px: { xs: .75, sm: 1.5, lg: 2 }, gap: { xs: .25, md: .75, xl: 1.25 },
@@ -143,17 +143,19 @@ export function WorkspaceNavbar({
         <Box sx={{ mt: .5 }}>{role && t(role)} · {profile.tenant}</Box>
       </Box>
       <Divider sx={{ my: .5 }} />
-      <MenuItem component={NextLink} href="/account-security" onClick={closeMenus}>
-        <ListItemIcon><Settings2 size={16} /></ListItemIcon>{t("Account security")}
-      </MenuItem>
-      {breadcrumbs.navigation.byPath.has("/settings") && <MenuItem component={NextLink} href="/settings" onClick={closeMenus}>
-        <ListItemIcon><Settings2 size={16} /></ListItemIcon>{t("Settings")}
-      </MenuItem>}
-      {breadcrumbs.navigation.byPath.has("/notifications") && <MenuItem component={NextLink} href="/notifications#notification-preferences" onClick={closeMenus}>
-        <ListItemIcon><Settings2 size={16} /></ListItemIcon>{t("Notification preferences")}
-      </MenuItem>}
-      {support && <MenuItem component="a" href={`mailto:${support}`} onClick={closeMenus}><ListItemIcon><ExternalLink size={16} /></ListItemIcon>{t("Contact support")}</MenuItem>}
-      <MenuItem onClick={onLogout}><ListItemIcon><LogOut size={16} /></ListItemIcon>{t("Sign out")}</MenuItem>
+      <MenuList>
+        <MenuItem component={NextLink} href="/account-security" onClick={closeMenus}>
+          <ListItemIcon><Settings2 size={16} /></ListItemIcon>{t("Account security")}
+        </MenuItem>
+        {breadcrumbs.navigation.byPath.has("/settings") && <MenuItem component={NextLink} href="/settings" onClick={closeMenus}>
+          <ListItemIcon><Settings2 size={16} /></ListItemIcon>{t("Settings")}
+        </MenuItem>}
+        {breadcrumbs.navigation.byPath.has("/notifications") && <MenuItem component={NextLink} href="/notifications#notification-preferences" onClick={closeMenus}>
+          <ListItemIcon><Settings2 size={16} /></ListItemIcon>{t("Notification preferences")}
+        </MenuItem>}
+        {support && <MenuItem component="a" href={`mailto:${support}`} onClick={closeMenus}><ListItemIcon><ExternalLink size={16} /></ListItemIcon>{t("Contact support")}</MenuItem>}
+        <MenuItem onClick={onLogout}><ListItemIcon><LogOut size={16} /></ListItemIcon>{t("Sign out")}</MenuItem>
+      </MenuList>
     </MuiMenu>}
-  </AppBar>;
+  </DashboardAppBar>;
 }
