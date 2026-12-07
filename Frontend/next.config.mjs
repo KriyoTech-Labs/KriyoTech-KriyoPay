@@ -11,6 +11,19 @@ const nextConfig = {
   async redirects() {
     return Object.entries(productUrlRedirects).map(([source, destination]) => ({ source, destination, permanent: true }));
   },
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
+  outputFileTracingIncludes: {
+    "/api/provider-translation": [
+      "./.provider-models/**/*",
+      "./node_modules/onnxruntime-node/**/*",
+    ],
+    "/api/provider-translation-assets/**": [
+      "./.provider-models/**/*",
+      `./node_modules/onnxruntime-web/dist/${offlineAssets.wasmFactory}`,
+      `./node_modules/onnxruntime-web/dist/${offlineAssets.wasmBinary}`,
+    ],
+  },
+  outputFileTracingRoot: import.meta.dirname,
   async headers() {
     const noStore = [
       { key: "Cache-Control", value: "no-store" },
@@ -44,21 +57,6 @@ const nextConfig = {
         },
       }
     : {}),
-  experimental: {
-    serverComponentsExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
-    outputFileTracingIncludes: {
-      "/api/provider-translation": [
-        "./.provider-models/**/*",
-        "./node_modules/onnxruntime-node/**/*",
-      ],
-      "/api/provider-translation-assets/**": [
-        "./.provider-models/**/*",
-        `./node_modules/onnxruntime-web/dist/${offlineAssets.wasmFactory}`,
-        `./node_modules/onnxruntime-web/dist/${offlineAssets.wasmBinary}`,
-      ],
-    },
-    outputFileTracingRoot: import.meta.dirname,
-  },
 };
 
 export const pwaOptions = {
