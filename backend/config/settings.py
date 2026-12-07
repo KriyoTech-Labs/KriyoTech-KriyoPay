@@ -142,10 +142,12 @@ else:
             'PORT': os.getenv('POSTGRES_REPLICA_PORT', '5432'),
             'CONN_MAX_AGE': 60,
         }
-AUTH_USER_MODEL = 'accounts.User'
+AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
-    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
@@ -157,39 +159,33 @@ USE_I18N = True
 USE_TZ = True
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
-    'fleet-maintenance-work-orders': {'task': 'fleet.tasks.prepare_maintenance_work_orders', 'schedule': 900.0},
-    'fleet-invoice-draft-recovery': {'task': 'fleet.tasks.prepare_pending_transport_drafts', 'schedule': 300.0},
-    'invoice-workflow-maintenance': {'task': 'invoices.tasks.maintain_invoice_workflows', 'schedule': 60.0},
-    'invoice-exception-sla-escalation': {
-        'task': 'invoices.tasks.escalate_overdue_invoice_exceptions',
-        'schedule': 300.0,
+    "fleet-operating-kpi-alerts": {"task": "fleet.tasks.check_operating_kpi_targets", "schedule": 300.0},
+    "fleet-maintenance-work-orders": {"task": "fleet.tasks.prepare_maintenance_work_orders", "schedule": 900.0},
+    "fleet-invoice-draft-recovery": {"task": "fleet.tasks.prepare_pending_transport_drafts", "schedule": 300.0},
+    "invoice-workflow-maintenance": {"task": "invoices.tasks.maintain_invoice_workflows", "schedule": 60.0},
+    "invoice-exception-sla-escalation": {"task": "invoices.tasks.escalate_overdue_invoice_exceptions", "schedule": 300.0},
+    "gmail-invoice-intake-poll": {"task": "phase3.tasks.sync_gmail_mailboxes", "schedule": 300.0},
+    "daily-operations-digest": {"task": "phase3.tasks.send_daily_operations_digest", "schedule": crontab(hour=8, minute=0)},
+    "billing-webhook-recovery": {"task": "admin_console.tasks.maintain_billing_webhooks", "schedule": 60.0},
+    "invitation-delivery-recovery": {"task": "admin_console.tasks.maintain_invitation_deliveries", "schedule": 60.0},
+    "extraction-queue-maintenance": {
+        "task": "invoices.tasks.maintain_extraction_queue",
+        "schedule": 60.0,
     },
     'gmail-invoice-intake-poll': {'task': 'phase3.tasks.sync_gmail_mailboxes', 'schedule': 300.0},
     'daily-operations-digest': {
         'task': 'phase3.tasks.send_daily_operations_digest',
         'schedule': crontab(hour=8, minute=0),
     },
-    'billing-webhook-recovery': {'task': 'admin_console.tasks.maintain_billing_webhooks', 'schedule': 60.0},
-    'invitation-delivery-recovery': {'task': 'admin_console.tasks.maintain_invitation_deliveries', 'schedule': 60.0},
-    'extraction-queue-maintenance': {
-        'task': 'invoices.tasks.maintain_extraction_queue',
-        'schedule': 60.0,
+    "fleet-eta-risk-monitor": {
+        "task": "fleet.tasks.notify_fleet_eta_risks",
+        "schedule": 60.0,
     },
-    'fleet-daily-reminders': {
-        'task': 'fleet.tasks.send_fleet_reminders',
-        'schedule': crontab(minute=0),
-    },
-    'fleet-eta-risk-monitor': {
-        'task': 'fleet.tasks.notify_fleet_eta_risks',
-        'schedule': 300.0,
-    },
-    'fleet-exception-monitor': {'task': 'fleet.tasks.maintain_fleet_exceptions', 'schedule': 300.0},
-    'fleet-google-route-monitor': {'task': 'fleet.tasks.refresh_fleet_routes', 'schedule': 300.0},
-    'fleet-customer-notices': {'task': 'fleet.tasks.maintain_customer_notices', 'schedule': 60.0},
-    'fleet-location-history-retention': {
-        'task': 'fleet.tasks.prune_fleet_location_history',
-        'schedule': crontab(minute=35, hour=2),
-    },
+    "fleet-exception-monitor": {"task": "fleet.tasks.maintain_fleet_exceptions", "schedule": 300.0},
+    "fleet-google-route-monitor": {"task": "fleet.tasks.refresh_fleet_routes", "schedule": 60.0},
+    "fleet-customer-notices": {"task": "fleet.tasks.maintain_customer_notices", "schedule": 60.0},
+    "fleet-location-history-retention": {"task": "fleet.tasks.prune_fleet_location_history", "schedule": crontab(minute=35, hour=2)},
+
     # Webhook Delivery
     'webhook-delivery': {
         'task': 'phase3.tasks.deliver_webhooks',
@@ -308,20 +304,19 @@ REST_FRAMEWORK = {
         'django_filters.rest_framework.DjangoFilterBackend',
         'rest_framework.filters.OrderingFilter',
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 25,
-    'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.UserRateThrottle',
-        'rest_framework.throttling.AnonRateThrottle',
-    ],
-    'DEFAULT_THROTTLE_RATES': {
-        'user': os.getenv('API_THROTTLE_USER_RATE', '1000/hour'),
-        'anon': os.getenv('API_THROTTLE_ANON_RATE', '100/hour'),
-        'mutating': os.getenv('API_THROTTLE_MUTATING_RATE', '200/hour'),
-        'mutating_anon': os.getenv('API_THROTTLE_MUTATING_ANON_RATE', '20/hour'),
-        'burst': os.getenv('API_THROTTLE_BURST_RATE', '60/minute'),
-        'burst_anon': os.getenv('API_THROTTLE_BURST_ANON_RATE', '10/minute'),
-        'onboarding': os.getenv('API_THROTTLE_ONBOARDING_RATE', '10/hour'),
+    "DEFAULT_THROTTLE_RATES": {
+        "user": os.getenv("API_THROTTLE_USER_RATE", "1000/hour"),
+        "anon": os.getenv("API_THROTTLE_ANON_RATE", "100/hour"),
+        "mutating": os.getenv("API_THROTTLE_MUTATING_RATE", "200/hour"),
+        "mutating_anon": os.getenv("API_THROTTLE_MUTATING_ANON_RATE", "20/hour"),
+        "burst": os.getenv("API_THROTTLE_BURST_RATE", "60/minute"),
+        "burst_anon": os.getenv("API_THROTTLE_BURST_ANON_RATE", "10/minute"),
+        "onboarding": os.getenv("API_THROTTLE_ONBOARDING_RATE", "10/hour"),
+        # Webhook endpoints
+        "razorpay_webhook": os.getenv("API_THROTTLE_RAZORPAY_WEBHOOK_RATE", "1000/hour"),
+        "whatsapp_webhook": os.getenv("API_THROTTLE_WHATSAPP_WEBHOOK_RATE", "1000/hour"),
+        "gps_webhook": os.getenv("API_THROTTLE_GPS_WEBHOOK_RATE", "5000/hour"),
+        "email_ingestion_webhook": os.getenv("API_THROTTLE_EMAIL_INGESTION_WEBHOOK_RATE", "500/hour"),
     },
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
@@ -562,26 +557,26 @@ REST_FRAMEWORK.setdefault('DEFAULT_THROTTLE_RATES', {}).update(
 
 # DRF Spectacular (OpenAPI) Settings
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'KriyoPay API',
-    'DESCRIPTION': 'KriyoPay Business Operations API v1',
-    'VERSION': '1.0.0',
-    'SERVE_INCLUDE_SCHEMA': False,
-    'SCHEMA_PATH_PREFIX': '/api/v1',
-    'COMPONENT_SPLIT_REQUEST': True,
-    'SORT_OPERATIONS': False,
-    'TAGS': [
-        {'name': 'Authentication', 'description': 'Login, token refresh, password reset'},
-        {'name': 'Invoices', 'description': 'Invoice management, exceptions, matching, approvals'},
-        {'name': 'Vendors', 'description': 'Vendor management, POs, GRNs'},
-        {'name': 'Payments', 'description': 'Payment register, payouts, Razorpay integration'},
-        {'name': 'Fleet', 'description': 'Vehicle tracking, trips, maintenance, dispatch'},
-        {'name': 'Admin Console', 'description': 'Plans, subscriptions, billing, companies'},
-        {'name': 'Onboarding', 'description': 'Self-serve workspace creation and plan selection'},
-        {'name': 'Billing Operations', 'description': 'Proration, invoices, Tally export, dunning'},
-        {'name': 'Webhooks', 'description': 'Webhook subscriptions and delivery management'},
-        {'name': 'Integrations', 'description': 'Gmail, ERP, WhatsApp, vendor portal'},
-        {'name': 'Health', 'description': 'Health checks and system status'},
-        {'name': 'White Label', 'description': 'White label configuration and domain management'},
+    "TITLE": "KriyoConnect API",
+    "DESCRIPTION": "KriyoConnect Business Operations API v1",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": "/api/v1",
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SORT_OPERATIONS": False,
+    "TAGS": [
+        {"name": "Authentication", "description": "Login, token refresh, password reset"},
+        {"name": "Invoices", "description": "Invoice management, exceptions, matching, approvals"},
+        {"name": "Vendors", "description": "Vendor management, POs, GRNs"},
+        {"name": "Payments", "description": "Payment register, payouts, Razorpay integration"},
+        {"name": "Fleet", "description": "Vehicle tracking, trips, maintenance, dispatch"},
+        {"name": "Admin Console", "description": "Plans, subscriptions, billing, companies"},
+        {"name": "Onboarding", "description": "Self-serve workspace creation and plan selection"},
+        {"name": "Billing Operations", "description": "Proration, invoices, Tally export, dunning"},
+        {"name": "Webhooks", "description": "Webhook subscriptions and delivery management"},
+        {"name": "Integrations", "description": "Gmail, ERP, WhatsApp, vendor portal"},
+        {"name": "Health", "description": "Health checks and system status"},
+        {"name": "White Label", "description": "White label configuration and domain management"},
     ],
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
     'POSTPROCESSING_HOOKS': ['drf_spectacular.hooks.postprocess_schema_enums'],

@@ -1,6 +1,6 @@
 1
 00:00:00,000 --> 00:00:06,000
-Meet KriyoPay. Connect invoice processing, transport operations, driver settlements, and financial controls in one organized workspace.
+Meet KriyoConnect. Manage trips, invoices, and payments in one place.
 
 2
 00:00:06,000 --> 00:00:12,000
@@ -56,4 +56,4 @@ Control workspace roles, branches, settings, and billing. Internal admins manage
 
 15
 00:01:24,000 --> 00:01:30,000
-KriyoPay brings finance and transport workflows together. Explore a guided walkthrough tailored to your team, your operations, and your next stage of growth.
+KriyoConnect. Manage trips, invoices, and payments in one place. Book a guided walkthrough.

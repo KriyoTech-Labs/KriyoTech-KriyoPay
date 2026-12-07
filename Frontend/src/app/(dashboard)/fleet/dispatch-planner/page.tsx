@@ -4,15 +4,8 @@ import { useLanguage } from "@/components/language-provider";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import {
-  UiAlert,
-  UiButton,
-  UiH1,
-  UiH2,
-  UiMain,
-  UiSection,
-  UiText,
-} from "@/components/product-ui";
+import { UiAlert, UiButton, UiH2, UiMain, UiSection, UiText } from "@/components/product-ui";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ArrowRight, MapPin, Truck } from "lucide-react";
 import Link from "next/link";
 
@@ -390,34 +383,10 @@ export default function DispatchPlannerPage() {
     }
   }
 
-  return (
-    <UiMain className="mx-auto w-full max-w-7xl space-y-5 px-4 py-7 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-forest">
-            {t("Fleet · Dispatch")}
-          </p>
-          <UiH1 className="mt-1 text-2xl font-bold">
-            {t("Multi-stop trip planner")}
-          </UiH1>
-          <UiText className="mt-1 text-sm text-slate-600">
-            {t(
-              "Choose shipments, review the suggested stops, and assign a truck and driver.",
-            )}
-          </UiText>
-        </div>
-        <Link
-          className="text-sm font-semibold text-forest underline"
-          href="/fleet/dispatch"
-        >
-          {t("Back to dispatch")}
-        </Link>
-      </header>
-      {message && (
-        <UiAlert role="status">
-          <ProviderMessage message={message} />
-        </UiAlert>
-      )}
+  return <UiMain className="mx-auto w-full max-w-7xl space-y-5 px-4 py-7 sm:px-6">
+    <EnterpriseHeading title="Multi-stop trip planner" description="Choose shipments, review the suggested stops, and assign a truck and driver."
+      actions={<a className="text-sm font-semibold text-forest underline" href="/fleet/dispatch">{t("Back to dispatch")}</a>} />
+    {message && <UiAlert role="status"><ProviderMessage message={message} /></UiAlert>}
 
       <UiSection className="rounded-xl border border-line bg-white p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">

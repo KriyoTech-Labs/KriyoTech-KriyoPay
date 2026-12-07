@@ -1,6 +1,6 @@
 # Developer Onboarding Guide
 
-Welcome to the KriyoPay development team! This guide will help you set up your development environment and understand our codebase.
+Welcome to the KriyoConnect development team! This guide will help you set up your development environment and understand our codebase.
 
 ## Prerequisites
 

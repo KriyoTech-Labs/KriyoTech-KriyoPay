@@ -234,10 +234,11 @@ class JournalEntry(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=['tenant', 'branch', 'date', 'status']),
-            models.Index(fields=['tenant', 'branch', 'period', 'status']),
-            models.Index(fields=['tenant', 'branch', 'source_object_type', 'source_object_id']),
-            models.Index(fields=['tenant', 'branch', 'created_by', 'created_at']),
+            models.Index(fields=["tenant", "branch", "date", "status"]),
+            models.Index(fields=["tenant", "date", "status"], name="ledger_analytics_date_idx"),
+            models.Index(fields=["tenant", "branch", "period", "status"]),
+            models.Index(fields=["tenant", "branch", "source_object_type", "source_object_id"]),
+            models.Index(fields=["tenant", "branch", "created_by", "created_at"]),
         ]
         ordering = ['-date', '-entry_number']
 
@@ -472,4 +473,4 @@ class FiscalPeriod(models.Model):
         self.status = self.Status.OPEN
         self.closed_by = None
         self.closed_at = None
-        self.save(update_fields=['status', 'closed_by', 'closed_at', 'updated_at'])
+        self.save(update_fields=["status", "closed_by", "closed_at", "updated_at"])

@@ -1,4 +1,4 @@
-# KriyoPay Architecture
+# KriyoConnect Architecture
 
 The proposed architecture for the adjacent transport fleet and driver-finance module is documented in [TRANSPORT_FLEET_ARCHITECTURE.md](TRANSPORT_FLEET_ARCHITECTURE.md). It is a target design and is not yet implemented.
 
@@ -62,9 +62,9 @@ Define a storage service interface with local development and S3-compatible impl
 
 ### Delivery status and boundaries
 
-- **Implemented MVP:** tenant-scoped invoice intake, manual review, matching, exceptions, single-step approval, audit, and Tally CSV. Extraction defaults to the manual adapter.
+- **Implemented MVP:** tenant-scoped invoice intake, manual review, matching, exceptions, single-step approval, and audit. Extraction defaults to the manual adapter.
 - **Phase 2:** email-ingestion adapter/webhook, vendor alias suggestions, duplicate-check decisions, tenant matching/approval rules, guarded auto-approval, exception SLAs/escalations, vendor-follow-up drafts, payment allocations, credit/debit notes, custom fields, previewed bulk jobs, notifications, and reports.
-- **Future/out of scope:** direct bank payment execution, direct Tally XML, WhatsApp delivery, provider-specific email polling, and third-party extraction unless the tenant configures and consents to a provider.
+- **Future/out of scope:** direct bank payment execution, WhatsApp delivery, provider-specific email polling, and third-party extraction unless the tenant configures and consents to a provider.
 
 ### New module boundaries
 

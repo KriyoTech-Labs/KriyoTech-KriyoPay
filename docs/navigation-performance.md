@@ -1,8 +1,55 @@
 # Navigation and API performance
 
+## KriyoConnect ERP navigation
+
+The workspace shell previously owned the route tree, name-based expansion preferences, and an inline search. Breadcrumbs independently inferred labels from URL segments. Exact-only highlighting missed record details, and Procurement repeated its own destination as a child.
+
+The sidebar, command palette and breadcrumbs now share the catalog in `Frontend/src/lib/workspace-navigation.ts`. A category contains module links and one level of subpages. Entries use the canonical route as their stable key and can specify search terms, a contextual record label, badges, exact matching, or an existing create action. Control Tower remains a landing page with contextual shortcuts. Its direct links resolve to their canonical Fleet entries in the sidebar and breadcrumbs. The catalog builds a filtered route index from the established role and feature rules in `navigation-access.ts`. An authorized child moves up within its category if its parent page is unavailable.
+
+| Business category | Modules |
+| --- | --- |
+| Workspace | Dashboard, Control Tower, attention, approvals, notifications |
+| Sales & Customer Management | CRM, customer accounts and communications, quotations, contracts, transport orders |
+| Supply Chain & Operations | Transportation, dispatch, trip register, live tracking, fleet, drivers, vendors, procurement, warehouse |
+| Finance & Accounting | Supplier and customer billing, invoice exceptions and follow-ups, expenses, settlements, accounting, banking and payments, profitability |
+| People & Compliance | Fleet documents, compliance, driver payroll |
+| Intelligence & Analytics | Reports, operational analytics, AI assistant and review |
+| Administration | Branches and users, custom fields, integrations, approval and SLA rules, settings, billing plan, audit logs |
+
+### Access and preferences
+
+- `/auth/me` supplies the role, feature entitlements, branch scope, and writable workspace status. The sidebar applies a branch-aware page list for branch-scoped memberships. Django continues to enforce membership, tenant and branch selectors, lifecycle, feature and action permissions on each request.
+- The workspace switcher uses memberships returned by `/auth/workspaces`. Switching clears the selected branch and performs a full navigation to the new workspace's home or the driver phone view. The new page reloads profile, theme and API state. Favorites, recent routes and sidebar preferences are stored locally by user and workspace, and every shortcut is rechecked against the current permitted catalog before rendering.
+- Quick Create opens the current trip form, transport-order dialog and invoice-upload dialog where allowed. Action availability is recalculated from the write policy, role and route entitlement. The two dialog URLs consume their create intent after opening.
+- The sidebar uses the existing compact summary for workspace-wide invoice exceptions and pending approvals. These counts are omitted with an active branch because the response contains workspace-wide aggregates. Unread notifications continue to use the existing notification bell.
+
+### Interaction and maintenance
+
+- The desktop sidebar is 256px expanded and 68px collapsed. The icon rail opens floating submenus. Below 1024px, a modal drawer manages focus, Escape, backdrop and scroll lock. The drawer closes after a page selection. Focus outlines and reduced-motion styles apply in both modes.
+- Open Find a page or press Ctrl+K / Cmd+K. The palette matches translated labels, keywords and approximate words. From the search field, use the arrow keys and Enter to open a result. Favorite controls also support Tab, and the Favorites list can reorder pins. Visit history stores up to eight canonical pages, without record IDs or query strings.
+- Keep transaction details and integration callbacks contextual. The legacy `/banking` page calls endpoints absent from the current backend router. Keep its direct route available while linking users to the working Payments and Bank Reconciliation views. The separate platform-admin shell and public portal have their own navigation.
+- The application currently supplies a single theme mode. Preferences are browser-local. Future work can synchronize them through an authenticated preference API and surface branch-level badge counts when corresponding scoped summaries are available. Audit full WCAG 2.2 AA conformance with assistive technologies before making a conformance claim.
+
+### Implementation files
+
+| Area | Files |
+| --- | --- |
+| Shell and controls | `workspace-shell.tsx`, `workspace-sidebar.tsx`, `workspace-command-palette.tsx`, `product-breadcrumbs.tsx`, `branch-switcher.tsx` |
+| Catalog and preferences | `workspace-navigation.ts`, `navigation-access.ts`, `use-navigation-preferences.ts` |
+| Styling and translation | `globals.css`, `locales/hi.json`, `locales/mr.json` |
+| Create entry points and access | Invoice and transport-order pages, `backend/invoices/views.py` |
+| Tests | Catalog and navigation-access unit tests, Playwright sidebar and fixtures, Django workspace lifecycle test |
+
+### Verification
+
+- Verified that all 83 catalog destinations resolve to existing Next.js page files or declared Fleet route parameters.
+- Passed lint, TypeScript compilation, the production build, and 78 frontend tests. The full suite used a 20-second test timeout after existing UI tests hit the default timeout.
+- Passed 20 sidebar, workspace, commercial and transport-order Playwright tests in desktop Chromium and mobile Chrome. Two desktop-only cases were skipped in the mobile project. The responsive test covered 1920, 1440, 1280, 1024, 768, 390, and 320px widths and checked scroll locking, keyboard focus containment, and focus restoration.
+- Verified that the Django profile reports writable and read-only subscription states in an isolated SQLite test database.
+
 ## Changes
 
-- Workspace sidebar keeps its access/profile state during route changes. It refreshes on window focus and once per minute instead of reloading on every click.
+- Workspace navigation retains profile state on page changes and revalidates access on focus, branch selection, and every 30 seconds while visible.
 - Sidebar badges request a compact tenant-scoped summary. This skips recent invoice serialization and financial analytics.
 - Simultaneous default GETs share one network request, with a separate response body for each caller. Requests are scoped to access token and workspace. No completed API response is cached; writes and requests with custom options remain independent.
 - Navigation prefetches a route on hover or keyboard focus rather than prefetching the entire visible sidebar.

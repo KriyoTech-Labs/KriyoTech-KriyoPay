@@ -1,7 +1,7 @@
 """
 General Ledger Module
 
-A complete double-entry bookkeeping system for KriyoPay.
+A complete double-entry bookkeeping system for KriyoConnect.
 """
 
 default_app_config = 'ledger.apps.LedgerConfig'

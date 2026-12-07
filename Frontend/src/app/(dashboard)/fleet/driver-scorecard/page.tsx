@@ -28,7 +28,7 @@ import {
   UiIconButton,
 } from "@/components/product-ui";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
   Award,
@@ -132,40 +132,32 @@ export default function DriverScorecardPage() {
     days: "30",
   });
 
-  useEffect(() => {
-    loadTabData(activeTab);
-  }, [activeTab, filters]);
+    const loadTabData = useCallback(async (tab: string) => {
+        setLoading(prev => ({ ...prev, [tab]: true }));
+        try {
+            if (tab === "scorecards") {
+                const res = await apiFetch(`/fleet/driver/scorecards?period=${filters.period}&rating=${filters.rating}`);
+                if (res.ok) setScorecards((await res.json()).results || []);
+            } else if (tab === "events") {
+                const res = await apiFetch(`/fleet/driver/safety-events?type=${filters.eventType}&days=${filters.days}`);
+                if (res.ok) setEvents((await res.json()).results || []);
+            } else if (tab === "bonuses") {
+                const res = await apiFetch(`/fleet/driver/bonuses?status=${filters.status}`);
+                if (res.ok) setBonuses((await res.json()).results || []);
+            } else if (tab === "analytics") {
+                const res = await apiFetch(`/fleet/driver/analytics?period=${filters.period}`);
+                if (res.ok) setAnalytics(await res.json());
+            }
+        } catch (e) {
+            console.error("Failed to load:", e);
+        } finally {
+            setLoading(prev => ({ ...prev, [tab]: false }));
+        }
+    }, [filters]);
 
-  async function loadTabData(tab: string) {
-    setLoading((prev) => ({ ...prev, [tab]: true }));
-    try {
-      if (tab === "scorecards") {
-        const res = await apiFetch(
-          `/fleet/driver/scorecards?period=${filters.period}&rating=${filters.rating}`,
-        );
-        if (res.ok) setScorecards((await res.json()).results || []);
-      } else if (tab === "events") {
-        const res = await apiFetch(
-          `/fleet/driver/safety-events?type=${filters.eventType}&days=${filters.days}`,
-        );
-        if (res.ok) setEvents((await res.json()).results || []);
-      } else if (tab === "bonuses") {
-        const res = await apiFetch(
-          `/fleet/driver/bonuses?status=${filters.status}`,
-        );
-        if (res.ok) setBonuses((await res.json()).results || []);
-      } else if (tab === "analytics") {
-        const res = await apiFetch(
-          `/fleet/driver/analytics?period=${filters.period}`,
-        );
-        if (res.ok) setAnalytics(await res.json());
-      }
-    } catch (e) {
-      console.error("Failed to load:", e);
-    } finally {
-      setLoading((prev) => ({ ...prev, [tab]: false }));
-    }
-  }
+    useEffect(() => {
+        void loadTabData(activeTab);
+    }, [activeTab, loadTabData]);
 
   async function calculateScorecard(driverId: string) {
     setSaving(true);

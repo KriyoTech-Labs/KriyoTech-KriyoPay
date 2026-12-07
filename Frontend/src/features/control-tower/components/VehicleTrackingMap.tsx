@@ -41,6 +41,12 @@ export function VehicleTrackingMap({
     return () => clearTimeout(timer);
   }, [mapLoaded]);
 
+  useEffect(() => {
+    if (mapLoaded) return
+    const timer = setTimeout(() => setMapLoaded(true), 500)
+    return () => clearTimeout(timer)
+  }, [mapLoaded])
+
   // In a real implementation, this would use Mapbox GL JS, Leaflet, or Google Maps
   // For now, we'll render a placeholder with vehicle list
 
@@ -82,7 +88,7 @@ export function VehicleTrackingMap({
       default:
         return "text-gray-600 bg-gray-100";
     }
-  };
+  }
 
   return (
     <div className={`relative ${className}`} style={{ height }}>
@@ -360,5 +366,5 @@ export function SimpleFleetMap({
         )}
       </div>
     </div>
-  );
+  )
 }

@@ -1,83 +1,28 @@
-import * as React from "react";
+"use client";
 
-import { cn } from "@/lib/utils";
+import { forwardRef, type HTMLAttributes } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import MuiCardContent from "@mui/material/CardContent";
+import MuiCardActions from "@mui/material/CardActions";
+import { MainCard } from "@/mantis/components/main-card";
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-xl border bg-card text-card-foreground shadow",
-      className,
-    )}
-    {...props}
-  />
-));
-Card.displayName = "Card";
-
-const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex flex-col space-y-1.5 p-6", className)}
-    {...props}
-  />
-));
-CardHeader.displayName = "CardHeader";
-
-const CardTitle = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("font-semibold leading-none tracking-tight", className)}
-    {...props}
-  />
-));
-CardTitle.displayName = "CardTitle";
-
-const CardDescription = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
-    {...props}
-  />
-));
-CardDescription.displayName = "CardDescription";
-
-const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
-));
-CardContent.displayName = "CardContent";
-
-const CardFooter = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex items-center p-6 pt-0", className)}
-    {...props}
-  />
-));
-CardFooter.displayName = "CardFooter";
-
-export {
-  Card,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-  CardDescription,
-  CardContent,
-};
+type SectionProps = HTMLAttributes<HTMLDivElement>;
+export const Card = forwardRef<HTMLDivElement, SectionProps>(function Card(props, ref) {
+  return <MainCard ref={ref} withContent={false} {...props}/>;
+});
+export const CardHeader = forwardRef<HTMLDivElement, SectionProps>(function CardHeader(props, ref) {
+  return <Box ref={ref} sx={{ display: "flex", flexDirection: "column", gap: 0.5, p: 2.5 }} {...props}/>;
+});
+export const CardTitle = forwardRef<HTMLDivElement, SectionProps>(function CardTitle(props, ref) {
+  return <Typography component="div" variant="subtitle1" ref={ref} {...props}/>;
+});
+export const CardDescription = forwardRef<HTMLDivElement, SectionProps>(function CardDescription(props, ref) {
+  return <Typography component="div" variant="body2" color="text.secondary" ref={ref} {...props}/>;
+});
+export const CardContent = forwardRef<HTMLDivElement, SectionProps>(function CardContent(props, ref) {
+  return <MuiCardContent ref={ref} {...props}/>;
+});
+export const CardFooter = forwardRef<HTMLDivElement, SectionProps>(function CardFooter(props, ref) {
+  return <MuiCardActions ref={ref} sx={{ px: 2.5, pb: 2.5 }} {...props}/>;
+});

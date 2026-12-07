@@ -1,9 +1,10 @@
-import { Metadata } from "next";
+import { Metadata } from 'next'
+import { productName, productTagline } from '@/lib/product-brand'
 
 export const metadata: Metadata = {
-  title: "KriyoPay",
-  description: "Business Operations Platform",
-};
+  title: productName,
+  description: productTagline,
+}
 
 export default function PublicLayout({
   children,

@@ -28,7 +28,7 @@ import {
   UiIconButton,
 } from "@/components/product-ui";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
   Box,
@@ -151,51 +151,45 @@ export default function WorkshopPage() {
     type: "",
   });
 
-  useEffect(() => {
-    loadTabData(activeTab);
-  }, [activeTab, filters]);
+    const loadTabData = useCallback(async (tab: string) => {
+        setLoading(prev => ({ ...prev, [tab]: true }));
+        try {
+            switch (tab) {
+                case "stock":
+                    const st = await apiFetch(`/fleet/inventory/stock?workshop=${filters.workshop}&part=${filters.part}&low_stock=${filters.status === "low"}&critical=${filters.status === "critical"}`);
+                    if (st.ok) setStock((await st.json()).results || []);
+                    break;
+                case "parts":
+                    const pa = await apiFetch(`/fleet/parts?category=${filters.part}`);
+                    if (pa.ok) setParts((await pa.json()).results || []);
+                    break;
+                case "categories":
+                    const ca = await apiFetch("/fleet/parts/categories");
+                    if (ca.ok) setCategories(await ca.json());
+                    break;
+                case "workshops":
+                    const wo = await apiFetch("/fleet/workshops");
+                    if (wo.ok) setWorkshops(await wo.json());
+                    break;
+                case "movements":
+                    const mo = await apiFetch(`/fleet/inventory/movements?workshop=${filters.workshop}&part=${filters.part}&type=${filters.type}`);
+                    if (mo.ok) setMovements((await mo.json()).results || []);
+                    break;
+                case "alerts":
+                    const al = await apiFetch(`/fleet/inventory/alerts?workshop=${filters.workshop}&status=${filters.status}`);
+                    if (al.ok) setAlerts((await al.json()).results || []);
+                    break;
+            }
+        } catch (e) {
+            console.error("Failed to load:", e);
+        } finally {
+            setLoading(prev => ({ ...prev, [tab]: false }));
+        }
+    }, [filters]);
 
-  async function loadTabData(tab: string) {
-    setLoading((prev) => ({ ...prev, [tab]: true }));
-    try {
-      switch (tab) {
-        case "stock":
-          const st = await apiFetch(
-            `/fleet/inventory/stock?workshop=${filters.workshop}&part=${filters.part}&low_stock=${filters.status === "low"}&critical=${filters.status === "critical"}`,
-          );
-          if (st.ok) setStock((await st.json()).results || []);
-          break;
-        case "parts":
-          const pa = await apiFetch(`/fleet/parts?category=${filters.part}`);
-          if (pa.ok) setParts((await pa.json()).results || []);
-          break;
-        case "categories":
-          const ca = await apiFetch("/fleet/parts/categories");
-          if (ca.ok) setCategories(await ca.json());
-          break;
-        case "workshops":
-          const wo = await apiFetch("/fleet/workshops");
-          if (wo.ok) setWorkshops(await wo.json());
-          break;
-        case "movements":
-          const mo = await apiFetch(
-            `/fleet/inventory/movements?workshop=${filters.workshop}&part=${filters.part}&type=${filters.type}`,
-          );
-          if (mo.ok) setMovements((await mo.json()).results || []);
-          break;
-        case "alerts":
-          const al = await apiFetch(
-            `/fleet/inventory/alerts?workshop=${filters.workshop}&status=${filters.status}`,
-          );
-          if (al.ok) setAlerts((await al.json()).results || []);
-          break;
-      }
-    } catch (e) {
-      console.error("Failed to load:", e);
-    } finally {
-      setLoading((prev) => ({ ...prev, [tab]: false }));
-    }
-  }
+    useEffect(() => {
+        void loadTabData(activeTab);
+    }, [activeTab, loadTabData]);
 
   async function handleAlertAction(
     alertId: string,

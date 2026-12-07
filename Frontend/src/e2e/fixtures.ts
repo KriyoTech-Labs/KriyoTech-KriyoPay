@@ -106,98 +106,89 @@ type FixtureApi = {
 };
 
 export const test = base.extend<{ api: FixtureApi }>({
-  api: [
-    async ({ page }, use) => {
-      const replies = new Map<string, Reply>();
-      await page.route("https://fonts.googleapis.com/**", (route) =>
-        route.abort(),
-      );
-      const reads: Record<string, unknown> = {
-        "/auth/workspaces": [workspace],
-        "/auth/me": {
-          ...workspace,
-          email: ownerEmail,
-          name: "Example Owner",
-          entitlements: { features },
-        },
-        "/dashboard/summary": {
-          by_status: {},
-          monthly_volume: 0,
-          pending_approvals: 0,
-          exceptions: 0,
-        },
-        "/branches": { branches },
-        "/users": [],
-        "/invoices": { count: 0, results: [] },
-        "/matching/settings": {},
-        "/settings": {
-          automatic_invoice_workflow_enabled: false,
-          extraction_provider: "manual",
-        },
-        "/fleet/dashboard": fleet,
-        "/fleet/live-locations": { trips: [] },
-        "/fleet/vehicles": [vehicle],
-        "/fleet/drivers": [driver],
-        "/fleet/trips": [],
-        "/fleet/orders": [],
-        "/fleet/alerts": { results: [] },
-        "/fleet/lorry-receipts": {
-          results: [],
-          total: 0,
-          page: 1,
-          page_size: 25,
-          total_pages: 0,
-        },
-        "/admin/auth/me": staff,
-        "/admin/dashboard/summary": {
-          companies: 1,
-          active: 1,
-          trial: 0,
-          past_due: 0,
-          suspended: 0,
-          financial_access: true,
-          mrr_paise: 0,
-          paid_this_month_paise: 0,
-          failed_payments: 0,
-          two_factor_enforced: true,
-        },
-        "/admin/companies": companies,
-        "/admin/plans": [],
-        "/admin/features": { features: [], plan_entitlements: [] },
-        "/admin/subscriptions": [],
-        "/admin/payments": { results: [] },
-        "/admin/refunds": [],
-        "/admin/razorpay/events": [],
-        "/admin/audit-logs": [],
-        "/admin/whitelabel/companies": {
-          results: [{ id: "company-1", name: workspace.tenant }],
-        },
-        "/admin/whitelabel/company-1": {
-          tenant: "company-1",
-          company_name: workspace.tenant,
-          primary_color: "#1F3D2B",
-          secondary_color: "#4A6B3D",
-          domain_verifications: [],
-          enabled_modules: [],
-          hidden_modules: [],
-        },
-        "/whitelabel/theme": {},
+  api: [async ({ page }, use) => {
+    const replies = new Map<string, Reply>();
+    await page.route('https://fonts.googleapis.com/**', route => route.abort());
+    const reads: Record<string, unknown> = {
+      '/auth/workspaces': [workspace],
+      '/auth/me': { ...workspace, id: "owner-fixture", email: ownerEmail, name: 'Example Owner', entitlements: { features }, workspace_writable: true },
+      '/search/workspace': { results: [] },
+      '/approvals/pending': [],
+      '/notifications': [],
+      '/dashboard/summary': { by_status: {}, monthly_volume: 0, pending_approvals: 0, exceptions: 0 },
+      '/analytics/overview': {
+        organization: workspace.tenant, workspace: workspace.workspace_key, role: workspace.role, branch: null, branches,
+        as_of: new Date().toISOString(), start: "2026-01-01", end: "2026-01-30", previous: null,
+        timezone: "Asia/Kolkata", currency: "INR", granularity: "day", sections: [], alerts: [], insights: [],
+        forecast: null, aging: null, export_allowed: true,
+      },
+      '/branches': { branches },
+      '/users': [],
+      '/invoices': { count: 0, results: [] },
+      '/matching/settings': {},
+      '/settings': { automatic_invoice_workflow_enabled: false, extraction_provider: 'manual' },
+      '/fleet/dashboard': fleet,
+      '/fleet/live-locations': { trips: [] },
+      '/fleet/vehicles': [vehicle],
+      '/fleet/drivers': [driver],
+      '/fleet/trips': [],
+      '/fleet/orders': [],
+      '/fleet/alerts': { results: [] },
+      '/fleet/lorry-receipts': { results: [], total: 0, page: 1, page_size: 25, total_pages: 0 },
+      '/admin/auth/me': staff,
+      '/admin/dashboard/summary': {
+        companies: 1, active: 1, trial: 0, past_due: 0, suspended: 0, financial_access: true,
+        mrr_paise: 0, paid_this_month_paise: 0, failed_payments: 0, two_factor_enforced: true,
+      },
+      '/admin/dashboard/attention': {
+        groups: ['past_due', 'payments', 'trials', 'invitations'].map(category => ({ category, total: 0, page: 1, pages: 1, items: [] })),
+      },
+      '/admin/operations/system-health': {
+        checks: [{ key: 'background_jobs', status: 'unavailable', detail: 'No background worker responded.', checked_at: '2026-12-05T08:00:00Z', last_activity_at: null }],
+      },
+      '/admin/operations/system-health/alerts': { unread: 0, alerts: [] },
+      '/admin/companies': companies,
+      '/admin/plans': [],
+      '/admin/features': { features: [], plan_entitlements: [] },
+      '/admin/subscriptions': [],
+      '/admin/payments': { results: [] },
+      '/admin/refunds': [],
+      '/admin/razorpay/events': [],
+      '/admin/audit-logs': [],
+      '/admin/whitelabel/companies': { results: [{ id: 'company-1', name: workspace.tenant }] },
+      '/admin/whitelabel/company-1': {
+        tenant: 'company-1', company_name: workspace.tenant, primary_color: '#1F3D2B',
+        secondary_color: '#4A6B3D', domain_verifications: [], enabled_modules: [], hidden_modules: [],
+      },
+      '/whitelabel/theme': {},
+    };
+    await page.route('**/api/v1/**', async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace(/^\/api\/v1/, '').replace(/\/$/, '');
+      const method = request.method();
+      const headers = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'authorization, content-type, x-workspace, x-branch, x-kriyopay-partner',
+        'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
       };
-      await page.route("**/api/v1/**", async (route) => {
-        const request = route.request();
-        const path = new URL(request.url()).pathname
-          .replace(/^\/api\/v1/, "")
-          .replace(/\/$/, "");
-        const method = request.method();
-        const headers = {
-          "access-control-allow-origin": "*",
-          "access-control-allow-headers":
-            "authorization, content-type, x-workspace, x-branch, x-kriyopay-partner",
-          "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
-        };
-        if (method === "OPTIONS") {
-          await route.fulfill({ status: 204, headers });
-          return;
+      if (method === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers });
+        return;
+      }
+      const override = replies.get(`${method} ${path}`);
+      const respond = (data: unknown, status = 200) => route.fulfill({ json: data, status, headers });
+      if (override) return respond(override.data, override.status);
+      if (path === '/approvals/pending' && method === 'GET' && new URL(request.url()).searchParams.get('preview') === '1') {
+        return respond({ count: 0, results: [] });
+      }
+      if (path === '/notifications' && method === 'GET' && new URL(request.url()).searchParams.get('preview') === '1') {
+        return respond({ results: [], has_more: false });
+      }
+      if (path === '/auth/login' && method === 'POST') {
+        const body = request.postDataJSON();
+        if (body.password !== password) return respond({ detail: 'Invalid credentials.' }, 401);
+        if (body.email === staffEmail) {
+          return respond({ account_type: 'ADMIN', mfa_required: true, mfa_pending_token: 'pending-mfa', role: staff.role });
         }
         const override = replies.get(`${method} ${path}`);
         const respond = (data: unknown, status = 200) =>
@@ -263,9 +254,8 @@ export async function signIn(page: Page, as: "owner" | "staff" = "owner") {
       page.getByRole("heading", { name: "Your business, at a glance." }),
     ).toBeVisible();
   } else {
-    await expect(
-      page.getByRole("heading", { name: "Workspace overview" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('navigation', { name: 'Page location' }).getByText('Overview', { exact: true })).toBeVisible();
   }
 }
 

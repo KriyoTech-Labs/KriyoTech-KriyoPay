@@ -81,9 +81,12 @@ class FleetGpsDevice(models.Model):
     device_id = models.CharField(max_length=128)
     vehicle = models.ForeignKey('fleet_vehicles.FleetVehicle', on_delete=models.PROTECT, related_name='gps_devices')
     active = models.BooleanField(default=True)
-    created_by = models.ForeignKey(
-        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='fleet_gps_devices_created'
-    )
+    fuel_level_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    fuel_level_litres = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    fuel_captured_at = models.DateTimeField(null=True, blank=True)
+    fuel_event_id = models.CharField(max_length=160, blank=True, default="")
+    fuel_vehicle_id = models.UUIDField(null=True, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="fleet_gps_devices_created")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

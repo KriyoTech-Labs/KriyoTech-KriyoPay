@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useLanguage } from "@/components/language-provider";
 import { ProductName } from "@/components/partner-brand";
 import { useContext, useEffect, useState } from "react";
@@ -638,20 +639,22 @@ export default function WhiteLabelPage() {
             </UiForm>
           </UiTabPanel>
 
-          {/* Domain Tab */}
-          <UiTabPanel value="domain">
-            <UiForm
-              onSubmit={(e) => {
-                e.preventDefault();
-                void initiateDomainVerification();
-              }}
-              className="space-y-6"
-            >
-              <UiSection className="rounded-xl border border-line bg-white p-5">
-                <UiH2 className="text-sm font-bold">{t("Custom Domain")}</UiH2>
-                <UiText className="mt-1 text-sm text-slate-500">
-                  {t(
-                    "Set a custom domain for this workspace. Requires CNAME verification and SSL provisioning.",
+              <UiBox className="mt-4 grid gap-4 md:grid-cols-2">
+                <UiLabel className="block text-xs font-semibold">
+                  {t("Light Logo")}
+                  <UiInput
+                    type="file"
+                    accept="image/*"
+                    onChange={e => handleFileUpload("logo_light", e)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  />
+                  {config?.logo_light_url && (
+                    <UiBox className="mt-2 flex items-center gap-2">
+                      <Image unoptimized width={144} height={48} src={config.logo_light_url} alt="Light logo" className="h-12 w-auto rounded border border-line" />
+                      <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ logo_light: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
+                        <X size={14} className="mr-1" /> {t("Remove")}
+                      </UiButton>
+                    </UiBox>
                   )}
                 </UiText>
 
@@ -671,25 +674,105 @@ export default function WhiteLabelPage() {
                   </UiText>
                 </UiLabel>
 
-                {config?.custom_domain && (
-                  <UiBox className="mt-4 p-4 rounded-lg border border-line bg-slate-50">
-                    <UiBox className="flex items-center justify-between">
-                      <UiBox>
-                        <UiText className="font-medium">
-                          {config.custom_domain}
-                        </UiText>
-                        <UiText className="text-xs text-slate-500">
-                          {config.domain_verified ? (
-                            <span className="text-emerald-600">
-                              {t("Verified")}
-                            </span>
-                          ) : (
-                            <span className="text-amber-600">
-                              {t("Pending Verification")}
-                            </span>
-                          )}
-                        </UiText>
-                      </UiBox>
+                <UiLabel className="block text-xs font-semibold">
+                  {t("Dark Logo")}
+                  <UiInput
+                    type="file"
+                    accept="image/*"
+                    onChange={e => handleFileUpload("logo_dark", e)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  />
+                  {config?.logo_dark_url && (
+                    <UiBox className="mt-2 flex items-center gap-2">
+                      <Image unoptimized width={144} height={48} src={config.logo_dark_url} alt="Dark logo" className="h-12 w-auto rounded border border-line" />
+                      <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ logo_dark: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
+                        <X size={14} className="mr-1" /> {t("Remove")}
+                      </UiButton>
+                    </UiBox>
+                  )}
+                </UiLabel>
+              </UiBox>
+
+              <UiBox className="mt-4 grid gap-4 md:grid-cols-2">
+                <UiLabel className="block text-xs font-semibold">
+                  {t("Favicon")}
+                  <UiInput
+                    type="file"
+                    accept="image/*"
+                    onChange={e => handleFileUpload("favicon", e)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  />
+                  {config?.favicon_url && (
+                    <UiBox className="mt-2 flex items-center gap-2">
+                      <Image unoptimized width={32} height={32} src={config.favicon_url} alt="Favicon" className="h-8 w-8 rounded border border-line" />
+                      <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ favicon: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
+                        <X size={14} className="mr-1" /> {t("Remove")}
+                      </UiButton>
+                    </UiBox>
+                  )}
+                </UiLabel>
+
+                <UiLabel className="block text-xs font-semibold">
+                  {t("Login Background")}
+                  <UiInput
+                    type="file"
+                    accept="image/*"
+                    onChange={e => handleFileUpload("login_background", e)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  />
+                  {config?.login_background_url && (
+                    <UiBox className="mt-2 flex items-center gap-2">
+                      <Image unoptimized width={112} height={64} src={config.login_background_url} alt="Login background" className="h-16 w-auto rounded border border-line" />
+                      <UiButton type="button" disabled={saving} onClick={() => void saveConfig(JSON.stringify({ login_background: null }), "File removed successfully")} className="text-rose-600 border-rose-600 px-2 py-1 text-xs">
+                        <X size={14} className="mr-1" /> {t("Remove")}
+                      </UiButton>
+                    </UiBox>
+                  )}
+                </UiLabel>
+              </UiBox>
+            </UiSection>
+
+            <UiBox className="mt-6 flex flex-wrap gap-3">
+              <UiButton type="submit" disabled={saving} className="rounded-lg bg-forest px-6 py-3 text-sm font-semibold text-white disabled:opacity-60">
+                {saving ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Save size={16} className="mr-2" />} {saving ? t("Saving...") : t("Save Branding")}
+              </UiButton>
+              <UiButton type="button" onClick={() => openPreview()} disabled={saving} className="rounded-lg border border-line px-6 py-3 text-sm font-semibold text-slate-700 disabled:opacity-60">
+                <Eye size={16} className="mr-2" /> {t("Preview")}
+              </UiButton>
+            </UiBox>
+          </UiForm>
+        </UiTabPanel>
+
+        {/* Domain Tab */}
+        <UiTabPanel value="domain">
+          <UiForm onSubmit={e => { e.preventDefault(); void initiateDomainVerification(); }} className="space-y-6">
+            <UiSection className="rounded-xl border border-line bg-white p-5">
+              <UiH2 className="text-sm font-bold">{t("Custom Domain")}</UiH2>
+              <UiText className="mt-1 text-sm text-slate-500">{t("Set a custom domain for this workspace. Requires CNAME verification and SSL provisioning.")}</UiText>
+
+              <UiLabel className="mt-4 block text-xs font-semibold">
+                {t("Custom Domain")}
+                <UiInput
+                  value={domainDraft}
+                  onChange={e => setDomainDraft(e.target.value)}
+                  readOnly={staff?.role !== "SUPER_ADMIN"}
+                  placeholder={t("e.g., app.partner.com")}
+                  className="mt-1.5 min-h-11 w-full max-w-md rounded-lg border border-line px-3 text-sm"
+                />
+                <UiText className="mt-1 text-xs text-slate-500">{t("Add a CNAME record pointing to {target}", { target: "app.kriyopay.com" })}</UiText>
+              </UiLabel>
+
+              {config?.custom_domain && (
+                <UiBox className="mt-4 p-4 rounded-lg border border-line bg-slate-50">
+                  <UiBox className="flex items-center justify-between">
+                    <UiBox>
+                      <UiText className="font-medium">{config.custom_domain}</UiText>
+                      <UiText className="text-xs text-slate-500">
+                        {config.domain_verified
+                          ? <span className="text-emerald-600">{t("Verified")}</span>
+                          : <span className="text-amber-600">{t("Pending Verification")}</span>
+                        }
+                      </UiText>
                     </UiBox>
                   </UiBox>
                 )}
@@ -702,8 +785,113 @@ export default function WhiteLabelPage() {
                     {t(
                       "Add a custom domain to enable branded access for your partners and customers.",
                     )}
-                  </UiAlert>
-                )}
+                  </tbody>
+                </table>
+              </UiBox>
+            </UiBox>
+
+            {staff?.role === "SUPER_ADMIN" && <UiButton type="submit" disabled={saving || !domainDraft.trim()} className="rounded-lg bg-forest px-6 py-3 text-sm font-semibold text-white disabled:opacity-60">
+              {saving ? t("Saving...") : t("Verify domain")}
+            </UiButton>}
+          </UiForm>
+        </UiTabPanel>
+
+        {/* Email Tab */}
+        <UiTabPanel value="email">
+          <UiForm onSubmit={e => { e.preventDefault(); handleSubmit("email"); }} className="space-y-6">
+            <UiSection className="rounded-xl border border-line bg-white p-5">
+              <UiH2 className="text-sm font-bold">{t("Email Configuration")}</UiH2>
+              <UiText className="mt-1 text-sm text-slate-500">{t("Configure sender identity and SMTP settings. Use KriyoConnect defaults or provide your own SMTP.")}</UiText>
+
+              <UiBox className="mt-4 grid gap-4 md:grid-cols-2">
+                <UiLabel className="block text-xs font-semibold">
+                  {t("From Name")}
+                  <UiInput
+                    value={config?.email_from_name || ""}
+                    onChange={e => setConfig(prev => prev ? { ...prev, email_from_name: e.target.value } : null)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                    placeholder={t("KriyoConnect Finance")}
+                  />
+                </UiLabel>
+
+                <UiLabel className="block text-xs font-semibold">
+                  {t("From Address")}
+                  <UiInput
+                    type="email"
+                    value={config?.email_from_address || ""}
+                    onChange={e => setConfig(prev => prev ? { ...prev, email_from_address: e.target.value } : null)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                    placeholder="noreply@partner.com"
+                  />
+                </UiLabel>
+
+                <UiLabel className="block text-xs font-semibold">
+                  {t("Reply-To Address")}
+                  <UiInput
+                    type="email"
+                    value={config?.email_reply_to || ""}
+                    onChange={e => setConfig(prev => prev ? { ...prev, email_reply_to: e.target.value } : null)}
+                    className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                    placeholder="support@partner.com"
+                  />
+                </UiLabel>
+              </UiBox>
+
+              <UiSection className="mt-6 rounded-xl border border-line bg-white p-5">
+                <UiH2 className="text-sm font-bold">{t("Custom SMTP (Optional)")}</UiH2>
+                <UiText className="mt-1 text-sm text-slate-500">{t("Leave blank to use KriyoConnect defaults. Credentials are encrypted at rest.")}</UiText>
+
+                <UiBox className="mt-4 grid gap-4 md:grid-cols-2">
+                  <UiLabel className="block text-xs font-semibold">
+                    {t("SMTP Host")}
+                    <UiInput
+                      value={config?.smtp_host || ""}
+                      onChange={e => setConfig(prev => prev ? { ...prev, smtp_host: e.target.value } : null)}
+                      className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                      placeholder="smtp.example.com"
+                    />
+                  </UiLabel>
+
+                  <UiLabel className="block text-xs font-semibold">
+                    {t("SMTP Port")}
+                    <UiInput
+                      type="number"
+                      value={config?.smtp_port || 587}
+                      onChange={e => setConfig(prev => prev ? { ...prev, smtp_port: parseInt(e.target.value) || 587 } : null)}
+                      className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                    />
+                  </UiLabel>
+
+                  <UiLabel className="block text-xs font-semibold">
+                    {t("SMTP User")}
+                    <UiInput
+                      value={config?.smtp_user || ""}
+                      onChange={e => setConfig(prev => prev ? { ...prev, smtp_user: e.target.value } : null)}
+                      className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                    />
+                  </UiLabel>
+
+                  <UiLabel className="block text-xs font-semibold">
+                    {t("SMTP Password")}
+                    <UiInput
+                      type="password"
+                      value={config?.smtp_password || ""}
+                      onChange={e => setConfig(prev => prev ? { ...prev, smtp_password: e.target.value } : null)}
+                      className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                      placeholder="••••••••"
+                    />
+                  </UiLabel>
+                </UiBox>
+
+                <UiLabel className="block mt-4">
+                  <UiInput
+                    type="checkbox"
+                    checked={config?.smtp_use_tls ?? true}
+                    onChange={e => setConfig(prev => prev ? { ...prev, smtp_use_tls: e.target.checked } : null)}
+                    className="mt-1.5 mr-2 h-4 w-4"
+                  />
+                  <span className="text-sm">{t("Use TLS")}</span>
+                </UiLabel>
               </UiSection>
 
               <UiBox className="mt-6">
@@ -1299,21 +1487,12 @@ export default function WhiteLabelPage() {
                   }}
                 >
                   {config?.logo_light_url && (
-                    <img
-                      src={config.logo_light_url}
-                      alt="Logo"
-                      className="h-16 w-auto mb-6"
-                    />
+                    <Image unoptimized width={192} height={64} src={config.logo_light_url} alt="Logo" className="h-16 w-auto mb-6" />
                   )}
                   <div className="w-full max-w-md space-y-4">
                     <div className="rounded-lg border border-line bg-white/90 p-6">
-                      <h3
-                        className="text-lg font-semibold text-center mb-4"
-                        style={{ color: config?.primary_color }}
-                      >
-                        {t("Sign in to {company}", {
-                          company: config?.company_name || "KriyoPay",
-                        })}
+                      <h3 className="text-lg font-semibold text-center mb-4" style={{ color: config?.primary_color }}>
+                        {t("Sign in to {company}", { company: config?.company_name || "KriyoConnect" })}
                       </h3>
                       <div className="space-y-3">
                         <input
@@ -1335,9 +1514,7 @@ export default function WhiteLabelPage() {
                       </div>
                     </div>
                     <p className="text-center text-sm text-slate-500">
-                      {t("Powered by {company}", {
-                        company: config?.company_name || "KriyoPay",
-                      })}
+                      {t("Powered by {company}", { company: config?.company_name || "KriyoConnect" })}
                     </p>
                   </div>
                 </div>
@@ -1391,19 +1568,11 @@ export default function WhiteLabelPage() {
                       </p>
                     )}
                   </div>
-                  <h3
-                    className="text-lg font-semibold mb-2"
-                    style={{ color: config?.primary_color }}
-                  >
-                    {t("Welcome to {company}", {
-                      company: config?.company_name || "KriyoPay",
-                    })}
+                  <h3 className="text-lg font-semibold mb-2" style={{ color: config?.primary_color }}>
+                    {t("Welcome to {company}", { company: config?.company_name || "KriyoConnect" })}
                   </h3>
                   <p className="text-sm text-slate-600 mb-4">
-                    {t(
-                      "Thank you for joining {company}. We're excited to have you on board.",
-                      { company: config?.company_name || "KriyoPay" },
-                    )}
+                    {t("Thank you for joining {company}. We're excited to have you on board.", { company: config?.company_name || "KriyoConnect" })}
                   </p>
                   <a
                     href="#"
@@ -1413,13 +1582,7 @@ export default function WhiteLabelPage() {
                     {t("Get Started")}
                   </a>
                   <div className="mt-6 pt-4 border-t border-line text-xs text-slate-400">
-                    <p>
-                      {config?.support_email
-                        ? t("Contact us at {email}", {
-                            email: config.support_email,
-                          })
-                        : t("KriYoPay Support")}
-                    </p>
+                    <p>{config?.support_email ? t("Contact us at {email}", { email: config.support_email }) : t("KriyoConnect Support")}</p>
                   </div>
                 </div>
               </UiSection>

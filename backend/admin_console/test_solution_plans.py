@@ -16,42 +16,30 @@ from .services import entitlements_for
 
 @pytest.mark.django_db
 def test_solution_package_prices_and_access_are_explicit_and_replay_safe():
-    Feature.objects.get_or_create(key='payment_tracking', defaults={'name': 'Payment tracking'})
-    call_command('seed_solution_plans', stdout=StringIO())
-    for slug in ('reconcile', 'settleview', 'transport', 'driverfinance'):
+    Feature.objects.get_or_create(key="payment_tracking", defaults={"name": "Payment tracking"})
+    call_command("seed_solution_plans", stdout=StringIO())
+    for slug in ("reconcile", "settleview", "transport", "driverfinance", "procure", "invoiceflow"):
         plan = Plan.objects.get(slug=slug)
         assert (plan.monthly_price, plan.quarterly_price, plan.annual_price) == PLAN_PRICES[slug]
         assert plan.user_limit == 5 and plan.invoice_limit == 0
-
-    def enabled(slug):
-        return set(PlanFeature.objects.filter(plan__slug=slug, enabled=True).values_list('feature__key', flat=True))
-
-    assert enabled('reconcile') == {'payment_tracking', 'bank_reconciliation', 'payments', 'settlements'}
-    assert enabled('settleview') == {'payment_tracking', 'settlement_review', 'bank_reconciliation'}
-    assert {'fleet_fuel', 'ai_copilot'} <= enabled('transport') and 'fleet_driver_finance' not in enabled('transport')
-    assert enabled('driverfinance') == {
-        'fleet_management',
-        'fleet_driver_finance',
-        'fleet_customer_billing',
-        'fleet_freight_reconciliation',
-        'driver_scorecards',
-        'driver_safety_events',
-        'driver_bonuses',
-        'driver_analytics',
-        'bank_payouts',
-        'upi_virtual_accounts',
-        'settlements',
+    enabled = lambda slug: set(PlanFeature.objects.filter(plan__slug=slug, enabled=True).values_list("feature__key", flat=True))
+    assert enabled("reconcile") == {"payment_tracking", "bank_reconciliation", "payments", "settlements", "credit_debit_notes", "advanced_reports", "exports", "audit"}
+    assert enabled("settleview") == {"payment_tracking", "settlement_review", "bank_reconciliation", "advanced_reports", "exports", "audit", "notifications"}
+    assert {"fleet_fuel", "ai_copilot"} <= enabled("transport") and "fleet_driver_finance" not in enabled("transport")
+    assert enabled("driverfinance") == {
+        "fleet_management", "fleet_driver_finance", "fleet_customer_billing", "fleet_freight_reconciliation",
+        "driver_scorecards", "driver_safety_events", "driver_bonuses", "driver_analytics",
+        "bank_payouts", "upi_virtual_accounts", "settlements",
     }
-    assert AdminAuditLog.objects.filter(action='SOLUTION_PLAN_CREATED').count() == 4
-    plan = Plan.objects.get(slug='transport')
-    plan.monthly_price = 123400
-    plan.save(update_fields=['monthly_price'])
-    PlanFeature.objects.filter(plan=plan, feature__key='fleet_fuel').update(enabled=False)
-    call_command('seed_solution_plans', stdout=StringIO())
+    assert AdminAuditLog.objects.filter(action="SOLUTION_PLAN_CREATED").count() == 6
+    plan = Plan.objects.get(slug="transport")
+    plan.monthly_price = 123400; plan.save(update_fields=["monthly_price"])
+    PlanFeature.objects.filter(plan=plan, feature__key="fleet_fuel").update(enabled=False)
+    call_command("seed_solution_plans", stdout=StringIO())
     plan.refresh_from_db()
     assert plan.monthly_price == 123400
-    assert not PlanFeature.objects.get(plan=plan, feature__key='fleet_fuel').enabled
-    assert AdminAuditLog.objects.filter(action='SOLUTION_PLAN_CREATED').count() == 4
+    assert not PlanFeature.objects.get(plan=plan, feature__key="fleet_fuel").enabled
+    assert AdminAuditLog.objects.filter(action="SOLUTION_PLAN_CREATED").count() == 6
 
 
 @pytest.mark.django_db
@@ -61,9 +49,9 @@ def test_chatbot_rollout_updates_named_plans_and_preserves_company_overrides():
     starter = Plan.objects.get(slug='starter')
     starter_row = PlanFeature.objects.get(plan=starter, feature=feature)
     assert starter_row.enabled
-    assert PlanFeature.objects.get(plan__slug='standard', feature=feature).enabled
-    assert not PlanFeature.objects.get(plan__slug='trial', feature=feature).enabled
-    PlanFeature.objects.filter(pk=starter_row.pk).update(enabled=False, limit_value=50, limit_period='month')
+    assert PlanFeature.objects.get(plan__slug="professional", feature=feature).enabled
+    assert not PlanFeature.objects.get(plan__slug="trial", feature=feature).enabled
+    PlanFeature.objects.filter(pk=starter_row.pk).update(enabled=False, limit_value=50, limit_period="month")
     Feature.objects.filter(pk=feature.pk).update(monthly_price=23400)
 
     tenant = Tenant.objects.create(name='Chat plan test', workspace_key='chat-plan-test')

@@ -1,6 +1,7 @@
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState, AppDispatch } from '../store';
 import { useCallback } from 'react';
+import type { SettingsState } from '../store/slices/settingsSlice';
 import { setSettings, setSetting, resetSettings } from '../store/slices/settingsSlice';
 import { MMKV } from 'react-native-mmkv';
 
@@ -24,11 +25,11 @@ export function useSettings() {
   }, [dispatch]);
 
   const updateSetting = useCallback(
-    <K extends keyof ReturnType<typeof useSelector>>(key: string, value: any) => {
+    <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
       dispatch(setSetting({ key, value }));
       // Persist to MMKV
       const current = storage.getString('app_settings');
-      let parsed = {};
+      let parsed: Partial<SettingsState> = {};
       if (current) {
         try {
           parsed = JSON.parse(current);

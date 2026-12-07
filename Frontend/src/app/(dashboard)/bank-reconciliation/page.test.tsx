@@ -10,59 +10,19 @@ import {
 import ReconciliationPage from "./page";
 import { apiFetch } from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({
-  apiFetch: vi.fn(),
-  workspaceKey: () => "test-workspace",
-}));
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/bank-reconciliation",
-}));
-vi.mock("@mui/material/useMediaQuery", () => ({ default: () => true }));
-const row = {
-  id: "11111111-1111-4111-8111-111111111111",
-  date: "2026-10-20",
-  description: "Supplier transfer",
-  reference: "BANK-125",
-  amount: "-125.00",
-  status: "MATCHED",
-  payment_id: "22222222-2222-4222-8222-222222222222",
-  transport_collection_id: null,
-  driver_salary_payment_id: null,
-  statement: "october.csv",
-};
-function response(data: unknown, ok = true) {
-  return Promise.resolve({ ok, json: async () => data } as Response);
-}
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-  localStorage.clear();
-});
-describe("reconciliation financial safeguards", () => {
-  it("searches all records through the server", async () => {
-    vi.mocked(apiFetch).mockImplementation(async (path) =>
-      path === "/auth/me"
-        ? await response({ role: "FINANCE" })
-        : await response({
-            transactions: [row],
-            count: 620,
-            counts: { MATCHED: 620 },
-          }),
-    );
-    render(<ReconciliationPage />);
-    await screen.findByRole("button", { name: "Review match" });
-    fireEvent.change(screen.getByLabelText("Search transactions"), {
-      target: { value: "OLDER-TRANSFER" },
-    });
-    await waitFor(() =>
-      expect(
-        vi
-          .mocked(apiFetch)
-          .mock.calls.some(([path]) =>
-            String(path).includes("search=OLDER-TRANSFER"),
-          ),
-      ).toBe(true),
-    );
+vi.mock("@/lib/api",()=>({apiFetch:vi.fn(),workspaceKey:()=>"test-workspace",activeBranchId:()=>""}));
+vi.mock("next/navigation",()=>({usePathname:()=>"/bank-reconciliation"}));
+vi.mock("@mui/material/useMediaQuery",()=>({default:()=>true}));
+const row={id:"11111111-1111-4111-8111-111111111111",date:"2026-10-20",description:"Supplier transfer",reference:"BANK-125",amount:"-125.00",status:"MATCHED",payment_id:"22222222-2222-4222-8222-222222222222",transport_collection_id:null,driver_salary_payment_id:null,statement:"october.csv"};
+function response(data:unknown,ok=true){return Promise.resolve({ok,json:async()=>data} as Response);}
+afterEach(()=>{cleanup();vi.clearAllMocks();localStorage.clear();});
+describe("reconciliation financial safeguards",()=>{
+  it("searches all records through the server",async()=>{
+    vi.mocked(apiFetch).mockImplementation(async path=>path==="/auth/me"?await response({role:"FINANCE"}):await response({transactions:[row],count:620,counts:{MATCHED:620}}));
+    render(<ReconciliationPage/>);
+    await screen.findByRole("button",{name:"Review match"});
+    fireEvent.change(screen.getByLabelText("Search transactions"),{target:{value:"OLDER-TRANSFER"}});
+    await waitFor(()=>expect(vi.mocked(apiFetch).mock.calls.some(([path])=>String(path).includes("search=OLDER-TRANSFER"))).toBe(true));
     expect(screen.getByText("620 matching transactions")).toBeTruthy();
   });
   it("blocks confirmation for an unverified statement and offers verification", async () => {
@@ -95,13 +55,23 @@ describe("reconciliation financial safeguards", () => {
         .disabled,
     ).toBe(false);
   });
-  it("provides a read-only auditor workspace", async () => {
-    vi.mocked(apiFetch).mockImplementation(async (path) =>
-      path === "/auth/me"
-        ? await response({ role: "AUDITOR" })
-        : await response({ transactions: [row], counts: { MATCHED: 1 } }),
-    );
+  it("loads eligible accounts for branch finance without showing workspace test tools", async () => {
+    vi.mocked(apiFetch).mockImplementation(async path => {
+      if (path === "/auth/me") return response({ role: "FINANCE", branch_scope_enabled: true });
+      if (path === "/bank-reconciliation?accounts=1") return response({ accounts: [] });
+      return response({ transactions: [row], count: 1, counts: { MATCHED: 1 } });
+    });
     render(<ReconciliationPage />);
+    const openImport = await screen.findByRole("button", { name: "Import statement" });
+    expect(screen.queryByRole("button", { name: "Generate test bank feed" })).toBeNull();
+    fireEvent.click(openImport);
+    expect(screen.queryByRole("link", { name: "Manage source accounts" })).toBeNull();
+    await screen.findByText(/No eligible bank accounts/);
+    expect(apiFetch).toHaveBeenCalledWith("/bank-reconciliation?accounts=1");
+  });
+  it("provides a read-only auditor workspace",async()=>{
+    vi.mocked(apiFetch).mockImplementation(async path=>path==="/auth/me"?await response({role:"AUDITOR"}):await response({transactions:[row],counts:{MATCHED:1}}));
+    render(<ReconciliationPage/>);
     await screen.findByText(/Read-only view/);
     expect(
       screen.queryByRole("button", { name: "Import statement" }),

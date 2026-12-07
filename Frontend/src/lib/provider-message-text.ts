@@ -1,5 +1,4 @@
-const protectedText =
-  /https?:\/\/[^\s<>"']+|\b[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}\b|\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b|\b[A-Za-z][A-Za-z\d]*(?:_[A-Za-z\d]+)+\b|\b[A-Z][A-Z\d]*(?:-[A-Z\d]+)+\b|\b[A-Za-z]+\d[A-Za-z\d]*\b|\b[A-Z][A-Z\d]+\b|\b(?:KriyoPay|KriyoTech|Razorpay|WhatsApp|Gmail|FASTag|Google|Tally|Meta)\b|(?:[₹$€£]\s*)?\b\d+(?:[,.\/:–-]\d+)*%?/g;
+const protectedText = /https?:\/\/[^\s<>"']+|\b[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}\b|\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b|\b[A-Za-z][A-Za-z\d]*(?:_[A-Za-z\d]+)+\b|\b[A-Z][A-Z\d]*(?:-[A-Z\d]+)+\b|\b[A-Za-z]+\d[A-Za-z\d]*\b|\b[A-Z][A-Z\d]+\b|\b(?:KriyoConnect|KriyoTech|Razorpay|WhatsApp|Gmail|FASTag|Google|Tally|Meta)\b|(?:[₹$€£]\s*)?\b\d+(?:[,.\/:–-]\d+)*%?/g;
 
 export const providerMessageLimit = 2000;
 export type ProviderLanguage = "hi" | "mr";

@@ -1,0 +1,296 @@
+name: Security Scanning & Dependency Audit
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM UTC
+  push:
+    branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - 'Frontend/**'
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+  security-events: write  # For SARIF upload
+
+jobs:
+  backend-sast:
+    name: Backend SAST (Bandit + Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install bandit[toml] semgrep
+      
+      - name: Run Bandit (Security Linter)
+        run: |
+          cd backend
+          bandit -r . -f json -o bandit-report.json || true
+          bandit -r . -f txt || true
+      
+      - name: Run Semgrep (Static Analysis)
+        run: |
+          cd backend
+          semgrep --config=auto --json=semgrep-report.json . || true
+          semgrep --config=auto . || true
+      
+      - name: Upload Bandit SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: backend/bandit-report.json
+          category: bandit
+      
+      - name: Upload Semgrep SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: backend/semgrep-report.json
+          category: semgrep
+
+  backend-dependency-audit:
+    name: Backend Dependency Audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install pip-audit
+      
+      - name: Run pip-audit
+        run: |
+          cd backend
+          pip-audit --format=json --output=pip-audit-report.json || true
+          pip-audit --format=text || true
+      
+      - name: Upload pip-audit results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pip-audit-report
+          path: backend/pip-audit-report.json
+          retention-days: 30
+
+  frontend-dependency-audit:
+    name: Frontend Dependency Audit (npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: Frontend/package-lock.json
+      
+      - name: Install dependencies
+        run: |
+          cd Frontend
+          npm ci
+      
+      - name: Run npm audit
+        run: |
+          cd Frontend
+          npm audit --json > npm-audit-report.json || true
+          npm audit || true
+      
+      - name: Upload npm audit results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npm-audit-report
+          path: Frontend/npm-audit-report.json
+          retention-days: 30
+
+  secrets-scan:
+    name: Secret Detection (TruffleHog)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for secret scanning
+      
+      - name: Run TruffleHog
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: main
+          head: HEAD
+          extra_args: --json --fail
+        continue-on-error: true
+
+  docker-scan:
+    name: Docker Image Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Build backend image
+        run: docker build -t kriyopay-backend:test ./backend
+      
+      - name: Build frontend image
+        run: docker build -t kriyopay-frontend:test ./Frontend
+      
+      - name: Run Trivy scanner (backend)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: kriyopay-backend:test
+          format: sarif
+          output: trivy-backend.sarif
+          severity: HIGH,CRITICAL
+      
+      - name: Run Trivy scanner (frontend)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: kriyopay-frontend:test
+          format: sarif
+          output: trivy-frontend.sarif
+          severity: HIGH,CRITICAL
+      
+      - name: Upload Trivy results (backend)
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-backend.sarif
+          category: trivy-backend
+      
+      - name: Upload Trivy results (frontend)
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-frontend.sarif
+          category: trivy-frontend
+
+  security-header-verification:
+    name: Security Header Verification
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+      
+      - name: Start backend for header testing
+        run: |
+          cd backend
+          # Use test settings with minimal config
+          export DJANGO_SETTINGS_MODULE=config.settings
+          export DJANGO_ALLOWED_HOSTS=testserver,localhost
+          export SECURITY_CSP="default-src 'self'; script-src 'self'"
+          export SECURE_SSL_REDIRECT=False
+          export FIELD_ENCRYPTION_KEY="test-encryption-key-that-is-32-bytes-long!!"
+          python -c "
+import django
+from django.conf import settings
+settings.configure(
+    DEBUG=False,
+    SECRET_KEY='test',
+    ALLOWED_HOSTS=['testserver', 'localhost'],
+    INSTALLED_APPS=[
+        'django.contrib.auth',
+        'django.contrib.contenttypes',
+        'corsheaders',
+        'rest_framework',
+        'config',
+    ],
+    MIDDLEWARE=[
+        'corsheaders.middleware.CorsMiddleware',
+        'config.middleware.SecurityHeadersMiddleware',
+    ],
+    SECURITY_CSP=\"default-src 'self'; script-src 'self'\",
+    SECURITY_HSTS_MAX_AGE=31536000,
+    SECURITY_HSTS_INCLUDE_SUBDOMAINS=True,
+    SECURITY_HSTS_PRELOAD=True,
+    SECURITY_X_FRAME_OPTIONS='DENY',
+    SECURITY_REFERRER_POLICY='strict-origin-when-cross-origin',
+    SECURITY_PERMISSIONS_POLICY='accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()',
+    SECURITY_CROSS_ORIGIN_OPENER_POLICY='same-origin',
+    SECURITY_CROSS_ORIGIN_RESOURCE_POLICY='same-origin',
+    SECURITY_CROSS_ORIGIN_EMBEDDER_POLICY='require-corp',
+    ROOT_URLCONF='config.urls',
+    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
+)
+django.setup()
+from django.test import Client
+client = Client()
+response = client.get('/api/v1/health', HTTP_HOST='testserver', secure=True)
+print('Status:', response.status_code)
+expected_headers = {
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+}
+missing = []
+wrong = []
+for header, expected in expected_headers.items():
+    actual = response.get(header)
+    if not actual:
+        missing.append(header)
+    elif actual != expected:
+        wrong.append(f'{header}: expected {expected}, got {actual}')
+if missing:
+    print('❌ MISSING HEADERS:', missing)
+    exit(1)
+if wrong:
+    print('❌ WRONG HEADERS:', wrong)
+    exit(1)
+print('✅ All security headers present and correct')
+for header, expected in expected_headers.items():
+    print(f'  {header}: {response.get(header)}')
+" || exit 1
+      
+      - name: Verify Frontend next.config headers
+        run: |
+          cd Frontend
+          # Check next.config.mjs has security headers
+          if ! grep -q "X-Content-Type-Options" next.config.mjs; then
+            echo "❌ Missing X-Content-Type-Options in next.config.mjs"
+            exit 1
+          fi
+          if ! grep -q "X-Frame-Options" next.config.mjs; then
+            echo "❌ Missing X-Frame-Options in next.config.mjs"
+            exit 1
+          fi
+          if ! grep -q "Cross-Origin-Opener-Policy" next.config.mjs; then
+            echo "❌ Missing Cross-Origin-Opener-Policy in next.config.mjs"
+            exit 1
+          fi
+          if ! grep -q "Cross-Origin-Resource-Policy" next.config.mjs; then
+            echo "❌ Missing Cross-Origin-Resource-Policy in next.config.mjs"
+            exit 1
+          fi
+          echo "✅ Frontend security headers configured in next.config.mjs"

@@ -1,5 +1,5 @@
 """
-E-Way Bill Adapter for KriyoPay Fleet module.
+E-Way Bill Adapter for KriyoConnect Fleet module.
 
 Provides a thin adapter over the NIC GSP E-Way Bill API v1.03.
 Credentials are read from environment variables — the adapter

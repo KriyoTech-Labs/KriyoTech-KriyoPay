@@ -1,5 +1,5 @@
 """
-Server-side GST Tax Invoice PDF generator for KriyoPay Fleet module.
+Server-side GST Tax Invoice PDF generator for KriyoConnect Fleet module.
 Generates an official A4 GST Tax Invoice compliant with CBIC / GTA rules.
 """
 
@@ -79,7 +79,7 @@ def render_transport_invoice_pdf(invoice) -> bytes:
     draw.rectangle([M_LEFT, y, M_LEFT + col_width, y + 32], fill=(230, 238, 233))
     draw.text((M_LEFT + 15, y + 8), 'TRANSPORT PROVIDER (ISSUER)', font=_font(14, bold=True), fill=PRIMARY)
 
-    tenant_name = getattr(tenant, 'name', 'KriyoPay Logistics')
+    tenant_name = getattr(tenant, "name", "KriyoConnect Logistics")
     draw.text((M_LEFT + 15, y + 42), tenant_name, font=_font(18, bold=True), fill=DARK)
     draw.text((M_LEFT + 15, y + 70), 'Goods Transport Agency Services', font=_font(14), fill=MUTED)
     draw.text(

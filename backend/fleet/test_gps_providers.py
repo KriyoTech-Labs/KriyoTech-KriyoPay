@@ -77,6 +77,81 @@ def provider_event(event_id, captured_at=None, **overrides):
     }
 
 
+def test_fuel_monitoring_is_truck_scoped_and_works_without_an_active_trip(gps_provider_workspace, monkeypatch):
+    from accounts.models import BranchMembership
+    from tenants.models import Branch
+
+    tenant, trip, device, fleet_user = gps_provider_workspace
+    secret = b"test-provider-secret-that-is-at-least-32-bytes"
+    monkeypatch.setenv("FLEET_GPS_WEBHOOK_SECRET", secret.decode())
+    trip.status = FleetTrip.Status.COMPLETED
+    trip.save(update_fields=["status"])
+    client = APIClient()
+    client.force_authenticate(fleet_user)
+    path = "/api/v1/fleet/fuel-monitoring"
+    truck_url = f"{path}?vehicle_id={device.vehicle_id}"
+    assert client.get(truck_url).data["status"] == "WAITING_FOR_READING"
+
+    event = {
+        "provider": device.provider, "device_id": device.device_id, "event_id": "fuel-new",
+        "captured_at": timezone.now().isoformat(), "fuel_level_percent": 0, "fuel_level_litres": 0,
+    }
+    assert signed_provider_post(event, secret, signature_override="invalid").status_code == 401
+    assert signed_provider_post({**event, "fuel_level_percent": 101}, secret).status_code == 400
+    accepted = signed_provider_post(event, secret)
+    assert accepted.status_code == 201, accepted.data
+    assert accepted.data["gps_recorded"] is False
+    assert signed_provider_post(event, secret).status_code == 200
+    assert signed_provider_post({
+        **event, "event_id": "fuel-late", "captured_at": device.updated_at.isoformat(),
+        "fuel_level_percent": 90,
+    }, secret).status_code == 200
+    fuel = client.get(truck_url).data
+    assert fuel["status"] == "LIVE"
+    assert fuel["reading"]["percent"] == "0.00" and fuel["reading"]["litres"] == "0.00"
+    FleetGpsDevice.objects.filter(pk=device.pk).update(fuel_captured_at=timezone.now() - timedelta(minutes=3))
+    assert client.get(truck_url).data["status"] == "STALE"
+
+    other_branch = Branch.objects.create(tenant=tenant, name="East depot", code="east")
+    other_truck = FleetVehicle.objects.create(
+        tenant=tenant, branch=other_branch, registration_number="GPS456", normalized_registration="GPS456",
+    )
+    assert client.get(f"{path}?vehicle_id={other_truck.pk}").data["status"] == "NO_TRACKER"
+    member = Membership.objects.get(user=fleet_user, tenant=tenant)
+    member.branch_scope_enabled = True
+    member.save(update_fields=["branch_scope_enabled"])
+    BranchMembership.objects.create(membership=member, branch=trip.vehicle.branch)
+    assert [row["id"] for row in client.get(path).data["vehicles"]] == [device.vehicle_id]
+    assert client.get(f"{path}?vehicle_id={other_truck.pk}").status_code == 404
+
+    outsider = Tenant.objects.create(name="Other company", workspace_key="other-fuel-company")
+    Membership.objects.create(user=fleet_user, tenant=outsider, role=Membership.Role.FLEET)
+    assert client.get(truck_url, HTTP_X_WORKSPACE=outsider.workspace_key).status_code == 404
+    client.force_authenticate(trip.driver.user)
+    assert client.get(truck_url, HTTP_X_WORKSPACE=tenant.workspace_key).status_code == 403
+
+
+def test_traccar_fuel_uses_tank_readings_without_affecting_gps(gps_provider_workspace, monkeypatch):
+    tenant, trip, device, fleet_user = gps_provider_workspace
+    secret = "test-traccar-secret-that-is-at-least-32-bytes"
+    monkeypatch.setenv("FLEET_TRACCAR_FORWARD_SECRET", secret)
+    device.provider = "TRACCAR"
+    device.save(update_fields=["provider"])
+    position = {
+        "valid": True, "fixTime": timezone.now().isoformat(), "latitude": 19.076, "longitude": 72.8777,
+        "attributes": {"fuelLevel": 62.5, "fuel": 125, "fuelUsed": 999},
+    }
+    client = APIClient()
+    data = {"device": {"uniqueId": device.device_id}, "position": position}
+    result = client.post("/api/v1/fleet/gps-provider/traccar/positions", data, format="json", HTTP_X_TRACCAR_SECRET=secret)
+    assert result.status_code == 201, result.data
+    assert FleetTripLocationSample.objects.filter(tenant=tenant, trip=trip).count() == 1
+
+    client.force_authenticate(fleet_user)
+    reading = client.get(f"/api/v1/fleet/fuel-monitoring?vehicle_id={device.vehicle_id}").data["reading"]
+    assert reading["percent"] == "62.50" and reading["litres"] == "125.00"
+
+
 @pytest.mark.django_db
 def test_signed_provider_event_is_idempotent_and_updates_latest_location(gps_provider_workspace, monkeypatch):
     tenant, trip, _device, _fleet_user = gps_provider_workspace

@@ -3,30 +3,10 @@ import { useLanguage } from "@/components/language-provider";
 import { EmptyState } from "@/components/empty-state";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { PageSkeleton } from "@/components/content-skeleton";
-import {
-  UiArticle,
-  UiBox,
-  UiButton,
-  UiForm,
-  UiH1,
-  UiH2,
-  UiInput,
-  UiLabel,
-  UiMain,
-  UiSection,
-  UiSelect,
-  UiSpan,
-  UiStrong,
-  UiText,
-  UiTextarea,
-} from "@/components/product-ui";
-import {
-  requestConfirmation,
-  requestInput,
-  showNotice,
-} from "@/components/product-dialogs";
+import { UiArticle, UiBox, UiButton, UiForm, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSpan, UiStrong, UiText, UiTextarea } from "@/components/product-ui";
+import { EnterprisePage } from "@/components/enterprise-page";
+import { requestConfirmation, requestInput, showNotice } from "@/components/product-dialogs";
 import { useListPagination } from "@/components/list-pagination";
-import { AppLink as Link } from "@/components/product-ui";
 import { RecordsTable } from "@/components/records-table";
 import { LiveData } from "@/components/live-data";
 import { FormEvent, useCallback, useEffect, useState } from "react";
@@ -73,80 +53,64 @@ export function Phase2Tool({ tool }: { tool: Tool }) {
       description: string;
       endpoint: string;
     }
-  > = {
-    "approval-rules": {
-      title: "Approval rules",
-      description:
-        "Route invoices by amount, vendor, and category. Steps run in order and each decision is retained.",
-      endpoint: "/approval-rules",
-    },
-    "sla-rules": {
-      title: "Exception SLAs",
-      description:
-        "Set exception deadlines and escalate overdue work to selected workspace roles.",
-      endpoint: "/exception-slas",
-    },
-    "follow-ups": {
-      title: "Vendor follow-up drafts",
-      description:
-        "Draft vendor questions, review the recipient and message, then send only when explicitly requested.",
-      endpoint: "/follow-ups",
-    },
-    "custom-fields": {
-      title: "Custom invoice fields",
-      description:
-        "Define typed tenant fields and capture values on invoices before approval.",
-      endpoint: "/custom-fields",
-    },
-    "bulk-actions": {
-      title: "Bulk exception actions",
-      description:
-        "Select exceptions, review the preview, then confirm the time-limited action.",
-      endpoint: "/exceptions",
-    },
-    reports: {
-      title: "Operational reports",
-      description:
-        "View date-filterable payable, aging, exception, forecast, and month-end readiness reports.",
-      endpoint: "/reports",
-    },
-    notifications: {
-      title: "Notifications",
-      description:
-        "Review workspace alerts and set your own in-app and email preferences.",
-      endpoint: "/notifications",
-    },
-    "vendor-aliases": {
-      title: "Vendor aliases",
-      description:
-        "Add known supplier name, GSTIN, or sender-domain variations to improve deterministic matching.",
-      endpoint: "/vendors/aliases",
-    },
-    "financial-notes": {
-      title: "Credit and debit notes",
-      description:
-        "Record adjustments against invoices or GRNs and route them for a second-person decision.",
-      endpoint: "/credit-debit-notes",
-    },
-  };
-  const meta = config[tool];
-  const refreshLive = async () => {
-    const response = await apiFetch(meta.endpoint);
-    if (!response.ok) throw new Error("Could not refresh workspace records.");
-    setRows(await response.json());
-  };
-  const load = useCallback(async () => {
-    setMessage("");
-    try {
-      if (tool === "follow-ups") {
-        const [drafts, invoices] = await Promise.all([
-          apiFetch(meta.endpoint),
-          apiFetch("/invoices/"),
-        ]);
-        if (!drafts.ok || !invoices.ok)
-          throw new Error("Could not load follow-ups and invoices.");
-        setRows(await drafts.json());
-        setAux((await invoices.json()).results || []);
+    async function perform(path: string, body: Record<string, unknown>, success: string) { setBusy(true); setMessage(""); try {
+        const r = await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+        const d = await r.json();
+        if (!r.ok)
+            throw new Error(d.error?.message || JSON.stringify(d));
+        setMessage(success);
+        await load();
+        return d;
+    }
+    catch (e) {
+        setMessage(e instanceof Error ? e.message : "Action failed.");
+        return null;
+    }
+    finally {
+        setBusy(false);
+    } }
+    function table(data: RecordRow[]) { return <RecordsTable rows={data} resetKey={tool} error={/could not|failed|cannot|unavailable/i.test(message) ? message : undefined} onRetry={()=>void load()}/>; }
+    function field(label: string, name: string, props: Record<string, string | boolean> = {}) { return <UiLabel className="block text-xs font-semibold">{t(label)}<UiInput name={name} {...props} placeholder={typeof props.placeholder === "string" ? t(props.placeholder) : undefined} className="mt-2 block w-full rounded-lg border border-line px-3 py-2.5 text-sm font-normal"/></UiLabel>; }
+    const pagination = useListPagination(rows, tool);
+    if (initialLoading) return <PageSkeleton label={t("Loading {value1}", { value1: String(meta.title) })} />;
+    return <EnterprisePage title={meta.title} description={meta.description}>{message && <WorkflowFeedback message={message} onRefresh={()=>load()} />}
+  {["notifications", "follow-ups", "financial-notes"].includes(tool) && <LiveData key={tool} onRefresh={refreshLive} paused={busy} interval={20000}/>}
+
+
+  {tool === "approval-rules" && <><UiForm onSubmit={submit} className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-3">{field("Rule name", "name", { required: true, placeholder: "Finance review by amount" })}{field("Priority", "priority", { type: "number", defaultValue: "100" })}{field("Approver roles in sequence", "roles", { required: true, defaultValue: "APPROVER,FINANCE", placeholder: "APPROVER,FINANCE" })}{field("Minimum invoice amount", "min_amount", { type: "number", min: "0", step: ".01", defaultValue: "0" })}{field("Maximum invoice amount", "max_amount", { type: "number", min: "0", step: ".01", defaultValue: "999999999" })}{field("Step SLA hours", "due_hours", { type: "number", min: "1", max: "8760", defaultValue: "72" })}{field("Categories (comma separated)", "categories", { placeholder: "TRAVEL,SERVICES" })}<UiButton disabled={busy} className="self-end rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white">{t("Create approval rule")}</UiButton></UiForm><UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white"><UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">{t("Approval rules")}</UiH2>{table(rows)}</UiSection><AutoRulePanel rows={aux} vendors={vendors} reload={load} action={perform} busy={busy}/><DelegationPanel rows={delegations} members={members} reload={load} action={perform} busy={busy}/></>}
+
+  {tool === "sla-rules" && <><UiForm onSubmit={submit} className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-4">{field("Exception code", "exception_code", { required: true, placeholder: "RATE_VARIANCE" })}{field("Due after hours", "due_after_hours", { type: "number", min: "1", max: "8760", defaultValue: "48" })}<UiLabel className="block text-xs font-semibold">{t("Priority")}<UiSelect name="priority" className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal">{["LOW", "MEDIUM", "HIGH", "CRITICAL"].map(x => <option key={x}>{x}</option>)}</UiSelect></UiLabel>{field("Escalation roles", "roles", { defaultValue: "OWNER,FINANCE" })}<UiButton disabled={busy} className="rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white">{t("Save SLA")}</UiButton></UiForm><UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white"><UiBox className="flex items-center justify-between border-b border-line px-5 py-4"><UiH2 className="text-sm font-bold">{t("Configured deadlines")}</UiH2><UiButton onClick={() => void perform("/exceptions/escalate-overdue", {}, "Overdue exceptions escalated.")} disabled={busy} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Escalate overdue now")}</UiButton></UiBox>{table(rows)}</UiSection></>}
+
+  {tool === "follow-ups" && <><UiForm onSubmit={submit} className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-2"><UiLabel className="block text-xs font-semibold">{t("Invoice")}<UiSelect name="invoice_id" required className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"><option value="">{t("Select invoice…")}</option>{aux.map((x, i) => <option key={String(x.id || i)} value={String(x.id)}>{String(x.invoice_number || x.id)} · {String(x.vendor_name || x.supplier_name || "Supplier")}</option>)}</UiSelect></UiLabel>{field("Recipient email", "recipient", { type: "email", placeholder: "Supplier contact email" })}{field("Subject", "subject", { placeholder: "Invoice query" })}<UiLabel className="block text-xs font-semibold md:col-span-2">{t("Message")}<UiTextarea name="body" rows={5} className="mt-2 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal" placeholder={t("A draft will be generated if left empty.")}/></UiLabel><UiButton disabled={busy} className="w-fit rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white">{t("Create draft")}</UiButton></UiForm><UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white"><UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">{t("Saved drafts")}</UiH2>{rows.length ? pagination.rows.map(x => <FollowUpRow key={String(x.id)} row={x} perform={perform} busy={busy}/>) : <EmptyState description={t("No drafts yet.")} onAction={()=>void load()} actionLabel={t("Refresh data")} />}</UiSection></>}
+
+  {tool === "custom-fields" && <><UiForm onSubmit={submit} className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-4">{field("Display name", "name", { required: true, placeholder: "Cost centre" })}{field("Key", "key", { placeholder: "cost_centre" })}<UiLabel className="block text-xs font-semibold">{t("Type")}<UiSelect name="field_type" className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal">{["TEXT", "NUMBER", "DATE", "BOOLEAN", "CHOICE"].map(x => <option key={x}>{x}</option>)}</UiSelect></UiLabel>{field("Choice options", "options", { placeholder: "OPS,SALES" })}<UiLabel className="flex items-center gap-2 text-xs"><UiInput type="checkbox" name="required"/>{t("Required before approval")}</UiLabel><UiButton disabled={busy} className="w-fit rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white">{t("Add field")}</UiButton></UiForm><UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white"><UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">{t("Field definitions")}</UiH2>{table(rows)}</UiSection><UiForm onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); try {
+        const body = JSON.parse(String(f.get("values_json") || "{}"));
+        const r = await apiFetch(`/invoices/${f.get("invoice_id")}/custom-fields`, { method: "PATCH", body: JSON.stringify(body) });
+        const d = await r.json();
+        if (!r.ok)
+            throw new Error(d.error?.message || JSON.stringify(d));
+        setMessage("Invoice custom fields saved.");
+    }
+    catch (x) {
+        setMessage(x instanceof Error ? x.message : "Invalid custom field JSON.");
+    } }} className="mt-5 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-2"><UiLabel className="block text-xs font-semibold">{t("Set invoice values")}<UiSelect required name="invoice_id" onChange={e => setSelectedInvoice(e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"><option value="">{t("Choose invoice…")}</option>{aux.map((x, i) => <option key={String(x.id || i)} value={String(x.id)}>{String(x.invoice_number || x.id)}</option>)}</UiSelect></UiLabel><UiLabel className="block text-xs font-semibold">{t("Values as JSON")}<UiTextarea name="values_json" defaultValue="{}" rows={3} className="mt-2 w-full rounded-lg border border-line px-3 py-2 font-mono text-xs" placeholder={t("{\"cost_centre\":\"OPS\"}")}/></UiLabel><UiButton disabled={!selectedInvoice} className="w-fit rounded-lg border border-line px-3 py-2 text-xs font-semibold">{t("Save invoice values")}</UiButton></UiForm></>}
+
+  {tool === "bulk-actions" && <><UiBox className="mt-6 flex flex-wrap gap-3 rounded-xl border border-line bg-white p-4"><UiSelect id="bulk-operation" className="rounded-lg border border-line bg-white px-3 py-2 text-xs"><option value="ASSIGN_EXCEPTIONS">{t("Assign selected")}</option><option value="RESOLVE_EXCEPTIONS">{t("Resolve selected")}</option></UiSelect><UiSelect id="bulk-assignee" className="rounded-lg border border-line bg-white px-3 py-2 text-xs"><option value="">{t("Choose assignee…")}</option>{aux.map(x => <option key={String(x.id)} value={String(x.id)}>{String(x.email)} · {String(x.role)}</option>)}</UiSelect><UiButton disabled={!selected.length || busy} onClick={async () => { const op = (document.getElementById("bulk-operation") as HTMLSelectElement).value; const assignee = (document.getElementById("bulk-assignee") as HTMLSelectElement).value; const note = op === "RESOLVE_EXCEPTIONS" ? (await requestInput("Resolution note to record on each exception")) || "" : ""; if (op === "RESOLVE_EXCEPTIONS" && !note)
+        return; const d = await perform("/bulk-jobs", { operation: op, ids: selected, ...(op === "ASSIGN_EXCEPTIONS" ? { assigned_to_id: assignee } : { resolution_note: note }) }, "Review the preview below, then confirm to apply."); if (d)
+        setPreview(d); }} className="rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white">{t("Preview selected (")}{selected.length})</UiButton></UiBox><UiBox className="mt-4 overflow-hidden rounded-xl border border-line bg-white"><UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">{t("Open exceptions")}</UiH2>{pagination.rows.map((x, i) => <UiLabel key={String(x.id || i)} className="flex items-center gap-3 border-b border-line px-5 py-3 text-xs"><UiInput type="checkbox" checked={selected.includes(String(x.id))} onChange={e => setSelected(v => e.target.checked ? [...v, String(x.id)] : v.filter(id => id !== x.id))}/><UiSpan className="font-semibold">{String(x.invoice_number || x.invoice_id)}</UiSpan><UiSpan className="text-slate-500">{String(x.code)} · {String(x.status)}</UiSpan></UiLabel>)}{!rows.length && <EmptyState description={t("No open exceptions.")} onAction={()=>void load()} actionLabel={t("Refresh data")} />}</UiBox>{preview && <UiBox className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-5"><UiH2 className="font-bold">{t("Preview: ")}{String(preview.operation)} · {String((preview.preview as RecordRow)?.count)}{t(" records")}</UiH2><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(preview.preview, null, 2)}</pre><UiButton disabled={busy} onClick={async () => { const d = await perform(`/bulk-jobs/${preview.id}/commit`, { preview_token: preview.preview_token }, "Bulk action completed."); if (d) {
+        setPreview(null);
+        setSelected([]);
+    } }} className="mt-3 rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white">{t("Confirm bulk action")}</UiButton></UiBox>}</>}
+
+  {tool === "reports" && <><UiBox className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4"><UiLabel className="block text-xs font-semibold">{t("Report")}<UiSelect value={report} onChange={e => setReport(e.target.value)} className="mt-2 block rounded-lg border border-line bg-white px-3 py-2 text-xs">{reports.map(x => <option key={x}>{x}</option>)}</UiSelect></UiLabel><UiLabel className="block text-xs font-semibold">{t("From")}<UiInput id="report-from" type="date" className="mt-2 block rounded-lg border border-line px-3 py-2 text-xs"/></UiLabel><UiLabel className="block text-xs font-semibold">{t("To")}<UiInput id="report-to" type="date" className="mt-2 block rounded-lg border border-line px-3 py-2 text-xs"/></UiLabel><UiButton onClick={async () => { const from = (document.getElementById("report-from") as HTMLInputElement).value; const to = (document.getElementById("report-to") as HTMLInputElement).value; const params = new URLSearchParams(); if (from)
+        params.set("from", from); if (to)
+        params.set("to", to); const r = await apiFetch(`/reports/${report}?${params}`); const d = await r.json(); if (!r.ok)
+        setMessage(d.error?.message || "Report failed");
+    else
+        setReportResult(d); }} className="rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white">{t("Run report")}</UiButton><UiButton onClick={async () => { const from = (document.getElementById("report-from") as HTMLInputElement).value; const to = (document.getElementById("report-to") as HTMLInputElement).value; const params = new URLSearchParams({ export: "csv" }); if (from)
+        params.set("from", from); if (to)
+        params.set("to", to); const r = await apiFetch(`/reports/${report}?${params}`); if (!r.ok) {
+        setMessage("Report export failed.");
         return;
       }
       if (tool === "vendor-aliases") {
@@ -434,75 +398,8 @@ export function Phase2Tool({ tool }: { tool: Tool }) {
         />
       )}
 
-      {tool === "approval-rules" && (
-        <>
-          <UiForm
-            onSubmit={submit}
-            className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-3"
-          >
-            {field("Rule name", "name", {
-              required: true,
-              placeholder: "Finance review by amount",
-            })}
-            {field("Priority", "priority", {
-              type: "number",
-              defaultValue: "100",
-            })}
-            {field("Approver roles in sequence", "roles", {
-              required: true,
-              defaultValue: "APPROVER,FINANCE",
-              placeholder: "APPROVER,FINANCE",
-            })}
-            {field("Minimum invoice amount", "min_amount", {
-              type: "number",
-              min: "0",
-              step: ".01",
-              defaultValue: "0",
-            })}
-            {field("Maximum invoice amount", "max_amount", {
-              type: "number",
-              min: "0",
-              step: ".01",
-              defaultValue: "999999999",
-            })}
-            {field("Step SLA hours", "due_hours", {
-              type: "number",
-              min: "1",
-              max: "8760",
-              defaultValue: "72",
-            })}
-            {field("Categories (comma separated)", "categories", {
-              placeholder: "TRAVEL,SERVICES",
-            })}
-            <UiButton
-              disabled={busy}
-              className="self-end rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white"
-            >
-              {t("Create approval rule")}
-            </UiButton>
-          </UiForm>
-          <UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white">
-            <UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">
-              {t("Approval rules")}
-            </UiH2>
-            {table(rows)}
-          </UiSection>
-          <AutoRulePanel
-            rows={aux}
-            vendors={vendors}
-            reload={load}
-            action={perform}
-            busy={busy}
-          />
-          <DelegationPanel
-            rows={delegations}
-            members={members}
-            reload={load}
-            action={perform}
-            busy={busy}
-          />
-        </>
-      )}
+  {tool === "notifications" && <><UiBox id="notification-preferences" className="mt-6 scroll-mt-20 rounded-xl border border-line bg-white p-5"><UiH2 className="text-sm font-bold">{t("My preferences")}</UiH2><UiBox className="mt-3 flex flex-wrap gap-4">{Object.entries((reportResult || {}) as Record<string, boolean>).map(([key, value]) => <UiLabel key={key} className="flex items-center gap-2 text-xs"><UiInput type="checkbox" checked={value} onChange={async (e) => { const r = await apiFetch("/notification-preferences", { method: "PATCH", body: JSON.stringify({ [key]: e.target.checked }) }); if (r.ok)
+        setReportResult(await r.json()); }}/>{key.replaceAll("_", " ")}</UiLabel>)}</UiBox></UiBox><UiSection className="mt-4 overflow-hidden rounded-xl border border-line bg-white"><UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">{t("Recent notifications")}</UiH2>{pagination.rows.map((x, i) => <UiArticle key={String(x.id || i)} className="flex items-center justify-between gap-3 border-b border-line p-4"><UiBox><UiStrong className="text-xs">{String((x.payload as RecordRow)?.title || "Notification")}</UiStrong><UiText className="mt-1 text-xs text-slate-500">{String((x.payload as RecordRow)?.body || "")}</UiText></UiBox>{x.status !== "READ" && <UiButton onClick={async () => { await apiFetch(`/notifications/${x.id}/read`, { method: "PATCH", body: "{}" }); await load(); }} className="text-xs font-semibold text-forest">{t("Mark read")}</UiButton>}</UiArticle>)}</UiSection></>}
 
       {tool === "sla-rules" && (
         <>
@@ -565,630 +462,9 @@ export function Phase2Tool({ tool }: { tool: Tool }) {
         </>
       )}
 
-      {tool === "follow-ups" && (
-        <>
-          <UiForm
-            onSubmit={submit}
-            className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-2"
-          >
-            <UiLabel className="block text-xs font-semibold">
-              {t("Invoice")}
-              <UiSelect
-                name="invoice_id"
-                required
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                <option value="">{t("Select invoice…")}</option>
-                {aux.map((x, i) => (
-                  <option key={String(x.id || i)} value={String(x.id)}>
-                    {String(x.invoice_number || x.id)} ·{" "}
-                    {String(x.vendor_name || x.supplier_name || "Supplier")}
-                  </option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            {field("Recipient email", "recipient", {
-              type: "email",
-              placeholder: "Supplier contact email",
-            })}
-            {field("Subject", "subject", { placeholder: "Invoice query" })}
-            <UiLabel className="block text-xs font-semibold md:col-span-2">
-              {t("Message")}
-              <UiTextarea
-                name="body"
-                rows={5}
-                className="mt-2 block w-full rounded-lg border border-line px-3 py-2 text-sm font-normal"
-                placeholder={t("A draft will be generated if left empty.")}
-              />
-            </UiLabel>
-            <UiButton
-              disabled={busy}
-              className="w-fit rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white"
-            >
-              {t("Create draft")}
-            </UiButton>
-          </UiForm>
-          <UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white">
-            <UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">
-              {t("Saved drafts")}
-            </UiH2>
-            {rows.length ? (
-              pagination.rows.map((x) => (
-                <FollowUpRow
-                  key={String(x.id)}
-                  row={x}
-                  perform={perform}
-                  busy={busy}
-                />
-              ))
-            ) : (
-              <EmptyState
-                description={t("No drafts yet.")}
-                onAction={() => void load()}
-                actionLabel={t("Refresh data")}
-              />
-            )}
-          </UiSection>
-        </>
-      )}
-
-      {tool === "custom-fields" && (
-        <>
-          <UiForm
-            onSubmit={submit}
-            className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-4"
-          >
-            {field("Display name", "name", {
-              required: true,
-              placeholder: "Cost centre",
-            })}
-            {field("Key", "key", { placeholder: "cost_centre" })}
-            <UiLabel className="block text-xs font-semibold">
-              {t("Type")}
-              <UiSelect
-                name="field_type"
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                {["TEXT", "NUMBER", "DATE", "BOOLEAN", "CHOICE"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            {field("Choice options", "options", { placeholder: "OPS,SALES" })}
-            <UiLabel className="flex items-center gap-2 text-xs">
-              <UiInput type="checkbox" name="required" />
-              {t("Required before approval")}
-            </UiLabel>
-            <UiButton
-              disabled={busy}
-              className="w-fit rounded-lg bg-forest px-4 py-2.5 text-xs font-semibold text-white"
-            >
-              {t("Add field")}
-            </UiButton>
-          </UiForm>
-          <UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white">
-            <UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">
-              {t("Field definitions")}
-            </UiH2>
-            {table(rows)}
-          </UiSection>
-          <UiForm
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              try {
-                const body = JSON.parse(String(f.get("values_json") || "{}"));
-                const r = await apiFetch(
-                  `/invoices/${f.get("invoice_id")}/custom-fields`,
-                  { method: "PATCH", body: JSON.stringify(body) },
-                );
-                const d = await r.json();
-                if (!r.ok)
-                  throw new Error(d.error?.message || JSON.stringify(d));
-                setMessage("Invoice custom fields saved.");
-              } catch (x) {
-                setMessage(
-                  x instanceof Error ? x.message : "Invalid custom field JSON.",
-                );
-              }
-            }}
-            className="mt-5 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-2"
-          >
-            <UiLabel className="block text-xs font-semibold">
-              {t("Set invoice values")}
-              <UiSelect
-                required
-                name="invoice_id"
-                onChange={(e) => setSelectedInvoice(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                <option value="">{t("Choose invoice…")}</option>
-                {aux.map((x, i) => (
-                  <option key={String(x.id || i)} value={String(x.id)}>
-                    {String(x.invoice_number || x.id)}
-                  </option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            <UiLabel className="block text-xs font-semibold">
-              {t("Values as JSON")}
-              <UiTextarea
-                name="values_json"
-                defaultValue="{}"
-                rows={3}
-                className="mt-2 w-full rounded-lg border border-line px-3 py-2 font-mono text-xs"
-                placeholder={t('{"cost_centre":"OPS"}')}
-              />
-            </UiLabel>
-            <UiButton
-              disabled={!selectedInvoice}
-              className="w-fit rounded-lg border border-line px-3 py-2 text-xs font-semibold"
-            >
-              {t("Save invoice values")}
-            </UiButton>
-          </UiForm>
-        </>
-      )}
-
-      {tool === "bulk-actions" && (
-        <>
-          <UiBox className="mt-6 flex flex-wrap gap-3 rounded-xl border border-line bg-white p-4">
-            <UiSelect
-              id="bulk-operation"
-              className="rounded-lg border border-line bg-white px-3 py-2 text-xs"
-            >
-              <option value="ASSIGN_EXCEPTIONS">{t("Assign selected")}</option>
-              <option value="RESOLVE_EXCEPTIONS">
-                {t("Resolve selected")}
-              </option>
-            </UiSelect>
-            <UiSelect
-              id="bulk-assignee"
-              className="rounded-lg border border-line bg-white px-3 py-2 text-xs"
-            >
-              <option value="">{t("Choose assignee…")}</option>
-              {aux.map((x) => (
-                <option key={String(x.id)} value={String(x.id)}>
-                  {String(x.email)} · {String(x.role)}
-                </option>
-              ))}
-            </UiSelect>
-            <UiButton
-              disabled={!selected.length || busy}
-              onClick={async () => {
-                const op = (
-                  document.getElementById("bulk-operation") as HTMLSelectElement
-                ).value;
-                const assignee = (
-                  document.getElementById("bulk-assignee") as HTMLSelectElement
-                ).value;
-                const note =
-                  op === "RESOLVE_EXCEPTIONS"
-                    ? (await requestInput(
-                        "Resolution note to record on each exception",
-                      )) || ""
-                    : "";
-                if (op === "RESOLVE_EXCEPTIONS" && !note) return;
-                const d = await perform(
-                  "/bulk-jobs",
-                  {
-                    operation: op,
-                    ids: selected,
-                    ...(op === "ASSIGN_EXCEPTIONS"
-                      ? { assigned_to_id: assignee }
-                      : { resolution_note: note }),
-                  },
-                  "Review the preview below, then confirm to apply.",
-                );
-                if (d) setPreview(d);
-              }}
-              className="rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white"
-            >
-              {t("Preview selected (")}
-              {selected.length})
-            </UiButton>
-          </UiBox>
-          <UiBox className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
-            <UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">
-              {t("Open exceptions")}
-            </UiH2>
-            {pagination.rows.map((x, i) => (
-              <UiLabel
-                key={String(x.id || i)}
-                className="flex items-center gap-3 border-b border-line px-5 py-3 text-xs"
-              >
-                <UiInput
-                  type="checkbox"
-                  checked={selected.includes(String(x.id))}
-                  onChange={(e) =>
-                    setSelected((v) =>
-                      e.target.checked
-                        ? [...v, String(x.id)]
-                        : v.filter((id) => id !== x.id),
-                    )
-                  }
-                />
-                <UiSpan className="font-semibold">
-                  {String(x.invoice_number || x.invoice_id)}
-                </UiSpan>
-                <UiSpan className="text-slate-500">
-                  {String(x.code)} · {String(x.status)}
-                </UiSpan>
-              </UiLabel>
-            ))}
-            {!rows.length && (
-              <EmptyState
-                description={t("No open exceptions.")}
-                onAction={() => void load()}
-                actionLabel={t("Refresh data")}
-              />
-            )}
-          </UiBox>
-          {preview && (
-            <UiBox className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-5">
-              <UiH2 className="font-bold">
-                {t("Preview: ")}
-                {String(preview.operation)} ·{" "}
-                {String((preview.preview as RecordRow)?.count)}
-                {t(" records")}
-              </UiH2>
-              <pre className="mt-2 whitespace-pre-wrap text-xs">
-                {JSON.stringify(preview.preview, null, 2)}
-              </pre>
-              <UiButton
-                disabled={busy}
-                onClick={async () => {
-                  const d = await perform(
-                    `/bulk-jobs/${preview.id}/commit`,
-                    { preview_token: preview.preview_token },
-                    "Bulk action completed.",
-                  );
-                  if (d) {
-                    setPreview(null);
-                    setSelected([]);
-                  }
-                }}
-                className="mt-3 rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white"
-              >
-                {t("Confirm bulk action")}
-              </UiButton>
-            </UiBox>
-          )}
-        </>
-      )}
-
-      {tool === "reports" && (
-        <>
-          <UiBox className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4">
-            <UiLabel className="block text-xs font-semibold">
-              {t("Report")}
-              <UiSelect
-                value={report}
-                onChange={(e) => setReport(e.target.value)}
-                className="mt-2 block rounded-lg border border-line bg-white px-3 py-2 text-xs"
-              >
-                {reports.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            <UiLabel className="block text-xs font-semibold">
-              {t("From")}
-              <UiInput
-                id="report-from"
-                type="date"
-                className="mt-2 block rounded-lg border border-line px-3 py-2 text-xs"
-              />
-            </UiLabel>
-            <UiLabel className="block text-xs font-semibold">
-              {t("To")}
-              <UiInput
-                id="report-to"
-                type="date"
-                className="mt-2 block rounded-lg border border-line px-3 py-2 text-xs"
-              />
-            </UiLabel>
-            <UiButton
-              onClick={async () => {
-                const from = (
-                  document.getElementById("report-from") as HTMLInputElement
-                ).value;
-                const to = (
-                  document.getElementById("report-to") as HTMLInputElement
-                ).value;
-                const params = new URLSearchParams();
-                if (from) params.set("from", from);
-                if (to) params.set("to", to);
-                const r = await apiFetch(`/reports/${report}?${params}`);
-                const d = await r.json();
-                if (!r.ok) setMessage(d.error?.message || "Report failed");
-                else setReportResult(d);
-              }}
-              className="rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white"
-            >
-              {t("Run report")}
-            </UiButton>
-            <UiButton
-              onClick={async () => {
-                const from = (
-                  document.getElementById("report-from") as HTMLInputElement
-                ).value;
-                const to = (
-                  document.getElementById("report-to") as HTMLInputElement
-                ).value;
-                const params = new URLSearchParams({ export: "csv" });
-                if (from) params.set("from", from);
-                if (to) params.set("to", to);
-                const r = await apiFetch(`/reports/${report}?${params}`);
-                if (!r.ok) {
-                  setMessage("Report export failed.");
-                  return;
-                }
-                const blob = await r.blob();
-                const href = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = href;
-                a.download = `kriyopay-${report}.csv`;
-                a.click();
-                URL.revokeObjectURL(href);
-              }}
-              className="rounded-lg border border-line px-4 py-2 text-xs font-semibold"
-            >
-              {t("Export CSV")}
-            </UiButton>
-          </UiBox>
-          {reportResult !== null && (
-            <pre className="mt-4 overflow-auto rounded-xl border border-line bg-white p-5 text-xs">
-              {JSON.stringify(reportResult, null, 2)}
-            </pre>
-          )}
-        </>
-      )}
-
-      {tool === "notifications" && (
-        <>
-          <UiBox className="mt-6 rounded-xl border border-line bg-white p-5">
-            <UiH2 className="text-sm font-bold">{t("My preferences")}</UiH2>
-            <UiBox className="mt-3 flex flex-wrap gap-4">
-              {Object.entries(
-                (reportResult || {}) as Record<string, boolean>,
-              ).map(([key, value]) => (
-                <UiLabel key={key} className="flex items-center gap-2 text-xs">
-                  <UiInput
-                    type="checkbox"
-                    checked={value}
-                    onChange={async (e) => {
-                      const r = await apiFetch("/notification-preferences", {
-                        method: "PATCH",
-                        body: JSON.stringify({ [key]: e.target.checked }),
-                      });
-                      if (r.ok) setReportResult(await r.json());
-                    }}
-                  />
-                  {key.replaceAll("_", " ")}
-                </UiLabel>
-              ))}
-            </UiBox>
-          </UiBox>
-          <UiSection className="mt-4 overflow-hidden rounded-xl border border-line bg-white">
-            <UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">
-              {t("Recent notifications")}
-            </UiH2>
-            {pagination.rows.map((x, i) => (
-              <UiArticle
-                key={String(x.id || i)}
-                className="flex items-center justify-between gap-3 border-b border-line p-4"
-              >
-                <UiBox>
-                  <UiStrong className="text-xs">
-                    {String((x.payload as RecordRow)?.title || "Notification")}
-                  </UiStrong>
-                  <UiText className="mt-1 text-xs text-slate-500">
-                    {String((x.payload as RecordRow)?.body || "")}
-                  </UiText>
-                </UiBox>
-                {x.status !== "READ" && (
-                  <UiButton
-                    onClick={async () => {
-                      await apiFetch(`/notifications/${x.id}/read`, {
-                        method: "PATCH",
-                        body: "{}",
-                      });
-                      await load();
-                    }}
-                    className="text-xs font-semibold text-forest"
-                  >
-                    {t("Mark read")}
-                  </UiButton>
-                )}
-              </UiArticle>
-            ))}
-          </UiSection>
-        </>
-      )}
-
-      {tool === "vendor-aliases" && (
-        <>
-          <UiForm
-            onSubmit={submit}
-            className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-3"
-          >
-            <UiLabel className="block text-xs font-semibold">
-              {t("Vendor")}
-              <UiSelect
-                name="vendor_id"
-                required
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                <option value="">{t("Select vendor…")}</option>
-                {aux.map((x) => (
-                  <option key={String(x.id)} value={String(x.id)}>
-                    {String(x.name)}
-                  </option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            {field("Alias", "alias", {
-              required: true,
-              placeholder: "Alternate supplier name",
-            })}
-            <UiLabel className="block text-xs font-semibold">
-              {t("Alias kind")}
-              <UiSelect
-                name="kind"
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                {["NAME", "GSTIN", "EMAIL_DOMAIN"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            <UiButton
-              disabled={busy}
-              className="w-fit rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white"
-            >
-              {t("Add alias")}
-            </UiButton>
-          </UiForm>
-          <UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white">
-            {table(rows)}
-          </UiSection>
-        </>
-      )}
-
-      {tool === "financial-notes" && (
-        <>
-          <UiForm
-            onSubmit={submit}
-            className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-3"
-          >
-            <UiLabel className="block text-xs font-semibold">
-              {t("Type")}
-              <UiSelect
-                name="kind"
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                <option>CREDIT</option>
-                <option>DEBIT</option>
-              </UiSelect>
-            </UiLabel>
-            <UiLabel className="block text-xs font-semibold">
-              {t("Invoice / GRN")}
-              <UiSelect
-                name="invoice"
-                required
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                <option value="">{t("Choose record…")}</option>
-                {aux.map((x) => (
-                  <option
-                    key={String(x.id)}
-                    value={`${x.kind === "GRN" ? "GRN" : "INV"}:${String(x.id)}`}
-                  >
-                    {String(x.invoice_number || x.number || x.id)}{" "}
-                    {String(x.kind || "INVOICE")}
-                  </option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            {field("Note number", "note_number", { required: true })}
-            {field("Amount", "amount", {
-              type: "number",
-              min: ".01",
-              step: ".01",
-              required: true,
-            })}
-            <UiLabel className="block text-xs font-semibold">
-              {t("Reason")}
-              <UiSelect
-                name="reason"
-                className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"
-              >
-                {[
-                  "QUANTITY_SHORTAGE",
-                  "DAMAGED_GOODS",
-                  "RATE_CORRECTION",
-                  "DISCOUNT",
-                  "RETURN",
-                  "TAX_CORRECTION",
-                  "OTHER",
-                ].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </UiSelect>
-            </UiLabel>
-            {field("Remarks", "remarks")}
-            <UiButton
-              disabled={busy}
-              className="w-fit rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white"
-            >
-              {t("Create pending note")}
-            </UiButton>
-          </UiForm>
-          <UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white">
-            <UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">
-              {t("Note approval queue")}
-            </UiH2>
-            {pagination.rows.map((x) => (
-              <UiArticle
-                key={String(x.id)}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 text-xs"
-              >
-                <UiSpan>
-                  {String(x.kind)} · {String(x.note_number)} · ₹
-                  {String(x.amount)} · {String(x.status)}
-                </UiSpan>
-                {x.status === "PENDING" && (
-                  <UiBox className="flex gap-2">
-                    <UiButton
-                      onClick={() => setNoteId(String(x.id))}
-                      className="rounded border border-line px-2 py-1"
-                    >
-                      {t("Select")}
-                    </UiButton>
-                    {noteId === x.id && (
-                      <>
-                        <UiButton
-                          onClick={() =>
-                            void perform(
-                              `/credit-debit-notes/${x.id}/decision`,
-                              { decision: "APPROVED" },
-                              "Note approved.",
-                            )
-                          }
-                          className="rounded bg-forest px-2 py-1 text-white"
-                        >
-                          {t("Approve")}
-                        </UiButton>
-                        <UiButton
-                          onClick={() =>
-                            void perform(
-                              `/credit-debit-notes/${x.id}/decision`,
-                              { decision: "REJECTED" },
-                              "Note rejected.",
-                            )
-                          }
-                          className="rounded bg-rose-700 px-2 py-1 text-white"
-                        >
-                          {t("Reject")}
-                        </UiButton>
-                      </>
-                    )}
-                  </UiBox>
-                )}
-              </UiArticle>
-            ))}
-          </UiSection>
-        </>
-      )}
-      {[
-        "follow-ups",
-        "notifications",
-        "financial-notes",
-        "bulk-actions",
-      ].includes(tool) && pagination.controls}
-    </UiMain>
-  );
+  {tool === "financial-notes" && <><UiForm onSubmit={submit} className="mt-6 grid gap-4 rounded-xl border border-line bg-white p-5 md:grid-cols-3"><UiLabel className="block text-xs font-semibold">{t("Type")}<UiSelect name="kind" className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"><option>CREDIT</option><option>DEBIT</option></UiSelect></UiLabel><UiLabel className="block text-xs font-semibold">{t("Invoice / GRN")}<UiSelect name="invoice" required className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal"><option value="">{t("Choose record…")}</option>{aux.map(x => <option key={String(x.id)} value={`${x.kind === "GRN" ? "GRN" : "INV"}:${String(x.id)}`}>{String(x.invoice_number || x.number || x.id)} {String(x.kind || "INVOICE")}</option>)}</UiSelect></UiLabel>{field("Note number", "note_number", { required: true })}{field("Amount", "amount", { type: "number", min: ".01", step: ".01", required: true })}<UiLabel className="block text-xs font-semibold">{t("Reason")}<UiSelect name="reason" className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-normal">{["QUANTITY_SHORTAGE", "DAMAGED_GOODS", "RATE_CORRECTION", "DISCOUNT", "RETURN", "TAX_CORRECTION", "OTHER"].map(x => <option key={x}>{x}</option>)}</UiSelect></UiLabel>{field("Remarks", "remarks")}<UiButton disabled={busy} className="w-fit rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white">{t("Create pending note")}</UiButton></UiForm><UiSection className="mt-5 overflow-hidden rounded-xl border border-line bg-white"><UiH2 className="border-b border-line px-5 py-4 text-sm font-bold">{t("Note approval queue")}</UiH2>{pagination.rows.map(x => <UiArticle key={String(x.id)} className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 text-xs"><UiSpan>{String(x.kind)} · {String(x.note_number)} · ₹{String(x.amount)} · {String(x.status)}</UiSpan>{x.status === "PENDING" && <UiBox className="flex gap-2"><UiButton onClick={() => setNoteId(String(x.id))} className="rounded border border-line px-2 py-1">{t("Select")}</UiButton>{noteId === x.id && <><UiButton onClick={() => void perform(`/credit-debit-notes/${x.id}/decision`, { decision: "APPROVED" }, "Note approved.")} className="rounded bg-forest px-2 py-1 text-white">{t("Approve")}</UiButton><UiButton onClick={() => void perform(`/credit-debit-notes/${x.id}/decision`, { decision: "REJECTED" }, "Note rejected.")} className="rounded bg-rose-700 px-2 py-1 text-white">{t("Reject")}</UiButton></>}</UiBox>}</UiArticle>)}</UiSection></>}
+  {["follow-ups", "notifications", "financial-notes", "bulk-actions"].includes(tool) && pagination.controls}
+  </EnterprisePage>;
 }
 function AutoRulePanel({
   rows,

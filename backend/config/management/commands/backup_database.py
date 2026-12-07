@@ -1,13 +1,14 @@
 """
 Backup Database Management Command
 
-Creates a compressed database backup and optionally uploads to S3.
+Creates a compressed and encrypted database backup and optionally uploads to S3.
 """
 
 import gzip
 import os
 import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -60,19 +61,48 @@ class Command(BaseCommand):
             default=['default'],
             help='Databases to backup (default: default)',
         )
+        parser.add_argument(
+            "--encrypt",
+            action="store_true",
+            default=False,
+            help="Encrypt backup with age (requires age binary)",
+        )
+        parser.add_argument(
+            "--encrypt-passphrase",
+            default=None,
+            help="Passphrase for encryption (or use BACKUP_ENCRYPTION_PASSPHRASE secret)",
+        )
+        parser.add_argument(
+            "--encrypt-recipient",
+            default=None,
+            help="Age recipient public key for public-key encryption (optional)",
+        )
 
     def handle(self, *args, **options):
         output_dir = Path(options['output_dir'])
         output_dir.mkdir(parents=True, exist_ok=True)
-
-        compress = options['compress']
-        upload_s3 = options['upload_s3']
-        s3_bucket = options['s3_bucket']
-        s3_prefix = options['s3_prefix']
-        retention_days = options['retention_days']
-        databases = options['databases']
-
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        
+        compress = options["compress"]
+        upload_s3 = options["upload_s3"]
+        s3_bucket = options["s3_bucket"]
+        s3_prefix = options["s3_prefix"]
+        retention_days = options["retention_days"]
+        databases = options["databases"]
+        encrypt = options["encrypt"]
+        encrypt_passphrase = options["encrypt_passphrase"]
+        encrypt_recipient = options["encrypt_recipient"]
+        
+        # Resolve encryption passphrase from secret manager if not provided
+        if encrypt and not encrypt_passphrase and not encrypt_recipient:
+            encrypt_passphrase = get_secret("backup/encryption_passphrase")
+            if not encrypt_passphrase:
+                raise CommandError(
+                    "Encryption requested but no passphrase provided. "
+                    "Use --encrypt-passphrase or set BACKUP_ENCRYPTION_PASSPHRASE secret, "
+                    "or provide --encrypt-recipient for public-key encryption."
+                )
+        
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         backup_files = []
 
         for db_name in databases:
@@ -97,29 +127,29 @@ class Command(BaseCommand):
             # Create backup filename
             backup_name = f'{db_name}_{timestamp}.sql'
             if compress:
-                backup_name += '.gz'
-
+                backup_name += ".gz"
+            if encrypt:
+                backup_name += ".age"
+            
             backup_path = output_dir / backup_name
 
             self.stdout.write(f"Backing up database '{db_name}' to {backup_path}...")
 
             # Run pg_dump
             env = os.environ.copy()
-            env['PGPASSWORD'] = db_password
-
+            env["PGPASSWORD"] = db_password
+            
+            # Use custom format (compressed) for pg_dump
+            pg_dump_path = backup_path.with_suffix("")  # Remove .gz and .age suffixes
+            
             cmd = [
-                'pg_dump',
-                '-h',
-                db_host,
-                '-p',
-                str(db_port),
-                '-U',
-                db_user,
-                '-d',
-                db_name,
-                '-Fc',  # Custom format (compressed)
-                '-f',
-                str(backup_path.with_suffix('')),  # Without .gz
+                "pg_dump",
+                "-h", db_host,
+                "-p", str(db_port),
+                "-U", db_user,
+                "-d", db_name,
+                "-Fc",  # Custom format (compressed)
+                "-f", str(pg_dump_path),
             ]
 
             try:
@@ -127,20 +157,50 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS(f"  pg_dump completed for '{db_name}'"))
             except subprocess.CalledProcessError as e:
                 self.stderr.write(f"  pg_dump failed for '{db_name}': {e.stderr}")
-                if backup_path.with_suffix('').exists():
-                    backup_path.with_suffix('').unlink()
+                if pg_dump_path.exists():
+                    pg_dump_path.unlink()
                 continue
-
+            
+            current_path = pg_dump_path
+            
             # Compress if requested
             if compress:
-                uncompressed = backup_path.with_suffix('')
-                with open(uncompressed, 'rb') as f_in, gzip.open(backup_path, 'wb') as f_out:
-                    shutil.copyfileobj(f_in, f_out)
-                uncompressed.unlink()
-                self.stdout.write(f'  Compressed to {backup_path.name}')
-
-            backup_files.append(backup_path)
-
+                compressed_path = pg_dump_path.with_suffix(pg_dump_path.suffix + ".gz")
+                with open(current_path, "rb") as f_in:
+                    with gzip.open(compressed_path, "wb") as f_out:
+                        shutil.copyfileobj(f_in, f_out)
+                current_path.unlink()
+                current_path = compressed_path
+                self.stdout.write(f"  Compressed to {current_path.name}")
+            
+            # Encrypt if requested
+            if encrypt:
+                encrypted_path = current_path.with_suffix(current_path.suffix + ".age")
+                
+                # Check if age is available
+                age_cmd = shutil.which("age")
+                if not age_cmd:
+                    raise CommandError("age binary not found. Install age for encryption: https://github.com/FiloSottile/age")
+                
+                if encrypt_recipient:
+                    # Public-key encryption
+                    cmd = [age_cmd, "-r", encrypt_recipient, "-o", str(encrypted_path), str(current_path)]
+                    env = os.environ.copy()
+                else:
+                    # Symmetric encryption with passphrase
+                    if not encrypt_passphrase:
+                        raise CommandError("Passphrase required for symmetric encryption")
+                    cmd = [age_cmd, "-p", "-o", str(encrypted_path), str(current_path)]
+                    env = os.environ.copy()
+                    env["AGE_PASSPHRASE"] = encrypt_passphrase
+                
+                result = subprocess.run(cmd, env=env, check=True, capture_output=True, text=True)
+                self.stdout.write(f"  Encrypted to {encrypted_path.name}")
+                current_path.unlink()
+                current_path = encrypted_path
+            
+            backup_files.append(current_path)
+        
         # Upload to S3 if requested
         if upload_s3 and backup_files:
             if not s3_bucket:

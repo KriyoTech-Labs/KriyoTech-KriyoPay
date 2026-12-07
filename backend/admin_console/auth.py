@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as utc_timezone
 
 from django.contrib.auth.models import update_last_login
 from django.db import transaction
@@ -14,12 +14,13 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer
 from rest_framework_simplejwt.settings import api_settings
-from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .mfa import credential_fingerprint, requires_mfa, verified_tokens
 from .models import AdminAuditLog, AdminMFAChallenge, AdminStaff
-from .totp import decrypt_secret, encrypt_secret, generate_totp_secret, get_totp_uri, verify_totp_token
+from .totp import decrypt_secret, encrypt_secret, generate_totp_secret, get_totp_uri, matching_totp_step
+from accounts.browser_sessions import browser_requested, issue_browser_session
+from partners.authentication import CredentialRefreshToken
 
 
 class AdminTokenSerializer(TokenObtainPairSerializer):
@@ -53,13 +54,9 @@ def login_for_staff(staff):
             setup_secret=encrypt_secret(generate_totp_secret()) if mode == 'setup' else '',
             expires_at=timezone.now() + timedelta(minutes=5),
         )
-        return {
-            'mfa_required': True,
-            'mfa_setup_required': mode == 'setup',
-            'mfa_pending_token': raw,
-            'role': staff.role,
-        }
-    refresh = RefreshToken.for_user(staff.user)
+        return {"mfa_required": True, "mfa_setup_required": mode == "setup",
+                "mfa_pending_token": raw, "role": staff.role}
+    refresh = CredentialRefreshToken.for_user(staff.user)
     if api_settings.UPDATE_LAST_LOGIN:
         update_last_login(None, staff.user)
     AdminAuditLog.objects.create(actor=staff.user, actor_role=staff.role, action='ADMIN_LOGIN_SUCCEEDED')
@@ -125,31 +122,30 @@ class AdminMFABase(APIView):
         return challenge, staff
 
     def complete(self, request, mode):
+        browser = browser_requested(request)
         challenge, staff = self.challenge(request, mode)
         secret = decrypt_secret(challenge.setup_secret if mode == 'setup' else staff.mfa_secret)
         challenge.attempts += 1
-        if not verify_totp_token(secret, request.data.get('code')):
-            challenge.save(update_fields=['attempts'])
-            AdminAuditLog.objects.create(
-                actor=staff.user, actor_role=staff.role, action='ADMIN_MFA_VERIFICATION_FAILED'
-            )
+        step = matching_totp_step(secret, request.data.get("code"))
+        previous_step = int(staff.mfa_last_verified_at.timestamp()) // 30 if mode == "auth" and staff.mfa_last_verified_at else -1
+        if step is None or step <= previous_step:
+            challenge.save(update_fields=["attempts"])
+            AdminAuditLog.objects.create(actor=staff.user, actor_role=staff.role, action="ADMIN_MFA_VERIFICATION_FAILED")
             # Return inside the transaction so the failed-attempt counter commits.
             return Response({'detail': 'Invalid two-factor authentication code.'}, status=401)
         challenge.consumed_at = timezone.now()
         challenge.setup_secret = ''
         challenge.save(update_fields=['attempts', 'consumed_at', 'setup_secret'])
         staff.mfa_enabled = True
-        staff.mfa_last_verified_at = timezone.now()
+        staff.mfa_last_verified_at = datetime.fromtimestamp(step * 30, tz=utc_timezone.utc)
         staff.mfa_secret = encrypt_secret(secret)
         staff.save(update_fields=['mfa_enabled', 'mfa_last_verified_at', 'mfa_secret'])
         if api_settings.UPDATE_LAST_LOGIN:
             update_last_login(None, staff.user)
-        AdminAuditLog.objects.create(
-            actor=staff.user,
-            actor_role=staff.role,
-            action='ADMIN_MFA_ENABLED' if mode == 'setup' else 'ADMIN_LOGIN_SUCCEEDED_MFA',
-        )
-        return Response(verified_tokens(staff))
+        AdminAuditLog.objects.create(actor=staff.user, actor_role=staff.role,
+                                     action="ADMIN_MFA_ENABLED" if mode == "setup" else "ADMIN_LOGIN_SUCCEEDED_MFA")
+        response = Response(verified_tokens(staff))
+        return issue_browser_session(request, response) if browser else response
 
 
 class AdminMFAVerifyView(AdminMFABase):

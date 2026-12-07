@@ -29,8 +29,7 @@ import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import Card from "@mui/material/Card";
+import { MainCard } from "@/mantis/components/main-card";
 import Chip from "@mui/material/Chip";
 import Alert from "@mui/material/Alert";
 import Link from "@mui/material/Link";
@@ -84,15 +83,9 @@ export function UiNav(props: HTMLAttributes<HTMLElement>) {
   return <Box component="nav" {...props} />;
 }
 export function UiSection(props: HTMLAttributes<HTMLElement>) {
-  return props.className?.includes("bg-white") ? (
-    <Paper component="section" variant="outlined" {...props} />
-  ) : (
-    <Box component="section" {...props} />
-  );
+  return props.className?.includes("bg-white") ? <MainCard component="section" withContent={false} {...props}/> : <Box component="section" {...props}/>;
 }
-export function UiArticle(props: HTMLAttributes<HTMLElement>) {
-  return <Card component="article" variant="outlined" {...props} />;
-}
+export function UiArticle(props: HTMLAttributes<HTMLElement>) { return <MainCard component="article" withContent={false} {...props}/>; }
 export const UiForm = ValidatedForm;
 export function UiLabel({
   color: _color,

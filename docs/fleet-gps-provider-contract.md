@@ -41,6 +41,25 @@ The timestamp may be at most five minutes from server time. Event IDs are namesp
 
 `accuracy_m`, `speed_kmh`, `heading_degrees`, and `ignition_on` are optional. `ignition_on` must be a JSON boolean and is stored only when the device reports it; phone GPS and missing ignition are not converted into an engine state. Engine-on stationary time is counted only across adjacent fixes that both report ignition on and speed at or below 3 km/h, with each interval capped at two minutes. Accepted timestamps are within the last 24 hours and no more than two minutes ahead. Late samples are retained without moving the latest location backward; only fresh fixes feed live stop/geofence/deviation processing. Signature failures, unknown devices, and bad events are rejected before writes.
 
+## Live fuel monitoring
+
+Open **Fleet Management → Live fuel monitoring** and select a truck. The web page refreshes the latest reading every 15 seconds. A reading older than two minutes is shown as stale, with its original timestamp and provider. The monitor displays readings from active tracker mappings in the selected workspace and branch.
+
+Send either or both of `fuel_level_percent` (0–100) and `fuel_level_litres` (0–10,000) in a signed provider event. Both are tank-level measurements. Zero is a valid reading. A fuel-only event can omit latitude and longitude and does not require an active trip.
+
+```json
+{
+  "provider": "ACME_TRACKER",
+  "device_id": "truck-901",
+  "event_id": "fuel-sensor-000091",
+  "captured_at": "2026-11-01T12:30:00Z",
+  "fuel_level_percent": 62.5,
+  "fuel_level_litres": 125
+}
+```
+
+For valid Traccar fixes, the adapter reads `attributes.fuelLevel` as percent and `attributes.fuel` as litres. Verify these units against the connected tracker protocol and sensor configuration before rollout. Fuel consumption totals and refuelling records do not represent tank readings. The application stores the latest reading per tracker and clears it when the tracker is reassigned or disabled.
+
 ## Retention and operations
 
 `fleet.tasks.prune_fleet_location_history` removes expired raw GPS samples and latest-location projections in batches. Celery Beat runs it daily at 02:35 server time. `FLEET_GPS_HISTORY_RETENTION_DAYS` defaults to 90 and accepts 30–3650. The task returns a cutoff, deletion counts, and whether another batch remains. Run repeatedly until `more_pending` is false during a large initial cleanup.

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity, StyleSheet } from 'react-native';
-import { useTheme } from '../../providers/ThemeProvider';
-import { useTrips } from '../../hooks/useTrips';
-import { useVehicles } from '../../hooks/useVehicles';
-import { useDrivers } from '../../hooks/useDrivers';
-import { useExpenses } from '../../hooks/useExpenses';
+import { useTheme } from '../providers/ThemeProvider';
+import { useTrips } from '../hooks/useTrips';
+import { useVehicles } from '../hooks/useVehicles';
+import { useDrivers } from '../hooks/useDrivers';
+import { useExpenses } from '../hooks/useExpenses';
 import { Ionicons } from '@expo/vector-icons';
 
 export function DashboardScreen() {
@@ -70,7 +70,7 @@ export function DashboardScreen() {
         <StatCard
           title="Active Vehicles"
           value={activeVehicles.length}
-          icon="truck"
+          icon="car-outline"
           color="#3498db"
           theme={theme}
         />
@@ -130,7 +130,7 @@ export function DashboardScreen() {
   );
 }
 
-function StatCard({ title, value, icon, color, theme }: { title: string; value: string | number; icon: string; color: string; theme: string }) {
+function StatCard({ title, value, icon, color, theme }: { title: string; value: string | number; icon: React.ComponentProps<typeof Ionicons>['name']; color: string; theme: string }) {
   return (
     <View style={[styles.statCard, { borderColor: theme === 'dark' ? '#333' : '#e0e0e0' }]}>
       <View style={[styles.statIcon, { backgroundColor: color + '20' }]}>
@@ -142,7 +142,7 @@ function StatCard({ title, value, icon, color, theme }: { title: string; value: 
   );
 }
 
-function ActionButton({ title, icon, color, onPress }: { title: string; icon: string; color: string; onPress: () => void }) {
+function ActionButton({ title, icon, color, onPress }: { title: string; icon: React.ComponentProps<typeof Ionicons>['name']; color: string; onPress: () => void }) {
   return (
     <TouchableOpacity style={[styles.actionButton, { borderColor: color }]} onPress={onPress}>
       <Ionicons name={icon} size={24} color={color} />
@@ -171,7 +171,7 @@ function TripCard({ trip, theme }: { trip: any; theme: string }) {
       </View>
       <View style={styles.tripMeta}>
         <Text style={[styles.metaItem, { color: theme === 'dark' ? '#aaa' : '#666' }]}>
-          <Ionicons name="truck" size={14} color="#999" style={{ marginRight: 4 }} />
+          <Ionicons name="car-outline" size={14} color="#999" style={{ marginRight: 4 }} />
           {trip.vehicleReg || 'Unassigned'}
         </Text>
         <Text style={[styles.metaItem, { color: theme === 'dark' ? '#aaa' : '#666' }]}>

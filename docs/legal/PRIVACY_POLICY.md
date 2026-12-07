@@ -8,7 +8,7 @@
 
 ## 1. Introduction
 
-KriyoTech Labs Private Limited ("we", "us", "our") respects your privacy. This Privacy Policy explains how we collect, use, disclose, and protect your personal information when you use the KriyoPay platform ("Platform", "Service").
+KriyoTech Labs Private Limited ("we", "us", "our") respects your privacy. This Privacy Policy explains how we collect, use, disclose, and protect your personal information when you use the KriyoConnect platform ("Platform", "Service").
 
 ---
 

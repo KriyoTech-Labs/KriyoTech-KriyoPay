@@ -21,10 +21,13 @@ class TenantSerializer(serializers.ModelSerializer):
     subscription_status = serializers.SerializerMethodField()
 
     def get_subscription_status(self, tenant):
-        return tenant.admin_subscriptions.order_by('-created_at').values_list('status', flat=True).first()
-
+        if hasattr(tenant, "company_subscription_status"):
+            return tenant.company_subscription_status
+        return tenant.admin_subscriptions.order_by("-created_at").values_list("status", flat=True).first()
     def get_owner_email(self, tenant):
-        owner = tenant.memberships.filter(role='OWNER').select_related('user').first()
+        if hasattr(tenant, "company_owner_email"):
+            return tenant.company_owner_email
+        owner = tenant.memberships.filter(role="OWNER").select_related("user").first()
         return owner.user.email if owner else None
 
     class Meta:
@@ -49,7 +52,7 @@ class FeaturePricingSerializer(serializers.ModelSerializer):
     from .solution_catalog import SOLUTIONS
 
     solution_name = serializers.ChoiceField(choices=SOLUTIONS, allow_blank=True, required=False)
-    price_basis = serializers.ChoiceField(choices=['COMPANY'], required=False)
+    price_basis = serializers.ChoiceField(choices=["COMPANY", "VEHICLE"], required=False)
     monthly_price = serializers.IntegerField(min_value=0, max_value=999999999999, allow_null=True, required=False)
     reason = serializers.CharField(min_length=8, max_length=500, write_only=True)
 

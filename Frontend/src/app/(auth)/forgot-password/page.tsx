@@ -1,121 +1,98 @@
 "use client";
-import { ProviderMessage } from "@/components/provider-message";
-import { useLanguage } from "@/components/language-provider";
-import { ProductName } from "@/components/partner-brand";
 
-import { partnerHeaders } from "@/lib/partner";
-import {
-  UiAlert,
-  UiButton,
-  UiForm,
-  UiH1,
-  UiInput,
-  UiLabel,
-  UiMain,
-  UiSection,
-  UiSpan,
-  UiStrong,
-  UiText,
-} from "@/components/product-ui";
-import { AppLink as Link } from "@/components/product-ui";
-import { FormEvent, useState } from "react";
-import { ArrowLeft, Mail, ReceiptIndianRupee } from "lucide-react";
-import { API_URL } from "@/lib/api";
+import { useRef, useState, type FormEvent } from "react";
+import { useLanguage } from "@/components/language-provider";
+import { IdentityAlert } from "@/features/auth/identity-frame";
+import { identityRequest } from "@/lib/api";
+import { AuthWrapper, AuthCard, AuthBack } from "@/mantis";
+import { Button, Typography, Box, Link } from "@mui/material";
+
 export default function ForgotPasswordPage() {
   const { t } = useLanguage();
-  const [message, setMessage] = useState("");
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    setMessage("");
-    const form = new FormData(event.currentTarget);
+    setError("");
     try {
-      const response = await fetch(`${API_URL}/auth/password-reset/request`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...partnerHeaders() },
-        body: JSON.stringify({ email: form.get("email") }),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(
-          data.detail ||
-            "Could not request a password reset. Try again shortly.",
-        );
-      setMessage(data.detail);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not reach KriyoPay. Please try again.",
-      );
+      const email = String(new FormData(event.currentTarget).get("email") || "").trim();
+      const response = await identityRequest("/auth/password-reset/request", { email });
+      if (response.status === 429) { setError("Too many recovery requests. Wait before trying again."); return; }
+      if (!response.ok) throw new Error();
+      setSent(true);
+    } catch {
+      setError("Password recovery is temporarily unavailable. Please try again.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
+
   return (
-    <UiMain className="grid min-h-screen place-items-center bg-[#F5F7F5] px-5 py-10">
-      <UiSection className="w-full max-w-md rounded-2xl border border-line bg-white p-7 shadow-card sm:p-9">
-        <Link href="/login" className="flex items-center gap-3">
-          <UiSpan className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-white">
-            <ReceiptIndianRupee size={20} />
-          </UiSpan>
-          <UiStrong className="text-lg">
-            <ProductName />
-          </UiStrong>
-        </Link>
-        <UiText className="mt-8 text-[10px] font-bold uppercase tracking-[.18em] text-forest">
-          {t("Account recovery")}
-        </UiText>
-        <UiH1 className="mt-2 text-2xl font-bold tracking-tight text-ink">
+    <AuthWrapper>
+      <AuthCard>
+        <Typography variant="h4" component="h1" sx={{ mb: 1, textAlign: "center" }}>
           {t("Forgot your password?")}
-        </UiH1>
-        <UiText className="mt-2 text-sm leading-6 text-slate-500">
-          {t(
-            "Enter the email for your workspace or Super Admin account. If it matches an active account, we’ll send a reset link.",
-          )}
-        </UiText>
-        {message && (
-          <UiAlert
-            role="status"
-            className="mt-5 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-sm leading-5 text-emerald-900"
-          >
-            <ProviderMessage message={message} />
-          </UiAlert>
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+          {t("Enter the work email you use to sign in to KriyoConnect.")}
+        </Typography>
+
+        {sent ? (
+          <Box sx={{ textAlign: "center" }}>
+            <IdentityAlert success>{t("If an account exists for this email address, password reset instructions will be sent.")}</IdentityAlert>
+          </Box>
+        ) : (
+          <Box component="form" onSubmit={submit} aria-busy={busy} sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
+            <Box>
+              <Typography variant="body2" component="label" sx={{ display: "block", mb: 1, textAlign: "left" }}>
+                {t("Work email")}
+              </Typography>
+              <Box sx={{
+                width: "100%",
+                padding: "10px 14px",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                fontSize: "0.875rem",
+                "&:focus-within": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}>
+                <input
+                  type="email"
+                  id="recovery-email"
+                  name="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  required
+                  disabled={busy}
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    fontSize: "0.875rem",
+                    color: "inherit",
+                  }}
+                />
+              </Box>
+            </Box>
+            <IdentityAlert>{error}</IdentityAlert>
+            <Button fullWidth type="submit" variant="contained" disabled={busy}>
+              {busy ? t("Sending…") : t("Send reset link")}
+            </Button>
+          </Box>
         )}
-        <UiForm onSubmit={submit} className="mt-6 space-y-4">
-          <UiLabel className="block text-xs font-semibold text-slate-700">
-            {t("Email address")}
-            <UiSpan className="relative mt-2 block">
-              <Mail
-                size={16}
-                className="absolute left-3 top-3.5 text-slate-400"
-              />
-              <UiInput
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                placeholder="you@company.com"
-                className="h-11 w-full rounded-lg border border-line pl-10 pr-3 text-sm font-normal outline-none focus:border-forest focus:ring-2 focus:ring-forest/10"
-              />
-            </UiSpan>
-          </UiLabel>
-          <UiButton
-            disabled={busy}
-            className="h-11 w-full rounded-lg bg-forest px-4 text-sm font-semibold text-white hover:bg-[#172F21] disabled:opacity-60"
-          >
-            {busy ? t("Sending…") : t("Send reset link")}
-          </UiButton>
-        </UiForm>
-        <Link
-          href="/login"
-          className="mt-6 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-forest"
-        >
-          <ArrowLeft size={14} />
-          {t("Back to sign in")}
-        </Link>
-      </UiSection>
-    </UiMain>
+
+        <AuthBack />
+      </AuthCard>
+    </AuthWrapper>
   );
 }

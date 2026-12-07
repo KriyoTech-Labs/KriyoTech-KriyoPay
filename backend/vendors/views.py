@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import HasTenantMembership
 from audit.models import AuditLog
-
+from config.branch_scope import scope_to_selected_branch
 from .models import Vendor
 from .serializers import VendorSerializer
 
@@ -13,9 +13,8 @@ class VendorCollection(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
-        qs = Vendor.objects.filter(tenant=request.tenant)
-        if request.query_params.get('approved') is not None:
-            qs = qs.filter(approved=request.query_params['approved'].lower() == 'true')
+        qs = scope_to_selected_branch(Vendor.objects.filter(tenant=request.tenant), request)
+        if request.query_params.get("approved") is not None: qs = qs.filter(approved=request.query_params["approved"].lower()=="true")
         return Response(VendorSerializer(qs, many=True).data)
 
     def post(self, request):

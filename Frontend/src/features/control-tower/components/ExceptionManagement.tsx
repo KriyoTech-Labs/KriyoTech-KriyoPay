@@ -493,32 +493,23 @@ function ExceptionFilters({ filters, onFiltersChange }: ExceptionFiltersProps) {
 // ============================================
 
 interface ExceptionDetailModalProps {
-  exception: ShipmentException;
-  onClose: () => void;
-  onAcknowledge: (id: string) => void;
-  onResolve: (id: string, resolution: string) => void;
-  onEscalate: (id: string, escalatedTo: string, reason: string) => void;
-  currentUserId: string;
+  exception: ShipmentException
+  onClose: () => void
+  onAcknowledge: (id: string) => void
+  onResolve: (id: string, resolution: string) => void
+  onEscalate: (id: string, escalatedTo: string, reason: string) => void
+  currentUserId: string
 }
 
-function ExceptionDetailModal({
-  exception,
-  onClose,
-  onAcknowledge,
-  onResolve,
-  onEscalate,
-  currentUserId,
-}: ExceptionDetailModalProps) {
-  const [resolution, setResolution] = useState("");
-  const [escalatedTo, setEscalatedTo] = useState("");
-  const [escalationReason, setEscalationReason] = useState("");
-  const [activeTab, setActiveTab] = useState<
-    "details" | "timeline" | "actions"
-  >("details");
+function ExceptionDetailModal({ exception, onClose, onAcknowledge, onResolve, onEscalate, currentUserId }: ExceptionDetailModalProps) {
+  const [resolution, setResolution] = useState('')
+  const [escalatedTo, setEscalatedTo] = useState('')
+  const [escalationReason, setEscalationReason] = useState('')
+  const [activeTab, setActiveTab] = useState<'details' | 'timeline' | 'actions'>('details')
 
-  const acknowledgeMutation = useAcknowledgeException();
-  const resolveMutation = useResolveException();
-  const escalateMutation = useEscalateException();
+  const acknowledgeMutation = useAcknowledgeException()
+  const resolveMutation = useResolveException()
+  const escalateMutation = useEscalateException()
 
   const handleAcknowledge = () => {
     acknowledgeMutation.mutate(
@@ -805,13 +796,8 @@ function ExceptionDetailModal({
             <div className="space-y-4">
               {exception.status === "open" && (
                 <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <h4 className="font-medium text-blue-900 mb-2">
-                    Acknowledge Exception
-                  </h4>
-                  <p className="text-sm text-blue-700 mb-3">
-                    Confirm you&apos;ve seen this exception and will take
-                    action.
-                  </p>
+                  <h4 className="font-medium text-blue-900 mb-2">Acknowledge Exception</h4>
+                  <p className="text-sm text-blue-700 mb-3">Confirm you&apos;ve seen this exception and will take action.</p>
                   <button
                     onClick={handleAcknowledge}
                     disabled={acknowledgeMutation.isPending}
@@ -1099,5 +1085,5 @@ export function ExceptionManagementPage() {
         />
       )}
     </div>
-  );
+  )
 }

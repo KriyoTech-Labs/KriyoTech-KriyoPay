@@ -490,12 +490,19 @@ class TripAction(APIView):
 
     @transaction.atomic
     def post(self, request, trip_id, action):
+        from config.branch_scope import scope_to_selected_branch
+        from fleet.delivery_attempts import unresolved_failure
+
         if request.membership.role not in EDIT_ROLES:
-            return Response({'error': 'Fleet edit permission required'}, status=403)
+            return Response({"error": "Fleet edit permission required"}, status=403)
+        if action == "complete":
+            from fleet.views import TripAction as StandardTripAction
+            return StandardTripAction().post(request, trip_id, action)
 
-        trip = get_object_or_404(FleetTrip.objects.select_for_update(), tenant=request.tenant, id=trip_id)
-
-        if action == 'start':
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = get_object_or_404(trips.select_for_update(), id=trip_id)
+        
+        if action == "start":
             if trip.status != FleetTrip.Status.DRAFT:
                 return Response({'error': 'Only draft trips can be started.'}, status=409)
             trip.status = FleetTrip.Status.IN_PROGRESS
@@ -508,32 +515,14 @@ class TripAction(APIView):
                 return Response({'error': 'Trip must be in progress to mark loaded.'}, status=409)
             trip.load_state = FleetTrip.LoadState.LOADED
             trip.loaded_at = timezone.now()
-            trip.save(update_fields=['load_state', 'loaded_at', 'updated_at'])
-            audit(request, 'FLEET_TRIP_LOADED', trip)
-
-        elif action == 'complete':
-            if trip.status != FleetTrip.Status.IN_PROGRESS:
-                return Response({'error': 'Only in-progress trips can be completed.'}, status=409)
-            trip.status = FleetTrip.Status.COMPLETED
-            trip.completed_at = timezone.now()
-            trip.delivery_at = timezone.now()
-            trip.load_state = FleetTrip.LoadState.EMPTY
-            trip.save(update_fields=['status', 'completed_at', 'delivery_at', 'load_state', 'updated_at'])
-
-            if trip.transport_order_id:
-                order = TransportOrder.objects.filter(id=trip.transport_order_id, tenant=request.tenant).first()
-                if order:
-                    order.status = TransportOrder.Status.DELIVERED
-                    order.save(update_fields=['status', 'updated_at'])
-
-            FleetResourceReservation.objects.filter(tenant=request.tenant, trip=trip, released_at__isnull=True).update(
-                released_at=timezone.now()
-            )
-            audit(request, 'FLEET_TRIP_COMPLETED', trip)
-
-        elif action == 'submit':
+            trip.save(update_fields=["load_state", "loaded_at", "updated_at"])
+            audit(request, "FLEET_TRIP_LOADED", trip)
+        
+        elif action == "submit":
             if trip.status not in (FleetTrip.Status.DRAFT, FleetTrip.Status.COMPLETED, FleetTrip.Status.REJECTED):
-                return Response({'error': 'Trip cannot be submitted in current state.'}, status=409)
+                return Response({"error": "Trip cannot be submitted in current state."}, status=409)
+            if unresolved_failure(trip):
+                return Response({"error": "Resolve the failed delivery before submitting the trip."}, status=409)
             trip.status = FleetTrip.Status.SUBMITTED
             trip.submitted_by = request.user
             trip.submitted_at = timezone.now()
@@ -870,17 +859,25 @@ class TripStopsView(APIView):
 
     @transaction.atomic
     def post(self, request, trip_id):
+        from config.branch_scope import scope_to_selected_branch
+        from fleet.delivery_attempts import attempts_for
+
         if request.membership.role not in EDIT_ROLES:
-            return Response({'error': 'Fleet edit permission required'}, status=403)
-
-        trip = get_object_or_404(FleetTrip.objects.select_for_update(), tenant=request.tenant, id=trip_id)
-
+            return Response({"error": "Fleet edit permission required"}, status=403)
+        
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = get_object_or_404(trips.select_for_update(), id=trip_id)
+        
         if trip.status not in (FleetTrip.Status.DRAFT, FleetTrip.Status.IN_PROGRESS):
-            return Response({'error': 'Cannot modify stops after trip is submitted.'}, status=409)
-
-        serializer = FleetTripStopSerializer(data=request.data, context={'tenant': request.tenant})
+            return Response({"error": "Cannot modify stops after trip is submitted."}, status=409)
+        if attempts_for(trip).exists():
+            return Response({"error": "Resolve this direct delivery on its existing trip."}, status=409)
+        
+        serializer = FleetTripStopSerializer(data=request.data, context={"tenant": request.tenant})
         serializer.is_valid(raise_exception=True)
-        serializer.save(tenant=request.tenant, trip=trip)
+        order = get_object_or_404(TransportOrder, tenant=request.tenant, id=serializer.validated_data.get("order_id"))
+        serializer.save(tenant=request.tenant, trip=trip, order_id=order.pk,
+            status=FleetTripStop.Status.PLANNED, actual_at=None)
         return Response(serializer.data, status=201)
 
 
@@ -1048,6 +1045,6 @@ class TripRescheduleActionView(APIView):
             audit(request, 'FLEET_TRIP_RESCHEDULE_REJECTED', reschedule)
 
         else:
-            return Response({'error': 'Unknown action'}, status=404)
-
+            return Response({"error": "Unknown action"}, status=404)
+        
         return Response(FleetTripRescheduleSerializer(reschedule).data)

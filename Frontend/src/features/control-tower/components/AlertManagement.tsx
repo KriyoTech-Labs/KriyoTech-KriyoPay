@@ -563,33 +563,20 @@ function AlertFilters({
 // ============================================
 
 interface AlertDetailModalProps {
-  alert: Alert;
-  onClose: () => void;
-  onAcknowledge: (id: string) => void;
-  onDismiss: (id: string) => void;
-  currentUserId: string;
+  alert: Alert
+  onClose: () => void
+  onAcknowledge: (id: string) => void
+  onDismiss: (id: string) => void
+  currentUserId: string
 }
 
-function AlertDetailModal({
-  alert,
-  onClose,
-  onAcknowledge,
-  onDismiss,
-  currentUserId,
-}: AlertDetailModalProps) {
-  const acknowledgeMutation = useAcknowledgeAlert();
-  const dismissMutation = useDismissAlert();
+function AlertDetailModal({ alert, onClose, onAcknowledge, onDismiss, currentUserId }: AlertDetailModalProps) {
+  const acknowledgeMutation = useAcknowledgeAlert()
+  const dismissMutation = useDismissAlert()
 
-  const typeConfig = ALERT_TYPE_CONFIG[alert.type] || {
-    label: alert.type,
-    icon: <Bell className="w-4 h-4" />,
-    color: "text-gray-500",
-  };
-  const severityConfig = SEVERITY_CONFIG[alert.severity];
-  const sourceConfig = SOURCE_CONFIG[alert.source] || {
-    label: alert.source,
-    icon: <Bell className="w-3 h-3" />,
-  };
+  const typeConfig = ALERT_TYPE_CONFIG[alert.type] || { label: alert.type, icon: <Bell className="w-4 h-4" />, color: 'text-gray-500' }
+  const severityConfig = SEVERITY_CONFIG[alert.severity]
+  const sourceConfig = SOURCE_CONFIG[alert.source] || { label: alert.source, icon: <Bell className="w-3 h-3" /> }
 
   const handleAcknowledge = () => {
     acknowledgeMutation.mutate(
@@ -1013,5 +1000,5 @@ export function AlertManagementPage() {
         />
       )}
     </div>
-  );
+  )
 }

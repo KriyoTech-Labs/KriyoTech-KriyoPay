@@ -1,54 +1,15 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+import { apiFetch } from '@/lib/api'
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string>;
 }
 
 class ApiClient {
-  private baseURL: string;
-  private defaultHeaders: HeadersInit;
-
-  constructor(baseURL: string) {
-    this.baseURL = baseURL;
-    this.defaultHeaders = {
-      "Content-Type": "application/json",
-    };
-  }
-
-  private async getAuthToken(): Promise<string | null> {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("auth_token");
-    }
-    return null;
-  }
-
-  private async request<T>(
-    endpoint: string,
-    options: RequestOptions = {},
-  ): Promise<T> {
-    const { params, headers, ...fetchOptions } = options;
-
-    const url = new URL(`${this.baseURL}${endpoint}`);
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        url.searchParams.append(key, value);
-      });
-    }
-
-    const token = await this.getAuthToken();
-    const authHeaders: HeadersInit = token
-      ? { Authorization: `Bearer ${token}` }
-      : {};
-
-    const response = await fetch(url.toString(), {
-      ...fetchOptions,
-      headers: {
-        ...this.defaultHeaders,
-        ...authHeaders,
-        ...headers,
-      },
-    });
+  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    const { params, headers, ...fetchOptions } = options
+    const query = params && new URLSearchParams(params).toString()
+    const path = query ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}${query}` : endpoint
+    const response = await apiFetch(path, { ...fetchOptions, headers })
 
     if (!response.ok) {
       const error = await response
@@ -114,4 +75,4 @@ class ApiClient {
   }
 }
 
-export const apiClient = new ApiClient(API_BASE_URL);
+export const apiClient = new ApiClient()

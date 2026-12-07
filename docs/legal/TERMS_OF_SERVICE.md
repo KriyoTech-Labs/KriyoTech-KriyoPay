@@ -8,7 +8,7 @@
 
 ## 1. Agreement to Terms
 
-By accessing and using the KriyoPay platform ("Platform", "Service", "we", "us", "our"), you ("Customer", "you", "your") agree to be bound by these Terms of Service ("Terms"). If you do not agree, do not use the Service.
+By accessing and using the KriyoConnect platform ("Platform", "Service", "we", "us", "our"), you ("Customer", "you", "your") agree to be bound by these Terms of Service ("Terms"). If you do not agree, do not use the Service.
 
 These Terms constitute a legally binding agreement between you and KriyoTech Labs Private Limited ("Company"), registered at [Address], India.
 
@@ -16,7 +16,7 @@ These Terms constitute a legally binding agreement between you and KriyoTech Lab
 
 ## 2. Description of Service
 
-KriyoPay provides a cloud-based business operations platform including:
+KriyoConnect provides a cloud-based business operations platform including:
 - Invoice automation and processing
 - Vendor and procurement management
 - Fleet tracking and dispatch
@@ -231,4 +231,4 @@ GSTIN: [GSTIN]
 
 ---
 
-*By using KriyoPay, you acknowledge you have read, understood, and agree to these Terms.*
+*By using KriyoConnect, you acknowledge you have read, understood, and agree to these Terms.*

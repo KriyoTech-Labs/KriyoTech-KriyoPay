@@ -1,4 +1,6 @@
-# KriyoPay code analysis — 31 October 2026
+# KriyoConnect code analysis — 31 October 2026
+
+> Historical repository audit from October 2026. The ERP and Tally workflows described here have since been retired.
 
 ## Scope and assessment
 

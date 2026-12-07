@@ -10,6 +10,8 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { API_URL, workspaceKey } from "@/lib/api";
+import { WorkspaceLoading } from "@/components/workspace-loading";
+import { iconProducts, iconProductsPath } from "@/lib/icon-products";
 
 interface ThemeConfig {
   primaryColor: string;
@@ -27,7 +29,7 @@ interface ThemeConfig {
 const defaultTheme: ThemeConfig = {
   primaryColor: "#1F3D2B",
   secondaryColor: "#4A6B3D",
-  companyName: "KriyoPay",
+  companyName: "KriyoConnect",
   supportEmail: "support@kriyopay.com",
   termsUrl: "/terms",
   privacyUrl: "/privacy",
@@ -53,6 +55,8 @@ export function WhiteLabelThemeProvider({
   const [theme, setTheme] = useState<ThemeConfig>(defaultTheme);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
+  const hasProductIcon = iconProducts.some(({ slug }) => pathname === `${iconProductsPath}/${slug}`);
+  const hasProductTitle = pathname === iconProductsPath || hasProductIcon;
   const requestedWorkspace = useRef<string | null>(null);
   const sequence = useRef(0);
 
@@ -104,31 +108,26 @@ export function WhiteLabelThemeProvider({
       const root = document.documentElement;
       root.style.setProperty("--color-primary", theme.primaryColor);
       root.style.setProperty("--color-secondary", theme.secondaryColor);
-
-      // Update favicon
-      if (theme.favicon) {
-        let link = document.querySelector(
-          'link[rel="icon"]',
-        ) as HTMLLinkElement;
-        if (!link) {
-          link = document.createElement("link");
-          link.rel = "icon";
-          document.head.appendChild(link);
-        }
-        link.href = theme.favicon;
-      }
-
-      // Update document title
-      document.title = `${theme.companyName} - Business Operations`;
     }
-  }, [theme, loading]);
+  }, [theme.primaryColor, theme.secondaryColor, loading]);
+
+  useEffect(() => {
+    if (loading || hasProductIcon || !theme.favicon) return;
+    const link = document.createElement("link");
+    link.rel = "icon";
+    link.href = theme.favicon;
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, [hasProductIcon, loading, theme.favicon]);
+
+  useEffect(() => {
+    if (!loading && !hasProductTitle) document.title = `${theme.companyName} - Business Operations`;
+  }, [hasProductTitle, loading, theme.companyName]);
 
   return (
     <>
       {loading ? (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        </div>
+        <WorkspaceLoading />
       ) : (
         <ThemeContext.Provider
           value={{ theme, loading, refreshTheme: fetchTheme }}

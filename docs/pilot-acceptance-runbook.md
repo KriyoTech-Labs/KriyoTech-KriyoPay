@@ -1,4 +1,4 @@
-# KriyoPay pilot acceptance runbook
+# KriyoConnect pilot acceptance runbook
 
 Status: prepared for a customer sandbox and field pilot. This runbook defines the evidence needed to accept the branch, finance, dispatch, driver, customer-link, ERP and GPS workflows. It is not evidence that a provider has been tested live.
 
@@ -18,7 +18,8 @@ Status: prepared for a customer sandbox and field pilot. This runbook defines th
 2. The North-scoped account can list and open North invoices, POs and GRNs. Direct detail, source-file and print URLs for South records return no record or access denied.
 3. The North-scoped account cannot select South on create or move an existing invoice to South. A request with a foreign tenant branch ID is rejected.
 4. The unscoped finance owner can review both branches and sees branch attribution. Historical invoices without a verified owner remain unassigned until explicitly reviewed.
-5. Branch-scoped access to payment registers, bank reconciliation, exports or aggregates must remain denied until those surfaces filter their underlying records by branch. Do not count a denial as branch-filtered support.
+5. In Branches and access, assign the finance member to North and select **Restrict to assigned branches**. Confirm that the payment queue, register totals, payout instructions and report CSVs reflect North. Verify that a South invoice cannot be allocated from North.
+6. With North selected, create a workspace bank source and select **This bank account serves only the selected branch**. Upload its statement, record a supplier payment with the same bank account, and confirm the match as the North member. Verify that North cannot open South or shared statements by ID. Keep shared bank accounts and historical statements in the workspace-wide view.
 
 ### Delivery to customer receivable
 

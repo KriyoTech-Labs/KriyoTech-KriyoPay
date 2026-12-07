@@ -1,4 +1,4 @@
-# KriyoPay transport platform build plan
+# KriyoConnect transport platform build plan
 
 Date: 5 November 2026. Status: implementation in progress; progress below reflects the current workspace.
 

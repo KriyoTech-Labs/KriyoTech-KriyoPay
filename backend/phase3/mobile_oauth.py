@@ -123,7 +123,8 @@ class MobileOAuthExchange(APIView):
 
     @transaction.atomic
     def post(self, request):
-        from accounts.models import Membership, User
+        from accounts.models import User, Membership
+        from accounts.workspace_mfa import needs_workspace_mfa
         from phase3.models import GoogleSignInState
 
         code = request.data.get('handoff', '')
@@ -159,8 +160,9 @@ class MobileOAuthExchange(APIView):
             or not Membership.objects.filter(tenant=state.tenant, user=user, is_active=True).exists()
         ):
             raise ValidationError('The mobile handoff is invalid, used, or access has changed.')
-        state.used_at = timezone.now()
-        state.save(update_fields=['used_at'])
+        if needs_workspace_mfa(user):
+            raise ValidationError('Use password sign-in to verify your workspace identity on mobile.')
+        state.used_at = timezone.now(); state.save(update_fields=['used_at'])
         response = Response({key: payload[key] for key in ('access', 'refresh', 'workspace')})
         response['Cache-Control'] = 'no-store'
         return response

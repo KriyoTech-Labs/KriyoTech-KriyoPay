@@ -1,7 +1,7 @@
-# KriyoPay Admin Panel PRD
+# KriyoConnect Admin Panel PRD
 
 ## Goal
-Provide a separate internal control plane for KriyoPay staff to onboard companies, manage configurable plans and entitlements, inspect subscription and usage state, and audit support and billing actions.
+Provide a separate internal control plane for KriyoConnect staff to onboard companies, manage configurable plans and entitlements, inspect subscription and usage state, and audit support and billing actions.
 
 ## Audiences and access
 Internal roles are `SUPER_ADMIN`, `ADMIN`, `SUPPORT`, `BILLING_ADMIN`, and `READ_ONLY`. Tenant roles stay separate. Every admin API requires an active internal staff record; tenant membership alone never grants access. The UI lives under `/admin-console` and has its own layout.

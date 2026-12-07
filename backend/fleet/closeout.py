@@ -17,6 +17,9 @@ from rest_framework.views import APIView
 from accounts.models import Membership
 from accounts.permissions import HasTenantMembership
 from audit.models import AuditLog
+from config.branch_scope import scope_to_selected_branch
+from .ar_automation import FINANCE, OPERATIONS, active_contract, contract_invoice_terms
+from .models import FleetFollowUp, FleetTrip, FleetTripManifestItem, TransportInvoice, TransportOrder, TripExpenseLine, TripRevenueLine
 
 from .ar_automation import FINANCE, OPERATIONS, active_contract, contract_invoice_terms
 from .models import (
@@ -57,6 +60,19 @@ def delivered_trips(tenant=None):
     )
     rows = rows.exclude(Q(load_state=FleetTrip.LoadState.EMPTY, transport_order__isnull=True) & ~Q(Exists(allocations)))
     return rows.filter(tenant=tenant) if tenant is not None else rows
+
+
+def billing_attention(rows, tenant):
+    allocations = FleetTripManifestItem.objects.filter(tenant=tenant, trip_id=OuterRef("pk"))
+    active = allocations.exclude(status=FleetTripManifestItem.Status.CANCELLED)
+    pending = active.exclude(order__customer_invoice__status__in=INVOICED)
+    legacy = Q(transport_order__tenant=tenant) & ~Q(Exists(allocations.filter(order_id=OuterRef("transport_order_id"))))
+    issued = TransportInvoice.objects.filter(tenant=tenant, order_id=OuterRef("transport_order_id"), status__in=INVOICED)
+    return rows.filter(Q(Exists(pending)) | (legacy & ~Q(Exists(issued))) | (~legacy & ~Q(Exists(active))))
+
+
+def billing_trips(request):
+    return scope_to_selected_branch(delivered_trips(request.tenant), request)
 
 
 def has_delivery_exception(trip):
@@ -160,14 +176,19 @@ def assess_order(trip, order, blockers):
 @transaction.atomic
 def prepare_drafts(trip, *, actor=None, order_id=None):
     """Serialize retries with trip review, manual drafts, and other automation runs."""
-    from accounts.workspace_access import workspace_access_denial
-
+    from accounts.workspace_access import latest_subscription, workspace_access_denial
+    from admin_console.models import KriyoProduct
+    from admin_console.product_access import company_product_access
     from .access import fleet_enabled
 
     trip = FleetTrip.objects.select_for_update(of=('self',)).select_related('tenant').get(pk=trip.pk)
     if not trip.delivery_at or trip.status == FleetTrip.Status.CANCELLED:
         return []
     if workspace_access_denial(trip.tenant, method='POST') or not fleet_enabled(trip.tenant, 'fleet_customer_billing'):
+        return []
+    subscription = latest_subscription(trip.tenant)
+    products = company_product_access(trip.tenant_id, subscription.plan_id if subscription else None)
+    if not products[KriyoProduct.BILL]["enabled"]:
         return []
     orders = carried_orders(trip).select_for_update()
     if order_id is not None:
@@ -316,8 +337,12 @@ class ReadyToBill(APIView):
     def get(self, request):
         if request.membership.role not in READ_ROLES:
             raise PermissionDenied()
-        rows = delivered_trips(request.tenant).select_related('epod').defer('epod__pdf')
-        search = request.query_params.get('q', '').strip()[:100]
+        rows = billing_trips(request).select_related("epod").defer("epod__pdf")
+        if request.query_params.get("attention") == "1":
+            rows = billing_attention(rows, request.tenant)
+        if trip_id := request.query_params.get("trip_id"):
+            rows = rows.filter(pk=serializers.UUIDField().run_validation(trip_id))
+        search = request.query_params.get("q", "").strip()[:100]
         if search:
             manifest = (
                 FleetTripManifestItem.objects.filter(tenant=request.tenant, trip_id=OuterRef('pk'))
@@ -347,8 +372,8 @@ class PrepareTripDrafts(APIView):
     def post(self, request, trip_id):
         if request.membership.role not in FINANCE:
             raise PermissionDenied()
-        trip = get_object_or_404(delivered_trips(request.tenant), pk=trip_id)
-        return Response({'orders': prepare_drafts(trip, actor=request.user)})
+        trip = get_object_or_404(billing_trips(request), pk=trip_id)
+        return Response({"orders": prepare_drafts(trip, actor=request.user)})
 
 
 class CorrectionInput(serializers.Serializer):
@@ -381,10 +406,10 @@ class CloseoutCorrection(APIView):
         serializer = CorrectionInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        trip = get_object_or_404(delivered_trips(request.tenant).select_for_update(), pk=trip_id)
-        metadata = {'reason': values['reason']}
-        if 'agreed_amount' in values:
-            order = get_object_or_404(carried_orders(trip).select_for_update(), pk=values['order_id'])
+        trip = get_object_or_404(billing_trips(request).select_for_update(), pk=trip_id)
+        metadata = {"reason": values["reason"]}
+        if "agreed_amount" in values:
+            order = get_object_or_404(carried_orders(trip).select_for_update(), pk=values["order_id"])
             if TransportInvoice.objects.filter(order=order).exists():
                 return Response(
                     {'error': 'This order already has an invoice. Review it in Customer invoices.'}, status=409

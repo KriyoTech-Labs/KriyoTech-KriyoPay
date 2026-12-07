@@ -4,7 +4,7 @@
 Accepted
 
 ## Context
-We need to document significant architectural decisions for the KriyoPay platform to ensure knowledge transfer, onboarding efficiency, and historical context for future changes.
+We need to document significant architectural decisions for the KriyoConnect platform to ensure knowledge transfer, onboarding efficiency, and historical context for future changes.
 
 ## Decision
 We will use Architecture Decision Records (ADRs) as described by Michael Nygard. Each ADR will be a markdown file in `docs/adr/` with a sequential number and descriptive title.
@@ -22,7 +22,7 @@ We will use Architecture Decision Records (ADRs) as described by Michael Nygard.
 Accepted
 
 ## Context
-KriyoPay serves multiple companies (tenants) with strict data isolation requirements. Each tenant has its own users, invoices, vendors, and financial data.
+KriyoConnect serves multiple companies (tenants) with strict data isolation requirements. Each tenant has its own users, invoices, vendors, and financial data.
 
 ## Decision
 Implement multi-tenancy using:

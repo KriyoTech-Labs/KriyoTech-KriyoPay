@@ -119,18 +119,10 @@ describe("workspace navigation access", () => {
       { href: "/duplicates", children: undefined },
     ]);
   });
-  it("keeps an enabled financial-notes child with a reachable parent link", () => {
-    const result = filterNavigation<Item>(
-      [
-        {
-          href: "/purchase-orders",
-          children: [{ href: "/grns" }, { href: "/financial-notes" }],
-        },
-      ],
-      access({ credit_debit_notes: true }),
-    );
+  it("promotes an independently accessible child when the parent is hidden", () => {
+    const result = filterNavigation<Item>([{ href: "/purchase-orders", children: [{ href: "/grns" }, { href: "/financial-notes" }] }], access({ credit_debit_notes: true }));
     expect(result[0].href).toBe("/financial-notes");
-    expect(result[0].children).toHaveLength(1);
+    expect(result[0].children).toBeUndefined();
   });
   it("restricts drivers to their phone workspace even with fleet enabled", () => {
     const driver = access(

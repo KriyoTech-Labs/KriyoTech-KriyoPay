@@ -4,13 +4,8 @@ import { ChevronDown, Languages } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { languages, useLanguage } from "@/components/language-provider";
 import {
@@ -25,7 +20,7 @@ const offlineLabels = {
   failed: "Offline download paused. Select to retry.",
 };
 
-export function LanguagePicker() {
+export function LanguagePicker({ compact = false }: { compact?: boolean }) {
   const { language, setLanguage, t } = useLanguage();
   const options = Object.keys(languages) as (keyof typeof languages)[];
   const [offlineAvailable, setOfflineAvailable] = useState(false);
@@ -64,39 +59,20 @@ export function LanguagePicker() {
   return (
     <DropdownMenu onOpenChange={refreshOfflineStatus}>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          aria-label={t("Language")}
-          className="h-11 min-w-11 shrink-0 gap-2 px-2.5 sm:px-3"
-        >
+        <Button type="button" variant="ghost" aria-label={t("Language")}
+          className="h-11 min-w-11 shrink-0 gap-2 px-2.5 md:h-[38px] md:min-w-[38px]">
           <Languages size={17} aria-hidden="true" />
-          <span lang={language} className="hidden sm:inline">
-            {languages[language]}
-          </span>
-          <ChevronDown
-            size={13}
-            aria-hidden="true"
-            className="hidden sm:block"
-          />
+          {!compact && <><span lang={language}>{languages[language]}</span>
+          <ChevronDown size={13} aria-hidden="true" /></>}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="z-[1301] max-w-[min(19rem,calc(100vw-1rem))]"
-      >
-        <DropdownMenuRadioGroup value={language}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem
-              key={option}
-              value={option}
-              lang={option}
-              onSelect={() => setLanguage(option)}
-            >
+      <DropdownMenuContent align="end" className="z-[1301] max-w-[min(19rem,calc(100vw-1rem))]">
+          {options.map(option => (
+            <DropdownMenuRadioItem key={option} selected={language === option} lang={option}
+              onSelect={() => setLanguage(option)}>
               {languages[option]}
             </DropdownMenuRadioItem>
           ))}
-        </DropdownMenuRadioGroup>
         {offlineAvailable && (
           <>
             <DropdownMenuSeparator />

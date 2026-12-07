@@ -59,7 +59,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.admin_console_adminstaff WHERE role = 'SUPER_ADMIN' AND is_active
     ) THEN
-        RAISE EXCEPTION 'An active KriyoPay Super Admin already exists';
+        RAISE EXCEPTION 'An active KriyoConnect Super Admin already exists';
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.accounts_user WHERE lower(email) = admin_email OR username = admin_email

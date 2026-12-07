@@ -1,0 +1,91 @@
+.screen,
+.inset {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  padding: 1.25rem;
+  background: var(--brand-canvas);
+  color: var(--brand-text);
+}
+
+.screen {
+  min-block-size: 100dvh;
+}
+
+.inset {
+  min-block-size: 18rem;
+}
+
+.card {
+  display: grid;
+  gap: 1.125rem;
+  width: min(100%, 25rem);
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid var(--brand-border);
+  border-radius: 1.125rem;
+  background: var(--brand-surface);
+  box-shadow: 0 .75rem 2.5rem color-mix(in srgb, var(--brand-text) 8%, transparent);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font: 700 1.25rem/1.2 var(--font-display);
+}
+
+.brand img {
+  flex: none;
+  border-radius: .625rem;
+}
+
+.message {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+
+.track {
+  display: block;
+  block-size: .25rem;
+  inline-size: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--brand-selected);
+}
+
+.track::after {
+  display: block;
+  inline-size: 40%;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--brand-green);
+  content: "";
+  animation: travel 1.55s ease-in-out infinite;
+}
+
+.retry {
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding: .5rem 1rem;
+  border: 1px solid var(--brand-green);
+  border-radius: .5rem;
+  color: var(--brand-green);
+  font-weight: 600;
+}
+
+.retry:hover {
+  background: var(--brand-subtle);
+}
+
+@keyframes travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track::after {
+    animation: none;
+  }
+}

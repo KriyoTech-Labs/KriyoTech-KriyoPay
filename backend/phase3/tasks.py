@@ -265,8 +265,7 @@ def send_daily_operations_digest():
 
 @shared_task
 def deliver_webhooks(limit=100):
-    """Deliver due KriyoPay webhook events with bounded retries."""
-
+    """Deliver due KriyoConnect webhook events with bounded retries."""
     from .services import deliver_due_webhooks
 
     count = deliver_due_webhooks(limit=limit)

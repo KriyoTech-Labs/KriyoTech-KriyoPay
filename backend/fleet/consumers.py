@@ -162,15 +162,13 @@ class FleetLocationConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def _authenticate_token(self, token):
         """Verify JWT token and return user."""
-        from django.contrib.auth import get_user_model
-        from rest_framework_simplejwt.tokens import AccessToken
+        from rest_framework.exceptions import AuthenticationFailed
+        from partners.authentication import KriyoPayJWTAuthentication
 
-        User = get_user_model()
+        authentication = KriyoPayJWTAuthentication()
         try:
-            token = AccessToken(token)
-            user = User.objects.get(id=token['user_id'])
-            return user
-        except Exception:
+            return authentication.get_user(authentication.get_validated_token(token))
+        except AuthenticationFailed:
             return None
 
     @database_sync_to_async
@@ -471,4 +469,15 @@ async def broadcast_trip_update(tenant_id, trip_id, update_data):
 
     await channel_layer.group_send(
         f'fleet_locations_{tenant_id}', {'type': 'trip_update', 'data': {'trip_id': str(trip_id), **update_data}}
+    )
+    
+    await channel_layer.group_send(
+        f"fleet_locations_{tenant_id}",
+        {
+            "type": "trip_update",
+            "data": {
+                "trip_id": str(trip_id),
+                **update_data
+            }
+        }
     )

@@ -1,22 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, TextInput, RefreshControl, StyleSheet, ActivityIndicator } from 'react-native';
-import { useTheme } from '../../providers/ThemeProvider';
-import { useTrips } from '../../hooks/useTrips';
+import { useTheme } from '../providers/ThemeProvider';
+import { useTrips } from '../hooks/useTrips';
 import { Ionicons } from '@expo/vector-icons';
 
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import type { AppStackParams } from '../navigation/AppNavigator';
+
 export function TripsScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<AppStackParams>>();
   const { theme } = useTheme();
-  const { trips, loadTrips, isLoading, filters, setFilters } = useTrips();
+  const { trips, loadTrips, isLoading, error, filters, setFilters } = useTrips();
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    loadTrips({ status: filters.status });
+    loadTrips(filters.status ? { status: filters.status } : undefined);
   }, [filters.status]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadTrips({ status: filters.status });
+    await loadTrips(filters.status ? { status: filters.status } : undefined);
     setRefreshing(false);
   };
 
@@ -29,11 +35,11 @@ export function TripsScreen() {
 
   const statusColors: Record<string, string> = {
     DRAFT: '#95a5a6',
-    ASSIGNED: '#3498db',
-    LOADING: '#f39c12',
-    IN_TRANSIT: '#16734A',
-    PARTIALLY_DELIVERED: '#9b59b6',
-    DELIVERED: '#27ae60',
+    IN_PROGRESS: '#16734A',
+    COMPLETED: '#27ae60',
+    SUBMITTED: '#3498db',
+    APPROVED: '#16734A',
+    REJECTED: '#b42318',
     CANCELLED: '#e74c3c',
   };
 
@@ -63,7 +69,7 @@ export function TripsScreen() {
 
       {showFilters && (
         <View style={[styles.filterChips, { backgroundColor: theme === 'dark' ? '#222' : '#f8f9fa' }]}>
-          {['ALL', 'DRAFT', 'ASSIGNED', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'].map(status => (
+          {['ALL', 'DRAFT', 'IN_PROGRESS', 'COMPLETED', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED'].map(status => (
             <TouchableOpacity
               key={status}
               style={[
@@ -83,6 +89,7 @@ export function TripsScreen() {
         </View>
       )}
 
+      {error && <Text accessibilityRole="alert" style={{ color: '#b42318', paddingHorizontal: 16 }}>{error}</Text>}
       {/* Trip List */}
       <FlatList
         data={filteredTrips}
@@ -112,7 +119,7 @@ export function TripsScreen() {
             </View>
             <View style={styles.tripMeta}>
               <Text style={[styles.metaText, { color: theme === 'dark' ? '#aaa' : '#666' }]}>
-                <Ionicons name="truck" size={14} color="#999" style={{ marginRight: 4 }} />
+                <Ionicons name="car-outline" size={14} color="#999" style={{ marginRight: 4 }} />
                 {item.vehicleReg || 'Unassigned'}
               </Text>
               <Text style={[styles.metaText, { color: theme === 'dark' ? '#aaa' : '#666' }]}>
@@ -135,12 +142,12 @@ export function TripsScreen() {
           </View>
         }
         ListFooterComponent={
-          isLoading && (
+          isLoading ? (
             <View style={styles.loadingFooter}>
               <ActivityIndicator color="#16734A" />
-              <Text style={{ color: '#999', marginTop: 8 }}>Loading more...</Text>
+              <Text style={{ color: '#999', marginTop: 8 }}>Loading trips…</Text>
             </View>
-          )
+          ) : null
         }
         refreshControl={
           <RefreshControl
@@ -154,8 +161,6 @@ export function TripsScreen() {
   );
 }
 
-import React, { useEffect, useState } from 'react';
-import { useNavigation } from '@react-navigation/native';
 
 const statusColors: Record<string, string> = {
   DRAFT: '#95a5a6',
@@ -168,6 +173,8 @@ const statusColors: Record<string, string> = {
 };
 
 const styles = StyleSheet.create({
+  emptyState: { alignItems: 'center', padding: 24 },
+  loadingFooter: { alignItems: 'center', padding: 12 },
   container: {
     flex: 1,
   },

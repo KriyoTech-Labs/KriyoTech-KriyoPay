@@ -1,26 +1,8 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
-import {
-  UiAlert,
-  UiBox,
-  UiButton,
-  UiDetails,
-  UiForm,
-  UiH2,
-  UiH3,
-  UiInput,
-  UiLabel,
-  UiModal,
-  UiSection,
-  UiSelect,
-  UiSmall,
-  UiSpan,
-  UiStrong,
-  UiSummary,
-  UiText,
-} from "@/components/product-ui";
-import { FormEvent, useEffect, useState } from "react";
+import { UiAlert, UiBox, UiButton, UiDetails, UiForm, UiH2, UiH3, UiInput, UiLabel, UiModal, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiSummary, UiText } from "@/components/product-ui";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
   Building2,
@@ -261,162 +243,59 @@ const messageOf = (data: {
     ? data.error
     : data.error?.message || "The request could not be completed.";
 
-export function ProcurementControls({ kind }: { kind: "po" | "grn" }) {
-  const { t } = useLanguage();
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [selectedBranchFilter, setSelectedBranchFilter] = useState("");
-  const [branchId, setBranchId] = useState("");
-  const [pos, setPos] = useState<PO[]>([]);
-  const [grns, setGrns] = useState<GRN[]>([]);
-  const [poNumber, setPoNumber] = useState("");
-  const [vendorId, setVendorId] = useState("");
-  const [orderDate, setOrderDate] = useState(
-    new Date().toISOString().slice(0, 10),
-  );
-  const [lines, setLines] = useState<POLineDraft[]>([newLine()]);
-  const [changeNote, setChangeNote] = useState("");
-  const [editingPO, setEditingPO] = useState<PO | null>(null);
-  const [history, setHistory] = useState<Record<string, PORevision[]>>({});
-  const [historyOpen, setHistoryOpen] = useState("");
-  const [poId, setPoId] = useState("");
-  const [grnNumber, setGrnNumber] = useState("");
-  const [receipts, setReceipts] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [viewingPODetail, setViewingPODetail] = useState<PODetailData | null>(
-    null,
-  );
-  const [viewingGRNDetail, setViewingGRNDetail] =
-    useState<GRNDetailData | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [printingPOId, setPrintingPOId] = useState<string | null>(null);
-  const [printingGRNId, setPrintingGRNId] = useState<string | null>(null);
+export function ProcurementControls({ kind, recordRequest }: {
+    kind: "po" | "grn";
+    recordRequest?: { id: string };
+}) {
+    const { t } = useLanguage();
+    const [vendors, setVendors] = useState<Vendor[]>([]);
+    const [branches, setBranches] = useState<Branch[]>([]);
+    const [selectedBranchFilter, setSelectedBranchFilter] = useState("");
+    const [branchId, setBranchId] = useState("");
+    const [pos, setPos] = useState<PO[]>([]);
+    const [grns, setGrns] = useState<GRN[]>([]);
+    const [poNumber, setPoNumber] = useState("");
+    const [vendorId, setVendorId] = useState("");
+    const [orderDate, setOrderDate] = useState(new Date().toISOString().slice(0, 10));
+    const [lines, setLines] = useState<POLineDraft[]>([newLine()]);
+    const [changeNote, setChangeNote] = useState("");
+    const [editingPO, setEditingPO] = useState<PO | null>(null);
+    const [history, setHistory] = useState<Record<string, PORevision[]>>({});
+    const [historyOpen, setHistoryOpen] = useState("");
+    const [poId, setPoId] = useState("");
+    const [grnNumber, setGrnNumber] = useState("");
+    const [receipts, setReceipts] = useState<Record<string, string>>({});
+    const [notice, setNotice] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [viewingPODetail, setViewingPODetail] = useState<PODetailData | null>(null);
+    const [viewingGRNDetail, setViewingGRNDetail] = useState<GRNDetailData | null>(null);
+    const [loadingDetail, setLoadingDetail] = useState(false);
+    const [printingPOId, setPrintingPOId] = useState<string | null>(null);
+    const [printingGRNId, setPrintingGRNId] = useState<string | null>(null);
 
-  async function load(filterBranch?: string) {
-    const branchParam =
-      filterBranch !== undefined ? filterBranch : selectedBranchFilter;
-    const branchQuery = branchParam ? `?branch_id=${branchParam}` : "";
-    const [v, p, g, b] = await Promise.all([
-      apiFetch("/vendors"),
-      apiFetch(`/purchase-orders${branchQuery}`),
-      apiFetch(`/grns${branchQuery}`),
-      apiFetch("/branches"),
-    ]);
-    if (v.ok) setVendors(await v.json());
-    if (p.ok) setPos(await p.json());
-    if (g.ok) setGrns(await g.json());
-    if (b.ok) {
-      const bData = await b.json();
-      setBranches(Array.isArray(bData) ? bData : bData.branches || []);
-    }
-  }
+    const load = useCallback(async (filterBranch: string) => {
+        const branchQuery = filterBranch ? `?branch_id=${filterBranch}` : "";
+        const [v, p, g, b] = await Promise.all([
+            apiFetch("/vendors"),
+            apiFetch(`/purchase-orders${branchQuery}`),
+            apiFetch(`/grns${branchQuery}`),
+            apiFetch("/branches"),
+        ]);
+        if (v.ok)
+            setVendors(await v.json());
+        if (p.ok)
+            setPos(await p.json());
+        if (g.ok)
+            setGrns(await g.json());
+        if (b.ok) {
+            const bData = await b.json();
+            setBranches(Array.isArray(bData) ? bData : bData.branches || []);
+        }
+    }, []);
 
-  useEffect(() => {
-    void load();
-  }, []);
+    useEffect(() => { void load(selectedBranchFilter); }, [load, selectedBranchFilter]);
 
-  function handleBranchFilterChange(val: string) {
-    setSelectedBranchFilter(val);
-    void load(val);
-  }
-
-  function changed() {
-    window.dispatchEvent(new Event("kriyopay:data-changed"));
-    void load();
-  }
-
-  function editPO(po: PO) {
-    setEditingPO(po);
-    setPoNumber(po.number);
-    setVendorId(po.vendor_id);
-    setBranchId(po.branch_id || "");
-    setOrderDate(po.order_date || "");
-    setLines(
-      po.lines.map((line) => ({
-        key: line.id,
-        description: line.description,
-        item_code: line.item_code || "",
-        hsn_sac: line.hsn_sac || "",
-        quantity: line.quantity,
-        uom: line.uom || "",
-        rate: line.rate,
-        gst_rate: line.gst_rate || "0",
-      })),
-    );
-    setChangeNote("");
-    setNotice(`Editing draft ${po.number} · revision ${po.revision}.`);
-    document
-      .getElementById("po-editor")
-      ?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-
-  function cancelEdit() {
-    setEditingPO(null);
-    setPoNumber("");
-    setVendorId("");
-    setBranchId("");
-    setOrderDate(new Date().toISOString().slice(0, 10));
-    setLines([newLine()]);
-    setChangeNote("");
-  }
-
-  async function savePO(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setNotice("");
-    const payloadLines = lines.map(({ key: _key, ...line }) => line);
-    const response = editingPO
-      ? await apiFetch("/purchase-orders", {
-          method: "PATCH",
-          body: JSON.stringify({
-            purchase_order_id: editingPO.id,
-            action: "edit",
-            vendor_id: vendorId,
-            branch_id: branchId || undefined,
-            order_date: orderDate || null,
-            lines: payloadLines,
-            change_note: changeNote,
-          }),
-        })
-      : await apiFetch("/purchase-orders", {
-          method: "POST",
-          body: JSON.stringify({
-            vendor_id: vendorId,
-            number: poNumber,
-            branch_id: branchId || undefined,
-            order_date: orderDate || null,
-            lines: payloadLines,
-          }),
-        });
-    const data = await response.json();
-    setNotice(
-      response.ok
-        ? editingPO
-          ? `Saved revision ${data.revision} of ${editingPO.number}.`
-          : "Purchase order saved as a draft."
-        : messageOf(data),
-    );
-    setBusy(false);
-    if (response.ok) {
-      cancelEdit();
-      changed();
-    }
-  }
-
-  async function poAction(id: string, action: string) {
-    const response = await apiFetch("/purchase-orders", {
-      method: "PATCH",
-      body: JSON.stringify({ purchase_order_id: id, action }),
-    });
-    const data = await response.json();
-    setNotice(
-      response.ok
-        ? `Purchase order ${data.status.toLowerCase().replaceAll("_", " ")}.`
-        : messageOf(data),
-    );
-    if (response.ok) changed();
-  }
+    function changed() { window.dispatchEvent(new Event("kriyopay:data-changed")); void load(selectedBranchFilter); }
 
   async function viewDetail(po: PO) {
     setLoadingDetail(true);
@@ -508,57 +387,110 @@ export function ProcurementControls({ kind }: { kind: "po" | "grn" }) {
     }
   }
 
-  async function toggleHistory(po: PO) {
-    if (historyOpen === po.id) {
-      setHistoryOpen("");
-      return;
-    }
-    setHistoryOpen(po.id);
-    if (history[po.id]) return;
-    const response = await apiFetch(`/purchase-orders/${po.id}/revisions`);
-    if (!response.ok) {
-      setNotice("Could not load purchase order history.");
-      return;
+    const viewDetail = useCallback(async (purchaseOrderId: string) => {
+        setLoadingDetail(true);
+        setNotice("");
+        try {
+            const res = await apiFetch(`/purchase-orders/${purchaseOrderId}`);
+            if (!res.ok) {
+                const err = await res.json();
+                setNotice(messageOf(err));
+                return;
+            }
+            const data = await res.json();
+            setViewingPODetail(data);
+        } catch {
+            setNotice("Unable to load purchase order details.");
+        } finally {
+            setLoadingDetail(false);
+        }
+    }, []);
+
+    async function printPO(poIdToPrint: string) {
+        setPrintingPOId(poIdToPrint);
+        const tab = window.open("about:blank", "_blank");
+        if (tab)
+            tab.opener = null;
+        try {
+            const response = await apiFetch(`/purchase-orders/${poIdToPrint}/print`);
+            if (!response.ok)
+                throw new Error("Print generation failed");
+            const blob = await response.blob();
+            const htmlBlob = new Blob([blob], { type: "text/html" });
+            const url = URL.createObjectURL(htmlBlob);
+            if (tab)
+                tab.location.href = url;
+            else {
+                const link = document.createElement("a");
+                link.href = url;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.click();
+            }
+        } catch {
+            if (tab)
+                tab.close();
+            setNotice("Could not open print preview.");
+        } finally {
+            setPrintingPOId(null);
+        }
     }
     const revisions = await response.json();
     setHistory((old) => ({ ...old, [po.id]: revisions }));
   }
 
-  async function createGRN(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const po = pos.find((item) => item.id === poId);
-    if (!po) return;
-    const receiptLines = po.lines
-      .map((line) => ({
-        purchase_order_line_id: line.id,
-        quantity_received: receipts[line.id] || "0",
-      }))
-      .filter((line) => Number(line.quantity_received) > 0);
-    if (!receiptLines.length) {
-      setNotice("Enter a received quantity for at least one PO line.");
-      return;
-    }
-    setBusy(true);
-    const response = await apiFetch("/grns", {
-      method: "POST",
-      body: JSON.stringify({
-        purchase_order_id: poId,
-        number: grnNumber,
-        received_at: new Date().toISOString().slice(0, 10),
-        lines: receiptLines,
-      }),
-    });
-    const data = await response.json();
-    setNotice(
-      response.ok
-        ? "Goods receipt saved. Quality status is pending."
-        : messageOf(data),
-    );
-    setBusy(false);
-    if (response.ok) {
-      setGrnNumber("");
-      setReceipts({});
-      changed();
+    const viewGRNDetail = useCallback(async (receiptId: string) => {
+        setLoadingDetail(true);
+        setNotice("");
+        try {
+            const res = await apiFetch(`/grns/${receiptId}`);
+            if (!res.ok) {
+                const err = await res.json();
+                setNotice(messageOf(err));
+                return;
+            }
+            const data = await res.json();
+            setViewingGRNDetail(data);
+        } catch {
+            setNotice("Unable to load goods receipt details.");
+        } finally {
+            setLoadingDetail(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        const record = recordRequest?.id || new URLSearchParams(window.location.search).get(kind === "po" ? "order" : "receipt");
+        if (record && /^[0-9a-f-]{36}$/i.test(record)) void (kind === "po" ? viewDetail(record) : viewGRNDetail(record));
+    }, [kind, recordRequest, viewDetail, viewGRNDetail]);
+
+    async function printGRN(grnIdToPrint: string) {
+        setPrintingGRNId(grnIdToPrint);
+        const tab = window.open("about:blank", "_blank");
+        if (tab)
+            tab.opener = null;
+        try {
+            const response = await apiFetch(`/grns/${grnIdToPrint}/print`);
+            if (!response.ok)
+                throw new Error("Print generation failed");
+            const blob = await response.blob();
+            const htmlBlob = new Blob([blob], { type: "text/html" });
+            const url = URL.createObjectURL(htmlBlob);
+            if (tab)
+                tab.location.href = url;
+            else {
+                const link = document.createElement("a");
+                link.href = url;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.click();
+            }
+        } catch {
+            if (tab)
+                tab.close();
+            setNotice("Could not open GRN print preview.");
+        } finally {
+            setPrintingGRNId(null);
+        }
     }
   }
 
@@ -1235,180 +1167,157 @@ export function ProcurementControls({ kind }: { kind: "po" | "grn" }) {
               </UiBox>
             </UiBox>
 
-            <UiBox className="grid gap-4 sm:grid-cols-2">
-              <UiBox className="rounded-lg border border-line bg-slate-50 p-3.5 text-xs space-y-1">
-                <UiText className="font-bold uppercase tracking-wider text-[10px] text-slate-500">
-                  {t("Vendor / Supplier")}
-                </UiText>
-                <UiText className="font-semibold text-sm text-slate-900">
-                  {viewingPODetail.vendor.name}
-                </UiText>
-                <UiText className="text-slate-600">
-                  GSTIN: {viewingPODetail.vendor.gstin || t("Unregistered")}
-                </UiText>
-                {viewingPODetail.vendor.pan && (
-                  <UiText className="text-slate-600">
-                    PAN: {viewingPODetail.vendor.pan}
-                  </UiText>
-                )}
-                {viewingPODetail.vendor.state_code && (
-                  <UiText className="text-slate-600">
-                    {t("State Code: ")}
-                    {viewingPODetail.vendor.state_code}
-                  </UiText>
-                )}
-                {viewingPODetail.vendor.msme_type && (
-                  <UiText className="text-slate-600">
-                    {t("MSME: ")}
-                    {viewingPODetail.vendor.msme_type}
-                  </UiText>
-                )}
-              </UiBox>
+            {kind === "po" && (
+                <UiBox className="rounded-xl border border-line bg-white p-5">
+                    <UiBox className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+                        <UiH2 className="text-sm font-bold">{t("Approval queue")}</UiH2>
+                        <UiBox className="flex items-center gap-2">
+                            <UiSmall className="text-slate-500 font-medium">{t("Branch filter:")}</UiSmall>
+                            <UiSelect
+                                aria-label="Filter POs by branch"
+                                value={selectedBranchFilter}
+                                onChange={event => setSelectedBranchFilter(event.target.value)}
+                                className="rounded-lg border border-line px-2.5 py-1 text-xs"
+                            >
+                                <option value="">{t("All branches")}</option>
+                                {branches.map(b => (
+                                    <option key={b.id} value={b.id}>{b.name}</option>
+                                ))}
+                            </UiSelect>
+                        </UiBox>
+                    </UiBox>
 
-              <UiBox className="rounded-lg border border-line bg-slate-50 p-3.5 text-xs space-y-1">
-                <UiText className="font-bold uppercase tracking-wider text-[10px] text-slate-500">
-                  {t("Delivery Branch / Location")}
-                </UiText>
-                <UiText className="font-semibold text-sm text-slate-900 flex items-center gap-1.5">
-                  <Building2 size={15} className="text-forest" />
-                  {viewingPODetail.branch
-                    ? viewingPODetail.branch.name
-                    : t("Corporate / Main Branch")}
-                </UiText>
-                <UiText className="text-slate-600">
-                  {t("Branch Code: ")}
-                  {viewingPODetail.branch
-                    ? viewingPODetail.branch.code
-                    : t("main")}
-                </UiText>
-                <UiText className="text-slate-600">
-                  {viewingPODetail.approved_by
-                    ? t("Approved by: {value1}", {
-                        value1: String(viewingPODetail.approved_by),
-                      })
-                    : viewingPODetail.created_by
-                      ? t("Created by: {value1}", {
-                          value1: String(viewingPODetail.created_by),
-                        })
-                      : t("System registered")}
-                </UiText>
-              </UiBox>
-            </UiBox>
-
-            <UiBox className="overflow-x-auto rounded-lg border border-line">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100 text-slate-700 uppercase font-semibold text-[10px]">
-                  <tr>
-                    <th className="p-2.5">#</th>
-                    <th className="p-2.5">{t("Description")}</th>
-                    <th className="p-2.5">{t("Item / HSN")}</th>
-                    <th className="p-2.5 text-right">{t("Qty")}</th>
-                    <th className="p-2.5 text-right">{t("Rate")}</th>
-                    <th className="p-2.5 text-right">{t("Taxable")}</th>
-                    <th className="p-2.5 text-right">GST %</th>
-                    <th className="p-2.5 text-right">{t("Total")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line bg-white">
-                  {viewingPODetail.lines.map((line) => (
-                    <tr key={line.id} className="hover:bg-slate-50/50">
-                      <td className="p-2.5 text-slate-500 font-medium">
-                        {line.line_no}
-                      </td>
-                      <td className="p-2.5 font-medium text-slate-900">
-                        {line.description}
-                      </td>
-                      <td className="p-2.5 text-slate-500">
-                        {[line.item_code, line.hsn_sac]
-                          .filter(Boolean)
-                          .join(" · ") || "-"}
-                      </td>
-                      <td className="p-2.5 text-right font-medium">
-                        {line.quantity} {line.uom}
-                      </td>
-                      <td className="p-2.5 text-right text-slate-600">
-                        ₹
-                        {Number(line.rate).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </td>
-                      <td className="p-2.5 text-right font-medium">
-                        ₹
-                        {Number(line.taxable_value).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </td>
-                      <td className="p-2.5 text-right text-slate-600">
-                        {line.gst_rate}%
-                      </td>
-                      <td className="p-2.5 text-right font-semibold text-slate-900">
-                        ₹
-                        {Number(line.total_amount).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </UiBox>
-
-            <UiBox className="flex justify-end">
-              <UiBox className="w-full sm:w-72 rounded-lg border border-line bg-slate-50 p-3 space-y-1.5 text-xs">
-                <UiBox className="flex justify-between text-slate-600">
-                  <UiSpan>{t("Taxable Value")}</UiSpan>
-                  <UiStrong>
-                    ₹
-                    {Number(
-                      viewingPODetail.totals.total_taxable_value,
-                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </UiStrong>
+                    <UiBox className="mt-3 divide-y divide-line">
+                        {pos.map(po => (
+                            <UiBox key={po.id} className="py-3 text-sm">
+                                <UiBox className="flex flex-wrap items-center justify-between gap-3">
+                                    <UiSpan className="flex flex-wrap items-center gap-2">
+                                        <UiStrong>{po.number}</UiStrong> · {po.vendor}
+                                        <UiSmall className="text-slate-500">{po.status.replaceAll("_", " ")}{t(" · rev ")}{po.revision}</UiSmall>
+                                        {po.branch_name && (
+                                            <UiSpan className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                                                <Building2 size={12} className="inline shrink-0" />
+                                                {po.branch_name}
+                                            </UiSpan>
+                                        )}
+                                    </UiSpan>
+                                    <UiSpan className="flex flex-wrap items-center gap-2">
+                                        <UiButton
+                                            type="button"
+                                            onClick={() => void viewDetail(po.id)}
+                                            disabled={loadingDetail}
+                                            className="rounded border px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
+                                        >
+                                            <Eye size={13} />{t("View & Print")}</UiButton>
+                                        {po.status === "DRAFT" && (
+                                            <>
+                                                <UiButton onClick={() => editPO(po)} className="rounded border px-3 py-1.5 text-xs">{t("Edit draft")}</UiButton>
+                                                <UiButton onClick={() => void poAction(po.id, "submit")} className="rounded border px-3 py-1.5 text-xs">{t("Submit")}</UiButton>
+                                            </>
+                                        )}
+                                        {po.status === "PENDING_APPROVAL" && (
+                                            <>
+                                                <UiButton onClick={() => void poAction(po.id, "approve")} className="rounded bg-forest px-3 py-1.5 text-xs text-white">{t("Approve")}</UiButton>
+                                                <UiButton onClick={() => void poAction(po.id, "reject")} className="rounded border px-3 py-1.5 text-xs">{t("Reject")}</UiButton>
+                                            </>
+                                        )}
+                                        <UiButton onClick={() => void toggleHistory(po)} className="rounded border px-3 py-1.5 text-xs">
+                                            {historyOpen === po.id ? t("Hide history") : t("Version history")}
+                                        </UiButton>
+                                    </UiSpan>
+                                </UiBox>
+                                {historyOpen === po.id && (
+                                    <UiBox className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3">
+                                        {(history[po.id] || []).map(revision => (
+                                            <UiDetails key={revision.revision} className="rounded border border-line bg-white p-3">
+                                                <UiSummary className="cursor-pointer text-xs font-semibold">{t("Revision ")}{revision.revision} · {revision.action.toLowerCase()} · {new Date(revision.created_at).toLocaleString()}</UiSummary>
+                                                <UiText className="mt-2 text-[11px] text-slate-500">{revision.change_note || t("No change note")} · {revision.changed_by || t("System import")} · {revision.snapshot.vendor_name} · {revision.snapshot.lines.length}{t(" line(s)")}{revision.snapshot.branch_name ? t(" · Branch: {value1}", { value1: String(revision.snapshot.branch_name) }) : ""}</UiText>
+                                                <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                                                    {revision.snapshot.lines.map((line, index) => (
+                                                        <li key={`${revision.revision}-${index}`}>{line.description} · qty {line.quantity}{t(" · rate ₹")}{line.rate} · GST {line.gst_rate}%</li>
+                                                    ))}
+                                                </ul>
+                                            </UiDetails>
+                                        ))}
+                                        {!history[po.id]?.length && <UiText className="text-xs text-slate-500">{t("No version snapshots available.")}</UiText>}
+                                    </UiBox>
+                                )}
+                            </UiBox>
+                        ))}
+                        {!pos.length && <UiText className="py-5 text-xs text-slate-500">{t("No purchase orders found for the selected view.")}</UiText>}
+                    </UiBox>
                 </UiBox>
-                {Number(viewingPODetail.totals.total_cgst) > 0 && (
-                  <UiBox className="flex justify-between text-slate-500">
-                    <UiSpan>CGST</UiSpan>
-                    <UiSpan>
-                      ₹
-                      {Number(viewingPODetail.totals.total_cgst).toLocaleString(
-                        "en-IN",
-                        { minimumFractionDigits: 2 },
-                      )}
-                    </UiSpan>
-                  </UiBox>
-                )}
-                {Number(viewingPODetail.totals.total_sgst) > 0 && (
-                  <UiBox className="flex justify-between text-slate-500">
-                    <UiSpan>SGST</UiSpan>
-                    <UiSpan>
-                      ₹
-                      {Number(viewingPODetail.totals.total_sgst).toLocaleString(
-                        "en-IN",
-                        { minimumFractionDigits: 2 },
-                      )}
-                    </UiSpan>
-                  </UiBox>
-                )}
-                {Number(viewingPODetail.totals.total_igst) > 0 && (
-                  <UiBox className="flex justify-between text-slate-500">
-                    <UiSpan>IGST</UiSpan>
-                    <UiSpan>
-                      ₹
-                      {Number(viewingPODetail.totals.total_igst).toLocaleString(
-                        "en-IN",
-                        { minimumFractionDigits: 2 },
-                      )}
-                    </UiSpan>
-                  </UiBox>
-                )}
-                <UiBox className="flex justify-between text-slate-600 border-t border-line/60 pt-1">
-                  <UiSpan>{t("Total Tax")}</UiSpan>
-                  <UiSpan>
-                    ₹
-                    {Number(viewingPODetail.totals.total_tax).toLocaleString(
-                      "en-IN",
-                      { minimumFractionDigits: 2 },
-                    )}
-                  </UiSpan>
+            )}
+
+            {kind === "grn" && (
+                <UiBox className="rounded-xl border border-line bg-white p-5">
+                    <UiBox className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+                        <UiH2 className="text-sm font-bold">{t("Receipts & Quality Inspection")}</UiH2>
+                        <UiBox className="flex items-center gap-2">
+                            <UiSmall className="text-slate-500 font-medium">{t("Branch filter:")}</UiSmall>
+                            <UiSelect
+                                aria-label="Filter GRNs by branch"
+                                value={selectedBranchFilter}
+                                onChange={event => setSelectedBranchFilter(event.target.value)}
+                                className="rounded-lg border border-line px-2.5 py-1 text-xs"
+                            >
+                                <option value="">{t("All branches")}</option>
+                                {branches.map(b => (
+                                    <option key={b.id} value={b.id}>{b.name}</option>
+                                ))}
+                            </UiSelect>
+                        </UiBox>
+                    </UiBox>
+
+                    <UiBox className="mt-3 divide-y divide-line">
+                        {grns.map(grn => (
+                            <UiBox key={grn.id} className="py-3 text-sm">
+                                <UiBox className="flex flex-wrap items-center justify-between gap-3">
+                                    <UiSpan className="flex flex-wrap items-center gap-2">
+                                        <UiStrong>{grn.number}</UiStrong> · {grn.vendor}
+                                        {grn.purchase_order_number && (
+                                            <UiSpan className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{t("PO: ")}{grn.purchase_order_number}
+                                            </UiSpan>
+                                        )}
+                                        {grn.branch_name && (
+                                            <UiSpan className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                                                <Building2 size={12} className="inline shrink-0" />
+                                                {grn.branch_name}
+                                            </UiSpan>
+                                        )}
+                                        <UiSmall className="text-slate-500">
+                                            {grn.received_at ? t("Inward: {value1}", { value1: String(grn.received_at) }) : t("Pending inward")}
+                                        </UiSmall>
+                                    </UiSpan>
+
+                                    <UiSpan className="flex flex-wrap items-center gap-2">
+                                        <UiButton
+                                            type="button"
+                                            onClick={() => void viewGRNDetail(grn.id)}
+                                            disabled={loadingDetail}
+                                            className="rounded border px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
+                                        >
+                                            <Eye size={13} />{t("View & Inward Slip")}</UiButton>
+                                        <UiSelect
+                                            aria-label={`Quality status for ${grn.number}`}
+                                            value={grn.quality_status}
+                                            onChange={event => void quality(grn, event.target.value)}
+                                            className="rounded border border-line px-2 py-1.5 text-xs"
+                                        >
+                                            {["PENDING", "ACCEPTED", "PARTIAL", "REJECTED"].map(value => (
+                                                <option key={value} value={value}>{value}</option>
+                                            ))}
+                                        </UiSelect>
+                                    </UiSpan>
+                                </UiBox>
+                                {grn.quality_note && (
+                                    <UiText className="mt-1.5 text-xs text-slate-500 italic pl-1">{t("Inspection note: “")}{grn.quality_note}&rdquo;
+                                    </UiText>
+                                )}
+                            </UiBox>
+                        ))}
+                        {!grns.length && <UiText className="py-5 text-xs text-slate-500">{t("No goods receipts found for the selected view.")}</UiText>}
+                    </UiBox>
                 </UiBox>
                 <UiBox className="flex justify-between text-forest font-bold text-sm border-t border-line pt-1">
                   <UiSpan>{t("Grand Total")}</UiSpan>

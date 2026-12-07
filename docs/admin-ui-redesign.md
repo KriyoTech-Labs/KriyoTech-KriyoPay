@@ -2,7 +2,7 @@
 
 ## Scope
 
-The administration portal uses shadcn/ui (New York style) and Radix primitives, with KriyoPay forest green branding. MUI X remains responsible for charts and searchable, filterable, paginated operational grids.
+The administration portal uses shadcn/ui (New York style) and Radix primitives, with KriyoConnect forest green branding. MUI X remains responsible for charts and searchable, filterable, paginated operational grids.
 
 - Collapsible desktop sidebar with remembered state; mobile navigation sheet.
 - Breadcrumbs, account menu and authorized-page search (Ctrl/Cmd K).

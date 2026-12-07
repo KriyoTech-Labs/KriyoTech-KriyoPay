@@ -1,4 +1,4 @@
-# KriyoPay production-readiness test cases
+# KriyoConnect production-readiness test cases
 
 **Purpose:** release gate and repeatable test plan for the production-readiness review. `AUTOMATED PASS` means the named local test passed; it does not imply a live provider, PostgreSQL 18 deployment, third-party email provider, accountant sign-off, or recovery drill passed.
 

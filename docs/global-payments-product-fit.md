@@ -1,16 +1,16 @@
-# KriyoPay global payments strategy — product fit
+# KriyoConnect global payments strategy — product fit
 
 **Assessment date:** 27 October 2026  
 **Source:** User-provided global expansion prompt  
-**Decision:** Adapt the strategy to KriyoPay's current product. Do not reposition the current release as a global payment gateway or crypto wallet.
+**Decision:** Adapt the strategy to KriyoConnect's current product. Do not reposition the current release as a global payment gateway or crypto wallet.
 
 ## Executive summary
 
-The source prompt describes a cross-border payment service that accepts customer money, holds multi-currency balances, converts FX and pays merchants. KriyoPay currently solves a different, valuable problem: it controls business finance workflows around supplier invoices, approvals, purchase orders, fleet costs, driver settlements, ERP records and bank reconciliation.
+The source prompt describes a cross-border payment service that accepts customer money, holds multi-currency balances, converts FX and pays merchants. KriyoConnect currently solves a different, valuable problem: it controls business finance workflows around supplier invoices, approvals, purchase orders, fleet costs, driver settlements and bank reconciliation.
 
-The strongest fit is to make KriyoPay a **finance operations and payment-control layer for SMEs and logistics businesses**, connected to licensed banks, payment service providers and accounting systems. KriyoPay should prepare, authorize, track and reconcile payments while a regulated provider executes money movement. This preserves the current product and avoids taking on custody, licensing and crypto obligations before there is customer demand, legal advice and a provider relationship.
+The strongest fit is to make KriyoConnect a **finance operations and payment-control layer for SMEs and logistics businesses**, connected to licensed banks, payment service providers and accounting systems. KriyoConnect should prepare, authorize, track and reconcile payments while a regulated provider executes money movement. This preserves the current product and avoids taking on custody, licensing and crypto obligations before there is customer demand, legal advice and a provider relationship.
 
-The immediate product opportunity is not to add every rail in the source prompt. It is to make today's invoice-to-payment and trip-to-settlement workflows work across supported ERP and bank/provider accounts with strong evidence, reliable reconciliation and clear human approval controls.
+The immediate product opportunity is not to add every rail in the source prompt. It is to make today's invoice-to-payment and trip-to-settlement workflows work across supported bank and provider accounts with strong evidence, reliable reconciliation and clear human approval controls.
 
 ## Build status — supplier payout control foundation
 
@@ -18,7 +18,7 @@ The first implementation slice is implemented locally in **Payables → Payment 
 
 This is the control and workflow layer only. The first real-money integration still needs a selected bank/PSP, customer/provider sandbox credentials, beneficiary validation, signed status callbacks, provider reconciliation evidence and a controlled pilot. Driver salary payout instructions and multi-currency operational ledger work are not included in this first slice.
 
-## What KriyoPay already has
+## What KriyoConnect already has
 
 | Existing capability | Current boundary |
 | --- | --- |
@@ -27,19 +27,18 @@ This is the control and workflow layer only. The first real-money integration st
 | Fleet orders, trips, proof of delivery, expenses and driver settlements | Operational settlement records are currently INR-centric; payment records do not transfer money. |
 | Bank reconciliation | CSV/XLSX import, source provenance, saved evidence and reviewed matching are available; no live bank feed is implied. |
 | Settlement source observations | INR, USD, EUR, GBP, AED, SGD, AUD and CAD evidence can be stored separately. This is not a multi-currency operational ledger, FX conversion, or cross-currency matching. |
-| ERP integration framework | Dynamics 365 Finance, ERPNext, TallyPrime, Zoho Books and a Zoho Inventory companion have connection/import/export/review capabilities. Customer sandbox validation and mappings remain necessary. |
-| KriyoPay subscription checkout | Razorpay is used for KriyoPay plan billing; these platform subscription credentials are separate from client merchant money. |
+| KriyoConnect subscription checkout | Razorpay is used for KriyoConnect plan billing; these platform subscription credentials are separate from client merchant money. |
 | Tenant roles, audit records and operational automation | These are foundations for customer controls; global compliance certifications and jurisdictional licensing are not established by these features. |
 
-See [README](../README.md), [ERP integration setup](erp-integrations.md), [settlement source foundations](settlement-source-foundations.md), and [reconciliation evidence](reconciliation-evidence-and-groups.md) for implementation boundaries.
+See [README](../README.md), [settlement source foundations](settlement-source-foundations.md), and [reconciliation evidence](reconciliation-evidence-and-groups.md) for implementation boundaries.
 
 ## Product fit by source-prompt capability
 
-| Source-prompt capability | Fit | KriyoPay adaptation |
+| Source-prompt capability | Fit | KriyoConnect adaptation |
 | --- | --- | --- |
-| Merchant onboarding, KYB, roles and account management | **High, adjacent** | Strengthen company setup, beneficial-owner/business verification handoff, workspace roles, approval limits and audit exports. A KriyoPay tenant account is not a regulated merchant account. |
+| Merchant onboarding, KYB, roles and account management | **High, adjacent** | Strengthen company setup, beneficial-owner/business verification handoff, workspace roles, approval limits and audit exports. A KriyoConnect tenant account is not a regulated merchant account. |
 | Invoices, approvals, refunds/chargebacks | **High for invoices and approvals; low for acquiring disputes** | Keep AP invoice processing and supplier-payment controls. Add refund/chargeback workflows only when connected provider data and customer evidence justify them. |
-| Payment links, checkout and recurring billing for customers | **Low for current product** | Do not build a merchant checkout stack yet. Consider a provider-hosted customer collection link for KriyoPay fleet receivables only after a licensed PSP integration is selected. |
+| Payment links, checkout and recurring billing for customers | **Low for current product** | Do not build a merchant checkout stack yet. Consider a provider-hosted customer collection link for KriyoConnect fleet receivables only after a licensed PSP integration is selected. |
 | Fiat acceptance and local payment methods | **Partner-led, later** | Show payment initiation and result from provider APIs; do not collect or custody funds directly. Start with a single customer/provider use case. |
 | Crypto acceptance, wallets and blockchain payouts | **Poor fit now** | Defer. It introduces custody/VASP, sanctions, Travel Rule, chain monitoring and irreversibility concerns, while not improving the current invoice-to-payment workflow enough to justify the risk. |
 | Multi-currency balances and FX conversion | **Medium-term foundation** | First add explicit currency to operational invoices, payments, collections and ledger entries, plus source account and FX evidence. Never add a displayed “wallet balance” until a true, reconciled double-entry ledger and provider-backed balances exist. |
@@ -51,15 +50,15 @@ See [README](../README.md), [ERP integration setup](erp-integrations.md), [settl
 
 ## Recommended positioning and first customer profile
 
-**Positioning:** “KriyoPay helps finance teams control, execute through their chosen payment partners, and reconcile supplier and fleet payments.”
+**Positioning:** “KriyoConnect helps finance teams control, execute through their chosen payment partners, and reconcile supplier and fleet payments.”
 
 Prioritize Indian SMEs and transport/logistics businesses that have recurring supplier invoices, vehicle expenses, driver settlements and an accounting system. This is the closest match to the live feature set and provides a clear sales story: fewer invoice errors, controlled approvals, faster closeout and traceable payment evidence.
 
-Secondary segments to validate after the core workflow: import/export operators and service businesses with recurring cross-border supplier invoices. SaaS sellers, marketplaces, gaming/Web3 companies and consumer-facing e-commerce checkout are not first-release targets because KriyoPay does not yet have acquiring, merchant balances, subscription collection or dispute operations.
+Secondary segments to validate after the core workflow: import/export operators and service businesses with recurring cross-border supplier invoices. SaaS sellers, marketplaces, gaming/Web3 companies and consumer-facing e-commerce checkout are not first-release targets because KriyoConnect does not yet have acquiring, merchant balances, subscription collection or dispute operations.
 
 ## Country entry recommendation
 
-These are **qualitative sequencing estimates**, not market-size or compliance conclusions. “Fit” means fit for KriyoPay's current finance-workflow product, not total payments opportunity. Any live payment service requires current jurisdiction-specific counsel and a contracted, appropriately licensed provider.
+These are **qualitative sequencing estimates**, not market-size or compliance conclusions. “Fit” means fit for KriyoConnect's current finance-workflow product, not total payments opportunity. Any live payment service requires current jurisdiction-specific counsel and a contracted, appropriately licensed provider.
 
 | Rank | Market | Current-product fit | Suggested entry model | Why / gate |
 | ---: | --- | --- | --- | --- |
@@ -76,11 +75,11 @@ These are **qualitative sequencing estimates**, not market-size or compliance co
 
 Do not publish precise demand percentages or launch dates from the source prompt: no customer research, transaction volumes, provider coverage, legal opinions or unit economics were supplied. Replace qualitative rankings with evidence from discovery interviews, letters of intent and provider due diligence.
 
-## Product architecture that fits KriyoPay
+## Product architecture that fits KriyoConnect
 
 ```mermaid
 flowchart LR
-    ERP[ERP / supplier / fleet records] --> Core[KriyoPay workflow and policy engine]
+    ERP[ERP / supplier / fleet records] --> Core[KriyoConnect workflow and policy engine]
     Core --> Approval[Approval and dual-control gates]
     Approval --> Batch[Approved payment instruction]
     Batch --> PSP[Licensed bank / PSP adapter]
@@ -94,7 +93,7 @@ flowchart LR
 
 ### Boundaries to enforce
 
-- KriyoPay owns workflow state, approval evidence, instructions, provider references and reconciliation decisions.
+- KriyoConnect owns workflow state, approval evidence, instructions, provider references and reconciliation decisions.
 - A bank or licensed PSP owns execution, custody, FX quote/execution and the authoritative external payment status.
 - Platform subscription billing remains isolated from client payment-provider accounts and credentials.
 - A payment instruction is not a completed payment. “Sent,” “accepted,” “settled,” “failed,” “unknown” and “reversed” must be distinct states backed by provider evidence.
@@ -105,11 +104,11 @@ flowchart LR
 
 ## Build versus partner
 
-| Build in KriyoPay | Obtain from a provider/partner | Do not claim until proven |
+| Build in KriyoConnect | Obtain from a provider/partner | Do not claim until proven |
 | --- | --- | --- |
 | Invoice, PO/receipt, trip and payout policy workflow; role controls; maker-checker; approval evidence; payment batches; idempotency; audit trail; reconciliation; operational reports | Bank connectivity; local payment rails; beneficiary validation; execution and payout status; FX quote/execution; card acquiring/3DS; fraud screening; local KYC/KYB and sanctions services where required | Wallet or stored-value balance; direct global money movement; universal local-method coverage; guaranteed settlement time; real-time bank feed; statutory tax filing; crypto custody or compliant VASP service |
 
-KriyoPay should not take custody or use an unlicensed “crypto-only” shortcut as a substitute for payment licensing. A crypto product would require a separate business case, operating model, legal assessment and dedicated compliance/security design.
+KriyoConnect should not take custody or use an unlicensed “crypto-only” shortcut as a substitute for payment licensing. A crypto product would require a separate business case, operating model, legal assessment and dedicated compliance/security design.
 
 ## Roadmap adjusted to the existing product
 
@@ -127,7 +126,7 @@ KriyoPay should not take custody or use an unlicensed “crypto-only” shortcut
 - Add a single provider adapter for approved supplier and driver payments. Keep user confirmation and maker-checker controls.
 - Add beneficiary verification, payout batch preview, limits, approval thresholds, provider status timeline and safe “unknown outcome” handling.
 - Add provider report ingestion and reconciliation with bank statements.
-- Keep customer money in provider/bank accounts; KriyoPay does not create a wallet balance.
+- Keep customer money in provider/bank accounts; KriyoConnect does not create a wallet balance.
 
 ### Phase 2 — Multi-currency workflow foundation (6–12 months)
 
@@ -163,7 +162,7 @@ Commercial model to validate: SaaS subscription for workflow/control features, o
 ## Readiness gates before a real-money launch
 
 - Named target country, customer segment and signed design partner.
-- Written counsel assessment of KriyoPay's role and the provider's licensed scope in that country.
+- Written counsel assessment of KriyoConnect's role and the provider's licensed scope in that country.
 - Executed provider agreement; supported payment rails and currencies documented.
 - Beneficiary verification, sanctions/risk ownership, approval limits and dispute/return procedures assigned.
 - Double-entry ledger design reviewed; reconciliation to provider and bank evidence demonstrated.
@@ -178,8 +177,8 @@ Commercial model to validate: SaaS subscription for workflow/control features, o
 2. Identify the first 2–3 Indian logistics/SME design partners and their current bank, ERP and payout providers.
 3. Decide whether first partner-backed money movement should cover supplier payments, driver settlements, or both. Do not activate both without validated workflows.
 4. Select the first non-India market only after customer demand and provider coverage are evidenced; UAE is a reasonable discovery candidate because it matches the existing logistics/trade focus, not a confirmed launch recommendation.
-5. Keep crypto, wallet custody, consumer checkout and broad global acquiring out of the near-term KriyoPay roadmap unless leadership approves a separate business case.
+5. Keep crypto, wallet custody, consumer checkout and broad global acquiring out of the near-term KriyoConnect roadmap unless leadership approves a separate business case.
 
 ## Conclusion
 
-The global strategy is useful as a long-term direction, but its scope is much larger than KriyoPay's current product and operating model. The practical fit is **global-ready finance operations, with payments executed by licensed partners**. Strengthen the existing invoice, fleet, ERP and reconciliation workflows first; add one provider-backed payout path next; then add currencies and countries from verified customer demand. This creates a credible expansion path without implying that KriyoPay already offers wallets, FX, crypto or worldwide payment acceptance.
+The global strategy is useful as a long-term direction, but its scope is much larger than KriyoConnect's current product and operating model. The practical fit is **global-ready finance operations, with payments executed by licensed partners**. Strengthen the existing invoice, fleet, ERP and reconciliation workflows first; add one provider-backed payout path next; then add currencies and countries from verified customer demand. This creates a credible expansion path without implying that KriyoConnect already offers wallets, FX, crypto or worldwide payment acceptance.

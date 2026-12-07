@@ -135,13 +135,18 @@ class StockLocation(models.Model):
     """Warehouse/bin locations for stock items"""
 
     class LocationType(models.TextChoices):
-        WAREHOUSE = 'WAREHOUSE', 'Main Warehouse'
-        SUB_STORE = 'SUB_STORE', 'Sub Store'
-        BIN = 'BIN', 'Bin/Rack'
-        VEHICLE = 'VEHICLE', 'Vehicle Mounted'
-        WORKSHOP = 'WORKSHOP', 'Workshop'
-        CONSIGNMENT = 'CONSIGNMENT', 'Consignment Stock'
-
+        WAREHOUSE = "WAREHOUSE", "Main Warehouse"
+        ZONE = "ZONE", "Zone"
+        RECEIVING = "RECEIVING", "Receiving dock"
+        PACKING = "PACKING", "Packing area"
+        STAGING = "STAGING", "Dispatch staging"
+        QUARANTINE = "QUARANTINE", "Quarantine"
+        SUB_STORE = "SUB_STORE", "Sub Store"
+        BIN = "BIN", "Bin/Rack"
+        VEHICLE = "VEHICLE", "Vehicle Mounted"
+        WORKSHOP = "WORKSHOP", "Workshop"
+        CONSIGNMENT = "CONSIGNMENT", "Consignment Stock"
+    
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name='stock_locations')
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='stock_locations')
@@ -233,20 +238,13 @@ class StockMovement(models.Model):
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True)
 
     # Source/Destination
-    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name='inventory_movements')
-    from_location = models.ForeignKey(
-        StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_movements_out'
-    )
-    to_location = models.ForeignKey(
-        StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_movements_in'
-    )
-    from_branch = models.ForeignKey(
-        Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_stock_movements_out'
-    )
-    to_branch = models.ForeignKey(
-        Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_stock_movements_in'
-    )
-
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="inventory_movements")
+    client = models.ForeignKey("fleet.FleetCustomer", null=True, blank=True, on_delete=models.PROTECT)
+    from_location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_movements_out")
+    to_location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_movements_in")
+    from_branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_stock_movements_out")
+    to_branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_stock_movements_in")
+    
     # Quantity & Unit
     quantity = models.DecimalField(max_digits=18, decimal_places=6)
     unit = models.CharField(max_length=10, choices=StockItem.Unit.choices)
@@ -354,14 +352,13 @@ class StockBalance(models.Model):
     """Current stock balance per item per location per branch"""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name='stock_balances')
-    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='stock_balances')
-
-    stock_item = models.ForeignKey(StockItem, on_delete=models.CASCADE, related_name='balances')
-    location = models.ForeignKey(
-        StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name='stock_balances'
-    )
-
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="stock_balances")
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name="stock_balances")
+    
+    stock_item = models.ForeignKey(StockItem, on_delete=models.CASCADE, related_name="balances")
+    client = models.ForeignKey("fleet.FleetCustomer", null=True, blank=True, on_delete=models.PROTECT)
+    location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="stock_balances")
+    
     # Quantities
     quantity_on_hand = models.DecimalField(max_digits=18, decimal_places=6, default=0)
     quantity_allocated = models.DecimalField(max_digits=18, decimal_places=6, default=0)  # Reserved for orders
@@ -389,9 +386,10 @@ class StockBalance(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=['tenant', 'branch', 'stock_item', 'location'], name='uniq_tenant_branch_item_location_balance'
-            ),
+            models.UniqueConstraint(fields=["tenant", "branch", "stock_item", "location"],
+                                    condition=models.Q(client__isnull=True), name="uniq_tenant_branch_item_location_balance"),
+            models.UniqueConstraint(fields=["tenant", "branch", "stock_item", "location", "client"],
+                                    name="uniq_client_stock_balance"),
         ]
         indexes = [
             models.Index(fields=['tenant', 'branch', 'stock_item', 'location']),
@@ -513,3 +511,7 @@ class StockTakeLine(models.Model):
         self.variance_quantity = self.counted_quantity - self.system_quantity
         self.variance_value = self.variance_quantity * self.unit_cost
         super().save(*args, **kwargs)
+
+
+# Register the warehouse workflow models with the inventory application.
+from .warehouse_models import WarehouseLine, WarehouseLot, WarehouseWork  # noqa: E402, F401

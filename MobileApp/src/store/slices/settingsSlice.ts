@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-interface SettingsState {
+export interface SettingsState {
   apiBaseUrl: string;
   autoSyncEnabled: boolean;
   syncInterval: number; // minutes
@@ -42,7 +42,7 @@ const settingsSlice = createSlice({
     setSettings: (state, action: PayloadAction<Partial<SettingsState>>) => {
       Object.assign(state, action.payload);
     },
-    setSetting: <K extends keyof SettingsState>(state, action: PayloadAction<{ key: K; value: SettingsState[K] }>) => {
+    setSetting: <K extends keyof SettingsState>(state: SettingsState, action: PayloadAction<{ key: K; value: SettingsState[K] }>) => {
       state[action.payload.key] = action.payload.value;
     },
     resetSettings: (state) => {

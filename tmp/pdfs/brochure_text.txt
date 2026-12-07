@@ -1,10 +1,11 @@
 K
-KriyoPay
+KriyoConnect
 INVOICE-TO-PAYMENT CONTROL FOR INDIAN BUSINESSES
 Every invoice.
 A clearer path to approval.
 Capture supplier invoices, match purchases and receipts, route approvals and
 prepare a reviewed accounting handoff.
+Manage trips, invoices, and payments in one place.
 FROM DOCUMENT TO DECISION
 01
 Capture
@@ -29,15 +30,15 @@ Basic ₹2,999/month Pro ₹7,999/month
 Enterprise from ₹19,999/month
 Client discussion proposal. Proposed inclusions and rates are subject to written scope and availability confirmation. Applicable taxes are
 additional.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 01 / 08
 
 K
-KriyoPay
+KriyoConnect
 PLANS & PRICING
 Choose the capacity your team needs.
 Three proposed plans. A complete core workflow, with more automation and integration depth as you grow.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 02 / 08
 BASIC
 ₹2,999
@@ -87,11 +88,11 @@ Enterprise figures are starting allocations; final scope is quoted.
 connections require setup and customer acceptance. All prices exclude applicable taxes.
 
 K
-KriyoPay
+KriyoConnect
 FEATURE COMPARISON
 See what each plan includes.
 Proposed entitlements. Connection-dependent capabilities are activated after configuration and acceptance.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 03 / 08
 Capability
 Basic
@@ -189,11 +190,11 @@ GRN = goods receipt note. AI results require human review. API coverage is read-
 screen format/arithmetic and do not verify government records or file returns.
 
 K
-KriyoPay
+KriyoConnect
 BASIC & PRO IN PRACTICE
 A useful workflow at every stage.
 Give people a clear next action, from a new supplier document to an approved accounting export.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 04 / 08
 BASIC  |  Control daily invoices
 PRO  |  Scale the finance workflow
@@ -235,12 +236,12 @@ Configured Gmail intake is bounded and read-only. Vendor portal access uses cont
 payment recording does not initiate a bank transfer.
 
 K
-KriyoPay
+KriyoConnect
 ENTERPRISE & ACCOUNTING
 Connect with an acceptance plan.
 Map the customer environment, test a representative workflow and review outcomes before activating financial
 writes.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 05 / 08
 Capacity for larger teams. Start with 3,000 invoices and 40 users monthly, then agree a larger allocation if
 needed.
@@ -271,11 +272,11 @@ Existing posted financial records are not silently overwritten. An uncertain rem
 Additional legal entities, consolidated reporting and bespoke integration work are separate scopes.
 
 K
-KriyoPay
+KriyoConnect
 FLEET & TRIPS
 Bring trip operations into financial view.
 An optional transport workflow for tracking trip revenue, reviewed costs, driver earnings and collections.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 06 / 08
 INCLUDED WITH ENTERPRISE
 25 active vehicles  |  500 new trips / month
@@ -303,11 +304,11 @@ The fleet module and usage allowances require acceptance and configuration. GPS 
 optimization, statutory payroll and bank transfer execution are outside this offer. Larger fleets and trip volumes are quoted.
 
 K
-KriyoPay
+KriyoConnect
 COMMERCIAL DETAILS
 Clear allowances. Predictable expansion.
 Choose capacity explicitly as your business grows. Additional scope is confirmed before purchase.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 07 / 08
 Add-on
 Proposed charge
@@ -334,7 +335,7 @@ WhatsApp intake
 Separate quote
 Provider, setup and usage acceptance
 How usage works
-Invoice allowance. One distinct accepted supplier invoice consumes one unit. Failed uploads, rejected duplicates and
+ Invoice allowance. One distinct accepted supplier invoice consumes one unit. Failed uploads, rejected duplicates and
 field corrections do not consume another unit.
 AI allowance. One extraction of up to five source pages is included per invoice. Platform-failed retries do not consume
 another allowance. Larger documents and user-requested re-extractions need agreed pricing.
@@ -348,11 +349,11 @@ All displayed rates are proposed and exclude applicable taxes. Invoice capacity 
 companies, third-party licenses, bespoke work and dedicated infrastructure are separately scoped.
 
 K
-KriyoPay
+KriyoConnect
 YOUR NEXT STEP
 Start with your real invoice workflow.
 A focused demonstration and a representative pilot establish scope before a production rollout.
-KriyoPay  |  Commercial proposal  |  23 October 2026
+KriyoConnect  |  Commercial proposal  |  23 October 2026
 08 / 08
 01
 Discover
@@ -367,12 +368,12 @@ Walk through representative invoices, partial receipts, exceptions, approvals an
 Activate
 Confirm written scope and readiness, train the team and activate the agreed package.
 Confirm in the final proposal
-Commercial scope. Plan, allowances, onboarding, integrations, support hours, taxes and third-party charges.
+ Commercial scope. Plan, allowances, onboarding, integrations, support hours, taxes and third-party charges.
 Data and service terms. Storage/retention, security and deployment readiness, cancellation, renewal, refunds and
 export arrangements.
 Feature acceptance. Proposed packaging is not a declaration that every capability is available in production.
 Connection and fleet activation require validation.
 SSO, consolidated multi-company reporting, verified GST checks, advanced bank matching and dedicated hosting are future or
 separately scoped options unless expressly confirmed. Operational tax checks do not constitute statutory filings.
-Let's map KriyoPay to your business.
-Ask your KriyoPay representative for a workflow demonstration and a written proposal.
+Let's map KriyoConnect to your business.
+Ask your KriyoConnect representative for a workflow demonstration and a written proposal.

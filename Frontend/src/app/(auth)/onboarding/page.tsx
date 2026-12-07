@@ -21,15 +21,9 @@ import {
   UiTextarea,
 } from "@/components/product-ui";
 import { AppLink as Link } from "@/components/product-ui";
-import { FormEvent, useState, useCallback, useEffect } from "react";
-import { apiFetch } from "@/lib/api";
-import {
-  Building2,
-  CreditCard,
-  MapPin,
-  CheckCircle,
-  ArrowRight,
-} from "lucide-react";
+import { useState, useEffect } from "react";
+import { identityRequest } from "@/lib/api";
+import { Building2, CreditCard, MapPin, CheckCircle, ArrowRight } from "lucide-react";
 
 const STEPS = [
   { key: "workspace", label: "Company", icon: Building2 },
@@ -74,61 +68,40 @@ export default function OnboardingPage() {
 
   const validateStep = (): boolean => {
     if (step === "workspace") {
-      if (!formData.company_name.trim()) {
-        setError(t("Company name is required"));
-        return false;
-      }
-      if (!formData.admin_email.trim()) {
-        setError(t("Admin email is required"));
-        return false;
-      }
-      if (!formData.admin_name.trim()) {
-        setError(t("Admin name is required"));
-        return false;
-      }
-      if (formData.admin_password.length < 10) {
-        setError(t("Password must be at least 10 characters"));
-        return false;
-      }
-    }
-    if (step === "plan" && !selectedPlan) {
-      setError(t("Please select a plan"));
-      return false;
+      if (!formData.company_name.trim()) { setError(t("Company name is required")); return false; }
+      if (!formData.admin_email.trim()) { setError(t("Admin email is required")); return false; }
+      if (!formData.admin_name.trim()) { setError(t("Admin name is required")); return false; }
+      if (formData.admin_password.length < 12) { setError(t("Use at least 12 characters.")); return false; }
     }
     return true;
   };
 
   const nextStep = async () => {
-    if (!validateStep()) return;
+    if (busy || !validateStep()) return;
     setBusy(true);
     setError("");
 
     try {
       if (step === "workspace") {
-        const res = await apiFetch("/onboarding/workspace", {
-          method: "POST",
-          body: JSON.stringify({
-            company_name: formData.company_name,
-            admin_email: formData.admin_email,
-            admin_name: formData.admin_name,
-            admin_password: formData.admin_password,
-          }),
+        const res = await identityRequest("/onboarding/workspace", {
+          company_name: formData.company_name,
+          admin_email: formData.admin_email,
+          admin_name: formData.admin_name,
+          admin_password: formData.admin_password,
         });
         const data = await res.json();
         if (!res.ok)
           throw new Error(data.error || "Failed to create workspace");
         setWorkspaceKey(data.workspace_key);
+        setFormData(current => ({ ...current, admin_password: "" }));
         setSuccess(t("Workspace created! Now select your plan."));
         setStep("plan");
         await loadPlans(data.workspace_key);
       } else if (step === "plan") {
-        const res = await apiFetch("/onboarding/plan", {
-          method: "POST",
-          body: JSON.stringify({
-            workspace_key: workspaceKey,
-            plan_id: selectedPlan,
-            billing_cycle: billingCycle,
-          }),
+        const res = await identityRequest("/onboarding/plan", {
+          workspace_key: workspaceKey,
+          plan_id: selectedPlan,
+          billing_cycle: billingCycle,
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to select plan");
@@ -138,21 +111,16 @@ export default function OnboardingPage() {
       } else if (step === "branch") {
         setStep("complete");
       } else if (step === "complete") {
-        const res = await apiFetch("/onboarding/complete", {
-          method: "POST",
-          body: JSON.stringify({
-            workspace_key: workspaceKey,
-            timezone: formData.timezone,
-            currency: formData.currency,
-            gstin: formData.gstin,
-            address: formData.address,
-          }),
+        const res = await identityRequest("/onboarding/complete", {
+          workspace_key: workspaceKey,
+          timezone: formData.timezone,
+          currency: formData.currency,
+          gstin: formData.gstin,
+          address: formData.address,
         });
         const data = await res.json();
-        if (!res.ok)
-          throw new Error(data.error || "Failed to complete onboarding");
-        setSuccess(t("Welcome to KriyoPay! Redirecting to login..."));
-        setTimeout(() => (window.location.href = "/login"), 2000);
+        if (!res.ok) throw new Error(data.error || "Failed to complete onboarding");
+        window.location.replace("/login");
       }
     } catch (e: any) {
       setError(e.message);
@@ -172,9 +140,7 @@ export default function OnboardingPage() {
 
   const loadPlans = async (key: string) => {
     if (!key) return;
-    const res = await apiFetch(
-      `/onboarding/plan?workspace_key=${encodeURIComponent(key)}`,
-    );
+    const res = await identityRequest(`/onboarding/plan?workspace_key=${encodeURIComponent(key)}`);
     if (res.ok) {
       const data = await res.json();
       setPlans(data.plans);
@@ -184,9 +150,7 @@ export default function OnboardingPage() {
 
   const loadBranches = async () => {
     if (!workspaceKey) return;
-    const res = await apiFetch(
-      `/onboarding/branch?workspace_key=${workspaceKey}`,
-    );
+    const res = await identityRequest(`/onboarding/branch?workspace_key=${encodeURIComponent(workspaceKey)}`);
     if (res.ok) {
       const data = await res.json();
       setBranches(data.branches);
@@ -194,17 +158,14 @@ export default function OnboardingPage() {
   };
 
   const addBranch = async () => {
-    if (!newBranch.name.trim() || !newBranch.code.trim()) return;
+    if (busy || !newBranch.name.trim() || !newBranch.code.trim()) return;
     setBusy(true);
     try {
-      const res = await apiFetch("/onboarding/branch", {
-        method: "POST",
-        body: JSON.stringify({
+      const res = await identityRequest("/onboarding/branch", {
           workspace_key: workspaceKey,
           name: newBranch.name,
           code: newBranch.code,
-        }),
-      });
+        });
       if (res.ok) {
         await loadBranches();
         setNewBranch({ name: "", code: "" });
@@ -292,12 +253,74 @@ export default function OnboardingPage() {
                   {t("Enter your company details and create an admin account.")}
                 </UiText>
 
-                <UiForm
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    nextStep();
-                  }}
-                  className="mt-6 space-y-4"
+            <UiForm onSubmit={e => { e.preventDefault(); nextStep(); }} className="mt-6 space-y-4">
+              <UiLabel className="block text-xs font-semibold">
+                {t("Company name")}
+                <UiInput
+                  value={formData.company_name}
+                  onChange={e => handleInputChange("company_name", e.target.value)}
+                  placeholder={t("Acme Logistics Pvt Ltd")}
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  required
+                />
+              </UiLabel>
+
+              <UiLabel className="block text-xs font-semibold">
+                {t("Your name")}
+                <UiInput
+                  value={formData.admin_name}
+                  onChange={e => handleInputChange("admin_name", e.target.value)}
+                  placeholder={t("Rajesh Kumar")}
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  required
+                />
+              </UiLabel>
+
+              <UiLabel className="block text-xs font-semibold">
+                {t("Email address")}
+                <UiInput
+                  type="email"
+                  value={formData.admin_email}
+                  onChange={e => handleInputChange("admin_email", e.target.value)}
+                  placeholder="rajesh@acme.com"
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  required
+                />
+              </UiLabel>
+
+              <UiLabel className="block text-xs font-semibold">
+                {t("Password")}
+                <UiInput
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={1024}
+                  value={formData.admin_password}
+                  onChange={e => handleInputChange("admin_password", e.target.value)}
+                  minLength={10}
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm"
+                  required
+                />
+                <UiSpan className="mt-1 block text-xs text-slate-500">{t("At least 10 characters")}</UiSpan>
+              </UiLabel>
+
+              <UiButton disabled={busy} type="submit" className="w-full rounded-lg bg-forest py-3 text-sm font-semibold text-white disabled:opacity-60">
+                {busy ? t("Creating…") : t("Create workspace")}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </UiButton>
+            </UiForm>
+          </UiTabPanel>
+
+          {/* Step 1: Plan Selection */}
+          <UiTabPanel value="plan">
+            <UiH1 className="text-2xl font-bold">{t("Select your plan")}</UiH1>
+            <UiText className="mt-2 text-sm text-slate-500">{t("Choose the plan that fits your needs. All plans include a 14-day free trial.")}</UiText>
+
+            <UiBox className="mt-6 space-y-4">
+              {plans.map(plan => (
+                <UiBox
+                  key={plan.id}
+                  onClick={() => setSelectedPlan(plan.id)}
+                  className={`rounded-xl border-2 transition p-4 cursor-pointer ${selectedPlan === plan.id ? "border-forest bg-mint" : "border-line hover:border-forest/50"}`}
                 >
                   <UiLabel className="block text-xs font-semibold">
                     {t("Company name")}
@@ -479,35 +502,27 @@ export default function OnboardingPage() {
                   </UiSelect>
                 </UiBox>
 
-                <UiBox className="mt-6 flex gap-3">
-                  <UiButton
-                    onClick={prevStep}
-                    disabled={busy}
-                    className="flex-1 rounded-lg border border-line px-4 py-3 text-sm font-semibold disabled:opacity-60"
-                  >
-                    {t("Back")}
-                  </UiButton>
-                  <UiButton
-                    onClick={nextStep}
-                    disabled={busy || !selectedPlan}
-                    className="flex-1 rounded-lg bg-forest px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
-                  >
-                    {busy ? t("Saving…") : t("Select plan")}
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </UiButton>
-                </UiBox>
-              </UiTabPanel>
+            <UiBox className="mt-6">
+              <UiLabel className="block text-xs font-semibold mb-2">{t("Billing cycle")}</UiLabel>
+              <UiSelect
+                value={billingCycle}
+                onChange={e => setBillingCycle(e.target.value)}
+                className="w-full max-w-xs min-h-11 rounded-lg border border-line px-3 text-sm"
+              >
+                <option value="MONTHLY">{t("Monthly")}</option>
+                <option value="QUARTERLY">{t("Quarterly (3 months)")} ({t("5% off")})</option>
+                <option value="SEMI_ANNUAL">{t("Semi-Annual (6 months)")} ({t("10% off")})</option>
+                <option value="ANNUAL">{t("Annual (12 months)")} ({t("17% off – Best value")})</option>
+              </UiSelect>
+            </UiBox>
 
-              {/* Step 2: Branches */}
-              <UiTabPanel value="branch">
-                <UiH1 className="text-2xl font-bold">
-                  {t("Configure branches")}
-                </UiH1>
-                <UiText className="mt-2 text-sm text-slate-500">
-                  {t(
-                    "Add branches for your company. You can always add more later.",
-                  )}
-                </UiText>
+            <UiBox className="mt-6 flex gap-3">
+              <UiButton onClick={nextStep} disabled={busy || !selectedPlan} className="flex-1 rounded-lg bg-forest px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+                {busy ? t("Saving…") : t("Select plan")}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </UiButton>
+            </UiBox>
+          </UiTabPanel>
 
                 <UiBox className="mt-6 space-y-4">
                   {branches.map((b) => (

@@ -51,14 +51,14 @@ class TenantThemeView(APIView):
 
     def _default_theme(self):
         return {
-            'primaryColor': '#1F3D2B',
-            'secondaryColor': '#4A6B3D',
-            'companyName': 'KriyoPay',
-            'logoLight': None,
-            'logoDark': None,
-            'favicon': None,
-            'loginBackground': None,
-            'supportEmail': 'support@kriyopay.com',
-            'termsUrl': '/terms',
-            'privacyUrl': '/privacy',
+            "primaryColor": "#1F3D2B",
+            "secondaryColor": "#4A6B3D",
+            "companyName": "KriyoConnect",
+            "logoLight": None,
+            "logoDark": None,
+            "favicon": None,
+            "loginBackground": None,
+            "supportEmail": "support@kriyopay.com",
+            "termsUrl": "/terms",
+            "privacyUrl": "/privacy",
         }

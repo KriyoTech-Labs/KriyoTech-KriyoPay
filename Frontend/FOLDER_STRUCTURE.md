@@ -1,6 +1,6 @@
 # Frontend Folder Structure Documentation
 
-This document describes the industry-standard folder structure for the KriyoPay frontend application built with Next.js 14+, TypeScript, and React.
+This document describes the industry-standard folder structure for the KriyoConnect frontend application built with Next.js 14+, TypeScript, and React.
 
 ## Overview
 

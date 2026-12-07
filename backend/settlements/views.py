@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import HasTenantMembership
+from config.branch_scope import get_selected_branch
 from admin_console.permissions import IsAdminStaff
 
 from .models import ImportBatch, SettlementRecord, SourceAccount
@@ -42,17 +43,9 @@ def page(request, queryset, payload):
 
 
 def account_data(row):
-    return {
-        'id': str(row.pk),
-        'name': row.name,
-        'scope': row.scope,
-        'kind': row.kind,
-        'provider': row.provider,
-        'external_reference': row.external_reference,
-        'currency': row.currency,
-        'active': row.active,
-        'live_sync_enabled': False,
-    }
+    return {"id": str(row.pk), "name": row.name, "scope": row.scope, "kind": row.kind,
+            "provider": row.provider, "external_reference": row.external_reference, "currency": row.currency,
+            "active": row.active, "branch_dedicated": row.branch_dedicated, "live_sync_enabled": False}
 
 
 def batch_data(row):
@@ -120,19 +113,23 @@ class Accounts(ScopedAPI):
         )
 
     def post(self, request):
-        if set(request.data) - {'name', 'kind', 'provider', 'external_reference', 'currency'}:
-            raise ValidationError('Use only the documented account fields; ownership is assigned by the server.')
+        if set(request.data) - {"name", "kind", "provider", "external_reference", "currency", "branch_dedicated"}:
+            raise ValidationError("Use only the documented account fields; ownership is assigned by the server.")
         serializer = AccountInput(data=request.data)
         serializer.is_valid(raise_exception=True)
+        dedicated = request.data.get("branch_dedicated", False)
+        if not isinstance(dedicated, bool):
+            raise ValidationError("Branch dedication must be a boolean.")
+        branch = get_selected_branch(request) if dedicated and not self.platform else None
+        if dedicated and (not branch or serializer.validated_data["kind"] != "BANK"):
+            raise ValidationError("Select the branch before creating a bank account dedicated to it.")
         try:
             with transaction.atomic():
-                row = SourceAccount.objects.create(
-                    **serializer.validated_data,
-                    scope='PLATFORM' if self.platform else 'TENANT',
-                    tenant=None if self.platform else request.tenant,
-                    created_by=request.user,
-                )
-                audit(row, request.user, 'SOURCE_ACCOUNT_CREATED', row.pk)
+                row = SourceAccount.objects.create(**serializer.validated_data, scope="PLATFORM" if self.platform else "TENANT",
+                    tenant=None if self.platform else request.tenant, branch=branch, branch_dedicated=dedicated, created_by=request.user)
+                audit(row, request.user, "SOURCE_ACCOUNT_CREATED", row.pk, {
+                    "branch_dedicated": dedicated, "branch_id": str(branch.pk) if branch else None,
+                })
         except IntegrityError:
             return Response({'error': 'This source account already exists in this ownership scope.'}, status=409)
         return Response(account_data(row), status=201)
@@ -302,6 +299,10 @@ class Provenance(ScopedAPI):
         if not evidence or len(evidence) > 500:
             raise ValidationError('Describe the source evidence in up to 500 characters.')
         row = get_object_or_404(models[kind].objects.select_for_update(), tenant=request.tenant, pk=record_id)
+        if account.branch_dedicated and row.source_account_id != account.pk:
+            record_branch = row.invoice.branch_id if kind == "CUSTOMER_COLLECTION" else getattr(row, "branch_id", None)
+            if kind in {"BANK_STATEMENT", "DRIVER_SALARY_PAYMENT"} or record_branch != account.branch_id:
+                raise ValidationError("Use a new statement upload and link only records with verified ownership in the account branch.")
         if row.source_account_id:
             if row.source_account_id != account.pk or row.currency != account.currency:
                 return Response(

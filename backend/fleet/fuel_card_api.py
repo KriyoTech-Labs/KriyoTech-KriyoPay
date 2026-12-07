@@ -1,5 +1,5 @@
 """
-Fuel Card API Integrations for KriyoPay Fleet module.
+Fuel Card API Integrations for KriyoConnect Fleet module.
 
 Provides direct API integration with:
 - HPCL DriveTrack (Hindustan Petroleum)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document defines the Service Level Objectives (SLOs) and Service Level Agreements (SLAs) for the KriyoPay platform. These metrics drive our reliability engineering practices and customer commitments.
+This document defines the Service Level Objectives (SLOs) and Service Level Agreements (SLAs) for the KriyoConnect platform. These metrics drive our reliability engineering practices and customer commitments.
 
 ## Definitions
 

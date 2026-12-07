@@ -18,19 +18,23 @@ from email.utils import parseaddr
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.core.files.base import ContentFile
+from django.core import signing
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, BasePermission
+from django.utils.crypto import constant_time_compare
+from rest_framework import status
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.permissions import AllowAny
+from rest_framework.permissions import BasePermission
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import Membership, User
-from accounts.permissions import HasTenantMembership
+from accounts.browser_sessions import NoStoreAuth, browser_requested, issue_browser_session
 from audit.models import AuditLog
 from config.branch_scope import BranchScopedAPIViewMixin, apply_branch_filter
 from documents.models import Document
@@ -825,32 +829,71 @@ class GmailSync(APIView):
         return Response({'window_days': 30, 'message_limit': 25, **counters, 'results': message_results})
 
 
-class GoogleSignInStart(APIView):
+GOOGLE_BROWSER_STATE = "kriyo_google_state"
+GOOGLE_CALLBACK_PATH = "/api/v1/auth/oauth/google/callback/"
+
+
+def browser_google_origin():
+    from .google_gmail import signin_oauth_client
+    try:
+        client = signin_oauth_client()
+        callback = urllib.parse.urlsplit(client["redirect_uri"])
+        origin = f"{callback.scheme}://{callback.netloc}"
+        secure = callback.scheme == "https" or (settings.DEBUG and callback.scheme == "http" and callback.hostname in {"localhost", "127.0.0.1"})
+        if secure and origin == settings.FRONTEND_BASE_URL and callback.path == GOOGLE_CALLBACK_PATH and not (callback.query or callback.fragment):
+            return origin
+    except (RuntimeError, ValueError, TypeError, AttributeError):
+        pass
+    return ""
+
+
+class GoogleSignInStart(NoStoreAuth, APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'google_signin_start'
 
     def get(self, request):
-        workspace_key = str(request.query_params.get('workspace', '')).strip().lower()
-        tenant = Tenant.objects.filter(workspace_key=workspace_key).first()
-        if not tenant:
-            return Response({'error': 'Enter a valid workspace ID before signing in with Google.'}, status=400)
+        if request.query_params.get("providers") == "1":
+            return Response({"google_origin": browser_google_origin()})
+        if not request.query_params.get("return_uri"):
+            return Response({"error": "Start Google sign-in from your workspace or the mobile app."}, status=400)
+        workspace_key = str(request.query_params.get("workspace", "")).strip().lower()
+        tenant = Tenant.objects.filter(workspace_key=workspace_key, is_deleted=False).first()
         GoogleSignInState.objects.filter(expires_at__lt=timezone.now() - timedelta(days=1)).delete()
         raw_state = start_mobile_state(request)
         try:
             url = signin_authorization_url(raw_state)
         except RuntimeError as exc:
-            return Response({'error': str(exc)}, status=503)
-        GoogleSignInState.objects.create(
-            state_hash=hashlib.sha256(raw_state.encode()).hexdigest(),
-            tenant=tenant,
-            expires_at=timezone.now() + timedelta(minutes=10),
-        )
-        return Response({'authorization_url': url})
+            return Response({"error": str(exc)}, status=503)
+        if tenant:
+            GoogleSignInState.objects.create(state_hash=hashlib.sha256(raw_state.encode()).hexdigest(),
+                tenant=tenant, expires_at=timezone.now() + timedelta(minutes=10))
+        return Response({"authorization_url": url})
+
+    def post(self, request):
+        origin = browser_google_origin()
+        if not browser_requested(request) or not origin or request.headers.get("Origin") != origin:
+            return Response({"error": "Google sign-in is unavailable."}, status=503)
+        workspace = request.data.get("workspace") if isinstance(request.data, dict) else None
+        if not isinstance(workspace, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", workspace):
+            return Response({"error": "Enter the workspace ID supplied by your administrator."}, status=400)
+        raw_state = "web-" + secrets.token_urlsafe(32)
+        verifier, nonce = secrets.token_urlsafe(48), secrets.token_urlsafe(32)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        tenant = Tenant.objects.filter(workspace_key=workspace.lower(), is_deleted=False).first()
+        if tenant:
+            GoogleSignInState.objects.create(state_hash=hashlib.sha256(raw_state.encode()).hexdigest(), tenant=tenant,
+                                             expires_at=timezone.now() + timedelta(minutes=10))
+        url = signin_authorization_url(raw_state, challenge=challenge, nonce=nonce)
+        response = Response({"authorization_url": url})
+        response.set_signed_cookie(GOOGLE_BROWSER_STATE, json.dumps([raw_state, verifier, nonce]),
+                                   salt=GOOGLE_BROWSER_STATE, max_age=600, httponly=True, samesite="Lax",
+                                   secure=origin.startswith("https://"), path=GOOGLE_CALLBACK_PATH)
+        return response
 
 
-class GoogleSignInCallback(APIView):
+class GoogleSignInCallback(NoStoreAuth, APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -862,17 +905,20 @@ class GoogleSignInCallback(APIView):
         )
         if native is not None:
             return native
-        values = {'google_error': error} if error else {'access': access, 'refresh': refresh, 'workspace': workspace}
         from partners.services import frontend_link
-
-        return HttpResponseRedirect(f'{frontend_link("/login")}#{urllib.parse.urlencode(values)}')
+        return HttpResponseRedirect(frontend_link("/login", {"sso": "failed"}))
 
     def get(self, request):
-        self.mobile_state = read_mobile_state(str(request.query_params.get('state', '')))
-        if request.query_params.get('error'):
-            return self._redirect(error='authorization_cancelled')
-        code = str(request.query_params.get('code', ''))
-        raw_state = str(request.query_params.get('state', ''))
+        raw_state = request.query_params.get("state", "")
+        if raw_state.startswith("web-") and len(raw_state) <= 256:
+            return self.browser_callback(request, raw_state)
+        self.mobile_state = read_mobile_state(raw_state)
+        if not self.mobile_state:
+            return self._redirect(error="authorization_invalid")
+        if request.query_params.get("error"):
+            return self._redirect(error="authorization_cancelled")
+        code = str(request.query_params.get("code", ""))
+        raw_state = str(request.query_params.get("state", ""))
         if not code or len(code) > 4096 or not raw_state or len(raw_state) > 2048:
             return self._redirect(error='authorization_invalid')
         state_hash = hashlib.sha256(raw_state.encode()).hexdigest()
@@ -898,10 +944,16 @@ class GoogleSignInCallback(APIView):
             return self._redirect(error='account_not_found')
         membership = Membership.objects.filter(tenant=tenant, user=user, is_active=True).first()
         if not membership:
-            return self._redirect(error='workspace_access_denied')
-        from rest_framework_simplejwt.tokens import RefreshToken
-
-        refresh_token = RefreshToken.for_user(user)
+            return self._redirect(error="workspace_access_denied")
+        from admin_console.models import AdminStaff
+        from accounts.workspace_access import workspace_access_denial
+        from accounts.workspace_mfa import needs_workspace_mfa
+        if AdminStaff.objects.filter(user=user, is_active=True).exists() or workspace_access_denial(tenant, membership=membership, branch_aware=True):
+            return self._redirect(error="workspace_access_denied")
+        if needs_workspace_mfa(user):
+            return self._redirect(error="workspace_mfa_required")
+        from partners.authentication import CredentialRefreshToken
+        refresh_token = CredentialRefreshToken.for_user(user)
         access_token = refresh_token.access_token
         AuditLog.objects.create(
             tenant=tenant,
@@ -913,64 +965,115 @@ class GoogleSignInCallback(APIView):
         )
         return self._redirect(access=str(access_token), refresh=str(refresh_token), workspace=tenant.workspace_key)
 
+    def browser_callback(self, request, raw_state):
+        from accounts.browser_sessions import COOKIE, COOKIE_PATH, revoke_browser_session
+        from accounts.workspace_mfa import GOOGLE_MFA_COOKIE, GOOGLE_MFA_PATH, needs_workspace_mfa, password_challenge
+        from accounts.workspace_access import workspace_access_denial
+        from admin_console.models import AdminStaff
+        from partners.authentication import CredentialRefreshToken
+        from partners.services import frontend_link
+        from .google_gmail import verify_browser_signin
+
+        response = HttpResponseRedirect(frontend_link("/login", {"sso": "failed"}))
+        response.delete_cookie(GOOGLE_BROWSER_STATE, path=GOOGLE_CALLBACK_PATH, samesite="Lax")
+        origin = browser_google_origin()
+        code = request.query_params.get("code", "")
+        if not origin or not 1 <= len(code) <= 4096:
+            return response
+        try:
+            expected, verifier, nonce = json.loads(request.get_signed_cookie(GOOGLE_BROWSER_STATE, salt=GOOGLE_BROWSER_STATE, max_age=600))
+        except (KeyError, ValueError, signing.BadSignature):
+            return response
+        if not constant_time_compare(expected, raw_state):
+            return response
+        with transaction.atomic():
+            state = GoogleSignInState.objects.select_for_update().select_related("tenant").filter(
+                state_hash=hashlib.sha256(raw_state.encode()).hexdigest(), used_at__isnull=True, expires_at__gt=timezone.now(),
+            ).first()
+            if not state:
+                return response
+            state.used_at = timezone.now()
+            state.save(update_fields=["used_at"])
+        try:
+            identity = exchange_signin_code(code, verifier=verifier)
+            email = verify_browser_signin(identity.get("id_token"), nonce)
+        except (RuntimeError, ValueError, TypeError):
+            return response
+        membership = Membership.objects.select_related("user").filter(
+            tenant=state.tenant, is_active=True, user__email__iexact=email, user__is_active=True,
+        ).first()
+        if (not membership or AdminStaff.objects.filter(user=membership.user, is_active=True).exists()
+                or workspace_access_denial(state.tenant, membership=membership, branch_aware=True)):
+            return response
+        if needs_workspace_mfa(membership.user):
+            challenge = password_challenge(membership.user, browser=True, remember=False)
+            challenge["workspace"] = state.tenant.workspace_key
+            redirect = HttpResponseRedirect(frontend_link("/login", {"sso": "mfa"}))
+            with transaction.atomic():
+                revoke_browser_session(request)
+            redirect.delete_cookie(COOKIE, path=COOKIE_PATH, samesite="Lax")
+            redirect.delete_cookie(GOOGLE_BROWSER_STATE, path=GOOGLE_CALLBACK_PATH, samesite="Lax")
+            redirect.set_signed_cookie(GOOGLE_MFA_COOKIE, json.dumps(challenge), salt=GOOGLE_MFA_COOKIE,
+                                       max_age=300, path=GOOGLE_MFA_PATH, httponly=True, samesite="Strict",
+                                       secure=origin.startswith("https://"))
+            return redirect
+        token = CredentialRefreshToken.for_user(membership.user)
+        redirect = Response({"refresh": str(token)}, status=302,
+                            headers={"Location": frontend_link("/login", {"sso": "complete", "workspace": state.tenant.workspace_key})})
+        issue_browser_session(request, redirect, persistent=False, secure=origin.startswith("https://"))
+        redirect.delete_cookie(GOOGLE_BROWSER_STATE, path=GOOGLE_CALLBACK_PATH, samesite="Lax")
+        redirect.data = None
+        AuditLog.objects.create(tenant=state.tenant, actor=membership.user, action="GOOGLE_SIGNIN_SUCCEEDED",
+                                object_type="User", object_id=str(membership.user_id))
+        return redirect
+
 
 class BankReconciliation(APIView):
-    def initial(self, request, *args, **kwargs):
-        super().initial(request, *args, **kwargs)
-        if request.membership.branch_scope_enabled:
-            from rest_framework.exceptions import PermissionDenied
-
-            raise PermissionDenied('Workspace-wide finance access is required for bank sources.')
-
     permission_classes = [HasTenantMembership]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request):
-        source_for = request.query_params.get('source_for')
-        if source_for:
-            try:
-                source_for = uuid.UUID(str(source_for))
-            except (ValueError, TypeError):
-                return Response({'error': 'source_for must be a statement UUID.'}, status=400)
-            statement = BankStatement.objects.filter(tenant=request.tenant, pk=source_for).first()
-            if not statement or not statement.original_file:
-                return Response(
-                    {'error': 'Original source is unavailable. Historical statements may predate file retention.'},
-                    status=404,
-                )
-            try:
-                source = statement.original_file.open('rb')
-            except (OSError, FileNotFoundError):
-                return Response(
-                    {'error': 'Original source is unavailable; transaction records were preserved.'}, status=404
-                )
-            return FileResponse(
-                source, as_attachment=True, filename=statement.filename, content_type='application/octet-stream'
-            )
+        from config.branch_scope import selected_branch_ids
+        from settlements.models import SourceAccount
         from . import reconciliation as matching
 
-        if request.query_params.get('suggestions_for'):
-            if not can_review(request):
-                return Response({'error': 'Finance role required'}, status=403)
-            return Response(matching.suggestions(request.tenant, request.query_params['suggestions_for']))
-        if request.query_params.get('history_for'):
-            return Response(matching.history(request.tenant, request.query_params['history_for'], request.query_params))
-        if request.query_params.get('group_for'):
+        branches = selected_branch_ids(request)
+        if request.query_params.get("accounts") == "1":
+            accounts = SourceAccount.objects.filter(tenant=request.tenant, scope="TENANT", kind="BANK", active=True)
+            if branches is not None:
+                accounts = accounts.filter(branch_dedicated=True, branch_id__in=branches)
+            return Response({"accounts": list(accounts.order_by("name").values("id", "name", "kind", "active", "currency", "branch_id", "branch_dedicated"))})
+        source_for = request.query_params.get("source_for")
+        if source_for:
+            try: source_for = uuid.UUID(str(source_for))
+            except (ValueError, TypeError): return Response({"error": "source_for must be a statement UUID."}, status=400)
+            statement = matching.scoped_statements(request.tenant, branches).filter(pk=source_for).first()
+            if not statement or not statement.original_file:
+                return Response({"error": "Original source is unavailable. Historical statements may predate file retention."}, status=404)
+            try: source = statement.original_file.open("rb")
+            except (OSError, FileNotFoundError): return Response({"error": "Original source is unavailable; transaction records were preserved."}, status=404)
+            return FileResponse(source, as_attachment=True, filename=statement.filename, content_type="application/octet-stream")
+        if request.query_params.get("suggestions_for"):
+            if not can_review(request): return Response({"error": "Finance role required"}, status=403)
+            return Response(matching.suggestions(request.tenant, request.query_params["suggestions_for"], branches=branches))
+        if request.query_params.get("history_for"):
+            return Response(matching.history(request.tenant, request.query_params["history_for"], request.query_params, branches=branches))
+        if request.query_params.get("group_for"):
             from django.shortcuts import get_object_or_404
-
-            from .models import ReconciliationGroup
-
-            group = get_object_or_404(
-                ReconciliationGroup, tenant=request.tenant, pk=matching.identifier(request.query_params['group_for'])
-            )
+            group = get_object_or_404(matching.scoped_groups(request.tenant, branches), pk=matching.identifier(request.query_params["group_for"]))
             return Response(matching.group_data(group))
-        return Response(matching.list_bank(request.tenant, request.query_params))
+        return Response(matching.list_bank(request.tenant, request.query_params, branches=branches))
 
     @transaction.atomic
     def post(self, request):
-        if not can_review(request):
-            return Response({'error': 'Finance role required'}, status=403)
-        if request.data.get('action') == 'generate_test_feed':
+        from config.branch_scope import selected_branch_ids
+        from .reconciliation import scoped_statements
+
+        branches = selected_branch_ids(request)
+        if not can_review(request): return Response({"error": "Finance role required"}, status=403)
+        if request.data.get("action") == "generate_test_feed":
+            if branches is not None:
+                return Response({"error": "Generate test bank data from the workspace-wide view."}, status=403)
             # Synthetic transactions are kept in a dedicated TEST account and are
             # never reconciled automatically or sent to a bank/payment provider.
             from settlements.models import SourceAccount
@@ -1092,23 +1195,23 @@ class BankReconciliation(APIView):
         from settlements.models import SourceAccount
 
         source_account = None
-        if request.data.get('account_id'):
-            try:
-                account_id = uuid.UUID(str(request.data['account_id']))
-            except (ValueError, TypeError):
-                return Response({'error': 'account_id must be a UUID.'}, status=400)
-            source_account = SourceAccount.objects.filter(
-                pk=account_id, scope='TENANT', tenant=request.tenant, kind='BANK', active=True
-            ).first()
-            if not source_account:
-                return Response({'error': 'Bank source account not found in this workspace.'}, status=404)
-            if request.data.get('currency', source_account.currency) != source_account.currency:
-                return Response({'error': 'Statement currency differs from its bank account.'}, status=400)
+        if branches is not None and not request.data.get("account_id"):
+            return Response({"error": "Select a dedicated bank account for this branch."}, status=400)
+        if request.data.get("account_id"):
+            try: account_id = uuid.UUID(str(request.data["account_id"]))
+            except (ValueError, TypeError): return Response({"error": "account_id must be a UUID."}, status=400)
+            accounts = SourceAccount.objects.filter(pk=account_id, scope="TENANT", tenant=request.tenant, kind="BANK", active=True)
+            if branches is not None:
+                accounts = accounts.filter(branch_dedicated=True, branch_id__in=branches)
+            source_account = accounts.first()
+            if not source_account: return Response({"error": "Bank source account not found in this workspace."}, status=404)
+            if request.data.get("currency", source_account.currency) != source_account.currency:
+                return Response({"error": "Statement currency differs from its bank account."}, status=400)
         raw = upload.read(10 * 1024 * 1024 + 1)
         if len(raw) > 10 * 1024 * 1024:
             return Response({'error': 'File exceeds 10 MB'}, status=400)
         digest = hashlib.sha256(raw).hexdigest()
-        existing = BankStatement.objects.filter(tenant=request.tenant, content_hash=digest).first()
+        existing = scoped_statements(request.tenant, branches).filter(content_hash=digest).first()
         if existing and source_account and existing.source_account_id != source_account.pk:
             return Response(
                 {
@@ -1213,38 +1316,15 @@ class BankReconciliation(APIView):
                         {'error': f'Invalid transaction row {line_number}; import was rolled back'}, status=400
                     )
                 parsed.append((tx_date, desc, ref, amount))
-            if workbook:
-                workbook.close()
-            statement = BankStatement.objects.create(
-                tenant=request.tenant,
-                source_account=source_account,
-                currency=source_account.currency if source_account else '',
-                provenance_note='Source account selected during upload' if source_account else '',
-                filename=upload.name[:255],
-                content_hash=digest,
-                imported_by=request.user,
-            )
+            if workbook: workbook.close()
+            branch_id = source_account.branch_id if source_account and source_account.branch_dedicated else None
+            statement = BankStatement.objects.create(tenant=request.tenant, branch_id=branch_id, source_account=source_account, currency=source_account.currency if source_account else "", provenance_note="Source account selected during upload" if source_account else "", filename=upload.name[:255], content_hash=digest, imported_by=request.user)
             imported = 0
             for tx_date, desc, ref, amount in parsed:
-                fingerprint = hashlib.sha256(
-                    f'{tx_date.isoformat()}|{amount:.2f}|{ref}|{desc}'.lower().encode()
-                ).hexdigest()
-                duplicate = BankTransaction.objects.filter(
-                    tenant=request.tenant,
-                    statement__source_account=source_account,
-                    statement__currency=source_account.currency if source_account else '',
-                    fingerprint=fingerprint,
-                ).exists()
-                BankTransaction.objects.create(
-                    tenant=request.tenant,
-                    statement=statement,
-                    transaction_date=tx_date,
-                    description=desc,
-                    reference=ref,
-                    amount=amount,
-                    fingerprint=fingerprint,
-                    status=BankTransaction.Status.DUPLICATE if duplicate else BankTransaction.Status.UNMATCHED,
-                )
+                fingerprint = hashlib.sha256(f"{tx_date.isoformat()}|{amount:.2f}|{ref}|{desc}".lower().encode()).hexdigest()
+                duplicate = BankTransaction.objects.filter(tenant=request.tenant, statement__source_account=source_account,
+                    statement__currency=source_account.currency if source_account else "", fingerprint=fingerprint).exists()
+                BankTransaction.objects.create(tenant=request.tenant, branch_id=statement.branch_id, statement=statement, transaction_date=tx_date, description=desc, reference=ref, amount=amount, fingerprint=fingerprint, status=BankTransaction.Status.DUPLICATE if duplicate else BankTransaction.Status.UNMATCHED)
                 imported += 1
             statement.original_file.save(f'{digest}.{extension}', ContentFile(raw), save=True)
             AuditLog.objects.create(
@@ -1283,13 +1363,13 @@ class BankReconciliation(APIView):
         from collections.abc import Mapping
 
         from . import reconciliation as matching
-
-        if not isinstance(request.data, Mapping):
-            raise ValidationError('Send an object with named fields.')
-        action = request.data.get('action')
-        if isinstance(action, str) and action.startswith('group_'):
-            return Response(matching.group_action(request.tenant, request.user, request.data))
-        return Response(matching.single_action(request.tenant, request.user, request.data))
+        if not isinstance(request.data, Mapping): raise ValidationError("Send an object with named fields.")
+        action = request.data.get("action")
+        from config.branch_scope import selected_branch_ids
+        branches = selected_branch_ids(request)
+        if isinstance(action, str) and action.startswith("group_"):
+            return Response(matching.group_action(request.tenant, request.user, request.data, branches=branches))
+        return Response(matching.single_action(request.tenant, request.user, request.data, branches=branches))
 
 
 class VendorPortalInvitations(APIView):

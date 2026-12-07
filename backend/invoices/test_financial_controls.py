@@ -367,31 +367,171 @@ def test_concurrent_invoice_intake_observes_one_shared_quota(workspace):
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.skipif(connection.vendor != 'postgresql', reason='PostgreSQL nullable-join regression')
 def test_trip_actions_and_customer_billing_on_postgresql(workspace):
-    from fleet.models import FleetCustomer, FleetDriver, FleetTrip, FleetVehicle, TransportOrder
+    from fleet.models import FleetCustomer,FleetVehicle,FleetDriver,FleetTrip,TransportOrder
+    s=workspace
+    vehicle=FleetVehicle.objects.create(tenant=s.tenant,registration_number="KA01AA2000",normalized_registration="KA01AA2000")
+    driver=FleetDriver.objects.create(tenant=s.tenant,name="Driver")
+    unlinked=FleetTrip.objects.create(tenant=s.tenant,vehicle=vehicle,driver=driver,trip_number="UNLINKED")
+    response=s.client.post(f"/api/v1/fleet/trips/{unlinked.id}/start",{},format="json")
+    assert response.status_code==200,response.data
+    response=s.client.post("/api/v1/fleet/customer-invoices",{"trip_id":str(unlinked.id)},format="json")
+    assert response.status_code==400,response.data
+    customer=FleetCustomer.objects.create(tenant=s.tenant,name="Customer")
+    order=TransportOrder.objects.create(tenant=s.tenant,customer=customer,order_number="ORDER-TEST",status="DELIVERED",agreed_amount=1000)
+    trip=FleetTrip.objects.create(tenant=s.tenant,vehicle=vehicle,driver=driver,trip_number="DELIVERED",transport_order=order,delivery_at=timezone.now(),delivery_signature_name="Receiver",status="COMPLETED")
+    response=s.client.post("/api/v1/fleet/customer-invoices",{"trip_id":str(trip.id)},format="json")
+    assert response.status_code==201,response.data
+
+
+def test_branch_finance_payment_reports_and_reconciliation(workspace):
+    from accounts.models import BranchMembership
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from phase3.models import BankStatement, BankTransaction
+    from settlements.models import SourceAccount
+    from tenants.models import Branch
 
     s = workspace
-    vehicle = FleetVehicle.objects.create(
-        tenant=s.tenant, registration_number='KA01AA2000', normalized_registration='KA01AA2000'
-    )
-    driver = FleetDriver.objects.create(tenant=s.tenant, name='Driver')
-    unlinked = FleetTrip.objects.create(tenant=s.tenant, vehicle=vehicle, driver=driver, trip_number='UNLINKED')
-    response = s.client.post(f'/api/v1/fleet/trips/{unlinked.id}/start', {}, format='json')
-    assert response.status_code == HTTPStatus.OK, response.data
-    response = s.client.post('/api/v1/fleet/customer-invoices', {'trip_id': str(unlinked.id)}, format='json')
-    assert response.status_code == HTTPStatus.BAD_REQUEST, response.data
-    customer = FleetCustomer.objects.create(tenant=s.tenant, name='Customer')
-    order = TransportOrder.objects.create(
-        tenant=s.tenant, customer=customer, order_number='ORDER-TEST', status='DELIVERED', agreed_amount=1000
-    )
-    trip = FleetTrip.objects.create(
-        tenant=s.tenant,
-        vehicle=vehicle,
-        driver=driver,
-        trip_number='DELIVERED',
-        transport_order=order,
-        delivery_at=timezone.now(),
-        delivery_signature_name='Receiver',
-        status='COMPLETED',
-    )
-    response = s.client.post('/api/v1/fleet/customer-invoices', {'trip_id': str(trip.id)}, format='json')
-    assert response.status_code == HTTPStatus.CREATED, response.data
+    north = Branch.objects.create(tenant=s.tenant, name="North", code="north")
+    south = Branch.objects.create(tenant=s.tenant, name="South", code="south")
+    member = Membership.objects.get(tenant=s.tenant, user=s.user)
+    headers = {"HTTP_X_WORKSPACE": s.tenant.workspace_key}
+    account_input = {"name": "North bank", "kind": "BANK", "provider": "BANK",
+        "external_reference": "north-bank", "currency": "INR", "branch_dedicated": True}
+    response = s.client.post("/api/v1/settlements/accounts", account_input, format="json", HTTP_X_BRANCH=str(north.pk), **headers)
+    assert response.status_code == 201, response.data
+    north_bank = SourceAccount.objects.get(pk=response.data["id"])
+    assert north_bank.branch_dedicated and north_bank.branch_id == north.pk
+    member.branch_scope_enabled = True
+    member.save(update_fields=["branch_scope_enabled"])
+    BranchMembership.objects.create(membership=member, branch=north)
+
+    def create_invoice(branch, number, amount):
+        return Invoice.objects.create(tenant=s.tenant, branch=branch, vendor=s.vendor,
+            invoice_number=number, invoice_total=amount, taxable_total=amount, status="PAYMENT_READY")
+
+    def create_account(branch, dedicated=True):
+        return SourceAccount.objects.create(tenant=s.tenant, branch=branch, branch_dedicated=dedicated,
+            name=branch.name, external_reference=str(uuid.uuid4()), scope="TENANT", kind="BANK", provider="BANK", currency="INR")
+
+    visible = create_invoice(north, "NORTH-1", "100")
+    hidden = create_invoice(south, "SOUTH-1", "999")
+    south_bank = create_account(south)
+    shared_bank = create_account(north, dedicated=False)
+    payments = "/api/v1/payments"
+    bank = "/api/v1/bank-reconciliation"
+    reports = "/api/v1/reports"
+
+    denied = s.client.post(payments, payment_payload(hidden), format="json", **headers)
+    assert denied.status_code == 400, denied.data
+    denied = s.client.post(payments, {**payment_payload(visible), "source_account": str(south_bank.pk)}, format="json", **headers)
+    assert denied.status_code == 400, denied.data
+    payload = {**payment_payload(visible, "30"), "source_account": str(north_bank.pk)}
+    recorded = s.client.post(payments, payload, format="json", **headers)
+    assert recorded.status_code == 201, recorded.data
+    assert s.client.post(payments, payload, format="json", **headers).status_code == 200
+    payment = Payment.objects.get(pk=recorded.data["id"])
+    assert payment.branch_id == north.pk == payment.allocations.get().branch_id
+
+    cross_payment = Payment.objects.create(tenant=s.tenant, branch=north, vendor=s.vendor,
+        paid_at=timezone.localdate(), amount="12", reference_number="wrong branch")
+    PaymentAllocation.objects.create(tenant=s.tenant, payment=cross_payment, invoice=hidden, amount="12")
+    register = s.client.get(payments + "?paginated=1", **headers)
+    assert register.status_code == 200, register.data
+    assert [item["id"] for item in register.data["results"]] == [str(payment.pk)]
+    assert register.data["total_recorded_amount"] == "30.00"
+    denied = s.client.get(payments, HTTP_X_BRANCH=str(south.pk), **headers)
+    assert denied.status_code == 403
+
+    from payments.models import PayoutInstruction
+    hidden_instruction = PayoutInstruction.objects.create(tenant=s.tenant, invoice=hidden, vendor=s.vendor,
+        branch=south, amount="10", idempotency_key=uuid.uuid4())
+    instructions = payments + "/instructions"
+    requested = s.client.post(instructions, {"invoice_id": str(visible.pk), "amount": "10",
+        "idempotency_key": str(uuid.uuid4())}, format="json", **headers)
+    assert requested.status_code == 201, requested.data
+    listed = s.client.get(instructions, **headers)
+    assert [item["id"] for item in listed.data["results"]] == [requested.data["id"]]
+    hidden_decision = s.client.post(f"{instructions}/{hidden_instruction.pk}/decision",
+        {"decision": "APPROVE", "note": "Reviewed"}, format="json", **headers)
+    assert hidden_decision.status_code == 404
+
+    outstanding = s.client.get(reports + "/vendor-outstanding", **headers)
+    assert outstanding.status_code == 200, outstanding.data
+    assert outstanding.data[0]["outstanding"] == Decimal("70")
+    csv_report = s.client.get(reports + "/vendor-outstanding?export=csv", **headers)
+    assert csv_report.status_code == 200
+    assert b"987" not in csv_report.content
+
+    accounts = s.client.get(bank + "?accounts=1", **headers)
+    assert accounts.status_code == 200, accounts.data
+    assert [row["id"] for row in accounts.data["accounts"]] == [north_bank.pk]
+    for account in (south_bank, shared_bank):
+        statement = BankStatement.objects.create(tenant=s.tenant, branch=account.branch, source_account=account,
+            currency="INR", filename="hidden.csv", content_hash=uuid.uuid4().hex)
+        row = BankTransaction.objects.create(tenant=s.tenant, branch=account.branch, statement=statement,
+            transaction_date=timezone.localdate(), amount="-30", description="Hidden row", fingerprint=uuid.uuid4().hex)
+        for param, record in (("suggestions_for", row), ("history_for", row), ("source_for", statement)):
+            assert s.client.get(f"{bank}?{param}={record.pk}", **headers).status_code == 404
+
+    data = f"date,description,amount,reference\n{timezone.localdate()},Supplier payment,-30,TEST-UTR\n"
+    upload = s.client.post(bank, {"account_id": str(north_bank.pk),
+        "file": SimpleUploadedFile("north.csv", data.encode())}, format="multipart", **headers)
+    assert upload.status_code == 201, upload.data
+    statement = BankStatement.objects.get(pk=upload.data["id"])
+    row = statement.transactions.get()
+    assert row.branch_id == north.pk == statement.branch_id
+    rows = s.client.get(bank, **headers)
+    assert rows.status_code == 200, rows.data
+    assert rows.data["count"] == rows.data["counts"]["UNMATCHED"] == 1
+    matched = s.client.patch(bank, {"action": "match", "transaction_id": str(row.pk),
+        "target_type": "VENDOR_PAYMENT", "target_id": str(payment.pk)}, format="json", **headers)
+    assert matched.status_code == 200, matched.data
+    confirmed = s.client.patch(bank, {"action": "reconcile", "transaction_id": str(row.pk)}, format="json", **headers)
+    assert confirmed.status_code == 200, confirmed.data
+    assert confirmed.data["status"] == "RECONCILED"
+
+    south_user = User.objects.create_user(username="finance-south", email="finance-south@example.test")
+    south_member = Membership.objects.create(tenant=s.tenant, user=south_user, role="FINANCE", branch_scope_enabled=True)
+    BranchMembership.objects.create(membership=south_member, branch=south)
+    south_client = APIClient()
+    south_client.force_authenticate(south_user)
+
+    denied = south_client.post(payments, payment_payload(visible, "5"), format="json", **headers)
+    assert denied.status_code == 400, denied.data
+    south_payload = {**payment_payload(hidden, "40"), "source_account": str(south_bank.pk)}
+    south_payment = south_client.post(payments, south_payload, format="json", **headers)
+    assert south_payment.status_code == 201, south_payment.data
+    south_register = south_client.get(payments + "?paginated=1", **headers)
+    assert south_register.status_code == 200, south_register.data
+    assert [item["id"] for item in south_register.data["results"]] == [south_payment.data["id"]]
+    assert south_register.data["total_recorded_amount"] == "40.00"
+
+    assert south_client.get(f"{bank}?history_for={row.pk}", **headers).status_code == 404
+    south_data = f"date,description,amount,reference\n{timezone.localdate()},South supplier payment,-40,TEST-UTR\n"
+    south_upload = south_client.post(bank, {"account_id": str(south_bank.pk),
+        "file": SimpleUploadedFile("south.csv", south_data.encode())}, format="multipart", **headers)
+    assert south_upload.status_code == 201, south_upload.data
+    south_statement = BankStatement.objects.get(pk=south_upload.data["id"])
+    south_row = south_statement.transactions.get()
+    assert south_row.branch_id == south.pk
+    assert s.client.get(f"{bank}?source_for={south_statement.pk}", **headers).status_code == 404
+    denied = south_client.patch(bank, {"action": "match", "transaction_id": str(south_row.pk),
+        "target_type": "VENDOR_PAYMENT", "target_id": str(payment.pk)}, format="json", **headers)
+    assert denied.status_code == 404, denied.data
+    south_match = south_client.patch(bank, {"action": "match", "transaction_id": str(south_row.pk),
+        "target_type": "VENDOR_PAYMENT", "target_id": south_payment.data["id"]}, format="json", **headers)
+    assert south_match.status_code == 200, south_match.data
+    south_confirmed = south_client.patch(bank, {"action": "reconcile", "transaction_id": str(south_row.pk)}, format="json", **headers)
+    assert south_confirmed.status_code == 200, south_confirmed.data
+    assert south_confirmed.data["status"] == "RECONCILED"
+
+    import csv
+    import io
+
+    for operator, expected_balance in ((s.client, Decimal("70")), (south_client, Decimal("947"))):
+        branch_report = operator.get(reports + "/vendor-outstanding", **headers)
+        assert branch_report.status_code == 200, branch_report.data
+        assert [item["outstanding"] for item in branch_report.data] == [expected_balance]
+        branch_csv = operator.get(reports + "/vendor-outstanding?export=csv", **headers)
+        assert branch_csv.status_code == 200
+        assert [Decimal(item["outstanding"]) for item in csv.DictReader(io.StringIO(branch_csv.content.decode()))] == [expected_balance]

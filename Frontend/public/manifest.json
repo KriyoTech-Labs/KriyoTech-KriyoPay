@@ -1,81 +1,100 @@
 {
-  "name": "KriyoPay Business Operations",
-  "short_name": "KriyoPay",
-  "description": "Finance and fleet operations control center for growing businesses",
-  "start_url": "/",
+  "name": "KriyoConnect Driver App",
+  "short_name": "KriyoDriver",
+  "description": "Driver mobile app for KriyoConnect fleet management",
+  "start_url": "/driver/trips",
   "display": "standalone",
   "background_color": "#F5F7F5",
-  "theme_color": "#1F3D2B",
+  "theme_color": "#16734A",
   "orientation": "portrait-primary",
-  "scope": "/",
+  "scope": "/driver/",
   "icons": [
     {
-      "src": "/icons/icon-72x72.png",
+      "src": "/icons/icon-72.png",
       "sizes": "72x72",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-96x96.png",
+      "src": "/icons/icon-96.png",
       "sizes": "96x96",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-128x128.png",
+      "src": "/icons/icon-128.png",
       "sizes": "128x128",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-144x144.png",
+      "src": "/icons/icon-144.png",
       "sizes": "144x144",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-152x152.png",
+      "src": "/icons/icon-152.png",
       "sizes": "152x152",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-192x192.png",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-384x384.png",
+      "src": "/icons/icon-384.png",
       "sizes": "384x384",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     }
   ],
-  "categories": ["business", "finance", "productivity"],
+  "categories": ["business", "productivity", "transportation"],
   "shortcuts": [
     {
-      "name": "Create Invoice",
-      "short_name": "New Invoice",
-      "description": "Create a new invoice",
-      "url": "/invoices/upload",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+      "name": "Start Trip",
+      "short_name": "Start",
+      "description": "Start a new trip",
+      "url": "/driver/trips?action=start",
+      "icons": [{ "src": "/icons/shortcut-start.png", "sizes": "192x192" }]
     },
     {
-      "name": "Dashboard",
-      "short_name": "Dashboard",
-      "description": "View your dashboard",
-      "url": "/",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+      "name": "Scan QR",
+      "short_name": "Scan",
+      "description": "Scan QR code for trip actions",
+      "url": "/driver/scan",
+      "icons": [{ "src": "/icons/shortcut-scan.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Log Fuel",
+      "short_name": "Fuel",
+      "description": "Log fuel entry",
+      "url": "/driver/fuel",
+      "icons": [{ "src": "/icons/shortcut-fuel.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Log Toll",
+      "short_name": "Toll",
+      "description": "Log toll entry",
+      "url": "/driver/tolls",
+      "icons": [{ "src": "/icons/shortcut-toll.png", "sizes": "192x192" }]
     }
   ],
-  "screenshots": [],
+  "related_applications": [],
   "prefer_related_applications": false,
-  "related_applications": []
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  }
 }

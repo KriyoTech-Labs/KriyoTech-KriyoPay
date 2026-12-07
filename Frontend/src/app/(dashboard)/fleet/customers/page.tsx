@@ -1,32 +1,12 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import {
-  Alert,
-  Box,
-  Button,
-  ButtonBase,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  InputAdornment,
-  TextField,
-  Typography,
-} from "@mui/material";
-import {
-  CircleCheck,
-  ClipboardList,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  UserRoundMinus,
-  UsersRound,
-} from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField, Typography } from "@mui/material";
+import { CircleCheck, ClipboardList, Pencil, Plus, RefreshCw, Search, UserRoundMinus, UsersRound } from "lucide-react";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
@@ -133,7 +113,12 @@ function responseError(data: Record<string, unknown> | null, fallback: string) {
 }
 
 export default function FleetCustomersPage() {
+  return <Suspense fallback={null}><CustomerDirectory /></Suspense>;
+}
+
+function CustomerDirectory() {
   const { t } = useLanguage();
+  const requestedCustomer = useSearchParams()?.get("customer");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -145,29 +130,52 @@ export default function FleetCustomersPage() {
   const [status, setStatus] = useState("");
   const [view, setView] = useState<DialogView | null>(null);
   const [selectedId, setSelectedId] = useState("");
-  const selected = customers.find((customer) => customer.id === selectedId);
+  const customerRequest = useRef<AbortController | null>(null);
+  const selected = customers.find(customer => customer.id === selectedId);
 
   const refresh = useCallback(async () => {
+    customerRequest.current?.abort();
+    const controller = new AbortController();
+    customerRequest.current = controller;
     setLoading(true);
     setError("");
     try {
-      const response = await apiFetch("/fleet/customers");
+      const response = await apiFetch("/fleet/customers", { signal: controller.signal });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(result))
-        throw new Error(responseError(result, "Could not load customers."));
+      if (controller.signal.aborted) return;
+      if (!response.ok || !Array.isArray(result)) throw new Error(responseError(result, "Could not load customers."));
       setCustomers(result);
       setLoaded(true);
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Could not load customers.",
-      );
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load customers.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
   useEffect(() => {
+    function resetBranch() {
+      setCustomers([]);
+      setLoaded(false);
+      setView(null);
+      setSelectedId("");
+      void refresh();
+    }
     void refresh();
+    window.addEventListener("kriyopay:branch-change", resetBranch);
+    return () => {
+      customerRequest.current?.abort();
+      window.removeEventListener("kriyopay:branch-change", resetBranch);
+    };
   }, [refresh]);
+  useEffect(() => {
+    if (!requestedCustomer || !customers.some(customer => customer.id === requestedCustomer)) return;
+    setDialogError("");
+    setSelectedId(requestedCustomer);
+    setView("details");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("customer");
+    window.history.replaceState(null, "", url);
+  }, [customers, requestedCustomer]);
 
   function openDialog(next: DialogView, customer?: Customer) {
     setDialogError("");
@@ -278,56 +286,38 @@ export default function FleetCustomersPage() {
     setSearch("");
   };
 
-  return (
-    <Box
-      component="main"
-      sx={{
-        minWidth: 0,
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 },
-        py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
-        color: "#20372B",
-        containerType: "inline-size",
-        containerName: "fleet-customers",
-      }}
-    >
-      <Box
-        component="header"
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 1.5,
-          minHeight: { sm: 110 },
-          borderRadius: 2.5,
-          px: { xs: 2, sm: 3 },
-          py: { xs: 2, sm: 2.5 },
-          color: "#FFFFFF",
-          background:
-            "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}
-      >
-        <Box>
-          <Typography
-            component="h1"
-            sx={{
-              fontSize: { xs: "1.5rem", sm: "2rem" },
-              fontWeight: 750,
-              letterSpacing: "-.035em",
-              lineHeight: 1.15,
-            }}
-          >
-            {t("Customers")}
-          </Typography>
-          <Typography sx={{ mt: 0.5, fontSize: ".875rem", color: "#D7E9DC" }}>
-            {t(
-              "Manage contacts, billing details, and dock waiting charges for transport customers.",
-            )}
+  return <Box component="main" sx={{
+    minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    containerType: "inline-size", containerName: "fleet-customers",
+  }}>
+    <EnterpriseHeading title="Customers" description="Manage contacts, billing details, and dock waiting charges for transport customers." actions={<>
+        <Button variant="outlined" startIcon={<RefreshCw size={16} aria-hidden />} disabled={loading || busy} onClick={() => void refresh()}>
+          {loading && loaded ? t("Refreshing…") : t("Refresh")}
+        </Button>
+        <Button component={Link} href="/fleet/orders" variant="outlined" startIcon={<ClipboardList size={16} aria-hidden />}>{t("Transport orders")}</Button>
+        <Button variant="contained" disableElevation startIcon={<Plus size={17} aria-hidden />} disabled={loading || busy}
+          onClick={() => openDialog("add")} aria-haspopup="dialog">{t("Add customer")}</Button>
+    </>} />
+
+    <Box role="group" aria-label={t("Filter customers by status")} sx={{
+      display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
+      "@container fleet-customers (min-width: 500px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
+    }}>
+      {statuses.map(({ value, label, icon: Icon, tone }) => <ButtonBase key={value} type="button" disabled={!loaded}
+        aria-pressed={status === value} onClick={() => setStatus(value)} sx={{
+          ...panel, minHeight: 62, justifyContent: "flex-start", gap: 1, p: { xs: 1, sm: 1.5 }, textAlign: "left",
+          "&:hover": { bgcolor: "#F4F7F0" },
+          "&[aria-pressed=true]": { bgcolor: "#F0F7EF", borderColor: "#ABCBB5", boxShadow: "inset 0 -2px #16734A" },
+          "&.Mui-focusVisible": { outline: "2px solid #16734A", outlineOffset: -2 },
+        }}>
+        <Box component="span" sx={{ ...iconTile, width: { xs: 28, sm: 36 }, height: { xs: 28, sm: 36 }, ...tone }}>
+          <Icon size={17} aria-hidden />
+        </Box>
+        <Box component="span" sx={{ minWidth: 0 }}>
+          <Typography component="span" sx={{ ...muted, display: "block", fontWeight: 650 }}>{label}</Typography>
+          <Typography component="span" sx={{ display: "block", mt: .25, fontSize: "1.25rem", fontWeight: 750, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>
+            {loaded ? number.format(counts[value]) : "—"}
           </Typography>
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>

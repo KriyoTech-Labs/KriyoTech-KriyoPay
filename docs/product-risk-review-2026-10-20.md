@@ -1,4 +1,4 @@
-# KriyoPay product risk review — 20 October 2026
+# KriyoConnect product risk review — 20 October 2026
 
 ## Assessment
 

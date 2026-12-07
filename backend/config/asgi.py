@@ -1,5 +1,5 @@
 """
-ASGI config for KriyoPay project.
+ASGI config for KriyoConnect project.
 """
 
 import os

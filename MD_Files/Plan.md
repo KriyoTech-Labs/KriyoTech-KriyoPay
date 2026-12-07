@@ -1,8 +1,10 @@
-# KriyoPay Product Plan
+# KriyoConnect Product Plan
+
+> Historical MVP plan. See the [product overview](KRIYOCONNECT_OVERVIEW.md) for current capabilities. The Tally work described below has been retired.
 
 ## Vision and positioning
 
-**KriyoPay helps Indian SMEs stop paying incorrect supplier invoices by matching every invoice to its PO and GRN, flagging exceptions, and producing a Tally-ready payment record.** It is an invoice-to-payment control tower: a focused workflow around evidence, matching, approvals, and export rather than a replacement ERP.
+**KriyoConnect helps Indian SMEs stop paying incorrect supplier invoices by matching every invoice to its PO and GRN, flagging exceptions, and producing a Tally-ready payment record.** It is an invoice-to-payment control tower: a focused workflow around evidence, matching, approvals, and export rather than a replacement ERP.
 
 ## Target customer
 

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kriyopay"
 version = "1.0.0"
-description = "KriyoPay Business Operations Platform"
+description = "KriyoConnect Business Operations Platform"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

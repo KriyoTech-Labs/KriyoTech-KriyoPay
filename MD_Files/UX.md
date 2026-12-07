@@ -1,4 +1,4 @@
-# KriyoPay product UX
+# KriyoConnect product UX
 
 ## Product promise
 
@@ -31,7 +31,6 @@ Help finance teams move each supplier invoice from arrival to a confident, appro
 - Goods received
 - Financial notes
 - Duplicate review
-- Tally export
 - Audit log
 
 ### Controls
@@ -85,7 +84,7 @@ Queues explain why an item is blocked, its age or due date, who owns it, and the
 
 ## Visual and accessibility direction
 
-- Retain KriyoPay’s forest-green and mint identity, white surfaces, quiet borders, and high-contrast body text.
+- Retain KriyoConnect’s forest-green and mint identity, white surfaces, quiet borders, and high-contrast body text.
 - Use consistent page titles, short descriptions, spacing, button styles, status badges, and table density.
 - Use color with text and icons; never communicate status by color alone.
 - Maintain visible keyboard focus, logical tab order, semantic table headers, form labels, and `aria-live` status feedback.
@@ -115,7 +114,3 @@ Queues explain why an item is blocked, its age or due date, who owns it, and the
 - An uncertain WhatsApp send remains unresolved until a finance user checks Meta WhatsApp Manager and records evidence plus the message ID or confirms non-delivery. The interface does not retry uncertain sends.
 - Workspace sign in asks for email/password only, then discovers memberships and prompts users who belong to multiple companies to choose one. New company workspaces are created by the internal admin and owners join through an emailed invitation; public self-signup is disabled.
 - Internal staff use a separate modern sign-in at `/admin-login`. A first-run operator command creates the first Super Admin and prints a generated password once; tenant membership does not grant internal access.
-
-# Tally export setup
-
-Workspace finance users can open **Configure ledger mappings** from the Tally export page. The mapping form accepts a Tally name for vendor, purchase category, GST rate, TDS section, voucher type, and cost center dimensions. It preserves readable fallback labels until configured and only affects future CSV files. The app does not connect to or post data directly into a customer's Tally company.

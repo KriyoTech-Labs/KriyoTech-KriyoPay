@@ -32,9 +32,12 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.http import FileResponse, HttpResponse
+from django.db.models import Exists, OuterRef, Subquery, DecimalField, Value, Q
+from django.db.models.functions import Abs, Coalesce
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
 from accounts.models import Membership
@@ -142,22 +145,28 @@ def pay_policy_evidence(tenant, driver_id, effective_date):
     return evidence
 
 
-def filter_trips_from_request(queryset, params):
-    search = params.get('search', '').strip()
+def filter_trips_from_request(queryset, params, *, manifest_tenant=None):
+    search = params.get("search", "").strip()[:200]
     if search:
-        queryset = queryset.filter(
-            Q(trip_number__icontains=search)
-            | Q(customer_reference__icontains=search)
-            | Q(origin__icontains=search)
-            | Q(destination__icontains=search)
-            | Q(transport_order__order_number__icontains=search)
-            | Q(transport_order__customer__name__icontains=search)
-            | Q(vehicle__registration_number__icontains=search)
-            | Q(driver__name__icontains=search)
+        match = (
+            Q(trip_number__icontains=search) | Q(customer_reference__icontains=search)
+            | Q(origin__icontains=search) | Q(destination__icontains=search)
+            | Q(transport_order__order_number__icontains=search) | Q(transport_order__customer__name__icontains=search)
+            | Q(vehicle__registration_number__icontains=search) | Q(driver__name__icontains=search)
         )
-    if params.get('status'):
-        queryset = queryset.filter(status=params['status'])
-    for param, field in (('vehicle_id', 'vehicle_id'), ('driver_id', 'driver_id')):
+        if manifest_tenant:
+            try:
+                match |= Q(pk=UUID(search))
+            except ValueError:
+                pass
+            manifest = FleetTripManifestItem.objects.filter(tenant=manifest_tenant, trip_id=OuterRef("pk")).exclude(
+                status=FleetTripManifestItem.Status.CANCELLED,
+            ).filter(Q(order__order_number__icontains=search) | Q(order__customer__name__icontains=search))
+            match |= Q(Exists(manifest))
+        queryset = queryset.filter(match)
+    if params.get("status"):
+        queryset = queryset.filter(status=params["status"])
+    for param, field in (("vehicle_id", "vehicle_id"), ("driver_id", "driver_id")):
         if params.get(param):
             try:
                 UUID(params[param])
@@ -434,14 +443,56 @@ class FleetMaintenance(APIView):
 
     def get(self, request):
         if request.membership.role == Membership.Role.DRIVER:
-            return Response({'error': 'Fleet manager access required.'}, status=403)
-        rows = (
-            FleetMaintenanceRecord.objects.filter(tenant=request.tenant)
-            .select_related('vehicle', 'receipt')
-            .order_by('-service_date', '-created_at')
-        )
-        if request.query_params.get('vehicle_id'):
-            rows = rows.filter(vehicle_id=request.query_params['vehicle_id'])
+            return Response({"error": "Fleet manager access required."}, status=403)
+        rows = FleetMaintenanceRecord.objects.filter(tenant=request.tenant, vehicle__tenant=request.tenant)
+        rows = rows.select_related("vehicle", "receipt").order_by("-service_date", "-created_at", "-pk")
+        vehicle_id = request.query_params.get("vehicle_id")
+        try:
+            vehicle_id = UUID(vehicle_id) if vehicle_id else None
+        except ValueError:
+            raise ValidationError("Choose a valid truck.") from None
+        if request.query_params.get("view") == "register":
+            from .maintenance_work_orders import current_service_records
+            rows = scope_to_selected_branch(rows, request)
+            today = timezone.localdate()
+            open_breakdowns = Q(breakdown_at__isnull=False, returned_to_service_at__isnull=True)
+            current = Q(pk__in=current_service_records(request.tenant).order_by().values("pk"))
+            buckets = {
+                "breakdown": open_breakdowns,
+                "overdue": current & Q(next_due_date__lt=today),
+                "soon": current & Q(next_due_date__range=(today, today + timedelta(days=30))),
+            }
+            counts = rows.aggregate(total=Count("pk"), **{key: Count("pk", filter=value) for key, value in buckets.items()})
+            breakdowns = rows.filter(open_breakdowns).order_by("breakdown_at", "pk")[:10]
+            record_id = request.query_params.get("record")
+            if record_id:
+                try:
+                    rows = rows.filter(pk=UUID(record_id))
+                except ValueError:
+                    raise ValidationError("Choose a valid service record.") from None
+            if vehicle_id:
+                rows = rows.filter(vehicle_id=vehicle_id)
+            search = request.query_params.get("q", "").strip()[:200]
+            if search:
+                rows = rows.filter(Q(vehicle__registration_number__icontains=search) | Q(description__icontains=search)
+                    | Q(category__icontains=search) | Q(vendor__icontains=search) | Q(failure_code__icontains=search))
+            bucket = request.query_params.get("bucket", "")
+            if bucket:
+                if bucket not in buckets:
+                    raise ValidationError("Choose a valid maintenance filter.")
+                rows = rows.filter(buckets[bucket])
+            paginator = FleetRegisterPagination()
+            page = paginator.paginate_queryset(rows.select_related("reminder_work_order"), request, view=self)
+            active_ids = set(current_service_records(request.tenant).filter(pk__in=[row.pk for row in page]).values_list("pk", flat=True))
+            response = paginator.get_paginated_response([
+                {**_maintenance_data(row), "schedule_is_current": row.pk in active_ids,
+                 "has_work_order": getattr(row, "reminder_work_order", None) is not None} for row in page
+            ])
+            response.data.update(counts=counts, breakdowns=[_maintenance_data(row) for row in breakdowns],
+                today=today.isoformat(), due_soon_through=(today + timedelta(days=30)).isoformat())
+            return response
+        if vehicle_id:
+            rows = rows.filter(vehicle_id=vehicle_id)
         return Response([_maintenance_data(row) for row in rows[:1000]])
 
     @transaction.atomic
@@ -475,107 +526,93 @@ class FleetMaintenance(APIView):
             ):
                 raise ValueError
         except (TypeError, ValueError, ArithmeticError):
-            return Response({'error': 'Enter valid dates and non-negative cost/odometer values.'}, status=400)
-        description = str(request.data.get('description', '')).strip()
-        if not description:
-            return Response({'description': 'Describe the service or repair.'}, status=400)
-        breakdown_at = parse_datetime(str(request.data['breakdown_at'])) if request.data.get('breakdown_at') else None
-        returned_at = (
-            parse_datetime(str(request.data['returned_to_service_at']))
-            if request.data.get('returned_to_service_at')
-            else None
-        )
-        if (request.data.get('breakdown_at') and (not breakdown_at or not timezone.is_aware(breakdown_at))) or (
-            request.data.get('returned_to_service_at') and (not returned_at or not timezone.is_aware(returned_at))
-        ):
-            return Response({'error': 'Breakdown and return timestamps must include a timezone.'}, status=400)
-        if (
-            (returned_at and not breakdown_at)
-            or (breakdown_at and returned_at and returned_at < breakdown_at)
-            or (breakdown_at and breakdown_at > timezone.now())
-            or (returned_at and returned_at > timezone.now())
-        ):
-            return Response({'error': 'Return must follow breakdown; breakdown cannot be in the future.'}, status=400)
-        receipt = _fleet_file(request, request.FILES['receipt']) if request.FILES.get('receipt') else None
-        row = FleetMaintenanceRecord.objects.create(
-            tenant=request.tenant,
-            vehicle=vehicle,
-            category=category,
-            description=description[:240],
-            service_date=service_date,
-            odometer_km=odometer,
-            cost=cost,
-            vendor=str(request.data.get('vendor', ''))[:180],
-            next_due_date=next_due_date,
-            next_due_odometer_km=next_odometer,
-            notes=str(request.data.get('notes', ''))[:5000],
-            receipt=receipt,
-            created_by=request.user,
-            failure_code=str(request.data.get('failure_code', '')).strip().upper()[:64],
-            breakdown_at=breakdown_at,
-            returned_to_service_at=returned_at,
-        )
-        audit(
-            request,
-            'FLEET_MAINTENANCE_RECORDED',
-            row,
-            {'category': category, 'cost': f'{cost:.2f}', 'vehicle_id': str(vehicle.id)},
-        )
+            return Response({"error": "Enter valid dates and non-negative cost/odometer values."}, status=400)
+        description = str(request.data.get("description", "")).strip()
+        if not description: return Response({"description": "Describe the service or repair."}, status=400)
+        breakdown_at = parse_datetime(str(request.data["breakdown_at"])) if request.data.get("breakdown_at") else None
+        returned_at = parse_datetime(str(request.data["returned_to_service_at"])) if request.data.get("returned_to_service_at") else None
+        if (request.data.get("breakdown_at") and (not breakdown_at or not timezone.is_aware(breakdown_at))) or (request.data.get("returned_to_service_at") and (not returned_at or not timezone.is_aware(returned_at))):
+            return Response({"error": "Breakdown and return timestamps must include a timezone."}, status=400)
+        if (returned_at and not breakdown_at) or (breakdown_at and returned_at and returned_at < breakdown_at) or (breakdown_at and breakdown_at > timezone.now()) or (returned_at and returned_at > timezone.now()):
+            return Response({"error": "Return must follow breakdown; breakdown cannot be in the future."}, status=400)
+        selected_branch = get_selected_branch(request)
+        if selected_branch and vehicle.branch_id != selected_branch.pk:
+            return Response({"error": "Choose a truck in the selected branch."}, status=400)
+        receipt = _fleet_file(request, request.FILES["receipt"]) if request.FILES.get("receipt") else None
+        row = FleetMaintenanceRecord.objects.create(tenant=request.tenant, vehicle=vehicle, branch=vehicle.branch, category=category,
+            description=description[:240], service_date=service_date, odometer_km=odometer, cost=cost,
+            vendor=str(request.data.get("vendor", ""))[:180], next_due_date=next_due_date,
+            next_due_odometer_km=next_odometer, notes=str(request.data.get("notes", ""))[:5000],
+            receipt=receipt, created_by=request.user, failure_code=str(request.data.get("failure_code", "")).strip().upper()[:64],
+            breakdown_at=breakdown_at, returned_to_service_at=returned_at)
+        audit(request, "FLEET_MAINTENANCE_RECORDED", row, {"category": category, "cost": f"{cost:.2f}", "vehicle_id": str(vehicle.id)})
         return Response(_maintenance_data(row), status=201)
 
 
 class FleetLogisticsDocuments(APIView):
     permission_classes = [HasTenantMembership]
 
+    def records(self, request):
+        rows = FleetLogisticsDocument.objects.filter(tenant=request.tenant)
+        branch = get_selected_branch(request)
+        if branch:
+            rows = rows.filter(
+                Q(trip__branch=branch)
+                | Q(trip__isnull=True, transport_order__branch=branch)
+                | Q(trip__isnull=True, transport_order__isnull=True)
+            )
+        return rows
+
     def get(self, request):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Fleet document review access required.'}, status=403)
-        rows = (
-            FleetLogisticsDocument.objects.filter(tenant=request.tenant)
-            .select_related('document', 'trip', 'transport_order')
-            .order_by('-created_at')[:500]
-        )
+            return Response({"error": "Fleet document review access required."}, status=403)
+        rows = self.records(request).select_related("document", "trip", "transport_order").order_by("-created_at")[:500]
         return Response([logistics_document_data(row) for row in rows])
 
     @transaction.atomic
     def post(self, request, record_id):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Fleet document review access required.'}, status=403)
-        if set(request.data) - {'trip_id', 'order_id', 'fields', 'confirm'}:
-            return Response({'error': 'Unsupported document review field.'}, status=400)
-        record = (
-            FleetLogisticsDocument.objects.select_for_update()
-            .select_related('document')
-            .filter(tenant=request.tenant, id=record_id)
-            .first()
-        )
-        if not record:
-            return Response({'error': 'Logistics document not found.'}, status=404)
-        fields = request.data.get('fields', record.extracted_fields)
-        if not isinstance(fields, dict):
-            return Response({'error': 'Document fields must be an object.'}, status=400)
-        if len(json.dumps(fields, default=str)) > 10000:
-            return Response({'error': 'Document fields are too large.'}, status=400)
+            return Response({"error": "Fleet document review access required."}, status=403)
+        if set(request.data) - {"trip_id", "order_id", "fields", "confirm"}:
+            return Response({"error": "Unsupported document review field."}, status=400)
+        record = self.records(request).select_for_update(of=("self",)).select_related("document").filter(id=record_id).first()
+        if not record: return Response({"error": "Logistics document not found."}, status=404)
+        if request.data.get("confirm") is True and record.status == FleetLogisticsDocument.Status.CONFIRMED:
+            return Response(logistics_document_data(record))
+        fields = request.data.get("fields", record.extracted_fields)
+        if not isinstance(fields, dict): return Response({"error": "Document fields must be an object."}, status=400)
+        if len(json.dumps(fields, default=str)) > 10000: return Response({"error": "Document fields are too large."}, status=400)
         record.extracted_fields = fields
-        if request.data.get('trip_id'):
-            record.trip = FleetTrip.objects.filter(tenant=request.tenant, id=request.data['trip_id']).first()
-            if not record.trip:
-                return Response({'error': 'Trip not found in this workspace.'}, status=404)
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        orders = scope_to_selected_branch(TransportOrder.objects.filter(tenant=request.tenant), request)
+        trip_id = request.data.get("trip_id")
+        order_id = request.data.get("order_id")
+        if trip_id or order_id:
+            try:
+                trip_id = UUID(str(trip_id)) if trip_id else None
+                order_id = UUID(str(order_id)) if order_id else None
+            except ValueError:
+                return Response({"error": "Choose a valid trip or transport order."}, status=400)
+        if trip_id:
+            record.trip = trips.filter(pk=trip_id).first()
+            if not record.trip: return Response({"error": "Trip not found in this workspace."}, status=404)
             record.transport_order = record.trip.transport_order
-        if request.data.get('order_id'):
-            record.transport_order = TransportOrder.objects.filter(
-                tenant=request.tenant, id=request.data['order_id']
-            ).first()
-            if not record.transport_order:
-                return Response({'error': 'Transport order not found in this workspace.'}, status=404)
-            if record.trip_id and record.trip.transport_order_id != record.transport_order_id:
-                return Response({'error': 'The selected trip and transport order do not belong together.'}, status=400)
-            record.trip = FleetTrip.objects.filter(
-                tenant=request.tenant, transport_order=record.transport_order
-            ).first()
-        if request.data.get('confirm') is True:
-            if record.status == FleetLogisticsDocument.Status.CONFIRMED:
-                return Response(logistics_document_data(record))
+        if order_id:
+            record.transport_order = orders.filter(pk=order_id).first()
+            if not record.transport_order: return Response({"error": "Transport order not found in this workspace."}, status=404)
+            manifest = FleetTripManifestItem.objects.filter(tenant=request.tenant, trip_id=OuterRef("pk"), order_id=order_id).exclude(
+                status=FleetTripManifestItem.Status.CANCELLED,
+            )
+            matching_trips = trips.exclude(status=FleetTrip.Status.CANCELLED).filter(Q(transport_order_id=order_id) | Q(Exists(manifest)))
+            if record.trip_id:
+                if not matching_trips.filter(pk=record.trip_id).exists():
+                    return Response({"error": "The selected trip and transport order do not belong together."}, status=400)
+            else:
+                candidates = list(matching_trips.order_by("pk")[:2])
+                if len(candidates) > 1 and record.kind == FleetLogisticsDocument.Kind.PROOF_OF_DELIVERY and request.data.get("confirm") is True:
+                    return Response({"error": "This order has several trips. Select the trip covered by this proof of delivery."}, status=400)
+                record.trip = candidates[0] if len(candidates) == 1 else None
+        if request.data.get("confirm") is True:
             if record.status not in {FleetLogisticsDocument.Status.NEEDS_REVIEW, FleetLogisticsDocument.Status.FAILED}:
                 return Response({'error': 'Wait until extraction finishes before confirming.'}, status=409)
             if not record.trip and not record.transport_order:
@@ -586,6 +623,7 @@ class FleetLogisticsDocuments(APIView):
             record.confirmed_by = request.user
             record.confirmed_at = timezone.now()
             if record.kind == FleetLogisticsDocument.Kind.PROOF_OF_DELIVERY and record.trip:
+                record.trip = get_object_or_404(trips.select_for_update(), pk=record.trip_id)
                 record.trip.delivery_proof = record.document
                 if fields.get('received_by'):
                     record.trip.delivery_signature_name = str(fields['received_by'])[:160]
@@ -797,18 +835,20 @@ def transport_invoice_data(invoice):
     }
 
 
+def scoped_transport_invoices(request):
+    return scope_to_selected_branch(
+        TransportInvoice.objects.filter(tenant=request.tenant, order__tenant=request.tenant),
+        request, branch_field="order__branch",
+    )
+
+
 class TransportInvoices(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
         if request.membership.role == Membership.Role.DRIVER:
-            return Response({'error': 'Customer billing access required.'}, status=403)
-        rows = (
-            TransportInvoice.objects.filter(tenant=request.tenant)
-            .select_related('customer', 'order', 'trip')
-            .prefetch_related('collections', 'credit_notes')
-            .order_by('-created_at')
-        )
+            return Response({"error": "Customer billing access required."}, status=403)
+        rows = scoped_transport_invoices(request).select_related("customer", "order", "trip").prefetch_related("collections", "credit_notes").order_by("-created_at")
         return Response([transport_invoice_data(row) for row in rows])
 
     @transaction.atomic
@@ -817,17 +857,11 @@ class TransportInvoices(APIView):
             return Response({'error': 'Customer billing permission required.'}, status=403)
         serializer = TransportInvoiceCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        trip = get_object_or_404(
-            FleetTrip.objects.select_for_update(of=('self',)).select_related('transport_order__customer'),
-            tenant=request.tenant,
-            id=serializer.validated_data['trip_id'],
-        )
-        manifest_order_ids = list(
-            FleetTripManifestItem.objects.filter(tenant=request.tenant, trip=trip)
-            .exclude(status=FleetTripManifestItem.Status.CANCELLED)
-            .values_list('order_id', flat=True)
-        )
-        chosen_order_id = serializer.validated_data.get('order_id')
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = get_object_or_404(trips.select_for_update(of=("self",)).select_related("transport_order__customer"), id=serializer.validated_data["trip_id"])
+        manifest_order_ids = list(FleetTripManifestItem.objects.filter(tenant=request.tenant, trip=trip)
+            .exclude(status=FleetTripManifestItem.Status.CANCELLED).values_list("order_id", flat=True))
+        chosen_order_id = serializer.validated_data.get("order_id")
         if chosen_order_id:
             if chosen_order_id not in manifest_order_ids and chosen_order_id != trip.transport_order_id:
                 return Response({'error': 'Choose a shipment carried on this trip.'}, status=400)
@@ -837,15 +871,8 @@ class TransportInvoices(APIView):
             chosen_order_id = manifest_order_ids[0]
         else:
             chosen_order_id = trip.transport_order_id
-        order = (
-            get_object_or_404(
-                TransportOrder.objects.select_for_update().select_related('customer'),
-                pk=chosen_order_id,
-                tenant=request.tenant,
-            )
-            if chosen_order_id
-            else None
-        )
+        orders = scope_to_selected_branch(TransportOrder.objects.filter(tenant=request.tenant), request)
+        order = get_object_or_404(orders.select_for_update(of=("self",)).select_related("customer"), pk=chosen_order_id) if chosen_order_id else None
         if order is None:
             return Response({'error': 'Link this trip to a customer transport order before billing.'}, status=400)
         if trip.delivery_at is None or order.status != TransportOrder.Status.DELIVERED:
@@ -1166,17 +1193,11 @@ class TransportInvoiceIssue(APIView):
     @transaction.atomic
     def post(self, request, invoice_id):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Customer billing permission required.'}, status=403)
-        target = get_object_or_404(TransportInvoice, tenant=request.tenant, id=invoice_id)
+            return Response({"error": "Customer billing permission required."}, status=403)
+        target = get_object_or_404(scoped_transport_invoices(request), id=invoice_id)
         trip = FleetTrip.objects.select_for_update().get(tenant=request.tenant, pk=target.trip_id)
         order = TransportOrder.objects.select_for_update().get(tenant=request.tenant, pk=target.order_id)
-        invoice = get_object_or_404(
-            TransportInvoice.objects.select_for_update(of=('self',))
-            .select_related('customer', 'order', 'trip')
-            .prefetch_related('collections'),
-            tenant=request.tenant,
-            id=invoice_id,
-        )
+        invoice = get_object_or_404(scoped_transport_invoices(request).select_for_update(of=("self",)).select_related("customer", "order", "trip").prefetch_related("collections"), id=invoice_id)
         if invoice.status != TransportInvoice.Status.DRAFT:
             return Response({'error': 'Only draft customer invoices can be issued.'}, status=409)
         if invoice.billing_snapshot.get('closeout_version'):
@@ -1218,12 +1239,8 @@ class TransportInvoiceCollections(APIView):
     @transaction.atomic
     def post(self, request, invoice_id):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Customer collection permission required.'}, status=403)
-        invoice = get_object_or_404(
-            TransportInvoice.objects.select_for_update().select_related('customer', 'order', 'trip'),
-            tenant=request.tenant,
-            id=invoice_id,
-        )
+            return Response({"error": "Customer collection permission required."}, status=403)
+        invoice = get_object_or_404(scoped_transport_invoices(request).select_for_update(of=("self",)).select_related("customer", "order", "trip"), id=invoice_id)
         serializer = TransportCollectionCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         key = serializer.validated_data.get('idempotency_key')
@@ -1291,8 +1308,8 @@ class TransportInvoicePdfDownload(APIView):
             return Response({'error': 'Invoice download requires billing access.'}, status=403)
 
         invoice = get_object_or_404(
-            TransportInvoice.objects.filter(tenant=request.tenant).select_related(
-                'tenant', 'customer', 'order', 'trip', 'trip__vehicle'
+            scoped_transport_invoices(request).select_related(
+                "tenant", "customer", "order", "trip", "trip__vehicle"
             ),
             id=invoice_id,
         )
@@ -1315,30 +1332,27 @@ class TransportInvoiceCreditNotes(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request, invoice_id):
-        invoice = get_object_or_404(TransportInvoice, tenant=request.tenant, id=invoice_id)
-        cns = invoice.credit_notes.all().order_by('-created_at')
-        return Response(
-            [
-                {
-                    'id': str(cn.id),
-                    'credit_note_number': cn.credit_note_number,
-                    'amount': f'{cn.amount:.2f}',
-                    'credit_note_date': cn.credit_note_date.isoformat(),
-                    'reason': cn.reason,
-                    'status': cn.status,
-                }
-                for cn in cns
-            ]
-        )
+        invoice = get_object_or_404(scoped_transport_invoices(request), id=invoice_id)
+        cns = invoice.credit_notes.all().order_by("-created_at")
+        return Response([
+            {
+                "id": str(cn.id),
+                "credit_note_number": cn.credit_note_number,
+                "amount": f"{cn.amount:.2f}",
+                "credit_note_date": cn.credit_note_date.isoformat(),
+                "reason": cn.reason,
+                "status": cn.status,
+            }
+            for cn in cns
+        ])
 
     @transaction.atomic
     def post(self, request, invoice_id):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
             return Response({'error': 'Credit note issue requires finance permissions.'}, status=403)
         invoice = get_object_or_404(
-            TransportInvoice.objects.select_for_update().select_related('customer', 'order', 'trip'),
-            tenant=request.tenant,
-            id=invoice_id,
+            scoped_transport_invoices(request).select_for_update(of=("self",)).select_related("customer", "order", "trip"),
+            id=invoice_id
         )
         if invoice.status not in {
             TransportInvoice.Status.ISSUED,
@@ -1482,25 +1496,52 @@ class FleetFuelStatementImport(APIView):
         return Response(result, status=200 if result.get('imported', 0) > 0 or not result.get('errors') else 400)
 
 
+class FleetRegisterPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = "page_size"
+    max_page_size = 50
+
+
 class TripCollection(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
         rows = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
-        rows = (
-            rows.select_related('vehicle', 'driver', 'transport_order__customer', 'driver_earning')
-            .prefetch_related('revenue_lines', 'expense_lines')
-            .order_by('-created_at')
-        )
         if request.membership.role == Membership.Role.DRIVER:
             rows = rows.filter(driver__user=request.user)
-        rows = filter_trips_from_request(rows, request.query_params).annotate(
-            pod_available=Exists(TripDeliveryProof.objects.filter(trip_id=OuterRef('pk'))),
-            delivery_exception=Exists(
-                TripDeliveryProof.objects.filter(trip_id=OuterRef('pk')).exclude(shortage='', damage='')
-            ),
+        register = request.query_params.get("view") == "register"
+        status_counts = {}
+        if register:
+            status_counts = {
+                row["status"]: row["total"] for row in rows.order_by().values("status").annotate(total=Count("pk"))
+            }
+            register_status = request.query_params.get("register_status", "")
+            if register_status == "NEEDS_ACTION":
+                rows = rows.filter(status__in=(FleetTrip.Status.COMPLETED, FleetTrip.Status.REJECTED))
+            elif register_status:
+                if register_status not in FleetTrip.Status.values:
+                    raise ValidationError("Choose a valid trip status.")
+                rows = rows.filter(status=register_status)
+            if trip_id := request.query_params.get("trip_id"):
+                try:
+                    rows = rows.filter(pk=UUID(trip_id))
+                except ValueError:
+                    raise ValidationError("Choose a valid trip.") from None
+        rows = filter_trips_from_request(rows, request.query_params, manifest_tenant=request.tenant if register else None)
+        rows = rows.select_related("vehicle", "driver", "transport_order__customer", "driver_earning").prefetch_related(
+            "revenue_lines", "expense_lines", "manifest_items__order__customer",
+            Prefetch("stops", queryset=FleetTripStop.objects.select_related("order").order_by("sequence")),
+        ).order_by("-created_at", "-pk").annotate(
+            pod_available=Exists(TripDeliveryProof.objects.filter(trip_id=OuterRef("pk"))),
+            delivery_exception=Exists(TripDeliveryProof.objects.filter(trip_id=OuterRef("pk")).exclude(shortage="", damage="")),
         )
-        return Response(FleetTripSerializer(rows, many=True, context={'tenant': request.tenant}).data)
+        if register:
+            paginator = FleetRegisterPagination()
+            page = paginator.paginate_queryset(rows, request, view=self)
+            response = paginator.get_paginated_response(FleetTripSerializer(page, many=True, context={"tenant": request.tenant}).data)
+            response.data["status_counts"] = status_counts
+            return response
+        return Response(FleetTripSerializer(rows, many=True, context={"tenant": request.tenant}).data)
 
     @transaction.atomic
     def post(self, request):
@@ -1547,17 +1588,9 @@ class TripCollection(APIView):
         try:
             trip = serializer.save(tenant=request.tenant, branch=branch, created_by=request.user)
             if trip.transport_order_id:
-                order = (
-                    TransportOrder.objects.select_for_update()
-                    .select_related('customer')
-                    .get(id=trip.transport_order_id, tenant=request.tenant)
-                )
-                FleetTripManifestItem.objects.get_or_create(
-                    tenant=request.tenant,
-                    trip=trip,
-                    order=order,
-                    defaults={'quantity': order.load_quantity, 'load_unit': order.load_unit},
-                )
+                order = TransportOrder.objects.select_for_update(of=("self",)).select_related("customer").get(id=trip.transport_order_id, tenant=request.tenant)
+                FleetTripManifestItem.objects.get_or_create(tenant=request.tenant, trip=trip, order=order,
+                    defaults={"quantity": order.load_quantity, "load_unit": order.load_unit})
                 for sequence, kind, address, lat, lon, due in [
                     (
                         1,
@@ -1958,15 +1991,9 @@ class FreightImportRowAction(APIView):
     @transaction.atomic
     def post(self, request, row_id, action):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Freight reconciliation access required.'}, status=403)
-        row = (
-            FreightImportRow.objects.select_for_update()
-            .select_related('batch', 'trip')
-            .filter(tenant=request.tenant, id=row_id)
-            .first()
-        )
-        if not row:
-            return Response({'error': 'Imported freight row not found.'}, status=404)
+            return Response({"error": "Freight reconciliation access required."}, status=403)
+        row = FreightImportRow.objects.select_for_update(of=("self",)).select_related("batch", "trip").filter(tenant=request.tenant, id=row_id).first()
+        if not row: return Response({"error": "Imported freight row not found."}, status=404)
         if row.status != FreightImportRow.Status.NEEDS_REVIEW:
             return Response({'error': 'This row has already been reconciled or ignored.'}, status=409)
         if action == 'ignore':
@@ -2452,12 +2479,8 @@ class ReturnLoadOfferAction(APIView):
             return Response({'error': 'Unsupported return-load action fields.'}, status=400)
 
         order = TransportOrder.objects.select_for_update().filter(tenant=request.tenant, id=order_id).first()
-        source = (
-            FleetTrip.objects.select_for_update()
-            .select_related('vehicle', 'driver')
-            .filter(tenant=request.tenant, id=source_trip_id)
-            .first()
-        )
+        source = FleetTrip.objects.select_for_update(of=("self",)).select_related("vehicle", "driver").filter(
+            tenant=request.tenant, id=source_trip_id).first()
         if not order or not source:
             return Response({'error': 'The source trip or open order was not found in this workspace.'}, status=404)
         offer = (
@@ -2971,15 +2994,10 @@ class DockAppointmentAction(APIView):
     @transaction.atomic
     def post(self, request, appointment_id, action):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Warehouse scheduling access required.'}, status=403)
-        if set(request.data) - {'note', 'delay_reason'}:
-            return Response({'error': 'Only a note can be provided for this action.'}, status=400)
-        row = (
-            DockAppointment.objects.select_for_update()
-            .select_related('tenant', 'dock', 'order__customer')
-            .filter(tenant=request.tenant, id=appointment_id)
-            .first()
-        )
+            return Response({"error": "Warehouse scheduling access required."}, status=403)
+        if set(request.data) - {"note", "delay_reason"}:
+            return Response({"error": "Only a note can be provided for this action."}, status=400)
+        row = DockAppointment.objects.select_for_update(of=("self",)).select_related("tenant", "dock", "order__customer").filter(tenant=request.tenant, id=appointment_id).first()
         if not row:
             return Response({'error': 'Appointment not found.'}, status=404)
         transitions = {
@@ -3031,25 +3049,19 @@ class FleetTripReport(APIView):
 
     def get(self, request):
         if request.membership.role == Membership.Role.DRIVER:
-            return Response({'error': 'Fleet report access required.'}, status=403)
+            return Response({"error": "Fleet report access required."}, status=403)
+        from admin_console.models import KriyoProduct
+        from admin_console.product_access import request_product_enabled
+
+        include_route = request_product_enabled(request, KriyoProduct.ROUTE)
+        include_budget = request_product_enabled(request, KriyoProduct.BUDGET)
         tenant = request.tenant
-        income = (
-            TripRevenueLine.objects.filter(trip_id=OuterRef('pk'), tenant=tenant, status='APPROVED', is_estimated=False)
-            .order_by()
-            .values('trip_id')
-            .annotate(total=Sum('amount'))
-            .values('total')[:1]
-        )
-        costs = (
-            TripExpenseLine.objects.filter(trip_id=OuterRef('pk'), tenant=tenant, status='APPROVED', is_estimated=False)
-            .order_by()
-            .values('trip_id')
-            .annotate(total=Sum('amount'))
-            .values('total')[:1]
-        )
-        rows = FleetTrip.objects.filter(tenant=tenant, status=FleetTrip.Status.APPROVED).select_related(
-            'vehicle', 'driver'
-        )
+        income = TripRevenueLine.objects.filter(trip_id=OuterRef("pk"), tenant=tenant, status="APPROVED", is_estimated=False).order_by().values("trip_id").annotate(total=Sum("amount")).values("total")[:1]
+        signed_cost = Case(When(is_refund=True, then=-Abs("amount")), default=F("amount"))
+        costs = TripExpenseLine.objects.filter(trip_id=OuterRef("pk"), tenant=tenant, status="APPROVED", is_estimated=False).order_by().values("trip_id").annotate(total=Sum(signed_cost)).values("total")[:1]
+        rows = scope_to_selected_branch(
+            FleetTrip.objects.filter(tenant=tenant, status=FleetTrip.Status.APPROVED), request,
+        ).select_related("vehicle", "driver", "transport_order")
         report_params = request.query_params.copy()
         report_params.pop('status', None)
         rows = filter_trips_from_request(rows, report_params)
@@ -3066,8 +3078,8 @@ class FleetTripReport(APIView):
             ),
         ).order_by('-starts_at', '-created_at')
         trip_ids = []
-        by_driver, by_vehicle, by_month = {}, {}, {}
-        total_income = total_costs = Decimal('0.00')
+        by_driver, by_vehicle, by_month, by_route = {}, {}, {}, {}
+        total_income = total_costs = Decimal("0.00")
         trip_count = 0
         for trip in rows:
             trip_ids.append(trip.id)
@@ -3075,11 +3087,17 @@ class FleetTripReport(APIView):
             total_income += revenue
             total_costs += expense
             trip_count += 1
-            month = (trip.starts_at.date() if trip.starts_at else trip.created_at.date()).strftime('%Y-%m')
+            month = (trip.starts_at.date() if trip.starts_at else trip.created_at.date()).strftime("%Y-%m")
+            order = trip.transport_order
+            origin = " ".join(trip.origin.split()) or (" ".join(order.origin.split()) if order else "")
+            destination = " ".join(trip.destination.split()) or (" ".join(order.destination.split()) if order else "")
+            route = (origin.casefold(), destination.casefold()) if origin and destination else ("", "")
+            route_label = f"{origin} → {destination}" if origin and destination else "Unassigned route"
             group_values = (
                 (by_driver, str(trip.driver_id), trip.driver.name),
                 (by_vehicle, str(trip.vehicle_id), trip.vehicle.registration_number),
                 (by_month, month, month),
+                (by_route, json.dumps(route, ensure_ascii=False), route_label),
             )
             for groups, key, label in group_values:
                 row = groups.setdefault(
@@ -3089,45 +3107,31 @@ class FleetTripReport(APIView):
                 row['income'] += revenue
                 row['costs'] += expense
 
-        category_totals = (
-            TripExpenseLine.objects.filter(
-                tenant=tenant,
-                trip_id__in=trip_ids,
-                status=TripExpenseLine.ReviewStatus.APPROVED,
-                is_estimated=False,
-            )
-            .values('category')
-            .annotate(
-                actual=Sum('amount'),
-                budgeted=Sum('budgeted_amount'),
-                over_budget=Sum(
-                    Case(
-                        When(
-                            budgeted_amount__isnull=False,
-                            amount__gt=F('budgeted_amount'),
-                            then=F('amount') - F('budgeted_amount'),
-                        ),
-                        default=Value(Decimal('0.00')),
-                        output_field=DecimalField(max_digits=18, decimal_places=2),
-                    )
-                ),
-                trips=Count('trip_id', distinct=True),
-            )
-            .order_by('category')
-        )
+        category_totals = TripExpenseLine.objects.filter(
+            tenant=tenant,
+            trip_id__in=trip_ids,
+            status=TripExpenseLine.ReviewStatus.APPROVED,
+            is_estimated=False,
+        ).values("category").annotate(
+            actual=Sum(signed_cost),
+            budgeted=Sum("budgeted_amount"),
+            over_budget=Sum(Case(
+                When(is_refund=False, budgeted_amount__isnull=False, amount__gt=F("budgeted_amount"), then=F("amount") - F("budgeted_amount")),
+                default=Value(Decimal("0.00")),
+                output_field=DecimalField(max_digits=18, decimal_places=2),
+            )),
+            trips=Count("trip_id", distinct=True),
+        ).order_by("category")
         category_labels = dict(TripExpenseLine.Category.choices)
-        by_cost_category = [
-            {
-                'id': row['category'],
-                'name': category_labels.get(row['category'], row['category']),
-                'trips': row['trips'],
-                'actual': f'{row["actual"] or Decimal("0.00"):.2f}',
-                'budgeted': f'{row["budgeted"] or Decimal("0.00"):.2f}',
-                'over_budget': f'{row["over_budget"] or Decimal("0.00"):.2f}',
-            }
-            for row in category_totals
-        ]
-        budget_overrun_total = sum((Decimal(row['over_budget']) for row in by_cost_category), Decimal('0.00'))
+        by_cost_category = [{
+            "id": row["category"],
+            "name": category_labels.get(row["category"], row["category"]),
+            "trips": row["trips"],
+            "actual": f"{row['actual'] or Decimal('0.00'):.2f}",
+            "budgeted": f"{row['budgeted'] or Decimal('0.00'):.2f}",
+            "over_budget": f"{row['over_budget'] or Decimal('0.00'):.2f}",
+        } for row in category_totals] if include_budget else []
+        budget_overrun_total = sum((Decimal(row["over_budget"]) for row in by_cost_category), Decimal("0.00"))
 
         def format_groups(groups):
             return [
@@ -3140,19 +3144,18 @@ class FleetTripReport(APIView):
                 for row in groups.values()
             ]
 
-        return Response(
-            {
-                'trip_count': trip_count,
-                'income': f'{total_income:.2f}',
-                'costs': f'{total_costs:.2f}',
-                'margin': f'{total_income - total_costs:.2f}',
-                'by_driver': format_groups(by_driver),
-                'by_truck': format_groups(by_vehicle),
-                'by_month': format_groups(by_month),
-                'by_cost_category': by_cost_category,
-                'budget_overrun_total': f'{budget_overrun_total:.2f}',
-            }
-        )
+        return Response({
+            "trip_count": trip_count,
+            "income": f"{total_income:.2f}",
+            "costs": f"{total_costs:.2f}",
+            "margin": f"{total_income - total_costs:.2f}",
+            "by_driver": format_groups(by_driver),
+            "by_truck": format_groups(by_vehicle),
+            "by_month": format_groups(by_month),
+            **({"by_route": format_groups(by_route)} if include_route else {}),
+            **({"by_cost_category": by_cost_category,
+                "budget_overrun_total": f"{budget_overrun_total:.2f}"} if include_budget else {}),
+        })
 
 
 class FleetAlerts(APIView):
@@ -3160,8 +3163,7 @@ class FleetAlerts(APIView):
 
     def get(self, request):
         if request.membership.role == Membership.Role.DRIVER:
-            return Response({'error': 'Fleet manager access required.'}, status=403)
-        history = {}
+            return Response({"error": "Fleet manager access required."}, status=403)
         distance_history = {}
         historical_trips = (
             FleetTrip.objects.filter(
@@ -3186,39 +3188,27 @@ class FleetAlerts(APIView):
             started = past.loaded_at or past.pickup_at or past.starts_at
             if started and past.delivery_at and past.delivery_at > started:
                 route_key = (normalize_location(past.origin), normalize_location(past.destination))
-                history.setdefault(route_key, []).append((past.delivery_at - started).total_seconds())
-                if (
-                    past.odometer_start is not None
-                    and past.odometer_end is not None
-                    and past.odometer_end > past.odometer_start
-                ):
+                if past.odometer_start is not None and past.odometer_end is not None and past.odometer_end > past.odometer_start:
                     distance_history.setdefault(route_key, []).append(past.odometer_end - past.odometer_start)
-        median_seconds = {key: statistics.median(values) for key, values in history.items() if len(values) >= 3}
-        controls = request.tenant.settings.get('fleet_controls', {})
-        low_margin_pct = Decimal(str(controls.get('low_margin_percent', '5')))
-        duplicate_receipts = set(
-            TripExpenseLine.objects.filter(tenant=request.tenant, receipt__isnull=False, is_estimated=False)
-            .exclude(status=TripExpenseLine.ReviewStatus.REJECTED)
-            .values('receipt__checksum_sha256')
-            .annotate(use_count=Count('id'))
-            .filter(use_count__gt=1)
-            .values_list('receipt__checksum_sha256', flat=True)
-        )
-        trips = (
-            FleetTrip.objects.filter(tenant=request.tenant)
-            .exclude(status=FleetTrip.Status.DRAFT)
-            .select_related('vehicle', 'driver', 'transport_order')
-            .prefetch_related(
-                Prefetch('expense_lines', queryset=TripExpenseLine.objects.select_related('receipt')), 'revenue_lines'
-            )
-        )
+        controls = request.tenant.settings.get("fleet_controls", {})
+        low_margin_pct = Decimal(str(controls.get("low_margin_percent", "5")))
+        duplicate_receipts = set(TripExpenseLine.objects.filter(tenant=request.tenant, receipt__isnull=False,
+            is_estimated=False).exclude(status=TripExpenseLine.ReviewStatus.REJECTED).values("receipt__checksum_sha256")
+            .annotate(use_count=Count("id")).filter(use_count__gt=1).values_list("receipt__checksum_sha256", flat=True))
+        from .eta import delivery_timing, with_eta_inputs
+        now = timezone.now()
+        baselines = historical_route_eta_baselines(request.tenant)
+        from .delivery_attempts import Attempt, unresolved_attempts
+        retry_queue = unresolved_attempts(Attempt.objects.filter(
+            tenant=request.tenant, retry_starts_at__isnull=True)).select_related("order")
+        trips = with_eta_inputs(scope_to_selected_branch(
+            FleetTrip.objects.filter(tenant=request.tenant).exclude(status=FleetTrip.Status.DRAFT), request,
+        )).select_related("vehicle", "driver").prefetch_related(
+            Prefetch("expense_lines", queryset=TripExpenseLine.objects.select_related("receipt")), "revenue_lines",
+            Prefetch("delivery_attempts", queryset=retry_queue, to_attr="delivery_retry_queue"))
         alerts = []
-        for trip in trips.iterator(chunk_size=200):
-            actual_expenses = [
-                line
-                for line in trip.expense_lines.all()
-                if not line.is_estimated and line.status != TripExpenseLine.ReviewStatus.REJECTED
-            ]
+        for trip in trips:
+            actual_expenses = [line for line in trip.expense_lines.all() if not line.is_estimated and line.status != TripExpenseLine.ReviewStatus.REJECTED]
             actual_revenue = [line for line in trip.revenue_lines.all() if not line.is_estimated]
             costs = sum((line.amount for line in actual_expenses), Decimal('0'))
             income = sum((line.amount for line in actual_revenue), Decimal('0'))
@@ -3261,38 +3251,22 @@ class FleetAlerts(APIView):
                         }
                     )
             delivery_due_at = trip.transport_order.delivery_due_at if trip.transport_order_id else None
-            departure = trip.loaded_at or trip.pickup_at or trip.starts_at
-            route_key = (
-                normalize_location(trip.origin or (trip.transport_order.origin if trip.transport_order_id else '')),
-                normalize_location(
-                    trip.destination or (trip.transport_order.destination if trip.transport_order_id else '')
-                ),
-            )
-            route_median = median_seconds.get(route_key)
-            if trip.status == FleetTrip.Status.IN_PROGRESS and departure and route_median:
-                estimated_arrival = departure + timedelta(seconds=route_median)
-                if delivery_due_at and estimated_arrival > delivery_due_at:
-                    minutes_late = max(1, int((estimated_arrival - delivery_due_at).total_seconds() // 60))
-                    alerts.append(
-                        {
-                            'id': f'predicted-delay:{trip.id}',
-                            'kind': 'PREDICTED_DELIVERY_DELAY',
-                            'trip_id': str(trip.id),
-                            'trip_number': trip.trip_number,
-                            'message': f'Based on {len(history[route_key])} previous trips on this route, estimated arrival is about {minutes_late} minute(s) after the scheduled delivery.',
-                            'estimated_arrival_at': estimated_arrival.isoformat(),
-                            'expected_delivery_at': delivery_due_at.isoformat(),
-                            'history_trip_count': len(history[route_key]),
-                            'is_open': True,
-                            'amount': '0.00',
-                        }
-                    )
-            if delivery_due_at and trip.status in (
-                FleetTrip.Status.IN_PROGRESS,
-                FleetTrip.Status.COMPLETED,
-                FleetTrip.Status.SUBMITTED,
-                FleetTrip.Status.APPROVED,
-            ):
+            route_key = (normalize_location(trip.origin or (trip.transport_order.origin if trip.transport_order_id else "")), normalize_location(trip.destination or (trip.transport_order.destination if trip.transport_order_id else "")))
+            if trip.status == FleetTrip.Status.IN_PROGRESS:
+                for failure in trip.delivery_retry_queue:
+                    alerts.append({"id": f"failed-delivery:{failure.pk}", "kind": "DELIVERY_ATTEMPT_FAILED",
+                        "trip_id": str(trip.pk), "trip_number": trip.trip_number, "is_open": True, "amount": "0.00",
+                        "message": f"{failure.order.order_number}: {failure.get_reason_display()}. Schedule redelivery."})
+                timing = delivery_timing(trip, now, baselines)
+                status = timing.risk_status(now)
+                if status:
+                    stop = timing.target.stop_id or "trip"
+                    alerts.append({"id": f"predicted-delay:{trip.id}:{stop}", "kind": "PREDICTED_DELIVERY_DELAY",
+                        "trip_id": str(trip.id), "trip_number": trip.trip_number, "message": timing.warning(now),
+                        "risk_status": status, "eta_method": timing.method,
+                        "estimated_arrival_at": timing.arrival.isoformat() if timing.arrival else None,
+                        "expected_delivery_at": timing.target.due_at.isoformat(), "is_open": True, "amount": "0.00"})
+            if delivery_due_at and trip.status in (FleetTrip.Status.COMPLETED, FleetTrip.Status.SUBMITTED, FleetTrip.Status.APPROVED):
                 observed_at = trip.delivery_at or timezone.now()
                 delay_seconds = max(0, int((observed_at - delivery_due_at).total_seconds()))
                 if delay_seconds:
@@ -3436,31 +3410,19 @@ class FleetAlerts(APIView):
                         }
                     )
         today = timezone.localdate()
-        for document in FleetVehicleDocument.objects.filter(
-            tenant=request.tenant, expires_on__lte=today + timedelta(days=30)
-        ).select_related('vehicle'):
+        documents = scope_to_selected_branch(FleetVehicleDocument.objects.filter(
+            tenant=request.tenant, expires_on__lte=today + timedelta(days=30)), request, "vehicle__branch")
+        for document in documents.select_related("vehicle"):
             days = (document.expires_on - today).days
-            label = 'expired' if days < 0 else 'expires today' if days == 0 else f'expires in {days} day(s)'
-            alerts.append(
-                {
-                    'id': f'vehicle-document:{document.id}',
-                    'kind': 'TRUCK_DOCUMENT_EXPIRY',
-                    'vehicle_id': str(document.vehicle_id),
-                    'truck': document.vehicle.registration_number,
-                    'message': f'{document.get_kind_display()} for truck {document.vehicle.registration_number} {label}.',
-                    'expires_on': document.expires_on.isoformat(),
-                    'is_open': True,
-                    'amount': '0.00',
-                }
-            )
-        maintenance_rows = (
-            current_service_records(request.tenant)
-            .filter(
-                vehicle__status=FleetVehicle.Status.ACTIVE,
-            )
-            .filter(Q(next_due_date__lte=today + timedelta(days=14)) | Q(next_due_odometer_km__isnull=False))
-            .select_related('vehicle')
-        )
+            label = "expired" if days < 0 else "expires today" if days == 0 else f"expires in {days} day(s)"
+            alerts.append({"id": f"vehicle-document:{document.id}", "kind": "TRUCK_DOCUMENT_EXPIRY", "vehicle_id": str(document.vehicle_id),
+                "truck": document.vehicle.registration_number, "message": f"{document.get_kind_display()} for truck {document.vehicle.registration_number} {label}.",
+                "expires_on": document.expires_on.isoformat(), "is_open": True, "amount": "0.00"})
+        maintenance_rows = scope_to_selected_branch(current_service_records(request.tenant), request).filter(
+            vehicle__status=FleetVehicle.Status.ACTIVE,
+        ).filter(
+            Q(next_due_date__lte=today + timedelta(days=14)) | Q(next_due_odometer_km__isnull=False)
+        ).select_related("vehicle")
         odometers = {}
         for record in maintenance_rows:
             date_due = record.next_due_date is not None and record.next_due_date <= today + timedelta(days=14)
@@ -3736,31 +3698,23 @@ class TripDetail(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request, trip_id):
-        trip = get_object_or_404(
-            FleetTrip.objects.select_related('vehicle', 'driver', 'transport_order__customer').prefetch_related(
-                'revenue_lines', 'expense_lines'
-            ),
-            tenant=request.tenant,
-            id=trip_id,
-        )
-        if request.membership.role == Membership.Role.DRIVER and trip.driver.user_id != request.user.id:
-            return Response({'error': 'You can only view your assigned trips.'}, status=403)
-        return Response(FleetTripSerializer(trip, context={'tenant': request.tenant}).data)
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = get_object_or_404(trips.select_related("vehicle", "driver", "transport_order__customer").prefetch_related("revenue_lines", "expense_lines"), id=trip_id)
+        is_driver = request.membership.role == Membership.Role.DRIVER
+        if is_driver and trip.driver.user_id != request.user.id:
+            return Response({"error": "You can only view your assigned trips."}, status=403)
+        return Response(FleetTripSerializer(trip, context={"tenant": request.tenant, "include_driver_captures": is_driver}).data)
 
     @transaction.atomic
     def patch(self, request, trip_id):
+        from .delivery_attempts import attempts_for, unresolved_failure
+
         if request.membership.role not in EDIT_ROLES:
-            return Response({'error': 'Fleet edit permission required'}, status=403)
-        trip = get_object_or_404(FleetTrip.objects.select_for_update(), tenant=request.tenant, id=trip_id)
-        if trip.status not in (
-            FleetTrip.Status.DRAFT,
-            FleetTrip.Status.IN_PROGRESS,
-            FleetTrip.Status.COMPLETED,
-            FleetTrip.Status.REJECTED,
-        ):
-            return Response(
-                {'error': 'Only draft, in-progress, completed, or rejected trips can be edited.'}, status=409
-            )
+            return Response({"error": "Fleet edit permission required"}, status=403)
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = get_object_or_404(trips.select_for_update(), id=trip_id)
+        if trip.status not in (FleetTrip.Status.DRAFT, FleetTrip.Status.IN_PROGRESS, FleetTrip.Status.COMPLETED, FleetTrip.Status.REJECTED):
+            return Response({"error": "Only draft, in-progress, completed, or rejected trips can be edited."}, status=409)
         # Lock resources before overlap validation; trip creation uses the same resource locks.
         vehicle_id = request.data.get('vehicle_id', trip.vehicle_id)
         driver_id = request.data.get('driver_id', trip.driver_id)
@@ -3773,8 +3727,13 @@ class TripDetail(APIView):
         serializer = FleetTripSerializer(trip, data=request.data, partial=True, context={'tenant': request.tenant})
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        starts_at = values.get('starts_at', trip.starts_at)
-        ends_at = values.get('ends_at', trip.ends_at)
+        starts_at = values.get("starts_at", trip.starts_at)
+        ends_at = values.get("ends_at", trip.ends_at)
+        if "transport_order" in values and values["transport_order"] != trip.transport_order and attempts_for(trip).exists():
+            return Response({"error": "This direct delivery already has recorded attempts."}, status=409)
+        if (values["vehicle"].pk != trip.vehicle_id or values["driver"].pk != trip.driver_id
+                or starts_at != trip.starts_at or ends_at != trip.ends_at) and unresolved_failure(trip):
+            return Response({"error": "Use Delivery Operations to manage the unresolved delivery retry."}, status=409)
         if trip.status in (FleetTrip.Status.DRAFT, FleetTrip.Status.IN_PROGRESS):
             maintenance_start, maintenance_end = trip_booking_window(trip.transport_order, starts_at, ends_at)
             conflict = maintenance_conflict(request.tenant, values['vehicle'].pk, maintenance_start, maintenance_end)
@@ -4116,6 +4075,8 @@ class TripAction(APIView):
 
     @transaction.atomic
     def post(self, request, trip_id, action):
+        from .delivery_attempts import delivered as record_delivery_success, unresolved_failure
+
         trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
         trip = get_object_or_404(trips.select_for_update(of=('self',)).select_related('transport_order'), id=trip_id)
         has_ordered_stops = FleetTripStop.objects.filter(tenant=request.tenant, trip=trip).exists()
@@ -4209,8 +4170,10 @@ class TripAction(APIView):
                 )
             if request.data.get('epod') == '1':
                 proof_data = prepare_proof(request, trip)
-            verb = 'FLEET_TRIP_COMPLETED'
-        elif action == 'submit':
+            if not has_ordered_stops:
+                record_delivery_success(trip, request.user, trip.delivery_at)
+            verb = "FLEET_TRIP_COMPLETED"
+        elif action == "submit":
             if request.membership.role not in EDIT_ROLES and not is_assigned_driver:
                 return Response({'error': 'Fleet edit permission required'}, status=403)
             if trip.status not in (
@@ -4220,8 +4183,10 @@ class TripAction(APIView):
                 FleetTrip.Status.COMPLETED,
             ):
                 if trip.status == FleetTrip.Status.SUBMITTED and trip.submitted_by_id == request.user.id:
-                    return Response(FleetTripSerializer(trip, context={'tenant': request.tenant}).data, status=200)
-                return Response({'error': 'Only an editable trip can be submitted.'}, status=409)
+                    return Response(FleetTripSerializer(trip, context={"tenant": request.tenant}).data, status=200)
+                return Response({"error": "Only an editable trip can be submitted."}, status=409)
+            if unresolved_failure(trip):
+                return Response({"error": "Resolve the failed delivery before submitting the trip."}, status=409)
             trip.status = FleetTrip.Status.SUBMITTED
             trip.submitted_by, trip.submitted_at = request.user, timezone.now()
             trip.review_note = ''
@@ -4341,17 +4306,12 @@ class TripAction(APIView):
                     Decimal('0'),
                 )
                 total = item.order.load_quantity or assigned
-                item.order.status = (
-                    TransportOrder.Status.DELIVERED
-                    if delivered >= total
-                    else TransportOrder.Status.PARTIALLY_DELIVERED
-                    if delivered > 0
-                    else TransportOrder.Status.PARTIALLY_ASSIGNED
-                )
-                item.order.save(update_fields=['status', 'updated_at'])
-            FleetResourceReservation.objects.filter(tenant=request.tenant, trip=trip, released_at__isnull=True).update(
-                released_at=timezone.now()
-            )
+                item.order.status = (TransportOrder.Status.DELIVERED if delivered >= total else
+                    TransportOrder.Status.PARTIALLY_DELIVERED if delivered > 0 else TransportOrder.Status.PARTIALLY_ASSIGNED)
+                item.order.save(update_fields=["status", "updated_at"])
+            FleetResourceReservation.objects.filter(tenant=request.tenant, trip=trip, released_at__isnull=True).update(released_at=timezone.now())
+        if action in ("start", "load"):
+            trip.eta_refresh_requested_at = timezone.now()
         trip.save()
         if proof_data:
             proof = TripDeliveryProof.objects.create(trip=trip, **proof_data)
@@ -4466,17 +4426,11 @@ class FleetLiveLocations(APIView):
             return Response({'error': 'Fleet live-tracking access required.'}, status=403)
         now = timezone.now()
         baselines = historical_route_eta_baselines(request.tenant)
-        trips = list(
-            FleetTrip.objects.filter(tenant=request.tenant, status=FleetTrip.Status.IN_PROGRESS)
-            .select_related('vehicle', 'driver', 'transport_order')
-            .prefetch_related(Prefetch('latest_phone_location', queryset=FleetTripLocation.objects.all()))[:1000]
-        )
-        stop_by_trip = {
-            stop.trip_id: stop
-            for stop in FleetStopEpisode.objects.filter(
-                tenant=request.tenant, trip_id__in=[trip.id for trip in trips], ended_at__isnull=True
-            )
-        }
+        from .eta import delivery_timing, with_eta_inputs
+        active_trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant, status=FleetTrip.Status.IN_PROGRESS), request)
+        trips = list(with_eta_inputs(active_trips).select_related("vehicle", "driver")[:1000])
+        stop_by_trip = {stop.trip_id: stop for stop in FleetStopEpisode.objects.filter(
+            tenant=request.tenant, trip_id__in=[trip.id for trip in trips], ended_at__isnull=True)}
         # A OneToOne relation is prefetched to avoid one location query per truck.
         rows = []
         for trip in trips:
@@ -4486,74 +4440,29 @@ class FleetLiveLocations(APIView):
                 location = None
             row = trip_location_data(trip, location, now)
             stop = stop_by_trip.get(trip.id)
-            row['stationary_stop'] = (
-                {
-                    'started_at': stop.started_at.isoformat(),
-                    'stationary_seconds': max(0, int((now - stop.started_at).total_seconds())),
-                    'engine_idle_seconds': stop.engine_idle_seconds,
-                    'ignition_on': stop.last_ignition_on,
-                    'engine_idle_measured': stop.engine_idle_seconds > 0,
-                }
-                if stop
-                else None
-            )
-            origin = trip.origin or (trip.transport_order.origin if trip.transport_order_id else '')
-            destination = trip.destination or (trip.transport_order.destination if trip.transport_order_id else '')
-            baseline = baselines.get((normalize_location(origin), normalize_location(destination)))
-            departure = trip.loaded_at or trip.pickup_at or trip.starts_at
-            if baseline and departure:
-                # Remaining time is derived from the historical lane median and elapsed trip time.
-                # Until a routing provider and destination coordinates are configured, this is not
-                # a GPS-distance or traffic-aware arrival prediction.
-                elapsed = max(0, (now - departure).total_seconds())
-                remaining = max(0, baseline['median_seconds'] - elapsed)
-                eta = (trip.predicted_arrival_at if trip.eta_source != 'GOOGLE_TRAFFIC' else None) or now + timedelta(
-                    seconds=remaining
-                )
-                due_at = trip.transport_order.delivery_due_at if trip.transport_order_id else None
-                row.update(
-                    {
-                        'estimated_arrival_at': eta.isoformat(),
-                        'eta_method': 'HISTORICAL_ROUTE_MEDIAN',
-                        'eta_sample_count': baseline['sample_count'],
-                        'delivery_at_risk': bool(due_at and eta > due_at),
-                        'delivery_due_at': due_at.isoformat() if due_at else None,
-                    }
-                )
-            else:
-                row.update(
-                    {
-                        'estimated_arrival_at': None,
-                        'eta_method': None,
-                        'eta_sample_count': 0,
-                        'delivery_at_risk': False,
-                        'delivery_due_at': None,
-                    }
-                )
-            if (
-                trip.eta_source == 'GOOGLE_TRAFFIC'
-                and trip.route_refreshed_at
-                and now - trip.route_refreshed_at < timedelta(minutes=10)
-                and location
-                and now - location.captured_at < timedelta(minutes=2)
-            ):
-                due_at = trip.transport_order.delivery_due_at if trip.transport_order_id else None
-                row.update(
-                    {
-                        'estimated_arrival_at': trip.predicted_arrival_at.isoformat()
-                        if trip.predicted_arrival_at
-                        else None,
-                        'eta_method': 'GOOGLE_TRAFFIC',
-                        'eta_sample_count': 0,
-                        'delivery_due_at': due_at.isoformat() if due_at else None,
-                        'delivery_at_risk': bool(
-                            due_at and trip.predicted_arrival_at and trip.predicted_arrival_at > due_at
-                        ),
-                        'route_distance_m': trip.route_distance_m,
-                        'route_refreshed_at': trip.route_refreshed_at.isoformat(),
-                    }
-                )
-            row['route_error'] = trip.route_error
+            row["stationary_stop"] = ({
+                "started_at": stop.started_at.isoformat(),
+                "stationary_seconds": max(0, int((now - stop.started_at).total_seconds())),
+                "engine_idle_seconds": stop.engine_idle_seconds,
+                "ignition_on": stop.last_ignition_on,
+                "engine_idle_measured": stop.engine_idle_seconds > 0,
+            } if stop else None)
+            timing = delivery_timing(trip, now, baselines)
+            risk_status = timing.risk_status(now)
+            target = timing.target
+            row.update({
+                "estimated_arrival_at": timing.arrival.isoformat() if timing.arrival else None,
+                "eta_method": timing.method,
+                "eta_updated_at": timing.updated_at.isoformat() if timing.updated_at else None,
+                "eta_sample_count": timing.sample_count,
+                "delivery_at_risk": risk_status is not None,
+                "delivery_risk_status": risk_status,
+                "delivery_due_at": target.due_at.isoformat() if target and target.due_at else None,
+                "eta_destination": target.address if target else None,
+            })
+            if timing.method == "GOOGLE_TRAFFIC" and not target.stop_id:
+                row.update({"route_distance_m": trip.route_distance_m, "route_refreshed_at": timing.updated_at.isoformat()})
+            row["route_error"] = trip.route_error
             rows.append(row)
         return Response(
             {
@@ -4570,7 +4479,8 @@ class FleetTripLocationHistory(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request, trip_id):
-        trip = get_object_or_404(FleetTrip.objects.select_related('driver'), tenant=request.tenant, id=trip_id)
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant), request)
+        trip = get_object_or_404(trips.select_related("driver"), pk=trip_id)
         role = request.membership.role
         if role == Membership.Role.DRIVER:
             if trip.driver.user_id != request.user.id:
@@ -4662,26 +4572,12 @@ class DriverTripLocation(APIView):
     @transaction.atomic
     def post(self, request, trip_id):
         if request.membership.role != Membership.Role.DRIVER:
-            return Response({'error': 'Only the assigned driver can report phone GPS for this trip.'}, status=403)
-        allowed = {
-            'latitude',
-            'longitude',
-            'accuracy_m',
-            'speed_mps',
-            'heading_degrees',
-            'captured_at',
-            'client_event_id',
-        }
-        if set(request.data) - allowed or not {'latitude', 'longitude', 'captured_at', 'client_event_id'}.issubset(
-            request.data
-        ):
-            return Response({'error': 'Provide latitude, longitude, captured_at and client_event_id.'}, status=400)
-        trip = (
-            FleetTrip.objects.select_for_update()
-            .select_related('driver', 'vehicle')
-            .filter(tenant=request.tenant, id=trip_id, driver__user=request.user)
-            .first()
-        )
+            return Response({"error": "Only the assigned driver can report phone GPS for this trip."}, status=403)
+        allowed = {"latitude", "longitude", "accuracy_m", "speed_mps", "heading_degrees", "captured_at", "client_event_id"}
+        if set(request.data) - allowed or not {"latitude", "longitude", "captured_at", "client_event_id"}.issubset(request.data):
+            return Response({"error": "Provide latitude, longitude, captured_at and client_event_id."}, status=400)
+        trip = FleetTrip.objects.select_for_update(of=("self",)).select_related("driver", "vehicle").filter(
+            tenant=request.tenant, id=trip_id, driver__user=request.user).first()
         if not trip:
             return Response({'error': 'This trip is not assigned to your driver account.'}, status=404)
         if trip.status != FleetTrip.Status.IN_PROGRESS:
@@ -4779,14 +4675,10 @@ class MyDriverTrips(APIView):
 
     def get(self, request):
         if request.membership.role != Membership.Role.DRIVER:
-            return Response({'error': 'This page is for driver accounts.'}, status=403)
-        trips = (
-            FleetTrip.objects.filter(tenant=request.tenant, driver__user=request.user)
-            .select_related('vehicle', 'driver', 'driver_earning')
-            .prefetch_related('expense_lines', 'revenue_lines')
-            .order_by('-created_at')
-        )
-        return Response(FleetTripSerializer(trips, many=True, context={'tenant': request.tenant}).data)
+            return Response({"error": "This page is for driver accounts."}, status=403)
+        trips = scope_to_selected_branch(FleetTrip.objects.filter(tenant=request.tenant, driver__user=request.user), request)
+        trips = trips.select_related("vehicle", "driver", "driver_earning", "transport_order").prefetch_related("expense_lines", "revenue_lines").order_by("-created_at")
+        return Response(FleetTripSerializer(trips, many=True, context={"tenant": request.tenant, "include_driver_captures": True}).data)
 
 
 class FleetFollowUps(APIView):
@@ -4995,14 +4887,19 @@ class DriverSalaries(APIView):
 
     def get(self, request):
         if request.membership.role == Membership.Role.DRIVER:
-            return Response({'error': 'Salary records are available through your employer.'}, status=403)
-        records = (
-            DriverSalaryRecord.objects.filter(tenant=request.tenant)
-            .select_related('driver', 'submitted_by', 'approved_by')
-            .prefetch_related('payments', 'trip_earnings', 'advance_recoveries')
-            .order_by('-period_start', 'driver__name', 'settlement_number')
-        )
-        return Response(DriverSalaryRecordSerializer(records, many=True, context={'tenant': request.tenant}).data)
+            return Response({"error": "Salary records are available through your employer."}, status=403)
+        records = DriverSalaryRecord.objects.filter(tenant=request.tenant).select_related("driver", "submitted_by", "approved_by").prefetch_related("payments", "trip_earnings", "advance_recoveries").order_by("-period_start", "driver__name", "settlement_number")
+        if period := request.query_params.get("period"):
+            try:
+                if len(period) != 7:
+                    raise ValueError
+                period_start = date.fromisoformat(f"{period}-01")
+            except ValueError:
+                return Response({"error": "Choose a salary month in YYYY-MM format."}, status=400)
+            records = records.filter(period_start=period_start)
+        return Response(DriverSalaryRecordSerializer(records, many=True, context={
+            "tenant": request.tenant, "viewer_id": request.user.pk,
+        }).data)
 
     def post(self, request):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
@@ -5279,12 +5176,8 @@ class DriverSalaryAdjustmentReview(APIView):
     @transaction.atomic
     def post(self, request, adjustment_id, action):
         if request.membership.role not in REVIEW_ROLES:
-            return Response({'error': 'Driver salary reviewer permission required.'}, status=403)
-        item = get_object_or_404(
-            DriverSalaryAdjustment.objects.select_for_update().select_related('salary_record'),
-            tenant=request.tenant,
-            id=adjustment_id,
-        )
+            return Response({"error": "Driver salary reviewer permission required."}, status=403)
+        item = get_object_or_404(DriverSalaryAdjustment.objects.select_for_update(of=("self",)).select_related("salary_record"), tenant=request.tenant, id=adjustment_id)
         if item.status != DriverSalaryAdjustment.Status.SUBMITTED:
             return Response({'error': 'Only submitted adjustments can be reviewed.'}, status=409)
         if item.submitted_by_id == request.user.id:
@@ -5527,26 +5420,20 @@ class DriverAdvanceRecoveries(APIView):
     @transaction.atomic
     def post(self, request, advance_id):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
-            return Response({'error': 'Advance recovery permission required.'}, status=403)
-        advance = get_object_or_404(
-            DriverAdvance.objects.select_for_update().select_related('driver'), tenant=request.tenant, id=advance_id
-        )
+            return Response({"error": "Advance recovery permission required."}, status=403)
+        advance = get_object_or_404(DriverAdvance.objects.select_for_update(of=("self",)).select_related("driver"), tenant=request.tenant, id=advance_id)
         serializer = DriverAdvanceRecoveryCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         key = serializer.validated_data.get('idempotency_key')
         if key:
             existing = DriverAdvanceRecovery.objects.filter(tenant=request.tenant, idempotency_key=key).first()
             if existing:
-                if existing.advance_id != advance.id:
-                    return Response(
-                        {'error': 'This request key was already used for another advance recovery.'}, status=409
-                    )
+                if (existing.advance_id != advance.id
+                        or existing.salary_record_id != serializer.validated_data["salary_record_id"]
+                        or existing.amount != serializer.validated_data["amount"]):
+                    return Response({"error": "This request key was already used for different recovery details. Refresh the advance before retrying."}, status=409)
                 return Response(driver_advance_data(advance), status=200)
-        salary = get_object_or_404(
-            DriverSalaryRecord.objects.select_for_update().select_related('driver'),
-            tenant=request.tenant,
-            id=serializer.validated_data['salary_record_id'],
-        )
+        salary = get_object_or_404(DriverSalaryRecord.objects.select_for_update(of=("self",)).select_related("driver"), tenant=request.tenant, id=serializer.validated_data["salary_record_id"])
         if salary.driver_id != advance.driver_id:
             return Response({'error': 'Choose an approved salary settlement for this same driver.'}, status=400)
         if salary.status not in {DriverSalaryRecord.Status.APPROVED, DriverSalaryRecord.Status.PARTIALLY_PAID}:
@@ -5558,20 +5445,13 @@ class DriverAdvanceRecoveries(APIView):
         salary_recovered = salary.advance_recoveries.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
         salary_paid = salary.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
         if amount > advance.amount - advance_recovered:
-            return Response(
-                {'error': f'Recovery exceeds the advance balance of ₹{advance.amount - advance_recovered:.2f}.'},
-                status=400,
-            )
-        deductions = salary.adjustments.filter(
-            kind=DriverSalaryAdjustment.Kind.DEDUCTION, status=DriverSalaryAdjustment.Status.APPROVED
-        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-        if amount > salary.gross_earnings_amount - deductions - salary_recovered - salary_paid:
-            return Response(
-                {
-                    'error': f'Recovery exceeds this salary settlement’s remaining balance of ₹{salary.gross_earnings_amount - deductions - salary_recovered - salary_paid:.2f}.'
-                },
-                status=400,
-            )
+            return Response({"error": f"Recovery exceeds the advance balance of ₹{advance.amount - advance_recovered:.2f}."}, status=400)
+        deductions = salary.adjustments.filter(kind=DriverSalaryAdjustment.Kind.DEDUCTION, status=DriverSalaryAdjustment.Status.APPROVED).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        reversals = salary.adjustments.filter(kind=DriverSalaryAdjustment.Kind.PAYMENT_REVERSAL, status=DriverSalaryAdjustment.Status.APPROVED).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        net_paid = salary_paid - reversals
+        remaining = max(salary.gross_earnings_amount - deductions - salary_recovered - net_paid, Decimal("0.00"))
+        if amount > remaining:
+            return Response({"error": f"Recovery exceeds this salary settlement’s remaining balance of ₹{remaining:.2f}."}, status=400)
         try:
             with transaction.atomic():
                 recovery = DriverAdvanceRecovery.objects.create(
@@ -5585,32 +5465,13 @@ class DriverAdvanceRecoveries(APIView):
         except IntegrityError:
             return Response({'error': 'This recovery request was already recorded.'}, status=409)
         advance_recovered += recovery.amount
-        advance.status = (
-            DriverAdvance.Status.RECOVERED
-            if advance_recovered == advance.amount
-            else DriverAdvance.Status.PARTIALLY_RECOVERED
-        )
-        advance.save(update_fields=['status'])
-        total_settled = salary_recovered + salary_paid + recovery.amount
-        salary.status = (
-            DriverSalaryRecord.Status.SETTLED
-            if total_settled == salary.gross_earnings_amount - deductions
-            else DriverSalaryRecord.Status.PARTIALLY_PAID
-        )
-        salary.save(update_fields=['status', 'updated_at'])
-        audit(
-            request,
-            'FLEET_DRIVER_ADVANCE_RECOVERED',
-            recovery,
-            {'advance_id': str(advance.id), 'salary_record_id': str(salary.id), 'amount': str(recovery.amount)},
-        )
-        return Response(
-            {
-                'advance': driver_advance_data(advance),
-                'salary': DriverSalaryRecordSerializer(salary, context={'tenant': request.tenant}).data,
-            },
-            status=201,
-        )
+        advance.status = DriverAdvance.Status.RECOVERED if advance_recovered == advance.amount else DriverAdvance.Status.PARTIALLY_RECOVERED
+        advance.save(update_fields=["status"])
+        total_settled = salary_recovered + net_paid + recovery.amount
+        salary.status = DriverSalaryRecord.Status.SETTLED if total_settled == salary.gross_earnings_amount - deductions else DriverSalaryRecord.Status.PARTIALLY_PAID
+        salary.save(update_fields=["status", "updated_at"])
+        audit(request, "FLEET_DRIVER_ADVANCE_RECOVERED", recovery, {"advance_id": str(advance.id), "salary_record_id": str(salary.id), "amount": str(recovery.amount)})
+        return Response({"advance": driver_advance_data(advance), "salary": DriverSalaryRecordSerializer(salary, context={"tenant": request.tenant}).data}, status=201)
 
 
 class DriverPayPolicies(APIView):

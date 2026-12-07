@@ -36,25 +36,10 @@ import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 
-type ShipmentLink = {
-  id: string;
-  trip: string;
-  expires_at: string;
-  revoked: boolean;
-};
-type ShipmentTrip = { id: string; trip_number: string };
-type CreatedLink = {
-  id: string;
-  url: string;
-  trip: string;
-  expires_at: string;
-};
-const linkStatus = (link: ShipmentLink, now: number) =>
-  link.revoked
-    ? "Revoked"
-    : Date.parse(link.expires_at) <= now
-      ? "Expired"
-      : "Active";
+type ShipmentLink = { id: string; trip: string; expires_at: string; revoked: boolean };
+type ShipmentTrip = { id: string; trip_number: string; requires_order?: boolean; orders?: { id: string; number: string }[] };
+type CreatedLink = { id: string; url: string; trip: string; expires_at: string };
+const linkStatus = (link: ShipmentLink, now: number) => link.revoked ? "Revoked" : Date.parse(link.expires_at) <= now ? "Expired" : "Active";
 
 const states = {
   Active: { bgcolor: "#E2F0E5", color: "#174C35", icon: CircleCheck },
@@ -130,6 +115,7 @@ export default function ShipmentLinksPage() {
   const [links, setLinks] = useState<ShipmentLink[]>([]);
   const [trips, setTrips] = useState<ShipmentTrip[]>([]);
   const [trip, setTrip] = useState("");
+  const [order, setOrder] = useState("");
   const [created, setCreated] = useState<CreatedLink | null>(null);
   const [dialog, setDialog] = useState<"create" | "share" | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<ShipmentLink | null>(null);
@@ -177,16 +163,8 @@ export default function ShipmentLinksPage() {
     setMessage("");
     setDialogError("");
     try {
-      const response = await apiFetch("/fleet/shipment-links", {
-        method: "POST",
-        body: JSON.stringify({
-          trip_id: trip,
-          notify_email: email,
-          notify_phone: phone,
-          customer_consented: consent,
-          consent_note: consentNote,
-        }),
-      });
+      const response = await apiFetch("/fleet/shipment-links", { method: "POST", body: JSON.stringify({ trip_id: trip,
+        ...(order ? { order_id: order } : {}), notify_email: email, notify_phone: phone, customer_consented: consent, consent_note: consentNote }) });
       const data = await response.json();
       if (!response.ok)
         throw new Error(data.error || "Could not create shipment link.");
@@ -272,16 +250,14 @@ export default function ShipmentLinksPage() {
     "Tracking links",
   );
   const hasContact = Boolean(email.trim() || phone.trim());
+  const selectedTrip = trips.find(item => item.id === trip);
+  const chooseOrder = Boolean(selectedTrip?.requires_order || (selectedTrip?.orders?.length ?? 0) > 1);
 
   function openDialog(next: "create" | "share") {
     setDialogError("");
     setMessage("");
     if (next === "create") {
-      setTrip("");
-      setEmail("");
-      setPhone("");
-      setConsent(false);
-      setConsentNote("");
+      setTrip(""); setOrder(""); setEmail(""); setPhone(""); setConsent(false); setConsentNote("");
     }
     setDialog(next);
   }
@@ -548,174 +524,44 @@ export default function ShipmentLinksPage() {
           </Box>
         </Box>
 
-        {loading && !loaded ? (
-          <ContentSkeleton
-            variant="table"
-            rows={5}
-            label={t("Loading shipment links")}
-          />
-        ) : page.rows.length ? (
-          <>
-            <Box
-              role="table"
-              aria-labelledby="shipment-link-register"
-              sx={{ borderTop: "1px solid", borderColor: "divider" }}
-            >
-              <Box
-                role="rowgroup"
-                sx={{
-                  position: "absolute",
-                  width: "1px",
-                  height: "1px",
-                  overflow: "hidden",
-                  clipPath: "inset(50%)",
-                  [wide]: {
-                    position: "static",
-                    width: "auto",
-                    height: "auto",
-                    clipPath: "none",
-                  },
-                }}
-              >
-                <Box
-                  role="row"
-                  sx={{
-                    ...registerRow,
-                    py: 0.9,
-                    bgcolor: "#F4F7F1",
-                    color: "#53685C",
-                    fontSize: ".8125rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  {["Shipment", "Access status", "Expiry", "Actions"].map(
-                    (label) => (
-                      <Box role="columnheader" key={label}>
-                        {label}
-                      </Box>
-                    ),
-                  )}
-                </Box>
-              </Box>
-              <Box role="rowgroup">
-                {page.rows.map((link) => {
-                  const status = linkStatus(link, now);
-                  const tone = states[status];
-                  return (
-                    <Box
-                      role="row"
-                      key={link.id}
-                      sx={{
-                        ...registerRow,
-                        py: 1.25,
-                        overflowWrap: "anywhere",
-                        "& + &": {
-                          borderTop: "1px solid",
-                          borderColor: "divider",
-                        },
-                        [wide]: {
-                          ...registerRow[wide],
-                          py: 1.1,
-                          "&:hover": { bgcolor: "#F8FAF6" },
-                        },
-                      }}
-                    >
-                      <Box
-                        role="rowheader"
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          gridColumn: "1 / -1",
-                          [wide]: { gridColumn: "auto" },
-                        }}
-                      >
-                        <Box sx={iconTile}>
-                          <Link2 size={17} aria-hidden />
-                        </Box>
-                        <Typography
-                          sx={{ fontSize: ".9375rem", fontWeight: 750 }}
-                        >
-                          {link.trip}
-                        </Typography>
-                      </Box>
-                      <Box role="cell">
-                        <Typography
-                          aria-hidden
-                          sx={{ ...mobileLabel, mb: 0.25 }}
-                        >
-                          {t("Access status")}
-                        </Typography>
-                        <Chip
-                          size="small"
-                          label={status}
-                          sx={{
-                            bgcolor: tone.bgcolor,
-                            color: tone.color,
-                            fontWeight: 700,
-                          }}
-                        />
-                      </Box>
-                      <Box role="cell">
-                        <Typography aria-hidden sx={mobileLabel}>
-                          {t("Expiry")}
-                        </Typography>
-                        {status === "Revoked" ? (
-                          <Typography sx={muted}>
-                            {t("Access turned off")}
-                          </Typography>
-                        ) : (
-                          <Typography
-                            component="time"
-                            dateTime={link.expires_at}
-                            sx={{ fontSize: ".875rem", fontWeight: 650 }}
-                          >
-                            {timestamp.format(new Date(link.expires_at))}
-                          </Typography>
-                        )}
-                      </Box>
-                      <Box
-                        role="cell"
-                        sx={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          gap: 0.5,
-                          gridColumn: "1 / -1",
-                          [wide]: { gridColumn: "auto" },
-                        }}
-                      >
-                        {status === "Active" && (
-                          <>
-                            {created?.id === link.id && (
-                              <Button
-                                size="small"
-                                aria-haspopup="dialog"
-                                onClick={() => openDialog("share")}
-                              >
-                                {t("View link")}
-                              </Button>
-                            )}
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="error"
-                              disabled={busy || loading}
-                              aria-haspopup="dialog"
-                              onClick={() => {
-                                setDialogError("");
-                                setRevokeTarget(link);
-                              }}
-                            >
-                              {t("Revoke access")}
-                            </Button>
-                          </>
-                        )}
-                      </Box>
-                    </Box>
-                  );
-                })}
-              </Box>
+    <Dialog open={Boolean(dialog)} onClose={() => { if (!busy) setDialog(null); }} fullWidth maxWidth="sm" aria-labelledby="tracking-dialog-title">
+      <DialogTitle id="tracking-dialog-title" sx={dialogTitle}>
+        <Box component="span" sx={iconTile}><Link2 size={18} aria-hidden /></Box>
+        {dialog === "share" ? t("Share tracking link") : t("Create tracking link")}
+      </DialogTitle>
+      <DialogContent dividers>
+        {dialogError && <Alert severity="error" sx={{ mb: 1.5 }}><ProviderMessage message={dialogError} /></Alert>}
+        {dialog === "share" && created ? <Box sx={{ display: "grid", gap: 1.5 }}>
+          <Box>
+            <Typography sx={{ fontSize: ".9375rem", fontWeight: 750 }}>{created.trip}</Typography>
+            <Typography sx={muted}>{t("Expires ")}<time dateTime={created.expires_at}>{timestamp.format(new Date(created.expires_at))}</time></Typography>
+          </Box>
+          <Alert severity="info">{t("Copy this link before leaving the page. Anyone with the link can view the shipment until it expires or is revoked.")}</Alert>
+          <TextField size="small" label={t("Customer tracking link")} value={created.url}
+            onFocus={event => { if (event.target instanceof HTMLInputElement) event.target.select(); }}
+            slotProps={{ htmlInput: { readOnly: true } }} />
+          {message && <Alert severity="success" role="status"><ProviderMessage message={message} /></Alert>}
+        </Box> : dialog === "create" && <Box id="create-tracking-link" component="form" onSubmit={event => { event.preventDefault(); void create(); }}
+          sx={{ display: "grid", gap: 1.5 }}>
+          <Alert severity="info" icon={<ShieldCheck size={19} aria-hidden />}>{t("The link is valid for seven days. Share it only with the intended customer.")}</Alert>
+          <TextField select size="small" required label={t("Shipment")} value={trip} onChange={event => {
+            const value = event.target.value;
+            const choice = trips.find(item => item.id === value);
+            setTrip(value);
+            setOrder(choice?.requires_order && choice.orders?.length === 1 ? choice.orders[0].id : "");
+          }}>
+            {trips.map(item => <MenuItem key={item.id} value={item.id}>{item.trip_number}</MenuItem>)}
+          </TextField>
+          {chooseOrder && <TextField select size="small" required label={t("Transport order")} value={order}
+            onChange={event => setOrder(event.target.value)}>
+            {selectedTrip?.orders?.map(item => <MenuItem key={item.id} value={item.id}>{item.number}</MenuItem>)}
+          </TextField>}
+          {!trips.length && <Typography sx={muted}>{t("No trips linked to customer orders are available.")}</Typography>}
+          <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
+            <Typography component="legend" sx={{ fontSize: ".875rem", fontWeight: 750, mb: .75 }}>{t("Customer notifications (optional)")}</Typography>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1.25, pt: .5 }}>
+              <TextField size="small" label={t("Customer email")} type="email" value={email} onChange={event => setEmail(event.target.value)} />
+              <TextField size="small" label={t("WhatsApp number")} type="tel" value={phone} onChange={event => setPhone(event.target.value)} placeholder="+919876543210" />
             </Box>
             {filtered.length > 10 && page.controls}
           </>
@@ -743,8 +589,22 @@ export default function ShipmentLinksPage() {
               />
             )}
           </Box>
-        )}
-      </Box>
+          {hasContact && <Box sx={{ display: "grid", gap: 1.25, p: 1.25, borderRadius: 1.75, bgcolor: "#F6F8F3", border: "1px solid #DBE6DC" }}>
+            <FormControlLabel control={<Checkbox size="small" checked={consent} onChange={event => setConsent(event.target.checked)} />}
+              label={t("The customer agreed to receive shipment updates.")} sx={{ m: 0, "& .MuiFormControlLabel-label": { fontSize: ".8125rem", fontWeight: 650 } }} />
+            <TextField size="small" required label={t("How did the customer agree?")} value={consentNote} onChange={event => setConsentNote(event.target.value)}
+              placeholder={t("Call, email, or customer reference")} sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#FFFFFF" } }} />
+          </Box>}
+        </Box>}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, py: 1.5 }}>
+        <Button disabled={busy} onClick={() => setDialog(null)}>{dialog === "share" ? t("Done") : t("Cancel")}</Button>
+        {dialog === "share" ? <Button variant="contained" disableElevation startIcon={<Copy size={16} aria-hidden />} onClick={() => void copyLink()}>{t("Copy link")}</Button>
+          : <Button variant="contained" disableElevation type="submit" form="create-tracking-link" disabled={busy || !trip || (chooseOrder && !order) || (hasContact && (!consent || !consentNote.trim()))}>
+            {busy ? t("Creating…") : t("Create link")}
+          </Button>}
+      </DialogActions>
+    </Dialog>
 
       <Dialog
         open={Boolean(dialog)}

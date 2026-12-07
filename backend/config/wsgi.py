@@ -1,5 +1,5 @@
 """
-WSGI config for KriyoPay project.
+WSGI config for KriyoConnect project.
 """
 
 import os

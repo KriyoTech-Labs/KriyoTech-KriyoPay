@@ -1,4 +1,4 @@
-# End-to-End Product Analysis: KriyoPay (KriyoTech-CollectFlow)
+# End-to-End Product Analysis: KriyoConnect (KriyoTech-CollectFlow)
 
 **Date of Analysis:** 11 November 2026  
 **Repository:** `DarshanKGithub/KriyoTech-CollectFlow`  
@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary & Value Proposition
 
-**KriyoPay** (codenamed `KriyoTech-CollectFlow`) is a cloud-native B2B SaaS platform engineered specifically for **Indian SMEs, manufacturers, distributors, and logistics/fleet operators**. 
+**KriyoConnect** (codenamed `KriyoTech-CollectFlow`) is a cloud-native B2B SaaS platform engineered specifically for **Indian SMEs, manufacturers, distributors, and logistics/fleet operators**.
 
 The platform bridges two traditionally disconnected operational worlds into a unified operational command center:
 1. **Accounts Payable (AP) Control Tower:** An intelligent, audit-grade invoice-to-payment automation engine that ingests supplier invoices from multiple channels, extracts line-item data using AI OCR, performs deterministic 3-way matching against Purchase Orders (POs) and Goods Received Notes (GRNs), manages exceptions/approvals with maker-checker controls, and exports clean, balanced journal entries to Tally Prime and enterprise ERPs.

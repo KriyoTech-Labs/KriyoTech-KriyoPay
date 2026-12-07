@@ -550,23 +550,21 @@ class DriverCommandProcessor:
             )
 
     def get_help_text(self) -> str:
-        return (
-            '🤖 *KriyoPay Driver Bot*\n\n'
-            '*Commands:*\n'
-            '• `START TRIP <trip_id>` - Start a trip (send odometer photo)\n'
-            '• `END TRIP` - Complete current trip\n'
-            '• `FUEL BILL` - Upload fuel receipt (send photo)\n'
-            '• `TOLL RECEIPT` - Upload toll receipt (send photo)\n'
-            '• `LOCATION` - Share live location\n'
-            '• `POD <stop_id>` - Upload Proof of Delivery (send photo)\n'
-            '• `STATUS` - Check trip status\n'
-            '• `HELP` - Show this help\n\n'
-            '*Quick actions:* Send photo with caption:\n'
-            '• `FUEL` + photo = Fuel receipt\n'
-            '• `TOLL` + photo = Toll receipt\n'
-            '• `POD 123` + photo = Delivery proof\n\n'
-            'Need help? Contact your fleet manager.'
-        )
+        return ("🤖 *KriyoConnect Driver Bot*\n\n"
+                "*Commands:*\n"
+                "• `START TRIP <trip_id>` - Start a trip (send odometer photo)\n"
+                "• `END TRIP` - Complete current trip\n"
+                "• `FUEL BILL` - Upload fuel receipt (send photo)\n"
+                "• `TOLL RECEIPT` - Upload toll receipt (send photo)\n"
+                "• `LOCATION` - Share live location\n"
+                "• `POD <stop_id>` - Upload Proof of Delivery (send photo)\n"
+                "• `STATUS` - Check trip status\n"
+                "• `HELP` - Show this help\n\n"
+                "*Quick actions:* Send photo with caption:\n"
+                "• `FUEL` + photo = Fuel receipt\n"
+                "• `TOLL` + photo = Toll receipt\n"
+                "• `POD 123` + photo = Delivery proof\n\n"
+                "Need help? Contact your fleet manager.")
 
 
 # =============================================================================
@@ -649,14 +647,12 @@ class VendorCommandProcessor:
         return '\n'.join(lines)
 
     def get_help_text(self) -> str:
-        return (
-            '🤖 *KriyoPay Vendor Bot*\n\n'
-            '*Commands:*\n'
-            '• `INVOICE <number>` - Check invoice status\n'
-            '• `PAYMENT <reference>` - Check payment status\n'
-            '• `INVOICES` - List all pending invoices\n'
-            '• `HELP` - Show this help'
-        )
+        return ("🤖 *KriyoConnect Vendor Bot*\n\n"
+                "*Commands:*\n"
+                "• `INVOICE <number>` - Check invoice status\n"
+                "• `PAYMENT <reference>` - Check payment status\n"
+                "• `INVOICES` - List all pending invoices\n"
+                "• `HELP` - Show this help")
 
 
 # =============================================================================
@@ -745,14 +741,12 @@ class CustomerCommandProcessor:
         return '\n'.join(lines)
 
     def get_help_text(self) -> str:
-        return (
-            '🤖 *KriyoPay Customer Bot*\n\n'
-            '*Commands:*\n'
-            '• `LR <number>` - Track lorry receipt\n'
-            '• `TRIP <trip_id>` - Track trip\n'
-            '• `SHIPMENTS` - List recent shipments\n'
-            '• `HELP` - Show this help'
-        )
+        return ("🤖 *KriyoConnect Customer Bot*\n\n"
+                "*Commands:*\n"
+                "• `LR <number>` - Track lorry receipt\n"
+                "• `TRIP <trip_id>` - Track trip\n"
+                "• `SHIPMENTS` - List recent shipments\n"
+                "• `HELP` - Show this help")
 
 
 # =============================================================================
@@ -825,9 +819,7 @@ class WhatsAppWebhookHandler:
 
         if not driver and not vendor and not customer:
             # Unknown number - send welcome message
-            self.client.send_text(
-                from_number, 'Welcome to KriyoPay! Please contact your administrator to register your WhatsApp number.'
-            )
+            self.client.send_text(from_number, "Welcome to KriyoConnect! Please contact your administrator to register your WhatsApp number.")
             return
 
         # Process based on user type

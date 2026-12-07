@@ -8,7 +8,7 @@ import { useLanguage } from "@/components/language-provider";
  * list cannot be fetched (e.g. offline / insufficient role).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import ButtonBase from "@mui/material/ButtonBase";
 import Divider from "@mui/material/Divider";
 import MenuItem from "@mui/material/MenuItem";
@@ -17,6 +17,7 @@ import { GitBranch, ChevronDown, Check } from "lucide-react";
 import { apiFetch, activeBranchId, setActiveBranchId } from "@/lib/api";
 import MenuListPopover from "@mui/material/Menu";
 import { UiBox } from "@/components/product-ui";
+import { navbarControl } from "@/components/navbar-button";
 
 interface Branch {
   id: string;
@@ -26,80 +27,55 @@ interface Branch {
   is_default: boolean;
 }
 
-export function BranchSwitcher() {
+export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (label: string) => void; showLabel?: boolean }) {
   const { t } = useLanguage();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [currentId, setCurrentId] = useState<string>(() => activeBranchId());
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = "branch-switcher-menu";
-  const hasFetched = useRef(false);
 
   // Load branch list once
   useEffect(() => {
-    if (hasFetched.current) return;
-    hasFetched.current = true;
+    let active = true;
     apiFetch("/branches")
-      .then((r) =>
-        r.ok
-          ? (r.json() as Promise<{ branches: Branch[] }>)
-          : Promise.resolve({ branches: [] }),
-      )
-      .then((data) => {
-        const list = data.branches ?? [];
+      .then(r => r.ok ? r.json() as Promise<{ branches: Branch[] }> : null)
+      .then(data => {
+        if (!active || !data) return;
+        const list = (data.branches ?? []).filter(branch => branch.active);
         setBranches(list);
         // If stored branch is no longer in the list, reset it
-        if (currentId && !list.find((b) => b.id === currentId)) {
+        const storedBranch = activeBranchId();
+        if (storedBranch && !list.find(b => b.id === storedBranch)) {
           setActiveBranchId("");
           setCurrentId("");
         }
-        // Auto-select default branch if nothing is set
-        if (!currentId) {
-          const def = list.find((b) => b.is_default);
-          if (def) {
-            setActiveBranchId(def.id);
-            setCurrentId(def.id);
-          }
-        }
       })
       .catch(() => {}); // graceful degradation
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { active = false; };
+  }, []);
 
   // Sync state when another component calls setActiveBranchId()
   useEffect(() => {
     const handler = (e: Event) => {
-      setCurrentId((e as CustomEvent<string>).detail ?? "");
+      setCurrentId(activeBranchId());
     };
     window.addEventListener("kriyopay:branch-change", handler);
     return () => window.removeEventListener("kriyopay:branch-change", handler);
   }, []);
 
-  // Don't render when there's only one branch (or zero)
-  if (branches.length <= 1) return null;
-
-  const current = branches.find((b) => b.id === currentId);
+  const current = branches.find(b => b.id === currentId);
   const label = current ? `${current.code} — ${current.name}` : "All Branches";
+  useEffect(() => {
+    onLabelChange?.(branches.length ? (current ? label : t(label)) : "");
+  }, [branches.length, current, label, onLabelChange, t]);
+
+  if (!branches.length) return null;
 
   function selectBranch(id: string) {
     setCurrentId(id);
     setActiveBranchId(id);
     setAnchor(null);
   }
-
-  const navbarControl = {
-    display: "inline-flex",
-    alignItems: "center",
-    height: "100%",
-    borderRadius: 1.5,
-    border: "1px solid transparent",
-    cursor: "pointer",
-    fontSize: ".875rem",
-    fontWeight: 600,
-    color: "inherit",
-    '&:hover, &[aria-expanded="true"]': {
-      bgcolor: "#F0F3EC",
-      borderColor: "#DDE5DC",
-    },
-  } as const;
 
   return (
     <>
@@ -118,25 +94,14 @@ export function BranchSwitcher() {
           px: 1,
           py: 0.5,
           fontFamily: "inherit",
-          minWidth: { xs: 44, sm: 0 },
+          fontSize: 13, fontWeight: 650,
         }}
       >
-        <GitBranch size={15} aria-hidden />
-        <UiBox
-          component="span"
-          sx={{
-            display: { xs: "none", sm: "block" },
-            maxWidth: 140,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
+        <GitBranch size={18} aria-hidden />
+        <UiBox component="span" sx={{ display: showLabel ? "block" : { xs: "none", xl: "block" }, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {label}
         </UiBox>
-        <UiBox component="span" sx={{ display: { xs: "none", sm: "flex" } }}>
-          <ChevronDown size={13} aria-hidden />
-        </UiBox>
+        <UiBox component="span" sx={{ display: showLabel ? "flex" : { xs: "none", xl: "flex" } }}><ChevronDown size={13} aria-hidden /></UiBox>
       </ButtonBase>
 
       <MenuListPopover
@@ -178,7 +143,7 @@ export function BranchSwitcher() {
         </UiBox>
         <Divider sx={{ mb: 0.5 }} />
 
-        {/* "All Branches" option — only for unscoped (admin-level) users */}
+        {/* Clearing the selection shows the branches allowed by the membership. */}
         <MenuItem
           selected={!currentId}
           onClick={() => selectBranch("")}

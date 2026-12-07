@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
-import { useTheme } from '../../providers/ThemeProvider';
-import { apiFetch } from '../../services/api';
+import { useTheme } from '../providers/ThemeProvider';
+import { apiFetch } from '../services/api';
 import { Ionicons } from '@expo/vector-icons';
 
 const suggestedQuestions = [
@@ -17,14 +17,14 @@ const suggestedQuestions = [
   "Which routes have highest cost per km?",
 ];
 
-const quickActions = [
+const quickActions: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; query: string }[] = [
   { label: 'Vehicle Status', icon: 'car', query: "Show all vehicle statuses" },
   { label: 'Driver Performance', icon: 'people', query: "Show driver performance this month" },
-  { label: 'Fuel Efficiency', icon: 'fuel', query: "Show fuel efficiency by vehicle" },
+  { label: 'Fuel Efficiency', icon: 'speedometer-outline', query: "Show fuel efficiency by vehicle" },
   { label: 'Pending Approvals', icon: 'shield', query: "Show pending approvals" },
   { label: 'Financial Summary', icon: 'card', query: "Show financial summary for last 30 days" },
   { label: 'Incidents', icon: 'alert', query: "Show recent incidents" },
-  { label: 'Inventory Alerts', icon: 'package', query: "Show inventory alerts" },
+  { label: 'Inventory Alerts', icon: 'cube-outline', query: "Show inventory alerts" },
   { label: 'Fuel Anomalies', icon: 'alert', query: "Check fuel anomalies for all vehicles" },
 ];
 
@@ -42,17 +42,17 @@ export function CopilotScreen() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
-  const messagesEndRef = useRef<any>(null);
+  const messagesEndRef = useRef<ScrollView>(null);
   const inputRef = useRef<any>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollToEnd({ animated: true });
   }, [messages]);
 
-  const sendMessage = async () => {
-    if (!input.trim() || isLoading) return;
+  const sendMessage = async (message = input) => {
+    if (!message.trim() || isLoading) return;
 
-    const userMessage = input.trim();
+    const userMessage = message.trim();
     setInput('');
     setShowSuggestions(false);
 
@@ -110,8 +110,7 @@ export function CopilotScreen() {
   };
 
   const sendSuggestedQuestion = (question: string) => {
-    setInput(question);
-    sendMessage();
+    void sendMessage(question);
   };
 
   const formatTime = (date: Date) => {
@@ -153,7 +152,7 @@ export function CopilotScreen() {
             <View key={key} style={styles.dataRow}>
               <Text style={styles.dataLabel}>{key}</Text>
               <Text style={styles.dataValue}>
-                {typeof value === 'object' ? JSON.stringify(value) : value}
+                {typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')}
               </Text>
             </View>
           ))}
@@ -171,7 +170,7 @@ export function CopilotScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
+        <View >
           <Text style={styles.headerTitle}>Operations Copilot</Text>
           <Text style={styles.headerSubtitle}>Ask anything about your fleet operations</Text>
         </View>
@@ -190,7 +189,7 @@ export function CopilotScreen() {
               <TouchableOpacity
                 key={i}
                 style={styles.suggestionCard}
-                onPress={() => setInput(q) && sendMessage()}
+                onPress={() => sendMessage(q)}
               >
                 <Text style={styles.suggestionText}>{q}</Text>
               </TouchableOpacity>
@@ -206,7 +205,7 @@ export function CopilotScreen() {
             <TouchableOpacity
               key={i}
               style={styles.quickAction}
-              onPress={() => setInput(action.query) && sendMessage()}
+              onPress={() => sendMessage(action.query)}
             >
               <Ionicons name={action.icon} size={20} color="#16734A" />
               <Text style={styles.quickActionLabel}>{action.label}</Text>
@@ -215,7 +214,7 @@ export function CopilotScreen() {
         </View>
       </View>
 
-      <View style={styles.messagesContainer} ref={messagesEndRef}>
+      <ScrollView style={styles.messagesContainer} ref={messagesEndRef}>
         {messages.length === 0 && !showSuggestions && (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>Start a conversation by asking a question</Text>
@@ -267,7 +266,7 @@ export function CopilotScreen() {
             </View>
           </View>
         ))}
-      </View>
+      </ScrollView>
 
       {isLoading && (
         <View style={styles.loadingIndicator}>
@@ -282,7 +281,7 @@ export function CopilotScreen() {
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          onSubmitEditing={sendMessage}
+          onSubmitEditing={() => sendMessage()}
           placeholder="Ask about vehicles, drivers, trips, fuel, approvals, financials..."
           placeholderTextColor="#999"
           multiline
@@ -291,7 +290,7 @@ export function CopilotScreen() {
         />
         <TouchableOpacity
           style={[styles.sendButton, isLoading && styles.buttonDisabled]}
-          onPress={sendMessage}
+          onPress={() => sendMessage()}
           disabled={isLoading || !input.trim()}
         >
           <Ionicons name="send" size={24} color="#fff" />
@@ -301,9 +300,6 @@ export function CopilotScreen() {
   );
 }
 
-import React, { useState, useRef, useEffect } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 
 const styles = StyleSheet.create({
   container: {
@@ -451,11 +447,6 @@ const styles = StyleSheet.create({
   },
   assistantText: {
     color: '#333',
-  },
-  messageBubble: {
-    padding: 12,
-    borderRadius: 16,
-    maxWidth: '80%',
   },
   userBubble: {
     backgroundColor: '#16734A',

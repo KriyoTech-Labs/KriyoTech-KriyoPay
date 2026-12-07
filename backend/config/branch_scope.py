@@ -18,7 +18,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 def get_user_assigned_branches(request):
     """
     Get the branch IDs assigned to the current user's membership.
-    Returns empty queryset if branch scoping is not enabled.
+    Returns None when branch scoping is not enabled.
     """
     membership = getattr(request, 'membership', None)
     if not membership or not membership.branch_scope_enabled:
@@ -102,7 +102,15 @@ def get_selected_branch(request):
     return validate_branch_access(request, branch_id, request.tenant)
 
 
-def scope_to_selected_branch(queryset, request, branch_field='branch'):
+def selected_branch_ids(request):
+    branch = get_selected_branch(request)
+    if branch:
+        return {branch.pk}
+    assigned = get_user_assigned_branches(request)
+    return set(assigned) if assigned is not None else None
+
+
+def scope_to_selected_branch(queryset, request, branch_field="branch"):
     queryset = apply_branch_filter(queryset, request, branch_field)
     branch = get_selected_branch(request)
     return queryset.filter(**{branch_field: branch}) if branch else queryset

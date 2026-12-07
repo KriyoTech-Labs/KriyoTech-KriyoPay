@@ -15,6 +15,9 @@ from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from accounts.permissions import HasTenantMembership
+from .eta import GPS_FRESHNESS, delivery_target
+from .models import FleetExceptionCase, FleetGeofence, FleetGeofenceVersion, FleetGeofenceTripState, FleetRouteDeviationEpisode, FleetRouteProviderAttempt, FleetRouteSnapshot, FleetStopEpisode, FleetTrip, FleetTripLocation
 
 from accounts.permissions import HasTenantMembership
 
@@ -51,32 +54,20 @@ def _claim_route_provider_attempt(trip, now):
         tenant_id=trip.tenant_id, requested_at__gte=now - timedelta(hours=24)
     )
     try:
-        daily_budget = max(0, int(os.environ.get('GOOGLE_ROUTES_DAILY_REQUEST_BUDGET', '1000')))
-    except (TypeError, ValueError):
-        daily_budget = 1000
-    used = recent.count()
-    if daily_budget == 0 or used >= daily_budget:
-        return None, {
-            'status': 'BUDGET_EXCEEDED',
-            'retry_after_seconds': max(
-                1,
-                int((recent.order_by('requested_at').first().requested_at + timedelta(hours=24) - now).total_seconds()),
-            )
-            if used
-            else 86400,
-        }
-    recent_statuses = list(recent.order_by('-requested_at').values_list('status', flat=True)[:3])
-    latest = recent.order_by('-requested_at').first()
-    if (
-        len(recent_statuses) == 3
-        and all(status == FleetRouteProviderAttempt.Status.FAILED for status in recent_statuses)
-        and latest
-        and now - latest.requested_at < ROUTE_PROVIDER_CIRCUIT_WINDOW
-    ):
-        retry_after = max(1, int((latest.requested_at + ROUTE_PROVIDER_CIRCUIT_WINDOW - now).total_seconds()))
-        return None, {'status': 'CIRCUIT_OPEN', 'retry_after_seconds': retry_after}
-    attempt = FleetRouteProviderAttempt.objects.create(tenant_id=trip.tenant_id, trip_id=trip.id)
-    return attempt, None
+        daily_budget=max(0,int(os.environ.get("GOOGLE_ROUTES_DAILY_REQUEST_BUDGET","1000")))
+    except (TypeError,ValueError):
+        daily_budget=1000
+    used=recent.count()
+    if daily_budget==0 or used>=daily_budget:
+        return None,{"status":"BUDGET_EXCEEDED","retry_after_seconds":max(1,int((recent.order_by("requested_at").first().requested_at+timedelta(hours=24)-now).total_seconds())) if used else 86400}
+    evaluated = recent.exclude(error_code="SUPERSEDED").order_by("-requested_at")
+    recent_statuses=list(evaluated.values_list("status",flat=True)[:3])
+    latest=evaluated.first()
+    if len(recent_statuses)==3 and all(status==FleetRouteProviderAttempt.Status.FAILED for status in recent_statuses) and latest and now-latest.requested_at<ROUTE_PROVIDER_CIRCUIT_WINDOW:
+        retry_after=max(1,int((latest.requested_at+ROUTE_PROVIDER_CIRCUIT_WINDOW-now).total_seconds()))
+        return None,{"status":"CIRCUIT_OPEN","retry_after_seconds":retry_after}
+    attempt=FleetRouteProviderAttempt.objects.create(tenant_id=trip.tenant_id,trip_id=trip.id)
+    return attempt,None
 
 
 def metres(a, b):
@@ -457,134 +448,81 @@ def record_route_deviation(sample):
 
 def refresh_route(trip):
     from accounts.workspace_access import workspace_access_denial
-
-    from .access import fleet_enabled
-
-    if workspace_access_denial(trip.tenant, method='POST'):
-        return {'error': 'Workspace is not currently allowed to refresh routes.', 'status': 'WORKSPACE_UNAVAILABLE'}
-    if not fleet_enabled(trip.tenant):
-        return {'error': 'Fleet access is disabled for this workspace.', 'status': 'DISABLED'}
-    key = os.environ.get('GOOGLE_MAPS_ROUTES_API_KEY', '')
-    if not key:
-        return {'error': 'Google Maps Routes API key is not configured.', 'status': 'NOT_CONFIGURED'}
-    if not trip.tenant.settings.get('fleet_controls', {}).get('route_eta_enabled', False):
-        return {'error': "Traffic ETA is disabled in this workspace's fleet settings.", 'status': 'DISABLED'}
-    location = FleetTripLocation.objects.filter(tenant_id=trip.tenant_id, trip=trip).first()
-    if trip.status != 'IN_PROGRESS' or not location or timezone.now() - location.captured_at > timedelta(minutes=2):
-        return {
-            'error': 'An active trip with phone GPS from the last two minutes is required.',
-            'status': 'GPS_REQUIRED',
-        }
-    destination = trip.destination or (trip.transport_order.destination if trip.transport_order_id else '')
-    if not destination:
-        return {'error': 'Record the shipment delivery address first.', 'status': 'DESTINATION_REQUIRED'}
-    now = timezone.now()
-    claimed = (
-        FleetTrip.objects.filter(tenant_id=trip.tenant_id, id=trip.id, status='IN_PROGRESS')
-        .filter(Q(route_attempted_at__isnull=True) | Q(route_attempted_at__lte=now - timedelta(minutes=1)))
-        .update(route_attempted_at=now)
-    )
-    if not claimed:
-        return {
-            'error': 'A road ETA request was recently attempted for this trip. Retry after one minute.',
-            'status': 'THROTTLED',
-        }
-    attempt, blocked = _claim_route_provider_attempt(trip, now)
+    if workspace_access_denial(trip.tenant, method="POST"):
+        return {"error":"Workspace is not currently allowed to refresh routes.","status":"WORKSPACE_UNAVAILABLE"}
+    if not fleet_enabled(trip.tenant):return {"error":"Fleet access is disabled for this workspace.","status":"DISABLED"}
+    key=os.environ.get("GOOGLE_MAPS_ROUTES_API_KEY","")
+    if not key:return {"error":"Google Maps Routes API key is not configured.","status":"NOT_CONFIGURED"}
+    if not trip.tenant.settings.get("fleet_controls",{}).get("route_eta_enabled",False):
+        return {"error":"Traffic ETA is disabled in this workspace's fleet settings.","status":"DISABLED"}
+    location=FleetTripLocation.objects.filter(tenant_id=trip.tenant_id,trip=trip).first()
+    if trip.status!="IN_PROGRESS" or not location or timezone.now()-location.captured_at>GPS_FRESHNESS:
+        return {"error":"An active trip with GPS from the last two minutes is required.","status":"GPS_REQUIRED"}
+    target = delivery_target(trip)
+    if not target or target.arrived_at:
+        return {"status": "NO_PENDING_ARRIVAL"}
+    destination = target.address
+    if not destination:return {"error":"Record the shipment delivery address first.","status":"DESTINATION_REQUIRED"}
+    if len(target.waypoints) > 25 or any(not address for address in target.waypoints):
+        return {"error": "The delivery route needs complete addresses and at most 25 intermediate stops.", "status": "ROUTE_UNSUPPORTED"}
+    now=timezone.now()
+    claimed=FleetTrip.objects.filter(tenant_id=trip.tenant_id,id=trip.id,status="IN_PROGRESS").filter(
+        Q(route_attempted_at__isnull=True)|Q(route_attempted_at__lte=now-timedelta(minutes=1))).update(route_attempted_at=now)
+    if not claimed:return {"error":"A road ETA request was recently attempted for this trip. Retry after one minute.","status":"THROTTLED"}
+    attempt,blocked=_claim_route_provider_attempt(trip,now)
     if blocked:
-        return {'error': 'Routing provider request limit temporarily reached.', **blocked}
-    body = {
-        'origin': {
-            'location': {'latLng': {'latitude': float(location.latitude), 'longitude': float(location.longitude)}}
-        },
-        'destination': {'address': destination},
-        'travelMode': 'DRIVE',
-        'routingPreference': 'TRAFFIC_AWARE',
-        'units': 'METRIC',
-    }
-    started = time.monotonic()
+        return {"error":"Routing provider request limit temporarily reached.",**blocked}
+    body={"origin":{"location":{"latLng":{"latitude":float(location.latitude),"longitude":float(location.longitude)}}},
+        "destination":{"address":destination},"travelMode":"DRIVE","routingPreference":"TRAFFIC_AWARE","units":"METRIC"}
+    if target.waypoints:
+        body["intermediates"] = [{"address": address} for address in target.waypoints]
+    started=time.monotonic()
     try:
-        request = Request(
-            'https://routes.googleapis.com/directions/v2:computeRoutes',
-            data=json.dumps(body).encode(),
-            method='POST',
-            headers={
-                'Content-Type': 'application/json',
-                'X-Goog-Api-Key': key,
-                'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
-            },
-        )
-        with urlopen(request, timeout=12) as response:
-            route = json.loads(response.read())['routes'][0]
-        duration = float(route['duration'].rstrip('s'))
-        distance = int(route['distanceMeters'])
-        if not math.isfinite(duration) or not 0 <= duration <= 60 * 60 * 24 * 30 or not 0 <= distance <= 50000000:
-            raise ValueError
-        arrival = timezone.now() + timedelta(seconds=duration)
-        FleetTrip.objects.filter(id=trip.id, tenant_id=trip.tenant_id, status='IN_PROGRESS').update(
-            predicted_arrival_at=arrival,
-            eta_source='GOOGLE_TRAFFIC',
-            route_refreshed_at=timezone.now(),
-            route_distance_m=distance,
-            route_error='',
-        )
-        attempt.status = FleetRouteProviderAttempt.Status.UPDATED
-        attempt.completed_at = timezone.now()
-        attempt.duration_ms = max(0, int((time.monotonic() - started) * 1000))
-        attempt.eta_at = arrival
-        attempt.distance_m = distance
-        attempt.save(update_fields=['status', 'completed_at', 'duration_ms', 'eta_at', 'distance_m'])
-        encoded = route.get('polyline', {}).get('encodedPolyline')
-        snapshot = (
-            store_route_snapshot(
-                trip=trip,
-                encoded_polyline=encoded,
-                distance_m=distance,
-                duration_seconds=int(duration),
-                destination=destination,
-            )
-            if encoded
-            else None
-        )
-        return {
-            'status': 'UPDATED',
-            'eta': arrival.isoformat(),
-            'distance_m': distance,
-            'method': 'GOOGLE_TRAFFIC',
-            'route_version': snapshot.version if snapshot else None,
-            'deviation_monitoring': 'ACTIVE' if snapshot else 'ROUTE_GEOMETRY_UNAVAILABLE',
-        }
-    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-        attempt.status = FleetRouteProviderAttempt.Status.FAILED
-        attempt.completed_at = timezone.now()
-        attempt.duration_ms = max(0, int((time.monotonic() - started) * 1000))
-        attempt.error_code = (
-            'TIMEOUT'
-            if isinstance(exc, TimeoutError)
-            else ('HTTP_ERROR' if isinstance(exc, URLError) else 'INVALID_RESPONSE')
-        )
-        if isinstance(exc, URLError) and getattr(exc, 'code', None):
-            attempt.response_code = int(exc.code)
-        attempt.save(update_fields=['status', 'completed_at', 'duration_ms', 'error_code', 'response_code'])
-        FleetTrip.objects.filter(id=trip.id, tenant_id=trip.tenant_id).update(
-            route_error='Google route request failed. Check provider access, quota, and destination.'
-        )
-        FleetExceptionCase.objects.get_or_create(
-            tenant_id=trip.tenant_id,
-            source_key=f'route-provider:{trip.id}:{timezone.localdate()}',
-            defaults={
-                'category': 'ROUTE_PROVIDER_RETRY',
-                'evidence': {
-                    'trip_id': str(trip.id),
-                    'message': 'Google route lookup failed. Scheduled monitoring retries the request; check credentials, quota and destination.',
-                },
-                'due_at': timezone.now() + timedelta(hours=1),
-            },
-        )
-        return {
-            'error': 'Google route request failed. Check provider access, quota, and destination.',
-            'status': 'PROVIDER_ERROR',
-            'retry_after_seconds': 60,
-        }
+        request=Request("https://routes.googleapis.com/directions/v2:computeRoutes",data=json.dumps(body).encode(),method="POST",
+            headers={"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline"})
+        with urlopen(request,timeout=12) as response:
+            route=json.loads(response.read())["routes"][0]
+        duration=float(route["duration"].rstrip("s"));distance=int(route["distanceMeters"])
+        if not math.isfinite(duration) or not 0<=duration<=60*60*24*30 or not 0<=distance<=50000000:raise ValueError
+        arrival=timezone.now()+timedelta(seconds=duration)
+        refreshed_at = timezone.now()
+        if target.stop_id:
+            updates = {"next_stop_eta_at": arrival, "next_stop_eta_updated_at": refreshed_at}
+        else:
+            updates = {"predicted_arrival_at": arrival, "eta_source": "GOOGLE_TRAFFIC",
+                "route_refreshed_at": refreshed_at, "route_distance_m": distance}
+        if not FleetTrip.objects.filter(id=trip.id, tenant_id=trip.tenant_id, status="IN_PROGRESS",
+                eta_refresh_requested_at=trip.eta_refresh_requested_at).update(**updates, route_error=""):
+            attempt.completed_at = timezone.now()
+            attempt.error_code = "SUPERSEDED"
+            attempt.status = FleetRouteProviderAttempt.Status.FAILED
+            attempt.save(update_fields=["completed_at", "error_code", "status"])
+            return {"status": "SUPERSEDED"}
+        attempt.status=FleetRouteProviderAttempt.Status.UPDATED
+        attempt.completed_at=timezone.now()
+        attempt.duration_ms=max(0,int((time.monotonic()-started)*1000))
+        attempt.eta_at=arrival
+        attempt.distance_m=distance
+        attempt.save(update_fields=["status","completed_at","duration_ms","eta_at","distance_m"])
+        encoded=route.get("polyline",{}).get("encodedPolyline")
+        snapshot=store_route_snapshot(trip=trip,encoded_polyline=encoded,distance_m=distance,
+            duration_seconds=int(duration),destination=destination) if encoded and not target.stop_id else None
+        return {"status":"UPDATED","eta":arrival.isoformat(),"distance_m":distance,"method":"GOOGLE_TRAFFIC",
+            "route_version":snapshot.version if snapshot else None,
+            "deviation_monitoring":"ACTIVE" if snapshot else "ROUTE_GEOMETRY_UNAVAILABLE"}
+    except (URLError,OSError,ValueError,KeyError,IndexError,TypeError) as exc:
+        attempt.status=FleetRouteProviderAttempt.Status.FAILED
+        attempt.completed_at=timezone.now()
+        attempt.duration_ms=max(0,int((time.monotonic()-started)*1000))
+        attempt.error_code="TIMEOUT" if isinstance(exc,TimeoutError) else ("HTTP_ERROR" if isinstance(exc,URLError) else "INVALID_RESPONSE")
+        if isinstance(exc,URLError) and getattr(exc,"code",None):
+            attempt.response_code=int(exc.code)
+        attempt.save(update_fields=["status","completed_at","duration_ms","error_code","response_code"])
+        FleetTrip.objects.filter(id=trip.id,tenant_id=trip.tenant_id).update(route_error="Google route request failed. Check provider access, quota, and destination.")
+        FleetExceptionCase.objects.get_or_create(tenant_id=trip.tenant_id,source_key=f"route-provider:{trip.id}:{timezone.localdate()}",
+            defaults={"category":"ROUTE_PROVIDER_RETRY","evidence":{"trip_id":str(trip.id),"message":"Google route lookup failed. Scheduled monitoring retries the request; check credentials, quota and destination."},"due_at":timezone.now()+timedelta(hours=1)})
+        return {"error":"Google route request failed. Check provider access, quota, and destination.","status":"PROVIDER_ERROR",
+            "retry_after_seconds":60}
 
 
 class RouteEtaHistory(APIView):

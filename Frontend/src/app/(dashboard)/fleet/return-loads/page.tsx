@@ -576,72 +576,13 @@ function ReturnLoadCard({
           </details>
           {offer?.status === "OFFERED" && (
             <details className={styles.offerPanel}>
-              <summary>
-                {t("Record customer response")}
-                <ChevronDown size={17} aria-hidden />
-              </summary>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void onAction(item, "confirm", event.currentTarget);
-                }}
-                className={styles.form}
-              >
-                <label>
-                  {t("Accepted amount (₹)")}
-                  <input
-                    name="accepted_amount"
-                    required
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    defaultValue={offer.proposed_amount}
-                  />
-                </label>
-                <label>
-                  {t("Acceptance notes")}
-                  <input
-                    name="notes"
-                    maxLength={500}
-                    placeholder={t("Optional note")}
-                  />
-                </label>
-                <label className={styles.check}>
-                  <input name="customer_accepted" type="checkbox" required />
-                  {t("Customer agreed to this amount.")}
-                </label>
-                <label className={styles.check}>
-                  <input
-                    name="suitability_confirmed"
-                    type="checkbox"
-                    required
-                  />
-                  {t(
-                    "I checked the truck, load size, route rules, and driver hours.",
-                  )}
-                </label>
-                <div className={styles.actions}>
-                  <button
-                    type="submit"
-                    disabled={disabled}
-                    className={styles.primaryButton}
-                  >
-                    {actingOn === `${item.id}:confirm`
-                      ? t("Booking…")
-                      : t("Confirm and assign")}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => void onAction(item, "decline")}
-                    className={styles.secondaryButton}
-                  >
-                    {actingOn === `${item.id}:decline`
-                      ? t("Saving…")
-                      : t("Mark declined")}
-                  </button>
-                </div>
-              </form>
+                <summary>{offer?.status === "OFFERED" ? t("Change customer offer") : t("Make an offer")}<ChevronDown size={17} aria-hidden /></summary>
+                <form onSubmit={event => void onOffer(event, item)} className={styles.form}>
+                    <p className={styles.meta}>{t("KriyoConnect records the offer. Contact the customer through your usual channel.")}</p>
+                    <label>{t("Offer amount (₹)")}<input name="amount" required type="number" min="0.01" step="0.01" defaultValue={offer?.proposed_amount || order.agreed_amount || ""} /></label>
+                    <label>{t("Offer notes")}<input name="notes" maxLength={500} defaultValue={offer?.notes || ""} placeholder={t("Optional note")} /></label>
+                    <button type="submit" disabled={disabled} className={styles.primaryButton}>{actingOn === `${item.id}:offer` ? t("Saving…") : t("Save offer")}</button>
+                </form>
             </details>
           )}
         </div>

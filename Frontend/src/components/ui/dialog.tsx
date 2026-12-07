@@ -1,125 +1,71 @@
 "use client";
-import { LocalizedText } from "@/components/language-provider";
 
-import * as React from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { cloneElement, createContext, isValidElement, useContext, useId, useState, type HTMLAttributes, type ReactNode } from "react";
+import MuiDialog from "@mui/material/Dialog";
+import MuiDialogTitle from "@mui/material/DialogTitle";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContentText from "@mui/material/DialogContentText";
+import Stack from "@mui/material/Stack";
+import IconButton from "@mui/material/IconButton";
 import { X } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
 
-import { cn } from "@/lib/utils";
+const DialogContext = createContext({ open: false, setOpen: (_value: boolean) => {}, titleId: "", descriptionId: "" });
 
-const Dialog = DialogPrimitive.Root;
+export function Dialog({ open, defaultOpen = false, onOpenChange, children }: {
+  open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode;
+}) {
+  const [internal, setInternal] = useState(defaultOpen);
+  const id = useId();
+  function setOpen(next: boolean) {
+    if (open === undefined) setInternal(next);
+    onOpenChange?.(next);
+  }
+  return <DialogContext.Provider value={{ open: open ?? internal, setOpen, titleId: id + "-title", descriptionId: id + "-description" }}>
+    {children}
+  </DialogContext.Provider>;
+}
 
-const DialogTrigger = DialogPrimitive.Trigger;
+export function DialogTrigger({ asChild, children }: { asChild?: boolean; children: ReactNode }) {
+  const { setOpen } = useContext(DialogContext);
+  if (asChild && isValidElement(children)) return cloneElement(children, {
+    onClick: (event: React.MouseEvent<HTMLElement>) => {
+      children.props.onClick?.(event);
+      if (!event.defaultPrevented) setOpen(true);
+    },
+    "aria-haspopup": "dialog",
+  });
+  return <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{children}</button>;
+}
 
-const DialogPortal = DialogPrimitive.Portal;
+export function DialogContent({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  const { open, setOpen, titleId, descriptionId } = useContext(DialogContext);
+  const { t } = useLanguage();
+  const width = className?.match(/\bmax-w-(xl|lg|md|sm|[2-7]xl)\b/)?.[1];
+  const maxWidth = width && /^(?:lg|md|sm|xl)$/.test(width) ? width as "lg" | "md" | "sm" | "xl" : width ? "md" : "sm";
+  return <MuiDialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth={maxWidth}
+    aria-labelledby={titleId} aria-describedby={descriptionId}
+    slotProps={{ paper: {
+      ...props, className,
+      sx: { position: "relative", display: "grid", gap: 2, p: 3, overflowY: "auto" },
+    } }}>
+    {children}
+    <IconButton aria-label={t("Close")} onClick={() => setOpen(false)} size="small"
+      sx={{ position: "absolute", insetInlineEnd: 12, top: 12 }}><X size={18} aria-hidden /></IconButton>
+  </MuiDialog>;
+}
 
-const DialogClose = DialogPrimitive.Close;
-
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn(
-      "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-      className,
-    )}
-    {...props}
-  />
-));
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
-
-const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-        <X className="h-4 w-4" />
-        <span className="sr-only">
-          <LocalizedText message={"Close"} />
-        </span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
-DialogContent.displayName = DialogPrimitive.Content.displayName;
-
-const DialogHeader = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
-      className,
-    )}
-    {...props}
-  />
-);
-DialogHeader.displayName = "DialogHeader";
-
-const DialogFooter = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
-      className,
-    )}
-    {...props}
-  />
-);
-DialogFooter.displayName = "DialogFooter";
-
-const DialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title
-    ref={ref}
-    className={cn(
-      "text-lg font-semibold leading-none tracking-tight",
-      className,
-    )}
-    {...props}
-  />
-));
-DialogTitle.displayName = DialogPrimitive.Title.displayName;
-
-const DialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description
-    ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
-    {...props}
-  />
-));
-DialogDescription.displayName = DialogPrimitive.Description.displayName;
-
-export {
-  Dialog,
-  DialogPortal,
-  DialogOverlay,
-  DialogTrigger,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogFooter,
-  DialogTitle,
-  DialogDescription,
-};
+export function DialogHeader(props: HTMLAttributes<HTMLDivElement>) {
+  return <Stack spacing={0.75} sx={{ pr: 3 }} {...props}/>;
+}
+export function DialogFooter(props: HTMLAttributes<HTMLDivElement>) {
+  return <DialogActions {...props}/>;
+}
+export function DialogTitle({ color: _color, ...props }: HTMLAttributes<HTMLHeadingElement>) {
+  const { titleId } = useContext(DialogContext);
+  return <MuiDialogTitle id={titleId} sx={{ p: 0, fontSize: "1.125rem", fontWeight: 600 }} {...props}/>;
+}
+export function DialogDescription({ color: _color, ...props }: HTMLAttributes<HTMLParagraphElement>) {
+  const { descriptionId } = useContext(DialogContext);
+  return <DialogContentText id={descriptionId} variant="body2" {...props}/>;
+}

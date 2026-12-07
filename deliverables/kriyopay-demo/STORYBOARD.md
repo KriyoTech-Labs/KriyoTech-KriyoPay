@@ -1,12 +1,12 @@
-# KriyoPay — 90-second product showcase
+# KriyoConnect — 90-second product showcase
 
 Format: 1920 × 1080, 24 fps, 90 seconds, English narration and burned-in captions.
 
 This is an animated feature overview using illustrative screens and sample data, not a live product recording. Feature groups are summarized; this is not a detailed demonstration of every interaction. External integrations require configuration. Payment records and reconciliation do not imply execution of bank transfers.
 
-## 00–06s — MEET KRIYOPAY
+## 00–06s — MEET KriyoConnect
 
-Meet KriyoPay. Connect invoice processing, transport operations, driver settlements, and financial controls in one organized workspace.
+Meet KriyoConnect. Manage trips, invoices, and payments in one place.
 
 Coverage: Capture & review invoices; Plan & track transport; Settle & reconcile payments; Report with accountability; Finance teams; Transport operators; Business owners.
 
@@ -88,8 +88,8 @@ Control workspace roles, branches, settings, and billing. Internal admins manage
 
 Coverage: View, edit, approve, pay & export; Fleet feature access; Company & subscription setup; Staff roles; Payment records; Feature overrides.
 
-## 84–90s — KRIYOPAY
+## 84–90s — KriyoConnect
 
-KriyoPay brings finance and transport workflows together. Explore a guided walkthrough tailored to your team, your operations, and your next stage of growth.
+KriyoConnect. Manage trips, invoices, and payments in one place. Book a guided walkthrough.
 
 Coverage: Invoices to reviewed records; Orders to completed trips; Earnings to settled balances; Operations to useful reports; Book a guided walkthrough; Explore your own workflow.

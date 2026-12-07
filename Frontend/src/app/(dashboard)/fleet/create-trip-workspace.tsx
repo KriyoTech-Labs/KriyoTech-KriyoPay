@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
@@ -311,180 +312,26 @@ export function CreateTripWorkspace({
         </Alert>
       )}
 
-      {loading ? (
-        <Box sx={panel}>
-          <ContentSkeleton
-            variant="form"
-            rows={4}
-            label={t("Loading trip resources")}
-          />
-        </Box>
-      ) : (
-        <UiForm
-          onSubmit={(event) => {
-            setRefreshError("");
-            onSubmit(event);
-          }}
-          onReset={() => setDraft(emptyDraft)}
-        >
-          <Box
-            sx={{
-              display: "grid",
-              gap: { xs: 1.5, sm: 2 },
-              gridTemplateColumns: "minmax(0, 1fr)",
-              alignItems: "start",
-              "@container create-trip (min-width: 760px)": {
-                gridTemplateColumns: "minmax(0, 2fr) minmax(270px, 1fr)",
-              },
-            }}
-          >
-            <Box sx={{ minWidth: 0, display: "grid", gap: { xs: 1.5, sm: 2 } }}>
-              <TripSection title={t("Booking and assignment")} icon={Truck}>
-                <TripField label={t("Trip number")}>
-                  <UiInput
-                    className={input}
-                    name="trip_number"
-                    required
-                    maxLength={64}
-                    value={draft.tripNumber}
-                    onChange={(event) =>
-                      updateDraft("tripNumber", event.target.value)
-                    }
-                    placeholder={t("e.g. TRIP-1042")}
-                  />
-                </TripField>
-                <TripField label={t("Customer reference")} optional>
-                  <UiInput
-                    className={input}
-                    name="customer_reference"
-                    maxLength={120}
-                    placeholder={t("Booking or customer reference")}
-                  />
-                </TripField>
-                <TripField label={t("Transport order")} optional wide>
-                  <UiSelect
-                    className={input}
-                    name="transport_order_id"
-                    aria-label="Transport order"
-                    value={order?.id ?? ""}
-                    onChange={(event) =>
-                      updateDraft("orderId", event.target.value)
-                    }
-                  >
-                    <option value="">{t("No order linked")}</option>
-                    {orders.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.order_number} · {item.customer.name} ·{" "}
-                        {item.origin} → {item.destination}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </TripField>
-                <TripField label={t("Truck")}>
-                  <UiSelect
-                    className={input}
-                    name="vehicle_id"
-                    aria-label="Truck"
-                    required
-                    value={selectedVehicle?.id ?? ""}
-                    onChange={(event) =>
-                      updateDraft("vehicleId", event.target.value)
-                    }
-                  >
-                    <option value="" disabled>
-                      {t("Select a truck")}
-                    </option>
-                    {activeVehicles.map((vehicle) => (
-                      <option key={vehicle.id} value={vehicle.id}>
-                        {vehicle.registration_number}
-                        {vehicle.make_model && " · " + vehicle.make_model}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </TripField>
-                <TripField label={t("Driver")}>
-                  <UiSelect
-                    className={input}
-                    name="driver_id"
-                    aria-label="Driver"
-                    required
-                    value={selectedDriver?.id ?? ""}
-                    onChange={(event) =>
-                      updateDraft("driverId", event.target.value)
-                    }
-                  >
-                    <option value="" disabled>
-                      {t("Select a driver")}
-                    </option>
-                    {activeDrivers.map((driver) => (
-                      <option key={driver.id} value={driver.id}>
-                        {driver.name}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </TripField>
-              </TripSection>
-              <TripSection title={t("Route and timing")} icon={Route}>
-                {order && (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ gridColumn: "1 / -1" }}
-                  >
-                    {t(
-                      "Blank route fields use the linked order’s pickup and delivery locations.",
-                    )}
-                  </Typography>
-                )}
-                <TripField label={t("Pickup location")} optional>
-                  <UiInput
-                    className={input}
-                    name="origin"
-                    maxLength={240}
-                    value={draft.pickup}
-                    onChange={(event) =>
-                      updateDraft("pickup", event.target.value)
-                    }
-                    placeholder={order?.origin || t("City, address, or site")}
-                  />
-                </TripField>
-                <TripField label={t("Delivery location")} optional>
-                  <UiInput
-                    className={input}
-                    name="destination"
-                    maxLength={240}
-                    value={draft.delivery}
-                    onChange={(event) =>
-                      updateDraft("delivery", event.target.value)
-                    }
-                    placeholder={
-                      order?.destination || t("City, address, or site")
-                    }
-                  />
-                </TripField>
-                <TripField label={t("Planned start")} optional>
-                  <UiInput
-                    className={input}
-                    name="starts_at"
-                    type="datetime-local"
-                    value={draft.startsAt}
-                    onChange={(event) =>
-                      updateDraft("startsAt", event.target.value)
-                    }
-                  />
-                </TripField>
-                <TripField label={t("Starting odometer (km)")} optional>
-                  <UiInput
-                    className={input}
-                    name="odometer_start"
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    placeholder={t("Reading at departure")}
-                  />
-                </TripField>
-              </TripSection>
-            </Box>
+    function updateDraft(field: keyof typeof emptyDraft, value: string) {
+        setDraft(previous => ({ ...previous, [field]: value }));
+    }
+
+    async function reload() {
+        setRefreshing(true);
+        setRefreshError("");
+        try { await onRefresh(); }
+        catch { setRefreshError("Could not refresh fleet data. Try again."); }
+        finally { setRefreshing(false); }
+    }
+
+    return <Box component="main" sx={{
+        minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        containerType: "inline-size", containerName: "create-trip",
+    }}>
+        <EnterpriseHeading title="Create a trip" description="Assign a truck and driver, then review the route before creating a draft."
+            actions={canOpenRegister && <Button component={NextLink} href="/fleet/trips" variant="outlined"
+                endIcon={<ArrowRight size={15} aria-hidden />}>{t("Trip register")}</Button>} />
 
             <Box
               component="section"

@@ -4,9 +4,11 @@ WhatsApp Webhook Views for Driver, Vendor, Customer bots.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
-
+import os
 from django.http import HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -17,7 +19,18 @@ from .whatsapp_bot import whatsapp_webhook_handler
 logger = logging.getLogger('fleet.whatsapp_views')
 
 
-@method_decorator(csrf_exempt, name='dispatch')
+def _verify_whatsapp_signature(request) -> bool:
+    """Verify WhatsApp webhook signature (X-Hub-Signature-256)."""
+    secret = os.getenv("WHATSAPP_APP_SECRET", "")
+    signature = request.headers.get("X-Hub-Signature-256", "")
+    if not secret:
+        logger.warning("WHATSAPP_APP_SECRET not configured - skipping signature verification")
+        return True  # Allow in dev if not configured
+    expected = "sha256=" + hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class WhatsAppWebhookView(View):
     """Handle WhatsApp webhook verification and messages."""
 
@@ -37,6 +50,11 @@ class WhatsAppWebhookView(View):
 
     def post(self, request):
         """Handle incoming messages."""
+        # Verify HMAC signature
+        if not _verify_whatsapp_signature(request):
+            logger.warning("Invalid WhatsApp webhook signature from %s", request.META.get('REMOTE_ADDR'))
+            return JsonResponse({"status": "error", "message": "Invalid WhatsApp webhook signature"}, status=403)
+
         try:
             payload = json.loads(request.body)
         except json.JSONDecodeError:
@@ -65,7 +83,12 @@ def whatsapp_webhook(request):
             return HttpResponse(result, status=200)
         return HttpResponse('Verification failed', status=403)
 
-    elif request.method == 'POST':
+    elif request.method == "POST":
+        # Verify HMAC signature
+        if not _verify_whatsapp_signature(request):
+            logger.warning("Invalid WhatsApp webhook signature from %s", request.META.get('REMOTE_ADDR'))
+            return JsonResponse({"status": "error", "message": "Invalid WhatsApp webhook signature"}, status=403)
+
         try:
             payload = json.loads(request.body)
         except json.JSONDecodeError:
@@ -91,21 +114,21 @@ class WhatsAppTemplateView(View):
         """List available templates."""
         templates = [
             {
-                'name': 'trip_started',
-                'language': 'en',
-                'components': [
-                    {'type': 'header', 'format': 'TEXT', 'text': 'Trip Started'},
-                    {'type': 'body', 'text': 'Trip {{1}} has started. Vehicle: {{2}}. Driver: {{3}}.'},
-                    {'type': 'footer', 'text': 'KriyoPay Fleet Management'},
+                "name": "trip_started",
+                "language": "en",
+                "components": [
+                    {"type": "header", "format": "TEXT", "text": "Trip Started"},
+                    {"type": "body", "text": "Trip {{1}} has started. Vehicle: {{2}}. Driver: {{3}}."},
+                    {"type": "footer", "text": "KriyoConnect Fleet Management"},
                 ],
             },
             {
-                'name': 'trip_completed',
-                'language': 'en',
-                'components': [
-                    {'type': 'header', 'format': 'TEXT', 'text': 'Trip Completed'},
-                    {'type': 'body', 'text': 'Trip {{1}} completed successfully. Distance: {{2}} km.'},
-                    {'type': 'footer', 'text': 'KriyoPay Fleet Management'},
+                "name": "trip_completed",
+                "language": "en",
+                "components": [
+                    {"type": "header", "format": "TEXT", "text": "Trip Completed"},
+                    {"type": "body", "text": "Trip {{1}} completed successfully. Distance: {{2}} km."},
+                    {"type": "footer", "text": "KriyoConnect Fleet Management"},
                 ],
             },
             {
@@ -118,39 +141,39 @@ class WhatsAppTemplateView(View):
                 ],
             },
             {
-                'name': 'pod_received',
-                'language': 'en',
-                'components': [
-                    {'type': 'header', 'format': 'TEXT', 'text': 'Proof of Delivery'},
-                    {'type': 'body', 'text': 'POD received for {{1}} - {{2}}. Stop: {{3}}.'},
-                    {'type': 'footer', 'text': 'KriyoPay Fleet Management'},
+                "name": "pod_received",
+                "language": "en",
+                "components": [
+                    {"type": "header", "format": "TEXT", "text": "Proof of Delivery"},
+                    {"type": "body", "text": "POD received for {{1}} - {{2}}. Stop: {{3}}."},
+                    {"type": "footer", "text": "KriyoConnect Fleet Management"},
                 ],
             },
             {
-                'name': 'incident_alert',
-                'language': 'en',
-                'components': [
-                    {'type': 'header', 'format': 'TEXT', 'text': '⚠️ Incident Alert'},
-                    {'type': 'body', 'text': 'Incident reported: {{1}} for vehicle {{2}}. Severity: {{3}}.'},
-                    {'type': 'footer', 'text': 'KriyoPay Fleet Management'},
+                "name": "incident_alert",
+                "language": "en",
+                "components": [
+                    {"type": "header", "format": "TEXT", "text": "⚠️ Incident Alert"},
+                    {"type": "body", "text": "Incident reported: {{1}} for vehicle {{2}}. Severity: {{3}}."},
+                    {"type": "footer", "text": "KriyoConnect Fleet Management"},
                 ],
             },
             {
-                'name': 'payment_received',
-                'language': 'en',
-                'components': [
-                    {'type': 'header', 'format': 'TEXT', 'text': 'Payment Received'},
-                    {'type': 'body', 'text': 'Payment of ₹{{1}} received for invoice {{2}}.'},
-                    {'type': 'footer', 'text': 'KriyoPay Finance'},
+                "name": "payment_received",
+                "language": "en",
+                "components": [
+                    {"type": "header", "format": "TEXT", "text": "Payment Received"},
+                    {"type": "body", "text": "Payment of ₹{{1}} received for invoice {{2}}."},
+                    {"type": "footer", "text": "KriyoConnect Finance"},
                 ],
             },
             {
-                'name': 'invoice_due',
-                'language': 'en',
-                'components': [
-                    {'type': 'header', 'format': 'TEXT', 'text': 'Invoice Due Reminder'},
-                    {'type': 'body', 'text': 'Invoice {{1}} for ₹{{2}} is due on {{3}}.'},
-                    {'type': 'footer', 'text': 'KriyoPay Finance'},
+                "name": "invoice_due",
+                "language": "en",
+                "components": [
+                    {"type": "header", "format": "TEXT", "text": "Invoice Due Reminder"},
+                    {"type": "body", "text": "Invoice {{1}} for ₹{{2}} is due on {{3}}."},
+                    {"type": "footer", "text": "KriyoConnect Finance"},
                 ],
             },
         ]

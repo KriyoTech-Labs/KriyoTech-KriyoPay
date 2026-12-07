@@ -24,52 +24,78 @@ export function AdminCompanyCheckout({
   autoOpen?: boolean;
   onPaid?: () => void;
 }) {
-  const { t } = useLanguage();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [paid, setPaid] = useState(false);
-  const started = useRef(false);
-  const locked = useRef(false);
-  const [confirmation, setConfirmation] = useState<CheckoutResult | null>(null);
-  const verify = useCallback(
-    async (result: CheckoutResult) => {
-      setMessage("Confirming payment with Razorpay…");
-      const response = await apiFetch(
-        `/admin/companies/${companyId}/checkout/verify`,
-        { method: "POST", body: JSON.stringify(result) },
-      );
-      const body = await response.json();
-      if (!response.ok)
-        throw new Error(
-          body.error ||
-            "Payment is awaiting verification. Check Payments before paying again.",
-        );
-      setPaid(true);
-      setConfirmation(null);
-      setMessage(
-        "Payment verified. Subscription activated and Payments updated.",
-      );
-      onPaid?.();
-    },
-    [companyId, onPaid],
-  );
-  useEffect(() => {
-    if (paid) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const response = await apiFetch(
-          `/admin/companies/${companyId}/checkout`,
-        );
-        if (!response.ok) return;
-        const status = await response.json();
-        if (active && status.paid) {
-          setPaid(true);
-          setConfirmation(null);
-          setMessage(
-            "Payment verified. Subscription activated and Payments updated.",
-          );
-          onPaid?.();
+    const { t } = useLanguage();
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState("");
+    const [paid, setPaid] = useState(false);
+    const started = useRef(false);
+    const locked = useRef(false);
+    const [confirmation, setConfirmation] = useState<CheckoutResult | null>(null);
+    const verify = useCallback(async (result: CheckoutResult) => {
+        setMessage("Confirming payment with Razorpay…");
+        const response = await apiFetch(`/admin/companies/${companyId}/checkout/verify`, { method: "POST", body: JSON.stringify(result) });
+        const body = await response.json();
+        if (!response.ok)
+            throw new Error(body.error || "Payment is awaiting verification. Check Payments before paying again.");
+        setPaid(true);
+        setConfirmation(null);
+        setMessage("Payment verified. Subscription activated and Payments updated.");
+        onPaid?.();
+    }, [companyId, onPaid]);
+    useEffect(() => {
+        if (paid)
+            return;
+        let active = true;
+        const refresh = async () => {
+            try {
+                const response = await apiFetch(`/admin/companies/${companyId}/checkout`);
+                if (!response.ok)
+                    return;
+                const status = await response.json();
+                if (active && status.paid) {
+                    setPaid(true);
+                    setConfirmation(null);
+                    setMessage("Payment verified. Subscription activated and Payments updated.");
+                    onPaid?.();
+                }
+            }
+            catch { /* Retain checkout state during a temporary connection failure. */ }
+        };
+        const timer = window.setInterval(() => void refresh(), 10000);
+        return () => { active = false; window.clearInterval(timer); };
+    }, [companyId, paid, onPaid]);
+    const checkout = useCallback(async () => {
+        if (locked.current)
+            return;
+        locked.current = true;
+        setBusy(true);
+        setMessage("");
+        try {
+            await loadRazorpay();
+            const response = await apiFetch(`/admin/companies/${companyId}/checkout`, { method: "POST", body: "{}" });
+            const order = await response.json();
+            if (!response.ok)
+                throw new Error(order.error || "Unable to start payment.");
+            if (!window.Razorpay)
+                throw new Error("Razorpay did not load. Resume payment to retry.");
+            const widget = new window.Razorpay({ key: order.key_id, amount: order.amount, currency: order.currency,
+                name: "KriyoConnect", description: `${order.plan_name} · ${order.billing_cycle.toLowerCase()} · ${order.company_name}`,
+                order_id: order.order_id, prefill: order.prefill, theme: { color: "#16734A" },
+                modal: { ondismiss: () => { locked.current = false; setBusy(false); setMessage("Checkout closed. Check Payments if money was debited; otherwise resume payment when ready."); } },
+                handler: async (result) => {
+                    setConfirmation(result);
+                    try {
+                        await verify(result);
+                    }
+                    catch (error) {
+                        setMessage(error instanceof Error ? error.message : "Check Payments before paying again.");
+                    }
+                    finally {
+                        locked.current = false;
+                        setBusy(false);
+                    }
+                } });
+            widget.open();
         }
       } catch {
         /* Retain checkout state during a temporary connection failure. */

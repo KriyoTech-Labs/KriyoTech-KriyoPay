@@ -76,11 +76,7 @@ const topics = [
     feature: "fleet_assets",
   },
 ];
-const helpTopic = {
-  title: "KriyoPay help",
-  prompt: "How do I create a quotation from a lead?",
-  icon: BookOpen,
-};
+const helpTopic = { title: "KriyoConnect help", prompt: "How do I create a quotation from a lead?", icon: BookOpen };
 const statusTones: Record<string, string> = {
   Available: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   Delivered: "bg-emerald-50 text-emerald-800 ring-emerald-200",
@@ -575,61 +571,19 @@ export function AssistantChat({
             </div>
           )}
           <div className="mx-auto max-w-3xl space-y-5">
-            {turns.map((turn, index) => (
-              <div
-                key={index}
-                ref={index === turns.length - 1 ? lastTurn : undefined}
-                className="space-y-3"
-              >
-                <ChatMessage content={turn.question} author={t("You")} user />
-                {turn.sources?.length ? (
-                  <div className="space-y-2.5">
-                    {turn.sources.map((source, sourceIndex) => (
-                      <WorkspaceSource
-                        key={sourceIndex}
-                        source={source}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <ChatMessage
-                    content={turn.answer}
-                    author={t("KriyoPay Assistant")}
-                  />
-                )}
-              </div>
-            ))}
-            {pending && (
-              <ChatMessage content={pending} author={t("You")} user />
-            )}
-            {busy && (
-              <p
-                role="status"
-                className="flex items-center gap-2 text-sm text-[#527063]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full bg-[#398269] motion-safe:animate-pulse"
-                />
-                {t("Waiting for a reply…")}
-              </p>
-            )}
-            {error && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white p-3 text-sm">
-                <p role="alert" className="text-destructive">
-                  <ProviderMessage message={error} />
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void send(pending)}
-                >
-                  {t("Retry message")}
-                </Button>
-              </div>
-            )}
+            {turns.map((turn, index) => <div key={index} ref={index === turns.length - 1 ? lastTurn : undefined} className="space-y-3">
+              <ChatMessage content={turn.question} author={t("You")} user />
+              {turn.sources?.length ? <div className="space-y-2.5">{turn.sources.map((source, sourceIndex) => <WorkspaceSource key={sourceIndex} source={source} onNavigate={onNavigate} />)}</div>
+                : <ChatMessage content={turn.answer} author={t("KriyoConnect Assistant")} />}
+            </div>)}
+            {pending && <ChatMessage content={pending} author={t("You")} user />}
+            {busy && <p role="status" className="flex items-center gap-2 text-sm text-[#527063]">
+              <span aria-hidden="true" className="size-2 rounded-full bg-[#398269] motion-safe:animate-pulse" />{t("Waiting for a reply…")}
+            </p>}
+            {error && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white p-3 text-sm">
+              <p role="alert" className="text-destructive"><ProviderMessage message={error} /></p>
+              <Button type="button" variant="outline" size="sm" onClick={() => void send(pending)}>{t("Retry message")}</Button>
+            </div>}
           </div>
         </div>
         <form
@@ -680,21 +634,8 @@ export function AssistantChat({
               </Button>
             </div>
             <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] leading-snug text-[#536e61]">
-              <p className="flex items-start gap-1.5">
-                <LockKeyhole
-                  size={12}
-                  aria-hidden="true"
-                  className="mt-px shrink-0"
-                />
-                {t(
-                  "Messages go to NVIDIA. Workspace results stay in KriyoPay.",
-                )}
-              </p>
-              {!compact && (
-                <p className="hidden [@media(pointer:fine)]:block">
-                  {t("Enter to send · Shift+Enter for a new line")}
-                </p>
-              )}
+              <p className="flex items-start gap-1.5"><LockKeyhole size={12} aria-hidden="true" className="mt-px shrink-0" />{t("Messages go to NVIDIA. Workspace results stay in KriyoConnect.")}</p>
+              {!compact && <p className="hidden [@media(pointer:fine)]:block">{t("Enter to send · Shift+Enter for a new line")}</p>}
             </div>
           </div>
         </form>

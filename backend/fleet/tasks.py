@@ -6,8 +6,11 @@ from celery import shared_task
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef, Q, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
+from decimal import Decimal
+from datetime import date, timedelta
+from itertools import groupby
 
 from accounts.models import Membership
 from invoices.models import Invoice
@@ -25,6 +28,74 @@ from .models import (
     FleetTripLocationSample,
     TripExpenseLine,
 )
+
+
+@shared_task
+def check_operating_kpi_targets():
+    """Notify branch staff once per breach episode, even when nobody has the ERP open."""
+    from accounts.workspace_access import workspace_is_operational
+    from admin_console.services import has_feature
+    from .models import FleetOperatingKPITargets
+    from .operating_kpis import KPI_ROLES, METRIC_LABELS, calculate_operating_kpis, target_status
+
+    configured = FleetOperatingKPITargets.objects.filter(
+        branch__active=True, branch__tenant__is_deleted=False,
+    ).exclude(targets={}).values_list("pk", flat=True)
+    checked = sent = 0
+    for config_id in configured.iterator(chunk_size=100):
+        with transaction.atomic():
+            config = FleetOperatingKPITargets.objects.select_for_update().filter(pk=config_id).first()
+            if not config or not config.targets:
+                continue
+            branch = config.branch
+            tenant = branch.tenant
+            now = timezone.now()
+            if not branch.active or not workspace_is_operational(tenant, now=now) or not has_feature(tenant, "fleet_maintenance"):
+                continue
+            snapshot = calculate_operating_kpis(tenant, now, lambda rows: rows.filter(branch=branch))
+            month = date.fromisoformat(snapshot["from"])
+            active = set(config.active_breaches) if config.evaluation_month == month else set()
+            breached = set()
+            notices = []
+            for key, target in config.targets.items():
+                actual = snapshot["percentages"][key]
+                status = target_status(key, actual, target)
+                if status == "INSUFFICIENT_DATA":
+                    if key in active:
+                        breached.add(key)
+                    continue
+                if status in {"ABOVE_TARGET", "BELOW_TARGET"}:
+                    breached.add(key)
+                    if key not in active:
+                        direction = "above its maximum" if status == "ABOVE_TARGET" else "below its minimum"
+                        notices.append({
+                            "title": f"{METRIC_LABELS[key]} outside target",
+                            "body": f"{branch.name}: {actual}% is {direction} target of {target}%.",
+                            "category": "fleet", "priority": "warning",
+                            "link": "/fleet/reliability", "branch_id": str(branch.pk),
+                            "metric": key, "period_from": snapshot["from"], "actual": actual, "target": target,
+                        })
+            if notices:
+                recipients = Membership.objects.filter(
+                    tenant=tenant, role__in=KPI_ROLES, is_active=True, user__is_active=True,
+                ).filter(Q(branch_scope_enabled=False) |
+                    Q(branch_assignments__branch=branch, branch_assignments__is_active=True))
+                recipient_ids = set(recipients.values_list("user_id", flat=True).distinct())
+                muted = NotificationPreference.objects.filter(
+                    tenant=tenant, user_id__in=recipient_ids, preferences__fleet=False,
+                ).values_list("user_id", flat=True)
+                rows = [
+                    Notification(tenant=tenant, recipient_id=user_id, channel="IN_APP", status="UNREAD", payload=notice)
+                    for user_id in recipient_ids.difference(muted) for notice in notices
+                ]
+                Notification.objects.bulk_create(rows, batch_size=250)
+                sent += len(rows)
+            config.active_breaches = sorted(breached)
+            config.evaluation_month = month
+            config.evaluated_at = now
+            config.save(update_fields=["active_breaches", "evaluation_month", "evaluated_at"])
+            checked += 1
+    return {"branches_checked": checked, "notifications_created": sent}
 
 
 @shared_task
@@ -112,7 +183,7 @@ def prune_fleet_location_history(batch_size=5000):
     }
 
 
-def _send_once(tenant, user, key, reminder_date, title, body, link, category='fleet', channels=None):
+def _send_once(tenant, user, key, reminder_date, title, body, link, category="fleet", channels=None, metadata=None):
     from accounts.workspace_access import workspace_is_operational
 
     if not workspace_is_operational(tenant):
@@ -131,11 +202,9 @@ def _send_once(tenant, user, key, reminder_date, title, body, link, category='fl
             return False
         for channel in channels or ['IN_APP']:
             notification = Notification.objects.create(
-                tenant=tenant,
-                recipient=user,
-                channel=channel,
-                status='UNREAD' if channel == 'IN_APP' else 'PENDING',
-                payload={'title': title, 'body': body, 'link': link, 'category': category},
+                tenant=tenant, recipient=user, channel=channel,
+                status="UNREAD" if channel == "IN_APP" else "PENDING",
+                payload={"title": title, "body": body, "link": link, "category": category, **(metadata or {})},
             )
             if channel == 'EMAIL':
                 sent = send_mail(
@@ -239,20 +308,20 @@ def refresh_fleet_routes():
     import os
 
     from accounts.workspace_access import workspace_is_operational
-
-    if not os.environ.get('GOOGLE_MAPS_ROUTES_API_KEY'):
-        return {'status': 'NOT_CONFIGURED'}
-    results = []
-    trips = (
-        FleetTrip.objects.filter(
-            status='IN_PROGRESS',
-            tenant__is_deleted=False,
-            tenant__settings__fleet_controls__route_eta_enabled=True,
-            latest_phone_location__captured_at__gte=timezone.now() - timedelta(minutes=2),
-        )
-        .select_related('tenant', 'transport_order')
-        .order_by(F('route_attempted_at').asc(nulls_first=True))[:100]
-    )
+    from .eta import GPS_FRESHNESS
+    if not os.environ.get("GOOGLE_MAPS_ROUTES_API_KEY"):
+        return {"status":"NOT_CONFIGURED"}
+    now = timezone.now()
+    results=[]
+    trips=FleetTrip.objects.filter(status="IN_PROGRESS",tenant__is_deleted=False,tenant__settings__fleet_controls__route_eta_enabled=True,
+        latest_phone_location__captured_at__gte=now-GPS_FRESHNESS, delivery_at__isnull=True).filter(
+            Q(route_attempted_at__isnull=True) | Q(route_attempted_at__lte=now-timedelta(minutes=1)),
+        ).filter(
+            Q(route_attempted_at__isnull=True) |
+            Q(latest_phone_location__received_at__gt=F("route_attempted_at")) |
+            Q(eta_refresh_requested_at__gt=F("route_attempted_at")) |
+            Q(route_error__gt=""),
+        ).select_related("tenant").order_by(F("route_attempted_at").asc(nulls_first=True), "pk")[:100]
     for trip in trips:
         if workspace_is_operational(trip.tenant) and trip.tenant.settings.get('fleet_controls', {}).get(
             'route_eta_enabled', False
@@ -265,32 +334,29 @@ def refresh_fleet_routes():
 @shared_task
 def refresh_fleet_route(trip_id):
     from accounts.workspace_access import workspace_is_operational
-
-    from .routing import refresh_route
-
-    trip = (
-        FleetTrip.objects.filter(id=trip_id, status='IN_PROGRESS', tenant__is_deleted=False)
-        .select_related('tenant', 'transport_order')
-        .first()
-    )
-    return refresh_route(trip) if trip and workspace_is_operational(trip.tenant) else {'status': 'TRIP_NOT_ACTIVE'}
+    trip=FleetTrip.objects.filter(id=trip_id,status="IN_PROGRESS",tenant__is_deleted=False).select_related("tenant","transport_order").first()
+    if not trip or not workspace_is_operational(trip.tenant):
+        return {"status": "TRIP_NOT_ACTIVE"}
+    result = refresh_route(trip)
+    if result["status"] in {"NO_PENDING_ARRIVAL", "DESTINATION_REQUIRED", "ROUTE_UNSUPPORTED"}:
+        FleetTrip.objects.filter(pk=trip.pk, status=FleetTrip.Status.IN_PROGRESS,
+            eta_refresh_requested_at=trip.eta_refresh_requested_at).update(
+                route_attempted_at=timezone.now(), route_error=result.get("error", ""))
+    return result
 
 
 @shared_task
-def maintain_customer_notices():
-    from .customer_notifications import queue_customer_notices, recover_stale_notices
+def maintain_customer_notices(delivery_only=False):
+    from .customer_notifications import queue_customer_notices,recover_stale_notices
     from .models import ShipmentNotice
-
-    queued = queue_customer_notices()
-    recovered = recover_stale_notices()
-    ids = list(
-        ShipmentNotice.objects.filter(status='PENDING', next_attempt_at__lte=timezone.now()).values_list(
-            'id', flat=True
-        )[:100]
-    )
-    for notice_id in ids:
-        send_customer_notice.delay(str(notice_id))
-    return {'new_notices': queued, 'send_jobs': len(ids), 'uncertain_jobs_recovered': recovered}
+    queued = 0 if delivery_only else queue_customer_notices()
+    recovered = recover_stale_notices(delivery_only=delivery_only)
+    pending = ShipmentNotice.objects.filter(status="PENDING", next_attempt_at__lte=timezone.now())
+    if delivery_only:
+        pending = pending.filter(delivery_attempt__isnull=False)
+    ids = list(pending.order_by("created_at", "pk").values_list("id", flat=True)[:100])
+    for notice_id in ids:send_customer_notice.delay(str(notice_id))
+    return {"new_notices":queued,"send_jobs":len(ids),"uncertain_jobs_recovered":recovered}
 
 
 @shared_task
@@ -691,46 +757,42 @@ def extract_logistics_document(self, record_id):
 
 @shared_task
 def notify_fleet_eta_risks():
-    """Notify workspace dispatch roles when the saved route estimate misses its promised time."""
+    """Use the same delivery deadline and timing shown in Control Tower."""
     from accounts.workspace_access import workspace_is_operational
+    from .eta import delivery_timing, with_eta_inputs
+    from .views import historical_route_eta_baselines
 
     now = timezone.now()
     today = timezone.localdate(now)
     count = 0
-    trips = FleetTrip.objects.filter(
-        status=FleetTrip.Status.IN_PROGRESS,
-        predicted_arrival_at__isnull=False,
-        transport_order__delivery_due_at__isnull=False,
-        predicted_arrival_at__gt=F('transport_order__delivery_due_at'),
-    ).select_related('tenant', 'vehicle', 'transport_order')
-    for trip in trips.iterator(chunk_size=200):
-        if not workspace_is_operational(trip.tenant):
-            continue
-        controls = trip.tenant.settings.get('fleet_controls', {})
-        roles = controls.get(
-            'recipient_roles', [Membership.Role.OWNER, Membership.Role.FINANCE, Membership.Role.APPROVER]
-        )
-        channels = controls.get('channels', ['IN_APP'])
-        late_minutes = max(
-            1, int((trip.predicted_arrival_at - trip.transport_order.delivery_due_at).total_seconds() // 60)
-        )
-        body = (
-            f'Trip {trip.trip_number} ({trip.vehicle.registration_number}) is estimated to arrive about '
-            f'{late_minutes} minute(s) after its delivery deadline based on historical route duration. Confirm with the driver.'
-        )
-        members = Membership.objects.filter(tenant_id=trip.tenant_id, is_active=True, role__in=roles).select_related(
-            'user'
-        )
-        for member in members.iterator():
-            if _send_once(
-                trip.tenant,
-                member.user,
-                f'eta-risk:{trip.id}',
-                today,
-                'Delivery may miss its deadline',
-                body,
-                '/fleet/live-tracking',
-                channels=channels,
-            ):
-                count += 1
-    return {'notifications_created': count}
+    trips = with_eta_inputs(FleetTrip.objects.filter(status=FleetTrip.Status.IN_PROGRESS,
+        tenant__is_deleted=False, delivery_at__isnull=True)).select_related("vehicle").order_by("tenant_id", "pk")
+    for _, workspace_trips in groupby(trips.iterator(chunk_size=200), key=lambda trip: trip.tenant_id):
+        baselines = None
+        for trip in workspace_trips:
+            if baselines is None:
+                if not workspace_is_operational(trip.tenant):
+                    break
+                baselines = historical_route_eta_baselines(trip.tenant)
+            timing = delivery_timing(trip, now, baselines)
+            warning = timing.warning(now)
+            if not warning:
+                continue
+            controls = trip.tenant.settings.get("fleet_controls", {})
+            roles = controls.get("recipient_roles", [Membership.Role.OWNER, Membership.Role.FINANCE,
+                Membership.Role.FLEET, Membership.Role.APPROVER])
+            members = Membership.objects.filter(tenant_id=trip.tenant_id, is_active=True, user__is_active=True,
+                role__in=set(roles) & {Membership.Role.OWNER, Membership.Role.FINANCE,
+                    Membership.Role.FLEET, Membership.Role.APPROVER},
+            ).filter(Q(branch_scope_enabled=False) | Q(branch_assignments__branch_id=trip.branch_id,
+                branch_assignments__branch__active=True, branch_assignments__is_active=True)).select_related("user").distinct()
+            stop = timing.target.stop_id
+            key = f"eta-risk:{trip.id}:{stop}" if stop else f"eta-risk:{trip.id}"
+            metadata = {"branch_id": str(trip.branch_id)} if trip.branch_id else {}
+            for member in members.iterator():
+                if _send_once(trip.tenant, member.user, key, today, "Delivery timing alert",
+                    f"Trip {trip.trip_number} ({trip.vehicle.registration_number}). {warning}",
+                    f"/fleet/live-tracking?trip={trip.id}", channels=controls.get("channels", ["IN_APP"]),
+                    metadata=metadata):
+                    count += 1
+    return {"notifications_created": count}

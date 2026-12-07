@@ -129,7 +129,11 @@ def test_branch_creation_assignment_and_tenant_isolation(finance_client):
     )
     assert assigned.status_code == HTTPStatus.OK and assigned.data['assigned'] is True
     assert BranchMembership.objects.get(membership=membership, branch=branch, is_active=True)
-    outsider = Tenant.objects.create(name='Branch outsider', workspace_key='branch-outsider')
+    restricted = client.post("/api/v1/branch-assignments", {"membership_id": str(membership.id), "action": "set_scope", "enabled": True}, format="json", HTTP_X_WORKSPACE=tenant.workspace_key)
+    assert restricted.status_code == 200 and restricted.data["branch_scope_enabled"] is True
+    membership.refresh_from_db()
+    assert membership.branch_scope_enabled is True
+    outsider = Tenant.objects.create(name="Branch outsider", workspace_key="branch-outsider")
     hidden_branch = Branch.objects.get(tenant=outsider, is_default=True)
     denied = client.post(
         '/api/v1/branch-assignments',
@@ -307,19 +311,17 @@ def test_reconciliation_role_matrix_and_branch_scope(finance_client, monkeypatch
     )
     BranchMembership.objects.create(membership=finance_member, branch=branch, is_active=True)
     finance_member.branch_scope_enabled = True
-    finance_member.save(update_fields=['branch_scope_enabled'])
-    finance_client = APIClient()
-    finance_client.force_authenticate(user=finance_member.user)
-    assert (
-        finance_client.get('/api/v1/bank-reconciliation', HTTP_X_WORKSPACE=tenant.workspace_key).status_code
-        == HTTPStatus.FORBIDDEN
-    )
-    scoped_invoices = finance_client.get('/api/v1/invoices/', HTTP_X_WORKSPACE=tenant.workspace_key)
-    assert scoped_invoices.status_code == HTTPStatus.OK
-    assert scoped_invoices.data['results'] == []
-    assigned_branches = finance_client.get('/api/v1/branches', HTTP_X_WORKSPACE=tenant.workspace_key)
-    assert assigned_branches.status_code == HTTPStatus.OK
-    assert [row['id'] for row in assigned_branches.data['branches']] == [str(branch.id)]
+    finance_member.save(update_fields=["branch_scope_enabled"])
+    finance_client = APIClient(); finance_client.force_authenticate(user=finance_member.user)
+    scoped_bank = finance_client.get("/api/v1/bank-reconciliation", HTTP_X_WORKSPACE=tenant.workspace_key)
+    assert scoped_bank.status_code == 200
+    assert scoped_bank.data["transactions"] == []
+    scoped_invoices = finance_client.get("/api/v1/invoices/", HTTP_X_WORKSPACE=tenant.workspace_key)
+    assert scoped_invoices.status_code == 200
+    assert scoped_invoices.data["results"] == []
+    assigned_branches = finance_client.get("/api/v1/branches", HTTP_X_WORKSPACE=tenant.workspace_key)
+    assert assigned_branches.status_code == 200
+    assert [row["id"] for row in assigned_branches.data["branches"]] == [str(branch.id)]
 
 
 @pytest.mark.django_db
@@ -1122,8 +1124,14 @@ def test_existing_api_keys_and_vendor_links_follow_workspace_lifecycle_and_branc
     headers = {'HTTP_AUTHORIZATION': f'Bearer {key_response.data["token"]}'}
     assert external.get('/api/v1/external/invoices', **headers).status_code == HTTPStatus.OK
     public = APIClient()
-    path = f'/api/v1/vendor-portal/access/{token}'
-    assert public.get(path).status_code == HTTPStatus.OK
+    path = f"/api/v1/vendor-portal/access/{token}"
+    assert public.get(path).status_code == 200
+    profile = lambda: client.get("/api/v1/auth/me", HTTP_X_WORKSPACE=tenant.workspace_key)
+    assert profile().data["workspace_writable"] is True
+
+    subscription.status = Subscription.Status.PAST_DUE
+    subscription.save(update_fields=["status"])
+    assert profile().data["workspace_writable"] is False
 
     subscription.status = Subscription.Status.SUSPENDED
     subscription.save(update_fields=['status'])

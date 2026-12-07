@@ -3,15 +3,8 @@ import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 
 import { DateField } from "@/components/date-field";
-import {
-  UiMain,
-  UiTable,
-  UiTableBody,
-  UiTableHead,
-  UiTableRow,
-  UiTd,
-  UiTh,
-} from "@/components/product-ui";
+import { EnterpriseHeading } from "@/components/enterprise-page";
+import { UiMain, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiTh } from "@/components/product-ui";
 import { useListPagination } from "@/components/list-pagination";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -173,249 +166,63 @@ export default function FleetOperationalReportsPage() {
           ? `Through ${range.to}`
           : "All dates";
 
-  return (
-    <UiMain className="w-full min-w-0 space-y-5 px-4 py-7 sm:px-6 lg:px-8">
-      <Box component="header">
-        <Typography variant="overline" color="primary" sx={{ fontWeight: 700 }}>
-          {t("Fleet · Finance")}
-        </Typography>
-        <Typography component="h1" variant="h4" sx={{ fontWeight: 750 }}>
-          {t("Operational reports")}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-          {t(
-            "See trip costs and fuel spend, or switch to a salary, invoice, or payment report.",
-          )}
-        </Typography>
-      </Box>
+  return <UiMain className="enterprise-page bg-[var(--brand-canvas)]">
+    <EnterpriseHeading className="control-tower-heading" title="Operational reports"
+      description="See trip costs and fuel spend, or switch to a salary, invoice, or payment report." />
 
-      <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-        <Stack
-          component="form"
-          direction={{ xs: "column", sm: "row" }}
-          useFlexGap
-          spacing={1.5}
-          sx={{ flexWrap: "wrap", alignItems: { sm: "flex-start" } }}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!busy) void run(filters);
-          }}
-        >
-          <TextField
-            select
-            size="small"
-            label={t("Report")}
-            value={filters.report}
-            disabled={Boolean(busy)}
-            sx={{ minWidth: 230 }}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                report: event.target.value,
-              }))
-            }
-          >
-            {reports.map((item) => (
-              <MenuItem key={item.id} value={item.id}>
-                {translateLabel(item.label, t)}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Box sx={{ width: { xs: "100%", sm: 160 } }}>
-            <DateField
-              label={t("From date")}
-              value={filters.from}
-              onChange={(value) =>
-                setFilters((current) => ({ ...current, from: value }))
-              }
-              disabled={Boolean(busy)}
-            />
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+      <Stack component="form" direction={{ xs: "column", sm: "row" }} useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: { sm: "flex-start" } }}
+        onSubmit={event => { event.preventDefault(); if (!busy) void run(filters); }}>
+        <TextField select size="small" label={t("Report")} value={filters.report} disabled={Boolean(busy)} sx={{ minWidth: 230 }}
+          onChange={event => setFilters(current => ({ ...current, report: event.target.value }))}>
+          {reports.map(item => <MenuItem key={item.id} value={item.id}>{translateLabel(item.label, t)}</MenuItem>)}
+        </TextField>
+        <Box sx={{ width: { xs: "100%", sm: 160 } }}><DateField label={t("From date")} value={filters.from} onChange={value => setFilters(current => ({ ...current, from: value }))} disabled={Boolean(busy)}/></Box>
+        <Box sx={{ width: { xs: "100%", sm: 160 } }}><DateField label={t("To date")} value={filters.to} onChange={value => setFilters(current => ({ ...current, to: value }))} disabled={Boolean(busy)}/></Box>
+        <Button type="submit" variant="contained" disabled={Boolean(busy)}>{busy === "run" ? t("Running…") : t("Run report")}</Button>
+      </Stack>
+    </Paper>
+    {error && <Alert severity="error"><ProviderMessage message={error} /></Alert>}
+    {busy === "run" && <LinearProgress aria-label={t("Loading operational report")}/>}
+
+    {isTripReport && <Box className="grid gap-3 sm:grid-cols-3">
+      {[
+        { label: "Total trip costs", value: format(totals?.expense_total, "expense_total"), icon: ReceiptText, detail: "Includes fuel and other recorded costs" },
+        { label: "Net fuel spend", value: format(totals?.fuel_spend, "fuel_spend"), icon: Fuel, detail: "Fuel costs after refund credits" },
+        { label: "Fuel used", value: format(totals?.fuel_litres, "fuel_litres"), icon: Truck, detail: "Litres recorded on fuel entries" },
+      ].map(({ label, value, icon: Icon, detail }) => <Paper key={label} variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Box sx={{ display: "grid", placeItems: "center", width: 32, height: 32, borderRadius: 1.5, bgcolor: "action.selected", color: "primary.main" }}>
+            <Icon size={17} aria-hidden="true"/>
           </Box>
-          <Box sx={{ width: { xs: "100%", sm: 160 } }}>
-            <DateField
-              label={t("To date")}
-              value={filters.to}
-              onChange={(value) =>
-                setFilters((current) => ({ ...current, to: value }))
-              }
-              disabled={Boolean(busy)}
-            />
-          </Box>
-          <Button type="submit" variant="contained" disabled={Boolean(busy)}>
-            {busy === "run" ? t("Running…") : t("Run report")}
-          </Button>
+          <Typography variant="subtitle2">{label}</Typography>
         </Stack>
-      </Paper>
-      {error && (
-        <Alert severity="error">
-          <ProviderMessage message={error} />
-        </Alert>
-      )}
-      {busy === "run" && (
-        <LinearProgress aria-label={t("Loading operational report")} />
-      )}
+        <Typography variant="h5" sx={{ mt: 1, fontWeight: 750, fontVariantNumeric: "tabular-nums" }}>{value}</Typography>
+        <Typography variant="caption" color="text.secondary">{detail}</Typography>
+      </Paper>)}
+    </Box>}
 
-      {isTripReport && (
-        <Box className="grid gap-3 sm:grid-cols-3">
-          {[
-            {
-              label: "Total trip costs",
-              value: format(totals?.expense_total, "expense_total"),
-              icon: ReceiptText,
-              detail: "Includes fuel and other recorded costs",
-            },
-            {
-              label: "Net fuel spend",
-              value: format(totals?.fuel_spend, "fuel_spend"),
-              icon: Fuel,
-              detail: "Fuel costs after refund credits",
-            },
-            {
-              label: "Fuel used",
-              value: format(totals?.fuel_litres, "fuel_litres"),
-              icon: Truck,
-              detail: "Litres recorded on fuel entries",
-            },
-          ].map(({ label, value, icon: Icon, detail }) => (
-            <Paper
-              key={label}
-              variant="outlined"
-              sx={{ p: 2, borderRadius: 3 }}
-            >
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: "center", color: "primary.main" }}
-              >
-                <Icon size={17} aria-hidden="true" />
-                <Typography variant="subtitle2">{label}</Typography>
-              </Stack>
-              <Typography
-                variant="h5"
-                sx={{
-                  mt: 1,
-                  fontWeight: 750,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {value}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {detail}
-              </Typography>
-            </Paper>
-          ))}
+    {result && <Paper component="section" variant="outlined" sx={{ borderRadius: 3, overflow: "hidden" }}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", borderBottom: 1, borderColor: "divider", p: 2 }}>
+        <Box>
+          <Typography component="h2" variant="h6">{reports.find(item => item.id === range?.report)?.label}</Typography>
+          <Typography variant="body2" color="text.secondary">{rangeLabel} · {filtered.length}{t(" of ")}{rows.length}{t(" rows")}</Typography>
+          {isTripReport && <Typography variant="caption" color="text.secondary">{t("Dates refer to trip creation. Costs include draft and submitted entries and exclude estimates and rejected entries.")}</Typography>}
         </Box>
-      )}
-
-      {result && (
-        <Paper
-          component="section"
-          variant="outlined"
-          sx={{ borderRadius: 3, overflow: "hidden" }}
-        >
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            spacing={2}
-            sx={{
-              justifyContent: "space-between",
-              borderBottom: 1,
-              borderColor: "divider",
-              p: 2,
-            }}
-          >
-            <Box>
-              <Typography component="h2" variant="h6">
-                {reports.find((item) => item.id === range?.report)?.label}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {rangeLabel} · {filtered.length}
-                {t(" of ")}
-                {rows.length}
-                {t(" rows")}
-              </Typography>
-              {isTripReport && (
-                <Typography variant="caption" color="text.secondary">
-                  {t(
-                    "Dates refer to trip creation. Costs include draft and submitted entries and exclude estimates and rejected entries.",
-                  )}
-                </Typography>
-              )}
-            </Box>
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={1}
-              sx={{ alignItems: { sm: "flex-start" } }}
-            >
-              <TextField
-                size="small"
-                label={isTripReport ? t("Search trips") : t("Search report")}
-                placeholder={
-                  isTripReport
-                    ? t("Trip, truck, or driver")
-                    : t("Search records")
-                }
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <Button
-                variant="outlined"
-                startIcon={<Download size={16} />}
-                disabled={Boolean(busy)}
-                onClick={() => void exportCsv()}
-              >
-                {busy === "export"
-                  ? t("Downloading…")
-                  : t("Download report CSV")}
-              </Button>
-            </Stack>
-          </Stack>
-          {filtered.length ? (
-            <div className="overflow-x-auto">
-              <UiTable className="w-full min-w-[700px] text-left text-sm">
-                <UiTableHead className="bg-slate-50">
-                  <UiTableRow>
-                    {columns.map(([key, label]) => (
-                      <UiTh
-                        key={key}
-                        scope="col"
-                        className="px-4 py-3 text-xs font-semibold capitalize text-slate-600"
-                      >
-                        {label}
-                      </UiTh>
-                    ))}
-                  </UiTableRow>
-                </UiTableHead>
-                <UiTableBody>
-                  {page.rows.map((row, index) => (
-                    <UiTableRow key={index} className="border-t border-line">
-                      {columns.map(([key]) => (
-                        <UiTd
-                          key={key}
-                          className={`px-4 py-3 ${moneyFields.has(key) ? "whitespace-nowrap font-semibold tabular-nums" : ""}`}
-                        >
-                          {format(row[key], key)}
-                        </UiTd>
-                      ))}
-                    </UiTableRow>
-                  ))}
-                </UiTableBody>
-              </UiTable>
-            </div>
-          ) : (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ p: 5, textAlign: "center" }}
-            >
-              {query
-                ? t("No rows match your search.")
-                : t("No records in this report for the selected dates.")}
-            </Typography>
-          )}
-          {filtered.length > 10 && page.controls}
-        </Paper>
-      )}
-    </UiMain>
-  );
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
+          <TextField size="small" label={isTripReport ? t("Search trips") : t("Search report")} placeholder={isTripReport ? t("Trip, truck, or driver") : t("Search records")} value={search} onChange={event => setSearch(event.target.value)}/>
+          <Button variant="outlined" startIcon={<Download size={16}/>} disabled={Boolean(busy)} onClick={() => void exportCsv()}>{busy === "export" ? t("Downloading…") : t("Download report CSV")}</Button>
+        </Stack>
+      </Stack>
+      {filtered.length ? <div className="overflow-x-auto">
+        <UiTable className="w-full min-w-[700px] text-left text-sm">
+          <UiTableHead className="bg-[var(--brand-subtle)]"><UiTableRow>{columns.map(([key, label]) => <UiTh key={key} scope="col" className="px-4 py-3 text-xs font-semibold capitalize text-[var(--brand-muted)]">{label}</UiTh>)}</UiTableRow></UiTableHead>
+          <UiTableBody>{page.rows.map((row, index) => <UiTableRow key={index} className="border-t border-line hover:bg-[var(--brand-subtle)]">
+            {columns.map(([key]) => <UiTd key={key} className={`px-4 py-3 ${moneyFields.has(key) ? "whitespace-nowrap font-semibold tabular-nums" : ""}`}>{format(row[key], key)}</UiTd>)}
+          </UiTableRow>)}</UiTableBody>
+        </UiTable>
+      </div> : <Typography variant="body2" color="text.secondary" sx={{ p: 5, textAlign: "center" }}>{query ? t("No rows match your search.") : t("No records in this report for the selected dates.")}</Typography>}
+      {filtered.length > 10 && page.controls}
+    </Paper>}
+  </UiMain>;
 }

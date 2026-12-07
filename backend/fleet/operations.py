@@ -1,31 +1,19 @@
-import csv
-import io
-from datetime import date, datetime, time
-from datetime import date as date_type
-from datetime import time as time_type
 from decimal import Decimal
-
+from datetime import date, datetime, time
 from django.db import transaction
-from django.db.models import Max, Min, Q, Sum
+from django.db.models import Count, Min, Max, Q, Sum
 from django.db.models.functions import TruncMonth
-from django.http import HttpResponse
+from django.http import StreamingHttpResponse
+import csv
 from django.utils import timezone
 from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
 from accounts.permissions import HasTenantMembership
-
-from .models import (
-    DockAppointment,
-    FleetFuelBudget,
-    FleetMaintenanceRecord,
-    FleetTrip,
-    FleetVehicle,
-    ReturnLoadOffer,
-    TransportInvoice,
-    TripExpenseLine,
-    TripRevenueLine,
-)
+from business_analytics.exports import csv_cell
+from config.branch_scope import scope_to_selected_branch
+from .models import DockAppointment, FleetFuelBudget, FleetMaintenanceRecord, FleetTrip, FleetVehicle, ReturnLoadOffer, TransportInvoice, TripExpenseLine, TripRevenueLine
 from .views import EDIT_ROLES, REVIEW_ROLES, audit, dock_appointment_data
 
 
@@ -43,6 +31,42 @@ def spend_direction(current, previous):
     return direction, str(change.quantize(Decimal('0.1')))
 
 
+def fuel_entry(line):
+    return {"id": str(line.id), "trip_id": str(line.trip_id), "trip_number": line.trip.trip_number,
+        "vehicle_id": str(line.trip.vehicle_id), "vehicle": line.trip.vehicle.registration_number,
+        "driver": line.trip.driver.name if line.trip.driver_id else "", "date": line.incurred_at.isoformat() if line.incurred_at else None,
+        "station": line.payee, "amount": str(line.amount), "litres": str(line.quantity_litres) if line.quantity_litres is not None else None,
+        "unit_price": str((line.amount / line.quantity_litres).quantize(Decimal("0.01"))) if line.quantity_litres else None,
+        "fill_type": line.fuel_fill_type, "odometer_km": str(line.odometer_km) if line.odometer_km is not None else None,
+        "reference": line.payment_reference, "status": line.status, "is_refund": line.is_refund}
+
+
+class FuelEntryPagination(PageNumberPagination):
+    page_size_query_param = "page_size"
+    max_page_size = 50
+
+
+class CsvEcho:
+    def write(self, value):
+        return value
+
+
+def fuel_export(rows, start, end):
+    def generate():
+        writer = csv.writer(CsvEcho())
+        yield writer.writerow(["Date", "Vehicle", "Trip", "Driver", "Station", "Litres", "Amount INR", "Unit price INR/L", "Fill type", "Odometer km", "Reference", "Status", "Refund"])
+        for line in rows.iterator(chunk_size=500):
+            entry = fuel_entry(line)
+            yield writer.writerow([csv_cell(value) for value in (
+                entry["date"], entry["vehicle"], entry["trip_number"], entry["driver"], entry["station"],
+                line.quantity_litres, line.amount, entry["unit_price"], entry["fill_type"], line.odometer_km,
+                entry["reference"], entry["status"], "Yes" if entry["is_refund"] else "No",
+            )])
+    response = StreamingHttpResponse(generate(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="fuel-report-{start}-{end}.csv"'
+    return response
+
+
 class FuelManagement(APIView):
     permission_classes = [HasTenantMembership]
 
@@ -51,7 +75,11 @@ class FuelManagement(APIView):
 
     def get(self, request):
         if not self.access(request):
-            return Response({'error': 'Fuel management access required.'}, status=403)
+            return Response({"error": "Fuel management access required."}, status=403)
+        from admin_console.models import KriyoProduct
+        from admin_console.product_access import request_product_enabled
+
+        include_budget = request_product_enabled(request, KriyoProduct.BUDGET)
         tenant = request.tenant
         try:
             start = (
@@ -67,46 +95,44 @@ class FuelManagement(APIView):
         except ValueError:
             return Response({'error': 'Use valid from/to dates in YYYY-MM-DD format.'}, status=400)
         if end < start or (end - start).days > 366:
-            return Response(
-                {'error': 'Choose a date range up to 366 days, with the end date on or after the start date.'},
-                status=400,
-            )
-        lines = list(
-            TripExpenseLine.objects.filter(
-                tenant=tenant,
-                category=TripExpenseLine.Category.FUEL,
-                incurred_at__gte=start,
-                incurred_at__lte=end,
-                is_estimated=False,
-            )
-            .select_related('trip__vehicle', 'trip__driver')
-            .order_by('-incurred_at', '-created_at')[:5000]
-        )
-        vehicle_totals = {
-            str(vehicle.id): {
-                'vehicle_id': str(vehicle.id),
-                'registration_number': vehicle.registration_number,
-                'spend': Decimal('0'),
-                'litres': Decimal('0'),
-                'entries': 0,
-                'monthly_budget': None,
-                'trip_budget': None,
-                'expected_efficiency_km_per_litre': None,
-            }
-            for vehicle in FleetVehicle.objects.filter(tenant=tenant).order_by('registration_number')
-        }
-        for line in lines:
-            vehicle = line.trip.vehicle
-            item = vehicle_totals[str(vehicle.id)]
-            if line.status == TripExpenseLine.ReviewStatus.APPROVED:
-                item['spend'] += line.amount
-                if not line.is_refund:
-                    item['litres'] += line.quantity_litres or Decimal('0')
-            item['entries'] += 1
-        budgets = {
-            str(row.vehicle_id): row
-            for row in FleetFuelBudget.objects.filter(tenant=tenant, vehicle_id__in=vehicle_totals)
-        }
+            return Response({"error": "Choose a date range up to 366 days, with the end date on or after the start date."}, status=400)
+        rows = TripExpenseLine.objects.filter(tenant=tenant, category=TripExpenseLine.Category.FUEL,
+            incurred_at__gte=start, incurred_at__lte=end, is_estimated=False)
+        lines = rows.select_related("trip__vehicle", "trip__driver").order_by("-incurred_at", "-created_at", "-pk")
+        if request.query_params.get("export") == "csv":
+            return fuel_export(lines, start, end)
+        if request.query_params.get("view") == "entries":
+            search = request.query_params.get("q", "").strip()[:200]
+            if search:
+                lines = lines.filter(Q(trip__trip_number__icontains=search) | Q(trip__vehicle__registration_number__icontains=search)
+                    | Q(trip__driver__name__icontains=search) | Q(payee__icontains=search) | Q(payment_reference__icontains=search))
+            status = request.query_params.get("status", "")
+            if status == "REFUND":
+                lines = lines.filter(is_refund=True)
+            elif status == "REVIEW":
+                lines = lines.filter(status__in=(TripExpenseLine.ReviewStatus.DRAFT, TripExpenseLine.ReviewStatus.SUBMITTED))
+            elif status in TripExpenseLine.ReviewStatus.values:
+                lines = lines.filter(status=status)
+            elif status:
+                return Response({"error": "Choose a valid fuel status."}, status=400)
+            paginator = FuelEntryPagination()
+            page = paginator.paginate_queryset(lines, request, view=self)
+            return paginator.get_paginated_response([fuel_entry(line) for line in page])
+        approved = Q(status=TripExpenseLine.ReviewStatus.APPROVED)
+        review = Q(status__in=(TripExpenseLine.ReviewStatus.DRAFT, TripExpenseLine.ReviewStatus.SUBMITTED))
+        amounts = {"spend": Sum("amount", filter=approved), "litres": Sum("quantity_litres", filter=approved & Q(is_refund=False)),
+            "entries": Count("pk")}
+        vehicle_totals = {str(vehicle.id): {"vehicle_id": str(vehicle.id), "registration_number": vehicle.registration_number,
+            "spend": Decimal("0"), "litres": Decimal("0"), "entries": 0, "monthly_budget": None,
+            "trip_budget": None, "expected_efficiency_km_per_litre": None}
+            for vehicle in FleetVehicle.objects.filter(tenant=tenant).order_by("registration_number")}
+        for amounts_by_vehicle in rows.values("trip__vehicle_id").annotate(**amounts):
+            item = vehicle_totals.get(str(amounts_by_vehicle["trip__vehicle_id"]))
+            if item is not None:
+                item.update(spend=amounts_by_vehicle["spend"] or Decimal("0"), litres=amounts_by_vehicle["litres"] or Decimal("0"),
+                    entries=amounts_by_vehicle["entries"])
+        vehicle_budgets = FleetFuelBudget.objects.filter(tenant=tenant).select_related("vehicle") if include_budget else FleetFuelBudget.objects.none()
+        budgets = {str(row.vehicle_id): row for row in vehicle_budgets}
         month_start = timezone.localdate().replace(day=1)
         monthly_spend = {}
         for item in (
@@ -223,178 +249,36 @@ class FuelManagement(APIView):
                 / previous_days
             )
             direction, change = spend_direction(cur, prev)
-            item['spend_trend'] = direction
-            item['daily_spend_change_percent'] = change
-            item['current_month_daily_spend'] = str(cur.quantize(Decimal('0.01')))
-            item['previous_month_daily_spend'] = str(prev.quantize(Decimal('0.01')))
-        if request.query_params.get('export') == 'csv':
-            stream = io.StringIO(newline='')
-            writer = csv.writer(stream)
-            writer.writerow(
-                [
-                    'Date',
-                    'Vehicle',
-                    'Trip',
-                    'Driver',
-                    'Station',
-                    'Litres',
-                    'Amount INR',
-                    'Unit price INR/L',
-                    'Fill type',
-                    'Odometer km',
-                    'Reference',
-                    'Status',
-                    'Refund',
-                ]
-            )
-            for line in lines:
-                litres = line.quantity_litres
-                writer.writerow(
-                    [
-                        line.incurred_at or '',
-                        line.trip.vehicle.registration_number,
-                        line.trip.trip_number,
-                        line.trip.driver.name if line.trip.driver_id else '',
-                        line.payee,
-                        litres or '',
-                        line.amount,
-                        (line.amount / litres).quantize(Decimal('0.01')) if litres else '',
-                        line.fuel_fill_type,
-                        line.odometer_km or '',
-                        line.payment_reference,
-                        line.status,
-                        'Yes' if getattr(line, 'is_refund', False) else 'No',
-                    ]
-                )
-            response = HttpResponse(stream.getvalue(), content_type='text/csv; charset=utf-8')
-            response['Content-Disposition'] = f'attachment; filename="fuel-report-{start}-{end}.csv"'
-            return response
-        trips = (
-            FleetTrip.objects.filter(
-                tenant=tenant,
-                status__in=[
-                    FleetTrip.Status.DRAFT,
-                    FleetTrip.Status.IN_PROGRESS,
-                    FleetTrip.Status.COMPLETED,
-                    FleetTrip.Status.REJECTED,
-                ],
-            )
-            .select_related('vehicle', 'driver')
-            .order_by('-starts_at')[:500]
-        )
-        load_state_trips = (
-            FleetTrip.objects.filter(
-                tenant=tenant,
-                status__in=[FleetTrip.Status.COMPLETED, FleetTrip.Status.SUBMITTED, FleetTrip.Status.APPROVED],
-                odometer_start__isnull=False,
-                odometer_end__isnull=False,
-            )
-            .select_related('vehicle', 'driver')
-            .order_by('-delivery_at')[:1000]
-        )
-        vehicles = FleetVehicle.objects.filter(tenant=tenant).order_by('registration_number')
-        budgets = FleetFuelBudget.objects.filter(tenant=tenant).select_related('vehicle')
-        data = [
-            {
-                'id': str(line.id),
-                'trip_id': str(line.trip_id),
-                'trip_number': line.trip.trip_number,
-                'vehicle_id': str(line.trip.vehicle_id),
-                'vehicle': line.trip.vehicle.registration_number,
-                'driver': line.trip.driver.name if line.trip.driver_id else '',
-                'date': line.incurred_at.isoformat() if line.incurred_at else None,
-                'station': line.payee,
-                'amount': str(line.amount),
-                'litres': str(line.quantity_litres) if line.quantity_litres is not None else None,
-                'unit_price': str((line.amount / line.quantity_litres).quantize(Decimal('0.01')))
-                if line.quantity_litres
-                else None,
-                'fill_type': line.fuel_fill_type,
-                'odometer_km': str(line.odometer_km) if line.odometer_km is not None else None,
-                'reference': line.payment_reference,
-                'status': line.status,
-                'is_refund': bool(getattr(line, 'is_refund', False)),
-            }
-            for line in lines
-        ]
-        totals = {
-            'spend': str(
-                sum((Decimal(row['amount']) for row in data if row['status'] == 'APPROVED'), Decimal('0')).quantize(
-                    Decimal('0.01')
-                )
-            ),
-            'litres': str(
-                sum(
-                    (
-                        Decimal(row['litres'] or '0')
-                        for row in data
-                        if row['status'] == 'APPROVED' and not row['is_refund']
-                    ),
-                    Decimal('0'),
-                ).quantize(Decimal('0.01'))
-            ),
-            'entries': len(data),
-            'pending_review': sum(1 for row in data if row['status'] in {'DRAFT', 'SUBMITTED'}),
-        }
-        return Response(
-            {
-                'from': start.isoformat(),
-                'to': end.isoformat(),
-                'totals': totals,
-                'by_vehicle': list(vehicle_totals.values()),
-                'monthly_trends': months,
-                'spend_trend': {
-                    'direction': overall_direction,
-                    'daily_change_percent': overall_change,
-                    'current_month_daily_spend': str((current_spend_all / current_days).quantize(Decimal('0.01')))
-                    if current_days
-                    else '0.00',
-                    'previous_month_daily_spend': str((previous_spend_all / previous_days).quantize(Decimal('0.01')))
-                    if previous_days
-                    else '0.00',
-                },
-                'load_state_consumption': fuel_load_state_summary(tenant, min(start, trend_start), end),
-                'entries': data,
-                'vehicles': [{'id': str(row.id), 'registration_number': row.registration_number} for row in vehicles],
-                'trips': [
-                    {
-                        'id': str(row.id),
-                        'trip_number': row.trip_number,
-                        'vehicle_id': str(row.vehicle_id),
-                        'vehicle': row.vehicle.registration_number,
-                        'driver': row.driver.name if row.driver_id else '',
-                        'status': row.status,
-                        'load_state': row.load_state,
-                    }
-                    for row in trips
-                ],
-                'budgets': [
-                    {
-                        'vehicle_id': str(row.vehicle_id),
-                        'registration_number': row.vehicle.registration_number,
-                        'monthly_budget': str(row.monthly_budget) if row.monthly_budget is not None else '',
-                        'trip_budget': str(row.trip_budget) if row.trip_budget is not None else '',
-                        'expected_efficiency_km_per_litre': str(row.expected_efficiency_km_per_litre)
-                        if row.expected_efficiency_km_per_litre is not None
-                        else '',
-                    }
-                    for row in budgets
-                ],
-                'load_state_trips': [
-                    {
-                        'id': str(row.id),
-                        'trip_number': row.trip_number,
-                        'vehicle_id': str(row.vehicle_id),
-                        'vehicle': row.vehicle.registration_number,
-                        'load_state': row.load_state,
-                        'status': row.status,
-                        'odometer_start': str(row.odometer_start),
-                        'odometer_end': str(row.odometer_end),
-                    }
-                    for row in load_state_trips
-                ],
-            }
-        )
+            item["spend_trend"] = direction
+            item["daily_spend_change_percent"] = change
+            item["current_month_daily_spend"] = str(cur.quantize(Decimal("0.01")))
+            item["previous_month_daily_spend"] = str(prev.quantize(Decimal("0.01")))
+        trips = FleetTrip.objects.filter(tenant=tenant, status__in=[FleetTrip.Status.DRAFT, FleetTrip.Status.IN_PROGRESS,
+            FleetTrip.Status.COMPLETED, FleetTrip.Status.REJECTED]).select_related("vehicle", "driver").order_by("-starts_at")[:500]
+        load_state_trips = FleetTrip.objects.filter(tenant=tenant, status__in=[FleetTrip.Status.COMPLETED,
+            FleetTrip.Status.SUBMITTED, FleetTrip.Status.APPROVED], odometer_start__isnull=False, odometer_end__isnull=False
+            ).select_related("vehicle", "driver").order_by("-delivery_at")[:1000]
+        vehicles = FleetVehicle.objects.filter(tenant=tenant).order_by("registration_number")
+        data = [] if request.query_params.get("view") == "summary" else [fuel_entry(line) for line in lines[:5000]]
+        totals = rows.aggregate(**amounts, pending_review=Count("pk", filter=review))
+        totals["spend"] = str((totals["spend"] or Decimal("0")).quantize(Decimal("0.01")))
+        totals["litres"] = str((totals["litres"] or Decimal("0")).quantize(Decimal("0.01")))
+        return Response({"from": start.isoformat(), "to": end.isoformat(), "totals": totals, "by_vehicle": list(vehicle_totals.values()),
+            "monthly_trends": months, "spend_trend": {"direction": overall_direction, "daily_change_percent": overall_change,
+                "current_month_daily_spend": str((current_spend_all/current_days).quantize(Decimal("0.01"))) if current_days else "0.00",
+                "previous_month_daily_spend": str((previous_spend_all/previous_days).quantize(Decimal("0.01"))) if previous_days else "0.00"},
+            "load_state_consumption": fuel_load_state_summary(tenant, min(start, trend_start), end),
+            "entries": data, "vehicles": [{"id": str(row.id), "registration_number": row.registration_number} for row in vehicles],
+            "trips": [{"id": str(row.id), "trip_number": row.trip_number, "vehicle_id": str(row.vehicle_id),
+                "vehicle": row.vehicle.registration_number, "driver": row.driver.name if row.driver_id else "", "status": row.status,
+                "load_state": row.load_state}
+                for row in trips], "budgets": [{"vehicle_id": str(row.vehicle_id), "registration_number": row.vehicle.registration_number,
+                "monthly_budget": str(row.monthly_budget) if row.monthly_budget is not None else "",
+                "trip_budget": str(row.trip_budget) if row.trip_budget is not None else "",
+                "expected_efficiency_km_per_litre": str(row.expected_efficiency_km_per_litre) if row.expected_efficiency_km_per_litre is not None else ""} for row in vehicle_budgets],
+            "load_state_trips": [{"id": str(row.id), "trip_number": row.trip_number, "vehicle_id": str(row.vehicle_id),
+                "vehicle": row.vehicle.registration_number, "load_state": row.load_state, "status": row.status,
+                "odometer_start": str(row.odometer_start), "odometer_end": str(row.odometer_end)} for row in load_state_trips]})
 
     @transaction.atomic
     def post(self, request):
@@ -989,11 +873,11 @@ class MaintenanceReturnToService(APIView):
     @transaction.atomic
     def post(self, request, record_id):
         if request.membership.role not in EDIT_ROLES:
-            return Response({'error': 'Fleet edit access required.'}, status=403)
-        row = FleetMaintenanceRecord.objects.select_for_update().filter(tenant=request.tenant, id=record_id).first()
-        reason = str(request.data.get('reason', '')).strip()[:500]
-        if not row:
-            return Response({'error': 'Maintenance record not found.'}, status=404)
+            return Response({"error": "Fleet edit access required."}, status=403)
+        rows = scope_to_selected_branch(FleetMaintenanceRecord.objects.filter(tenant=request.tenant), request)
+        row = rows.select_for_update().filter(id=record_id).first()
+        reason = str(request.data.get("reason", "")).strip()[:500]
+        if not row: return Response({"error": "Maintenance record not found."}, status=404)
         if not row.breakdown_at or row.returned_to_service_at or not reason:
             return Response({'error': 'Choose an open breakdown and record a return-to-service reason.'}, status=409)
         row.returned_to_service_at = timezone.now()

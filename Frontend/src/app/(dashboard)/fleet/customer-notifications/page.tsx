@@ -100,17 +100,14 @@ const labels: Record<string, string> = {
   UNKNOWN: "Needs verification",
   CANCELLED: "Cancelled",
 };
-const labelText = (value: string) =>
-  value
-    .replaceAll("_", " ")
-    .toLowerCase()
-    .replace(/^./, (first) => first.toUpperCase());
-const eventLabel = (event: string) =>
-  event.startsWith("delay:")
-    ? "Possible delivery delay"
-    : labelText(event.replace(/^status:/, ""));
-const channelLabel = (channel: string) =>
-  channel === "WHATSAPP" ? "WhatsApp" : labelText(channel);
+const labelText = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/^./, first => first.toUpperCase());
+const deliveryEvents: Record<string, string> = {
+  "attempt-failed": "Delivery attempt failed", "redelivery-scheduled": "Redelivery window scheduled",
+  "redelivery-changed": "Redelivery window changed",
+};
+const eventLabel = (event: string) => deliveryEvents[event.split(":")[0]] ||
+  (event.startsWith("delay:") ? "Possible delivery delay" : labelText(event.replace(/^status:/, "")));
+const channelLabel = (channel: string) => channel === "WHATSAPP" ? "WhatsApp" : labelText(channel);
 
 const number = new Intl.NumberFormat("en-IN");
 const timestamp = new Intl.DateTimeFormat("en-IN", {
@@ -173,7 +170,7 @@ export default function CustomerNotifications() {
     setLoading(true);
     setError("");
     try {
-      const response = await apiFetch("/fleet/customer-notifications");
+      const response = await apiFetch("/fleet/customer-notifications", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error || "Could not load notification status.");
@@ -189,7 +186,10 @@ export default function CustomerNotifications() {
     }
   }, []);
   useEffect(() => {
+    const refreshBranch = () => { setData(null); setTarget(null); void load(); };
     void load();
+    window.addEventListener("kriyopay:branch-change", refreshBranch);
+    return () => window.removeEventListener("kriyopay:branch-change", refreshBranch);
   }, [load]);
   async function retry(id: string) {
     if (busy || !checked || !reason.trim()) return;

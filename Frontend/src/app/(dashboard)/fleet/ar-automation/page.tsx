@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ReadyToBillQueue } from "@/components/ready-to-bill-queue";
 import { apiFetch } from "@/lib/api";
+import { isProductEnabled } from "@/lib/navigation-access";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -197,8 +198,12 @@ export default function ArAutomationPage() {
     pathname === "/fleet/contracts" ? "contracts" : "billing",
   );
   const access = useContext(WorkspaceAccessContext);
-  const canManageContracts =
-    access?.role === "OWNER" || access?.role === "FINANCE";
+  const billingEnabled = isProductEnabled(access, "kriyobill");
+  const contractsEnabled = isProductEnabled(access, "kriyoverify");
+  const collectionsEnabled = isProductEnabled(access, "kriyocollect");
+  const allowedTabs = tabs.filter(tab => tab.id === "contracts" ? contractsEnabled : tab.id === "billing" ? billingEnabled : billingEnabled || collectionsEnabled);
+  const activeSection = allowedTabs.find(tab => tab.id === section)?.id ?? allowedTabs[0]?.id;
+  const canManageContracts = contractsEnabled && (access?.role === "OWNER" || access?.role === "FINANCE");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -349,57 +354,104 @@ export default function ArAutomationPage() {
     customers.map((customer) => [customer.id, customer.name]),
   );
 
-  return (
-    <Box
-      component="main"
-      sx={{
-        minWidth: 0,
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 },
-        py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
-        color: "#20372B",
-        containerType: "inline-size",
-        containerName: "ar-automation",
-      }}
-    >
-      <Box
-        component="header"
+  return <Box component="main" sx={{
+    minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    containerType: "inline-size", containerName: "ar-automation",
+  }}>
+    <Box component="header" sx={{
+      display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
+      minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
+      background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
+    }}>
+      <Box>
+        <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("AR Automation")}</Typography>
+        <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Set contract rates, record trip services, and review delivered trips for billing.")}</Typography>
+      </Box>
+      {(billingEnabled || collectionsEnabled) && <Button component={Link} href="/fleet/customer-invoices" variant="contained" disableElevation endIcon={<ArrowRight size={16} aria-hidden />}
+        sx={{ bgcolor: "#ECF4E9", color: "#193B2B", "&:hover": { bgcolor: "#FFFFFF" } }}>{t("Customer invoices")}</Button>}
+    </Box>
+
+    <Box component="nav" aria-label={t("AR Automation sections")} sx={{
+      ...panel, display: "grid", gap: .5, p: .5,
+      "@container ar-automation (min-width: 460px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
+    }}>
+      {allowedTabs.map(({ id, label, icon: Icon }) => <ButtonBase key={id} type="button"
+        aria-pressed={activeSection === id} aria-controls={`ar-section-${id}`} onClick={() => { setSection(id); setWriteError(""); }}
         sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 1.5,
-          minHeight: { sm: 110 },
-          borderRadius: 2.5,
-          px: { xs: 2, sm: 3 },
-          py: { xs: 2, sm: 2.5 },
-          color: "#FFFFFF",
-          background:
-            "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}
-      >
-        <Box>
-          <Typography
-            component="h1"
-            sx={{
-              fontSize: { xs: "1.5rem", sm: "2rem" },
-              fontWeight: 750,
-              letterSpacing: "-.035em",
-              lineHeight: 1.15,
-            }}
-          >
-            {t("AR Automation")}
-          </Typography>
-          <Typography sx={{ mt: 0.5, fontSize: ".875rem", color: "#D7E9DC" }}>
-            {t(
-              "Set contract rates, record trip services, and review delivered trips for billing.",
-            )}
-          </Typography>
+          minHeight: 42, px: 1.25, py: .75, gap: .75, borderRadius: 1.5, color: "#53685C", fontSize: ".875rem", fontWeight: 700,
+          justifyContent: "flex-start", textAlign: "left",
+          "&:hover": { bgcolor: "#F4F7F1" },
+          "&[aria-pressed=true]": { bgcolor: "#E5EFE6", color: "#174C35", boxShadow: "inset 0 -2px #16734A" },
+          "&.Mui-focusVisible": { outline: "2px solid #16734A", outlineOffset: -2 },
+        }}>
+        <Icon size={17} aria-hidden />{label}
+      </ButtonBase>)}
+    </Box>
+
+    {message && <Alert severity="success" onClose={() => setMessage("")}><ProviderMessage message={message} /></Alert>}
+    {error && <Alert severity="error" onClose={() => setError("")}><ProviderMessage message={error} /></Alert>}
+    {writeError && !editor && <Alert severity="error" onClose={() => setWriteError("")}><ProviderMessage message={writeError} /></Alert>}
+    {loading && activeSection !== "billing" && <Box sx={panel}><ContentSkeleton variant="table" rows={4} label={t("Loading billing records")} /></Box>}
+
+    <Box id="ar-section-billing" hidden={activeSection !== "billing"}>
+      {activeSection === "billing" && <ReadyToBillQueue revision={billingRevision} />}
+    </Box>
+
+    <Box id="ar-section-contracts" hidden={activeSection !== "contracts" || loading}>
+      <Box component="section" id="contracts" aria-labelledby="ar-contracts-heading" sx={{ ...panel, overflow: "hidden" }}>
+        <PanelHeader id="ar-contracts-heading" title={t("Customer contracts")} icon={<FileText size={18} aria-hidden />}
+          description={t("Review freight prices, payment terms, and service rates by contract.")}>
+          {canManageContracts && <Box sx={{ display: "flex", flexWrap: "wrap", gap: .75 }}>
+            <Button size="small" variant="outlined" aria-haspopup="dialog" disabled={busy || !contracts.length} onClick={() => openEditor("rate")}>{t("Add service rate")}</Button>
+            <Button size="small" variant="contained" disableElevation aria-haspopup="dialog" disabled={busy}
+              onClick={() => openEditor("contract")} startIcon={<Plus size={16} aria-hidden />}>{t("Add contract")}</Button>
+          </Box>}
+        </PanelHeader>
+        {contracts.length ? contracts.map(contract => <ContractRow key={contract.id} contract={contract}
+          customer={customerNames.get(contract.customer) ?? "Customer"} today={today} />)
+          : <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
+            <EmptyState title={t("No customer contracts yet")} description={t("Contracts set the freight rate, payment term, and service rates for a customer.")} />
+          </Box>}
+      </Box>
+    </Box>
+
+    <Box id="ar-section-services" hidden={activeSection !== "services" || loading}>
+      <Box id="trip-services" sx={{ display: "grid", alignItems: "start", gap: 1.5, [wide]: { gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)" } }}>
+        <Box component="section" aria-labelledby="ar-service-form-heading" sx={panel}>
+          <PanelHeader id="ar-service-form-heading" title={t("Record trip services")} icon={<Route size={18} aria-hidden />}
+            description={t("Record the total quantity before delivery. Saving the same service updates its quantity.")} />
+          <UiForm onSubmit={event => void submit(event, serviceEndpoint, "PUT", "Trip service saved.",
+            async () => setServices(await request<Service[]>(serviceEndpoint)))}>
+            <Box component="fieldset" disabled={busy || servicesLoading} sx={{ minWidth: 0, m: 0, border: 0, borderTop: "1px solid", borderColor: "divider", p: { xs: 1.5, sm: 2 } }}>
+              <Box sx={fields}>
+                <SelectField id="ar-service-trip" label={t("Trip")} required value={tripId} onChange={event => { setTripId(event.target.value); setOrderId(""); setWriteError(""); }}>
+                  <option value="">{t("Choose trip")}</option>
+                  {trips.filter(trip => ["DRAFT", "IN_PROGRESS"].includes(trip.status)).map(trip => <option key={trip.id} value={trip.id}>{trip.trip_number}</option>)}
+                </SelectField>
+                <SelectField id="ar-service-order" label={t("Order")} name="order_id" required disabled={!tripId} value={orderId} onChange={event => setOrderId(event.target.value)}>
+                  <option value="">{t("Choose order")}</option>
+                  {tripOrders.map(item => <option key={item.id} value={item.id}>{item.order_number} · {item.customer.name}</option>)}
+                </SelectField>
+                <SelectField key={orderId} id="ar-service-rate" label={t("Service")} name="rate_id" required disabled={!currentContract?.rates.length} defaultValue="">
+                  <option value="">{t("Choose service")}</option>
+                  {currentContract?.rates.map(rate => <option key={rate.id} value={rate.id}>{rate.name} · {currency(rate.unit_rate)}{t(" per ")}{rate.unit}</option>)}
+                </SelectField>
+                <Box sx={{ display: "flex", alignItems: "end", "& > *": { width: "100%" } }}>
+                  <Field name="quantity" label={t("Quantity")} type="number" min="0.001" step="0.001" />
+                </Box>
+                <TextField size="small" name="note" label={t("Service note (optional)")} multiline minRows={2}
+                  slotProps={{ htmlInput: { maxLength: 240 } }} sx={{ gridColumn: "1 / -1" }} />
+              </Box>
+              {order && !currentContract?.rates.length && <Alert severity="warning" sx={{ mt: 1.25 }}>{t("No active service rates for this customer.")}</Alert>}
+              {currentContract && <Typography sx={{ ...muted, mt: 1.25 }}>{t("Rates from contract ")}{currentContract.reference}</Typography>}
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "flex-end", bgcolor: "#FAFBF8", borderTop: "1px solid", borderColor: "divider", px: 2, py: 1 }}>
+              <Button type="submit" size="small" variant="contained" disableElevation disabled={busy || servicesLoading || !currentContract?.rates.length}>
+                {busy ? t("Saving…") : t("Save service")}
+              </Button>
+            </Box>
+          </UiForm>
         </Box>
         <Button
           component={Link}

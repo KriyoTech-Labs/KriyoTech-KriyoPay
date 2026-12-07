@@ -28,7 +28,7 @@ import {
   UiIconButton,
 } from "@/components/product-ui";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
   AlertTriangle,
@@ -108,32 +108,32 @@ export default function IncidentsPage() {
     days: "30",
   });
 
-  useEffect(() => {
-    loadTabData(activeTab);
-  }, [activeTab, filters]);
+    const loadTabData = useCallback(async (tab: string) => {
+        setLoading(prev => ({ ...prev, [tab]: true }));
+        try {
+            if (tab === "incidents") {
+                const params = new URLSearchParams();
+                if (filters.status) params.append("status", filters.status);
+                if (filters.severity) params.append("severity", filters.severity);
+                if (filters.type) params.append("type", filters.type);
+                if (filters.vehicle) params.append("vehicle", filters.vehicle);
+                if (filters.days) params.append("days", filters.days);
+                const res = await apiFetch(`/fleet/incidents?${params.toString()}`);
+                if (res.ok) setIncidents((await res.json()).results || []);
+            } else if (tab === "vendors") {
+                const res = await apiFetch("/fleet/roadside-vendors");
+                if (res.ok) setVendors(await res.json());
+            }
+        } catch (e) {
+            console.error("Failed to load:", e);
+        } finally {
+            setLoading(prev => ({ ...prev, [tab]: false }));
+        }
+    }, [filters]);
 
-  async function loadTabData(tab: string) {
-    setLoading((prev) => ({ ...prev, [tab]: true }));
-    try {
-      if (tab === "incidents") {
-        const params = new URLSearchParams();
-        if (filters.status) params.append("status", filters.status);
-        if (filters.severity) params.append("severity", filters.severity);
-        if (filters.type) params.append("type", filters.type);
-        if (filters.vehicle) params.append("vehicle", filters.vehicle);
-        if (filters.days) params.append("days", filters.days);
-        const res = await apiFetch(`/fleet/incidents?${params.toString()}`);
-        if (res.ok) setIncidents((await res.json()).results || []);
-      } else if (tab === "vendors") {
-        const res = await apiFetch("/fleet/roadside-vendors");
-        if (res.ok) setVendors(await res.json());
-      }
-    } catch (e) {
-      console.error("Failed to load:", e);
-    } finally {
-      setLoading((prev) => ({ ...prev, [tab]: false }));
-    }
-  }
+    useEffect(() => {
+        void loadTabData(activeTab);
+    }, [activeTab, loadTabData]);
 
   async function updateIncidentStatus(
     incidentId: string,

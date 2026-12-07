@@ -132,22 +132,22 @@ class WhiteLabelConfig(models.Model):
     tenant = models.OneToOneField('tenants.Tenant', on_delete=models.CASCADE, related_name='whitelabel')
 
     # Branding
-    primary_color = models.CharField(max_length=7, default='#1F3D2B')
-    secondary_color = models.CharField(max_length=7, default='#4A6B3D')
-    logo_light = models.FileField(upload_to='whitelabel/logos/', null=True, blank=True)
-    logo_dark = models.FileField(upload_to='whitelabel/logos/', null=True, blank=True)
-    favicon = models.FileField(upload_to='whitelabel/favicons/', null=True, blank=True)
-    company_name = models.CharField(max_length=200, default='KriyoPay')
-    login_background = models.FileField(upload_to='whitelabel/backgrounds/', null=True, blank=True)
-
+    primary_color = models.CharField(max_length=7, default="#1F3D2B")
+    secondary_color = models.CharField(max_length=7, default="#4A6B3D")
+    logo_light = models.FileField(upload_to="whitelabel/logos/", null=True, blank=True)
+    logo_dark = models.FileField(upload_to="whitelabel/logos/", null=True, blank=True)
+    favicon = models.FileField(upload_to="whitelabel/favicons/", null=True, blank=True)
+    company_name = models.CharField(max_length=200, default="KriyoConnect")
+    login_background = models.FileField(upload_to="whitelabel/backgrounds/", null=True, blank=True)
+    
     # Domain
     custom_domain = models.CharField(max_length=255, unique=True, null=True, blank=True)
     domain_verified = models.BooleanField(default=False)
     domain_verified_at = models.DateTimeField(null=True, blank=True)
 
     # Email
-    email_from_name = models.CharField(max_length=100, default='KriyoPay')
-    email_from_address = models.EmailField(default='noreply@kriyopay.com')
+    email_from_name = models.CharField(max_length=100, default="KriyoConnect")
+    email_from_address = models.EmailField(default="noreply@kriyopay.com")
     email_reply_to = models.EmailField(null=True, blank=True)
     smtp_host = models.CharField(max_length=255, null=True, blank=True)
     smtp_port = models.IntegerField(default=587)

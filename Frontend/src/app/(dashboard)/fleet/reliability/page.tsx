@@ -31,6 +31,7 @@ import { apiFetch } from "@/lib/api";
 import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
+import { FleetOperatingKPIs } from "@/features/fleet/operating-kpis";
 
 type Vehicle = {
   vehicle_id: string;
@@ -236,56 +237,44 @@ export default function Reliability() {
     "Truck reliability records",
   );
 
-  return (
-    <Box
-      component="main"
-      sx={{
-        minWidth: 0,
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 },
-        py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
-        color: "#20372B",
-        containerType: "inline-size",
-        containerName: "fleet-reliability",
-      }}
-    >
-      <Box
-        component="header"
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 1.5,
-          minHeight: { sm: 110 },
-          borderRadius: 2.5,
-          px: { xs: 2, sm: 3 },
-          py: { xs: 2, sm: 2.5 },
-          color: "#FFFFFF",
-          background:
-            "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}
-      >
-        <Box>
-          <Typography
-            component="h1"
-            sx={{
-              fontSize: { xs: "1.5rem", sm: "2rem" },
-              fontWeight: 750,
-              letterSpacing: "-.035em",
-              lineHeight: 1.15,
-            }}
-          >
-            {t("Fleet Reliability")}
-          </Typography>
-          <Typography sx={{ mt: 0.5, fontSize: ".875rem", color: "#D7E9DC" }}>
-            {t(
-              "Review truck readiness, maintenance costs, downtime, and the records behind each flag.",
-            )}
+  return <Box component="main" sx={{
+    minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    containerType: "inline-size", containerName: "fleet-reliability",
+  }}>
+    <Box component="header" sx={{
+      display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5,
+      minHeight: { sm: 110 }, borderRadius: 2.5, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, color: "#FFFFFF",
+      background: "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
+    }}>
+      <Box>
+        <Typography component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2rem" }, fontWeight: 750, letterSpacing: "-.035em", lineHeight: 1.15 }}>{t("Fleet Reliability")}</Typography>
+        <Typography sx={{ mt: .5, fontSize: ".875rem", color: "#D7E9DC" }}>{t("Review truck readiness, maintenance costs, downtime, and the records behind each flag.")}</Typography>
+      </Box>
+      <Button variant="outlined" startIcon={<RefreshCw size={16} aria-hidden />} onClick={() => void load()} disabled={loading || busy}
+        sx={{ color: "#FFFFFF", borderColor: "#86A592", "&:hover": { bgcolor: "#FFFFFF18" }, "&.Mui-disabled": { color: "#CADAD0", borderColor: "#6E927C" } }}>
+        {loading && loaded ? t("Refreshing…") : t("Refresh")}
+      </Button>
+    </Box>
+
+    <FleetOperatingKPIs />
+
+    <Box role="group" aria-label={t("Truck health filters")} sx={{
+      display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
+      "@container fleet-reliability (min-width: 490px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
+    }}>
+      {filters.map(({ value, label, icon: Icon, tone }) => <ButtonBase key={value} type="button" disabled={!loaded}
+        aria-pressed={filter === value} onClick={() => setFilter(value)} sx={{
+          ...panel, minHeight: 62, justifyContent: "flex-start", gap: 1, p: { xs: 1, sm: 1.5 }, textAlign: "left",
+          "&:hover": { bgcolor: "#F4F7F0" },
+          "&[aria-pressed=true]": { bgcolor: "#F0F7EF", borderColor: "#ABCBB5", boxShadow: "inset 0 -2px #16734A" },
+          "&.Mui-focusVisible": { outline: "2px solid #16734A", outlineOffset: -2 },
+        }}>
+        <Box component="span" sx={{ ...iconTile, width: { xs: 28, sm: 36 }, height: { xs: 28, sm: 36 }, ...tone }}><Icon size={17} aria-hidden /></Box>
+        <Box component="span">
+          <Typography component="span" sx={{ ...muted, display: "block", fontWeight: 650 }}>{label}</Typography>
+          <Typography component="span" sx={{ display: "block", mt: .25, fontSize: "1.25rem", fontWeight: 750, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>
+            {loaded ? number.format(counts[value]) : "—"}
           </Typography>
         </Box>
         <Button

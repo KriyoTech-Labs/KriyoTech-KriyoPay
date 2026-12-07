@@ -67,3 +67,49 @@ class Invitation(models.Model):
     expires_at = models.DateTimeField()
     accepted_at = models.DateTimeField(null=True, blank=True)
     invited_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+
+
+class WorkspaceMFAPolicy(models.Model):
+    tenant = models.OneToOneField(Tenant, primary_key=True, on_delete=models.CASCADE)
+    required = models.BooleanField(default=False)
+
+
+class WorkspaceIdentity(models.Model):
+    user = models.OneToOneField(User, primary_key=True, on_delete=models.CASCADE)
+    generation = models.UUIDField(default=uuid.uuid4)
+    totp_secret = models.TextField(blank=True)
+    totp_step = models.BigIntegerField(default=-1)
+    totp_failures = models.PositiveSmallIntegerField(default=0)
+    totp_retry_at = models.DateTimeField(null=True, blank=True)
+
+
+class WorkspacePasskey(models.Model):
+    identity = models.ForeignKey(WorkspaceIdentity, on_delete=models.CASCADE, related_name="passkeys")
+    credential_hash = models.CharField(max_length=64, unique=True)
+    credential_id = models.BinaryField()
+    public_key = models.BinaryField()
+    sign_count = models.PositiveBigIntegerField(default=0)
+    label = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+
+class WorkspaceRecoveryCode(models.Model):
+    identity = models.ForeignKey(WorkspaceIdentity, on_delete=models.CASCADE, related_name="recovery_codes")
+    digest = models.CharField(max_length=64, unique=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+
+class WorkspaceAuthChallenge(models.Model):
+    user = models.ForeignKey(User, null=True, on_delete=models.CASCADE)
+    token_hash = models.CharField(max_length=64, unique=True)
+    purpose = models.CharField(max_length=24)
+    credential_version = models.CharField(max_length=32, blank=True)
+    generation = models.UUIDField(null=True)
+    browser = models.BooleanField(default=False)
+    remember = models.BooleanField(default=False)
+    origin = models.CharField(max_length=255, blank=True)
+    material = models.TextField(blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True)
+    attempts = models.PositiveSmallIntegerField(default=0)

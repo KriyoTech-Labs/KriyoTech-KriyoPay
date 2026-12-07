@@ -1,7 +1,7 @@
 [
   {
     "title": "One connected\noperation.",
-    "section": "MEET KRIYOPAY",
+    "section": "MEET KriyoConnect",
     "subtitle": "Finance + fleet + control",
     "kind": "hero",
     "items": [
@@ -15,7 +15,7 @@
       "Transport operators",
       "Business owners"
     ],
-    "voice": "Meet KriyoPay. Connect invoice processing, transport operations, driver settlements, and financial controls in one organized workspace."
+    "voice": "Meet KriyoConnect. Manage trips, invoices, and payments in one place."
   },
   {
     "title": "Know what\nneeds action.",
@@ -335,7 +335,7 @@
   },
   {
     "title": "Less chasing.\nMore visibility.",
-    "section": "KRIYOPAY",
+    "section": "KriyoConnect",
     "subtitle": "See the workflow that matters to your team.",
     "kind": "hero",
     "items": [
@@ -348,6 +348,6 @@
       "Book a guided walkthrough",
       "Explore your own workflow"
     ],
-    "voice": "KriyoPay brings finance and transport workflows together. Explore a guided walkthrough tailored to your team, your operations, and your next stage of growth."
+    "voice": "KriyoConnect. Manage trips, invoices, and payments in one place. Book a guided walkthrough."
   }
 ]

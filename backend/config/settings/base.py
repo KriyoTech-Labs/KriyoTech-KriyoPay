@@ -1,5 +1,5 @@
 """
-Base Django settings for KriyoPay project.
+Base Django settings for KriyoConnect project.
 """
 
 import logging
@@ -208,8 +208,10 @@ else:
 
 AUTH_USER_MODEL = 'accounts.User'
 AUTH_PASSWORD_VALIDATORS = [
-    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
@@ -273,28 +275,27 @@ REST_FRAMEWORK = {
         'django_filters.rest_framework.DjangoFilterBackend',
         'rest_framework.filters.OrderingFilter',
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 25,
-    'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.UserRateThrottle',
-        'rest_framework.throttling.AnonRateThrottle',
-    ],
-    'DEFAULT_THROTTLE_RATES': {
-        'user': os.getenv('API_THROTTLE_USER_RATE', '1000/hour'),
-        'anon': os.getenv('API_THROTTLE_ANON_RATE', '100/hour'),
-        'mutating': os.getenv('API_THROTTLE_MUTATING_RATE', '200/hour'),
-        'mutating_anon': os.getenv('API_THROTTLE_MUTATING_ANON_RATE', '20/hour'),
-        'burst': os.getenv('API_THROTTLE_BURST_RATE', '60/minute'),
-        'burst_anon': os.getenv('API_THROTTLE_BURST_ANON_RATE', '10/minute'),
-        'onboarding': os.getenv('API_THROTTLE_ONBOARDING_RATE', '10/hour'),
-        'admin_login': '10/hour',
-        'admin_mfa': '30/hour',
-        'password_reset': '5/hour',
-        'vendor_portal': '60/hour',
-        'gmail_oauth_callback': '60/hour',
-        'google_signin_start': '60/hour',
-        'google_signin_callback': '60/hour',
-        'pod_upload': '60/hour',
+    "DEFAULT_THROTTLE_RATES": {
+        "user": os.getenv("API_THROTTLE_USER_RATE", "1000/hour"),
+        "anon": os.getenv("API_THROTTLE_ANON_RATE", "100/hour"),
+        "mutating": os.getenv("API_THROTTLE_MUTATING_RATE", "200/hour"),
+        "mutating_anon": os.getenv("API_THROTTLE_MUTATING_ANON_RATE", "20/hour"),
+        "burst": os.getenv("API_THROTTLE_BURST_RATE", "60/minute"),
+        "burst_anon": os.getenv("API_THROTTLE_BURST_ANON_RATE", "10/minute"),
+        "onboarding": os.getenv("API_THROTTLE_ONBOARDING_RATE", "10/hour"),
+        "admin_login": "10/hour",
+        "admin_mfa": "30/hour",
+        "workspace_mfa": "60/hour",
+        "password_reset": "5/hour",
+        "vendor_portal": "60/hour",
+        "gmail_oauth_callback": "60/hour",
+        "google_signin_start": "60/hour",
+        "google_signin_callback": "60/hour",
+        "invitation_accept": "20/hour",
+        "pod_upload": "60/hour",
+        "razorpay_webhook": os.getenv("API_THROTTLE_RAZORPAY_WEBHOOK_RATE", "1000/hour"),
+        "whatsapp_webhook": os.getenv("API_THROTTLE_WHATSAPP_WEBHOOK_RATE", "1000/hour"),
+        "email_ingestion_webhook": os.getenv("API_THROTTLE_EMAIL_INGESTION_WEBHOOK_RATE", "500/hour"),
     },
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
@@ -335,9 +336,18 @@ CELERY_BROKER_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
-    'fleet-maintenance-work-orders': {'task': 'apps.fleet.tasks.prepare_maintenance_work_orders', 'schedule': 900.0},
-    'fleet-invoice-draft-recovery': {'task': 'apps.fleet.tasks.prepare_pending_transport_drafts', 'schedule': 300.0},
-    'webhook-delivery': {'task': 'apps.integrations.tasks.deliver_webhooks', 'schedule': 60.0},
+    "billing-webhook-recovery": {"task": "admin_console.tasks.maintain_billing_webhooks", "schedule": 60.0},
+    "invitation-delivery-recovery": {"task": "admin_console.tasks.maintain_invitation_deliveries", "schedule": 60.0},
+    "invoice-workflow-maintenance": {"task": "invoices.tasks.maintain_invoice_workflows", "schedule": 60.0},
+    "fleet-google-route-monitor": {"task": "fleet.tasks.refresh_fleet_routes", "schedule": 60.0},
+    "fleet-eta-risk-notifications": {"task": "fleet.tasks.notify_fleet_eta_risks", "schedule": 60.0},
+    "fleet-customer-delivery-notices": {
+        "task": "fleet.tasks.maintain_customer_notices", "schedule": 60.0, "kwargs": {"delivery_only": True},
+    },
+    "fleet-operating-kpi-alerts": {"task": "fleet.tasks.check_operating_kpi_targets", "schedule": 300.0},
+    "fleet-maintenance-work-orders": {"task": "fleet.tasks.prepare_maintenance_work_orders", "schedule": 900.0},
+    "fleet-invoice-draft-recovery": {"task": "fleet.tasks.prepare_pending_transport_drafts", "schedule": 300.0},
+    "webhook-delivery": {"task": "phase3.tasks.deliver_webhooks", "schedule": 60.0},
 }
 
 # Caching
@@ -417,6 +427,16 @@ LOGGING = {
 FIELD_ENCRYPTION_KEY = os.getenv('FIELD_ENCRYPTION_KEY', '')
 FIELD_ENCRYPTION_CURRENT_VERSION = int(os.getenv('FIELD_ENCRYPTION_CURRENT_VERSION', '1'))
 
+# Warn if field encryption is not configured in non-debug environments
+if not DEBUG and not FIELD_ENCRYPTION_KEY:
+    import warnings
+    warnings.warn(
+        "FIELD_ENCRYPTION_KEY is not set! PII data will be stored unencrypted. "
+        "Generate a key with: python manage.py rotate_secrets --secret-type fernet",
+        RuntimeWarning,
+        stacklevel=2
+    )
+
 # Backup/Restore
 BACKUP_OUTPUT_DIR = os.getenv('BACKUP_OUTPUT_DIR', '/tmp/kriyopay_backups')
 BACKUP_S3_BUCKET = os.getenv('BACKUP_S3_BUCKET', '')
@@ -489,14 +509,14 @@ NVIDIA_EXTRACTION_MODEL = os.getenv('NVIDIA_EXTRACTION_MODEL', 'nvidia/nemotron-
 
 # DRF Spectacular
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'KriyoPay API',
-    'DESCRIPTION': 'KriyoPay Business Operations API v1',
-    'VERSION': '1.0.0',
-    'SERVE_INCLUDE_SCHEMA': False,
-    'SCHEMA_PATH_PREFIX': '/api/v1',
-    'COMPONENT_SPLIT_REQUEST': True,
-    'SORT_OPERATIONS': False,
-    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
+    "TITLE": "KriyoConnect API",
+    "DESCRIPTION": "KriyoConnect Business Operations API v1",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": "/api/v1",
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SORT_OPERATIONS": False,
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
 }
 
 # White Label

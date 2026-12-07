@@ -7,6 +7,8 @@ from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as PasswordValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
@@ -17,6 +19,10 @@ from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
+from accounts.browser_sessions import NoStoreAuth
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -38,28 +44,14 @@ from exceptions_app.models import InvoiceException
 from matching.models import MatchingSetting
 from matching.services import run_matching
 from phase3.services import queue_webhook_event
-from procurement.models import GRN, GRNLine, PurchaseOrder, PurchaseOrderLine, PurchaseOrderRevision
-from procurement.services import receipt_balance, record_purchase_order_revision
-from tenants.models import Branch, Tenant, default_branch_for
-from vendors.models import Vendor
-
-from .extraction import queue_invoice_extraction
-from .models import DuplicateCheck, ExtractionResult, Invoice
-from .policies import ensure_invoice_editable
-from .serializers import InvoiceSerializer
-
+from config.branch_scope import BranchScopedViewSetMixin, apply_branch_filter, get_branch_from_request, get_user_assigned_branches, scope_to_selected_branch
 
 def role_allowed(request, *roles):
     return getattr(getattr(request, 'membership', None), 'role', None) in roles
 
 
 def invoices_visible_to(request, queryset):
-    if request.membership.branch_scope_enabled:
-        assigned = request.membership.branch_assignments.filter(is_active=True, branch__active=True).values_list(
-            'branch_id', flat=True
-        )
-        return queryset.filter(branch_id__in=assigned)
-    return queryset
+    return scope_to_selected_branch(queryset, request, "branch")
 
 
 class Me(APIView):
@@ -67,19 +59,10 @@ class Me(APIView):
 
     def get(self, request):
         from admin_console.services import entitlements_for
-
-        return Response(
-            {
-                'id': str(request.user.id),
-                'email': request.user.email,
-                'name': request.user.get_full_name(),
-                'tenant': request.tenant.name,
-                'workspace_key': request.tenant.workspace_key,
-                'role': request.membership.role,
-                'entitlements': entitlements_for(request.tenant),
-            }
-        )
-
+        from accounts.workspace_access import workspace_is_operational
+        return Response({"id": str(request.user.id), "email": request.user.email, "name": request.user.get_full_name(), "tenant": request.tenant.name, "workspace_key": request.tenant.workspace_key, "role": request.membership.role,
+                         "entitlements": entitlements_for(request.tenant, include_products=True), "branch_scope_enabled": request.membership.branch_scope_enabled,
+                         "workspace_writable": workspace_is_operational(request.tenant, request.subscription)})
 
 class MyWorkspaces(APIView):
     """Workspace memberships available to the signed-in user; no tenant selection required."""
@@ -135,29 +118,8 @@ class Branches(APIView):
         )
         assigned = {}
         for row in assignments:
-            assigned.setdefault(str(row.branch_id), []).append(
-                {
-                    'membership_id': str(row.membership_id),
-                    'user_id': str(row.membership.user_id),
-                    'email': row.membership.user.email,
-                    'role': row.membership.role,
-                }
-            )
-        return Response(
-            {
-                'branches': [
-                    {
-                        'id': str(branch.id),
-                        'name': branch.name,
-                        'code': branch.code,
-                        'active': branch.active,
-                        'is_default': branch.is_default,
-                        'members': assigned.get(str(branch.id), []),
-                    }
-                    for branch in branches
-                ]
-            }
-        )
+            assigned.setdefault(str(row.branch_id), []).append({"membership_id": str(row.membership_id), "user_id": str(row.membership.user_id), "email": row.membership.user.email, "role": row.membership.role, "branch_scope_enabled": row.membership.branch_scope_enabled})
+        return Response({"branches": [{"id": str(branch.id), "name": branch.name, "code": branch.code, "active": branch.active, "is_default": branch.is_default, "members": assigned.get(str(branch.id), [])} for branch in branches]})
 
     def post(self, request):
         if request.membership.role != Membership.Role.OWNER:
@@ -233,20 +195,32 @@ class Branches(APIView):
 class BranchAssignments(APIView):
     permission_classes = [HasTenantMembership]
 
+    @transaction.atomic
     def post(self, request):
         if request.membership.role != Membership.Role.OWNER:
-            return Response({'error': 'Owner role required to assign branches'}, status=403)
-        membership = Membership.objects.filter(
-            tenant=request.tenant, id=request.data.get('membership_id'), is_active=True
-        ).first()
-        branch = Branch.objects.filter(tenant=request.tenant, id=request.data.get('branch_id'), active=True).first()
-        if not membership or not branch:
-            return Response({'error': 'Choose an active workspace member and branch'}, status=404)
-        action = request.data.get('action', 'assign')
-        if action == 'assign':
-            assignment, created = BranchMembership.objects.get_or_create(
-                membership=membership, branch=branch, defaults={'is_active': True}
-            )
+            return Response({"error": "Owner role required to assign branches"}, status=403)
+        membership = Membership.objects.select_for_update().filter(tenant=request.tenant, id=request.data.get("membership_id"), is_active=True).first()
+        if not membership:
+            return Response({"error": "Choose an active workspace member"}, status=404)
+        action = request.data.get("action", "assign")
+        if action == "set_scope":
+            enabled = request.data.get("enabled")
+            if not isinstance(enabled, bool):
+                return Response({"error": "Choose whether to restrict this member to assigned branches."}, status=400)
+            if enabled and membership.role not in {Membership.Role.FINANCE, Membership.Role.APPROVER, Membership.Role.AUDITOR}:
+                return Response({"error": "Branch finance access is available for finance, approver and auditor roles."}, status=400)
+            if enabled and not membership.branch_assignments.filter(is_active=True, branch__active=True).exists():
+                return Response({"error": "Assign an active branch before restricting this member."}, status=400)
+            if membership.branch_scope_enabled != enabled:
+                membership.branch_scope_enabled = enabled
+                membership.save(update_fields=["branch_scope_enabled"])
+                AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="BRANCH_SCOPE_CHANGED",
+                    object_type="Membership", object_id=str(membership.pk), metadata={"enabled": enabled})
+            return Response({"membership_id": str(membership.pk), "branch_scope_enabled": enabled})
+        branch = Branch.objects.filter(tenant=request.tenant, id=request.data.get("branch_id"), active=True).first()
+        if not branch: return Response({"error": "Choose an active branch"}, status=404)
+        if action == "assign":
+            assignment, created = BranchMembership.objects.get_or_create(membership=membership, branch=branch, defaults={"is_active": True})
             if not created and not assignment.is_active:
                 assignment.is_active = True
                 assignment.save(update_fields=['is_active'])
@@ -366,77 +340,55 @@ class InviteUser(APIView):
                     status=403,
                 )
         token = secrets.token_urlsafe(32)
-        invitation = Invitation.objects.create(
-            tenant=request.tenant,
-            email=email,
-            role=role,
-            token_hash=hashlib.sha256(token.encode()).hexdigest(),
-            expires_at=timezone.now() + timedelta(days=7),
-            invited_by=request.user,
-        )
-        from partners.services import branding, frontend_link
+        invitation = Invitation.objects.create(tenant=request.tenant, email=email, role=role, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=timezone.now()+timedelta(days=7), invited_by=request.user)
+        from partners.services import frontend_secret_link, branding
+        accept_url = frontend_secret_link("/invite/accept", {"token": token})
+        send_mail(f"Invitation to {request.tenant.name}", f"Join your {branding()['product_name']} workspace: {accept_url}", None, [email], fail_silently=True)
+        AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="USER_INVITED", object_type="Invitation", object_id=str(invitation.id), metadata={"email": email, "role": role})
+        return Response({"id": str(invitation.id), "email": email, "role": role, "expires_at": invitation.expires_at}, status=201)
 
-        accept_url = frontend_link('/invite/accept', {'token': token})
-        send_mail(
-            f'Invitation to {request.tenant.name}',
-            f'Join your {branding()["product_name"]} workspace: {accept_url}',
-            None,
-            [email],
-            fail_silently=True,
-        )
-        AuditLog.objects.create(
-            tenant=request.tenant,
-            actor=request.user,
-            action='USER_INVITED',
-            object_type='Invitation',
-            object_id=str(invitation.id),
-            metadata={'email': email, 'role': role},
-        )
-        return Response(
-            {'id': str(invitation.id), 'email': email, 'role': role, 'expires_at': invitation.expires_at}, status=201
-        )
-
-
-class AcceptInvitation(APIView):
-    permission_classes = []
+class AcceptInvitation(NoStoreAuth, APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "invitation_accept"
 
     @transaction.atomic
     def post(self, request):
-        token = request.data.get('token', '')
-        invitation = (
-            Invitation.objects.select_for_update()
-            .select_related('tenant')
-            .filter(
-                token_hash=hashlib.sha256(token.encode()).hexdigest(),
-                accepted_at__isnull=True,
-                expires_at__gt=timezone.now(),
-            )
-            .first()
-        )
-        if not invitation:
-            return Response({'error': {'code': 'NOT_FOUND', 'message': 'Invitation is invalid or expired'}}, status=404)
+        data = request.data if isinstance(request.data, dict) else {}
+        token = data.get("token")
+        if not isinstance(token, str) or not 1 <= len(token) <= 256:
+            return Response({"error": {"code": "NOT_FOUND", "message": "Invitation is invalid or expired"}}, status=404)
+        invitation = Invitation.objects.select_for_update().select_related("tenant").filter(token_hash=hashlib.sha256(token.encode()).hexdigest(), accepted_at__isnull=True, expires_at__gt=timezone.now(), tenant__is_deleted=False).first()
+        if not invitation: return Response({"error": {"code": "NOT_FOUND", "message": "Invitation is invalid or expired"}}, status=404)
         Tenant.objects.select_for_update().get(pk=invitation.tenant_id)
-        password = request.data.get('password', '')
-        if len(password) < 10:
-            return Response(
-                {'error': {'code': 'VALIDATION_ERROR', 'message': 'Password must contain at least 10 characters'}},
-                status=400,
-            )
-        user = User.objects.filter(email__iexact=invitation.email).first()
-        if user:
-            if not user.has_usable_password():
-                user.set_password(password)
-                user.save()
-        else:
-            user = User.objects.create_user(
-                username=invitation.email,
-                email=invitation.email,
-                password=password,
-                first_name=request.data.get('name', ''),
-            )
-        membership, created = Membership.objects.get_or_create(
-            tenant=invitation.tenant, user=user, defaults={'role': invitation.role}
-        )
+        password, name = data.get("password"), data.get("name", "")
+        if not isinstance(name, str) or len(name) > 150 or not isinstance(password, str) or not 1 <= len(password) <= 1024:
+            return Response({"error": {"code": "VALIDATION_ERROR", "message": "Enter a valid name and password."}}, status=400)
+        user = User.objects.select_for_update().filter(email__iexact=invitation.email).first()
+        if user and not user.is_active:
+            return Response({"error": {"code": "NOT_FOUND", "message": "Invitation is invalid or expired"}}, status=404)
+        if not user or not user.has_usable_password():
+            candidate = user or User(username=invitation.email, email=invitation.email, first_name=name.strip())
+            try:
+                validate_password(password, candidate)
+            except PasswordValidationError as error:
+                return Response({"error": {"code": "VALIDATION_ERROR", "message": " ".join(error.messages)}}, status=400)
+            candidate.set_password(password)
+            if user:
+                user.save(update_fields=["password"])
+            else:
+                from django.db import IntegrityError
+                try:
+                    with transaction.atomic():
+                        candidate.save(force_insert=True)
+                    user = candidate
+                except IntegrityError:
+                    # Another workspace may have created this identity concurrently.
+                    user = User.objects.select_for_update().filter(email__iexact=invitation.email, is_active=True).first()
+                    if not user:
+                        return Response({"error": {"code": "NOT_FOUND", "message": "Invitation is invalid or expired"}}, status=404)
+        membership, created = Membership.objects.get_or_create(tenant=invitation.tenant, user=user, defaults={"role": invitation.role})
         if not created and (membership.role != invitation.role or not membership.is_active):
             if (
                 membership.is_active
@@ -502,28 +454,14 @@ class UserList(APIView):
                     .count()
                 )
                 if other_owners == 0:
-                    return Response(
-                        {
-                            'error': {
-                                'code': 'LAST_OWNER',
-                                'message': 'A workspace must have at least one active owner.',
-                            }
-                        },
-                        status=409,
-                    )
+                    return Response({"error": {"code": "LAST_OWNER", "message": "A workspace must have at least one active owner."}}, status=409)
             old_role = member.role
             member.role = role
-            member.save(update_fields=['role'])
-        AuditLog.objects.create(
-            tenant=request.tenant,
-            actor=request.user,
-            action='ROLE_CHANGED',
-            object_type='Membership',
-            object_id=str(member.id),
-            metadata={'from': old_role, 'to': role},
-        )
-        return Response({'id': str(member.user_id), 'role': role})
-
+            if role == Membership.Role.OWNER:
+                member.branch_scope_enabled = False
+            member.save(update_fields=["role", "branch_scope_enabled"])
+        AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="ROLE_CHANGED", object_type="Membership", object_id=str(member.id), metadata={"from": old_role, "to": role})
+        return Response({"id": str(member.user_id), "role": role})
 
 class InvoicePagination(PageNumberPagination):
     page_size = 25
@@ -536,33 +474,24 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = InvoiceSerializer
     permission_classes = [HasTenantMembership]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
-    filterset_fields = {'status': ['exact', 'in'], 'vendor_id': ['exact'], 'payment_status': ['exact', 'in']}
-    ordering_fields = ['invoice_date', 'invoice_total', 'created_at']
-    branch_field = 'branch'
+    filterset_fields = {"id": ["exact"], "status": ["exact", "in"], "vendor_id": ["exact"], "payment_status": ["exact", "in"]}
+    ordering_fields = ["invoice_date", "invoice_total", "created_at"]
+    branch_field = "branch"
 
     def get_queryset(self):
-        rows = (
-            Invoice.objects.filter(tenant=self.request.tenant)
-            .select_related('vendor', 'document', 'branch')
-            .prefetch_related('lines', 'exceptions')
-            .order_by('-created_at', '-id')
-        )
-        rows = apply_branch_filter(rows, self.request, self.branch_field)
-        if self.action == 'list' and self.request.query_params.get('payment_queue') == '1':
+        rows = scope_to_selected_branch(Invoice.objects.filter(tenant=self.request.tenant), self.request, self.branch_field).select_related("vendor", "document", "branch").prefetch_related("lines", "exceptions").order_by("-created_at", "-id")
+        if self.action == "list" and self.request.query_params.get("payment_queue") == "1":
             from payments.services import with_invoice_balances
-
-            rows = with_invoice_balances(rows).filter(outstanding_balance__gt=0)
-        if self.action in {'list', 'retrieve'}:
-            rows = rows.prefetch_related(
-                Prefetch(
-                    'extractions',
-                    queryset=ExtractionResult.objects.filter(tenant=self.request.tenant)
-                    .only('invoice_id', 'confidence', 'status', 'output', 'created_at')
-                    .order_by('-created_at', '-id')[:1],
-                    to_attr='_latest_extractions',
-                )
-            )
-        search = self.request.query_params.get('search', '').strip()[:200]
+            rows = with_invoice_balances(scope_to_selected_branch(Invoice.objects.filter(tenant=self.request.tenant), self.request, self.branch_field)).filter(outstanding_balance__gt=0)
+        if self.action in {"list", "retrieve"}:
+            rows = rows.prefetch_related(Prefetch(
+                "extractions",
+                queryset=ExtractionResult.objects.filter(tenant=self.request.tenant).only(
+                    "invoice_id", "confidence", "status", "output", "created_at"
+                ).order_by("-created_at", "-id")[:1],
+                to_attr="_latest_extractions",
+            ))
+        search = self.request.query_params.get("search", "").strip()[:200]
         if search:
             rows = rows.filter(
                 Q(invoice_number__icontains=search)
@@ -641,13 +570,11 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
         except (ValueError, TypeError):
             return Response({'error': {'message': 'Choose a supplier from this workspace.'}}, status=400)
         with transaction.atomic():
-            invoice = get_object_or_404(
-                invoices_visible_to(
-                    request, Invoice.objects.select_for_update(of=('self',)).filter(tenant=request.tenant)
-                ),
-                pk=pk,
-            )
-            vendor = get_object_or_404(Vendor, tenant=request.tenant, pk=vendor_id)
+            invoice = get_object_or_404(invoices_visible_to(request, Invoice.objects.select_for_update(of=("self",)).filter(tenant=request.tenant)), pk=pk)
+            vendors = scope_to_selected_branch(Vendor.objects.filter(tenant=request.tenant), request)
+            if request.membership.branch_scope_enabled:
+                vendors = vendors.filter(branch_id=invoice.branch_id)
+            vendor = get_object_or_404(vendors, pk=vendor_id)
             if invoice.vendor_id:
                 return Response(
                     {'error': {'message': 'A supplier is already linked. Refresh the invoice.'}}, status=409
@@ -864,7 +791,7 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         with transaction.atomic():
-            invoice = Invoice.objects.select_for_update().get(pk=serializer.instance.pk, tenant=self.request.tenant)
+            invoice = get_object_or_404(invoices_visible_to(self.request, Invoice.objects.select_for_update(of=("self",)).filter(tenant=self.request.tenant)), pk=serializer.instance.pk)
             ensure_invoice_editable(invoice)
             requested_branch = serializer.validated_data.get('branch', invoice.branch)
             if (requested_branch.pk if requested_branch else None) != invoice.branch_id:
@@ -890,7 +817,7 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         with transaction.atomic():
-            invoice = Invoice.objects.select_for_update().get(pk=instance.pk, tenant=self.request.tenant)
+            invoice = get_object_or_404(invoices_visible_to(self.request, Invoice.objects.select_for_update(of=("self",)).filter(tenant=self.request.tenant)), pk=instance.pk)
             ensure_invoice_editable(invoice)
             invoice.delete()
 
@@ -1064,19 +991,17 @@ class Summary(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
-        qs = Invoice.objects.filter(tenant=request.tenant)
+        qs = invoices_visible_to(request, Invoice.objects.filter(tenant=request.tenant))
         payment_ready = qs.filter(status=Invoice.Status.PAYMENT_READY)
-        open_exceptions = InvoiceException.objects.filter(tenant=request.tenant, status__in=['OPEN', 'ASSIGNED'])
-        status_counts = dict(qs.order_by().values('status').annotate(count=Count('id')).values_list('status', 'count'))
-        if request.query_params.get('compact') == '1':
-            return Response(
-                {
-                    'total_invoices': sum(status_counts.values()),
-                    'exceptions': open_exceptions.count(),
-                    'pending_approvals': status_counts.get(Invoice.Status.APPROVAL_PENDING, 0),
-                }
-            )
-        exception_breakdown = list(open_exceptions.values('code').annotate(count=Count('id')).order_by('-count'))
+        open_exceptions = InvoiceException.objects.filter(tenant=request.tenant, invoice__in=qs, status__in=["OPEN", "ASSIGNED"])
+        status_counts = dict(qs.order_by().values("status").annotate(count=Count("id")).values_list("status", "count"))
+        if request.query_params.get("compact") == "1":
+            return Response({
+                "total_invoices": sum(status_counts.values()),
+                "exceptions": open_exceptions.count(),
+                "pending_approvals": status_counts.get(Invoice.Status.APPROVAL_PENDING, 0),
+            })
+        exception_breakdown = list(open_exceptions.values("code").annotate(count=Count("id")).order_by("-count"))
         analytics = {}
         if request.query_params.get('analytics') == '1':
             from admin_console.services import entitlements_for
@@ -1134,61 +1059,24 @@ class ExceptionList(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request):
-        qs = InvoiceException.objects.filter(tenant=request.tenant).select_related('invoice', 'assigned_to')
-        if not request.query_params.get('status'):
-            qs = qs.filter(status__in=['OPEN', 'ASSIGNED'])
-        for field in ('status', 'code', 'severity'):
-            if request.query_params.get(field):
-                qs = qs.filter(**{field: request.query_params[field]})
-        return Response(
-            [
-                {
-                    'id': str(x.id),
-                    'invoice_id': str(x.invoice_id),
-                    'invoice_number': x.invoice.invoice_number,
-                    'code': x.code,
-                    'severity': x.severity,
-                    'status': x.status,
-                    'details': x.details,
-                }
-                for x in qs[:200]
-            ]
-        )
-
+        qs = InvoiceException.objects.filter(tenant=request.tenant, invoice__in=invoices_visible_to(request, Invoice.objects.filter(tenant=request.tenant))).select_related("invoice", "assigned_to")
+        if not request.query_params.get("status"):
+            qs = qs.filter(status__in=["OPEN", "ASSIGNED"])
+        for field in ("status", "code", "severity"):
+            if request.query_params.get(field): qs = qs.filter(**{field: request.query_params[field]})
+        return Response([{"id": str(x.id), "invoice_id": str(x.invoice_id), "invoice_number": x.invoice.invoice_number, "code": x.code, "severity": x.severity, "status": x.status, "details": x.details} for x in qs[:200]])
 
 class ExceptionResolve(APIView):
     permission_classes = [HasTenantMembership]
 
     def post(self, request, exception_id):
-        if not role_allowed(request, 'OWNER', 'FINANCE', 'PURCHASE', 'STORE'):
-            return Response(
-                {'error': {'code': 'PERMISSION_DENIED', 'message': 'Operational role required'}}, status=403
-            )
-        exc = get_object_or_404(InvoiceException, id=exception_id, tenant=request.tenant)
-        override = request.data.get('override', False)
-        reason = request.data.get('override_reason', '')
-        if override and not role_allowed(request, 'OWNER', 'FINANCE'):
-            return Response(
-                {'error': {'code': 'PERMISSION_DENIED', 'message': 'Finance head approval is required to override'}},
-                status=403,
-            )
-        if override and not reason.strip():
-            return Response(
-                {'error': {'code': 'VALIDATION_ERROR', 'message': 'A reason is required to override'}}, status=400
-            )
-        exc.status = 'OVERRIDDEN' if override else 'RESOLVED'
-        exc.resolution_note = request.data.get('resolution_note', '')
-        exc.override_reason = reason
-        exc.resolved_at = timezone.now()
-        exc.save()
-        AuditLog.objects.create(
-            tenant=request.tenant,
-            actor=request.user,
-            action='EXCEPTION_OVERRIDDEN' if override else 'EXCEPTION_RESOLVED',
-            object_type='Exception',
-            object_id=str(exc.id),
-            metadata={'reason': reason, 'note': exc.resolution_note},
-        )
+        if not role_allowed(request, "OWNER", "FINANCE", "PURCHASE", "STORE"): return Response({"error": {"code": "PERMISSION_DENIED", "message": "Operational role required"}}, status=403)
+        exc = get_object_or_404(InvoiceException.objects.select_for_update(), id=exception_id, tenant=request.tenant, invoice__in=invoices_visible_to(request, Invoice.objects.filter(tenant=request.tenant)))
+        override = request.data.get("override", False); reason = request.data.get("override_reason", "")
+        if override and not role_allowed(request, "OWNER", "FINANCE"): return Response({"error": {"code": "PERMISSION_DENIED", "message": "Finance head approval is required to override"}}, status=403)
+        if override and not reason.strip(): return Response({"error": {"code": "VALIDATION_ERROR", "message": "A reason is required to override"}}, status=400)
+        exc.status = "OVERRIDDEN" if override else "RESOLVED"; exc.resolution_note = request.data.get("resolution_note", ""); exc.override_reason = reason; exc.resolved_at = timezone.now(); exc.save()
+        AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="EXCEPTION_OVERRIDDEN" if override else "EXCEPTION_RESOLVED", object_type="Exception", object_id=str(exc.id), metadata={"reason": reason, "note": exc.resolution_note})
         invoice = exc.invoice
         if (
             not invoice.exceptions.filter(blocking=True).exclude(status__in=['RESOLVED', 'OVERRIDDEN']).exists()
@@ -1211,44 +1099,22 @@ class ExceptionAssign(APIView):
     permission_classes = [HasTenantMembership]
 
     def post(self, request, exception_id):
-        if not role_allowed(request, 'OWNER', 'FINANCE', 'PURCHASE', 'STORE'):
-            return Response(
-                {'error': {'code': 'PERMISSION_DENIED', 'message': 'Operational role required'}}, status=403
-            )
-        exc = get_object_or_404(InvoiceException, id=exception_id, tenant=request.tenant)
-        assignee = get_object_or_404(
-            User, id=request.data.get('assigned_to_id'), memberships__tenant=request.tenant, memberships__is_active=True
-        )
-        if exc.status in ('RESOLVED', 'OVERRIDDEN'):
-            return Response(
-                {'error': {'code': 'STATE_CONFLICT', 'message': 'Resolved exceptions cannot be assigned'}}, status=409
-            )
-        exc.assigned_to = assignee
-        exc.status = 'ASSIGNED'
-        exc.save(update_fields=['assigned_to', 'status'])
-        AuditLog.objects.create(
-            tenant=request.tenant,
-            actor=request.user,
-            action='EXCEPTION_ASSIGNED',
-            object_type='Exception',
-            object_id=str(exc.id),
-            metadata={'assigned_to': str(assignee.id)},
-        )
-        return Response({'id': str(exc.id), 'status': exc.status, 'assigned_to_id': str(assignee.id)})
-
+        if not role_allowed(request, "OWNER", "FINANCE", "PURCHASE", "STORE"): return Response({"error": {"code": "PERMISSION_DENIED", "message": "Operational role required"}}, status=403)
+        exc = get_object_or_404(InvoiceException.objects.select_for_update(), id=exception_id, tenant=request.tenant, invoice__in=invoices_visible_to(request, Invoice.objects.filter(tenant=request.tenant)))
+        assignee = get_object_or_404(User, id=request.data.get("assigned_to_id"), memberships__tenant=request.tenant, memberships__is_active=True)
+        if exc.status in ("RESOLVED", "OVERRIDDEN"): return Response({"error": {"code": "STATE_CONFLICT", "message": "Resolved exceptions cannot be assigned"}}, status=409)
+        exc.assigned_to = assignee; exc.status = "ASSIGNED"; exc.save(update_fields=["assigned_to", "status"])
+        AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="EXCEPTION_ASSIGNED", object_type="Exception", object_id=str(exc.id), metadata={"assigned_to": str(assignee.id)})
+        return Response({"id": str(exc.id), "status": exc.status, "assigned_to_id": str(assignee.id)})
 
 class MatchRun(APIView):
     permission_classes = [HasTenantMembership]
 
     def post(self, request):
-        if not role_allowed(request, 'OWNER', 'FINANCE', 'PURCHASE'):
-            return Response(
-                {'error': {'code': 'PERMISSION_DENIED', 'message': 'Finance or purchase role required'}}, status=403
-            )
-        ids = request.data.get('invoice_ids', [])
-        if not ids:
-            return Response({'error': {'code': 'VALIDATION_ERROR', 'message': 'invoice_ids is required'}}, status=400)
-        invoices = Invoice.objects.filter(tenant=request.tenant, id__in=ids)
+        if not role_allowed(request, "OWNER", "FINANCE", "PURCHASE"): return Response({"error": {"code": "PERMISSION_DENIED", "message": "Finance or purchase role required"}}, status=403)
+        ids = request.data.get("invoice_ids", [])
+        if not ids: return Response({"error": {"code": "VALIDATION_ERROR", "message": "invoice_ids is required"}}, status=400)
+        invoices = invoices_visible_to(request, Invoice.objects.filter(tenant=request.tenant, id__in=ids))
         results = [run_matching(invoice, request.user) for invoice in invoices]
         return Response(
             {
@@ -1508,19 +1374,9 @@ class POs(ResourceList):
 
     @transaction.atomic
     def patch(self, request):
-        po = (
-            PurchaseOrder.objects.select_for_update()
-            .filter(tenant=request.tenant, id=request.data.get('purchase_order_id'))
-            .first()
-        )
+        po = scope_to_selected_branch(PurchaseOrder.objects.select_for_update(of=("self",)), request).filter(tenant=request.tenant, id=request.data.get("purchase_order_id")).first()
         if not po:
-            return Response({'error': 'Purchase order not found'}, status=404)
-        if request.membership.branch_scope_enabled:
-            assigned = set(
-                request.membership.branch_assignments.filter(is_active=True).values_list('branch_id', flat=True)
-            )
-            if po.branch_id and po.branch_id not in assigned:
-                return Response({'error': 'You do not have access to purchase orders from this branch'}, status=403)
+            return Response({"error": "Purchase order not found"}, status=404)
 
         action = request.data.get('action')
         if action == 'edit':
@@ -1678,20 +1534,11 @@ class PODetail(APIView):
     permission_classes = [HasTenantMembership]
 
     def get(self, request, purchase_order_id):
-        po = (
-            PurchaseOrder.objects.filter(tenant=request.tenant, id=purchase_order_id)
-            .select_related('vendor', 'approved_by', 'branch')
-            .prefetch_related('lines')
-            .first()
-        )
+        po = scope_to_selected_branch(PurchaseOrder.objects.filter(tenant=request.tenant), request).select_related("vendor", "approved_by", "branch").prefetch_related("lines").first()
+        if not po or str(po.id) != str(purchase_order_id):
+            po = scope_to_selected_branch(PurchaseOrder.objects.filter(tenant=request.tenant, id=purchase_order_id), request).select_related("vendor", "approved_by", "branch").prefetch_related("lines").first()
         if not po:
-            return Response({'error': 'Purchase order not found'}, status=404)
-        if request.membership.branch_scope_enabled:
-            assigned = set(
-                request.membership.branch_assignments.filter(is_active=True).values_list('branch_id', flat=True)
-            )
-            if po.branch_id and po.branch_id not in assigned:
-                return Response({'error': 'You do not have access to purchase orders from this branch'}, status=403)
+            return Response({"error": "Purchase order not found"}, status=404)
 
         line_ids = [line.id for line in po.lines.all()]
         received = {

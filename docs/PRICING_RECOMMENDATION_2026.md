@@ -101,7 +101,6 @@ Based on market review, individual feature catalog prices (used for estimates, n
 | Notifications | 0 | 0 | Free |
 | Communications | 0 | 0 | Free |
 | Phase3 | 0 | 0 | Free |
-| ERP | 299 | 499 | Integration value |
 | Settlements | 299 | 399 | |
 | Whitelabel | 499 | 799 | Branding |
 | Vendor portal | 199 | 299 | |
@@ -137,7 +136,7 @@ Based on market review, individual feature catalog prices (used for estimates, n
 - Transport: Tyre mgmt (4), Workshop (4), Incidents (3), AI (3), Compliance (GSTR-2B, VAHAN), WhatsApp bots (3)
 - DriverFinance: Scorecards (4)
 - Finance: Bank payouts, UPI virtual accounts
-- InvoiceFlow: ERP, Whitelabel, Phase3, Tally exports
+- InvoiceFlow: White-label configuration and Phase 3 workflows
 - Limits: 2,000 invoices, 50 users
 
 ---

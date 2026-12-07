@@ -1,4 +1,4 @@
-# KriyoPay financial UX refinement report
+# KriyoConnect financial UX refinement report
 
 ## Scope and verified architecture
 

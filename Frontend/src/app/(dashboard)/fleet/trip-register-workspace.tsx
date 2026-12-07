@@ -31,138 +31,66 @@ import {
 } from "lucide-react";
 import { useContext, useState, type ReactNode } from "react";
 import { CollectionExplorer } from "@/components/collection-explorer";
-import { ContentSkeleton } from "@/components/content-skeleton";
+import { EnterpriseHeading, RegisterState } from "@/components/enterprise-page";
+import { StatusBadge, type StatusTone } from "@/components/status-badge";
 import { UiSelect } from "@/components/product-ui";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { formatMoney } from "@/lib/finance";
-import { canShowNavigation } from "@/lib/navigation-access";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
 
 export const tripStatusLabel: Record<string, string> = {
-  DRAFT: "Not started",
-  IN_PROGRESS: "On the road",
-  COMPLETED: "Delivery finished",
-  SUBMITTED: "Waiting for manager",
-  APPROVED: "Finished",
-  REJECTED: "Needs changes",
+    DRAFT: "Not started", IN_PROGRESS: "On the road", COMPLETED: "Delivery finished",
+    SUBMITTED: "Waiting for manager", APPROVED: "Finished", REJECTED: "Needs changes", CANCELLED: "Cancelled",
 };
-const statusTones: Record<string, { bg: string; color: string }> = {
-  DRAFT: { bg: "#EDF0EB", color: "#53685C" },
-  IN_PROGRESS: { bg: "#E2F0E5", color: "#174C35" },
-  COMPLETED: { bg: "#F8ECD9", color: "#794310" },
-  SUBMITTED: { bg: "#ECEAF6", color: "#52407F" },
-  APPROVED: { bg: "#E8F1E8", color: "#234A37" },
-  REJECTED: { bg: "#F7E6DF", color: "#8A372C" },
-};
-const panel = {
-  minWidth: 0,
-  bgcolor: "#FFFFFF",
-  border: "1px solid",
-  borderColor: "divider",
-  borderRadius: 2,
-  boxShadow: "0 2px 6px #20372B08",
-};
-const iconTile = {
-  display: "grid",
-  placeItems: "center",
-  width: 34,
-  height: 34,
-  flexShrink: 0,
-  borderRadius: 1,
-  bgcolor: "#E8F1E8",
-  color: "#234A37",
+const statusTones: Record<string, StatusTone> = {
+    DRAFT: "neutral", IN_PROGRESS: "information", COMPLETED: "warning",
+    SUBMITTED: "information", APPROVED: "success", REJECTED: "critical",
 };
 const number = new Intl.NumberFormat("en-IN");
 const needsAttention = ["COMPLETED", "REJECTED"];
 
 type WorkspaceProps = {
-  statuses: string[];
-  rows: Record<string, unknown>[];
-  query: string;
-  status: string;
-  filtered: boolean;
-  loading: boolean;
-  busy: boolean;
-  message: string;
-  etaDifference: number | null;
-  etaSamples: number;
-  onQuery: (value: string) => void;
-  onStatus: (value: string) => void;
-  onClear: () => void;
-  onRefresh: () => Promise<void>;
-  onOpen: (id: string) => void;
-  children: ReactNode;
+    statusCounts: Record<string, number>;
+    count: number;
+    rows: Record<string, unknown>[];
+    query: string;
+    status: string;
+    filtered: boolean;
+    linked: boolean;
+    loading: boolean;
+    busy: boolean;
+    message: string;
+    error: string;
+    etaDifference: number | null;
+    etaSamples: number;
+    onQuery: (value: string) => void;
+    onStatus: (value: string) => void;
+    onClear: () => void;
+    onRefresh: () => Promise<void>;
+    pagination: ReactNode;
+    children: ReactNode;
 };
 
 export function TripRegisterWorkspace({
-  statuses,
-  rows,
-  query,
-  status,
-  filtered,
-  loading,
-  busy,
-  message,
-  etaDifference,
-  etaSamples,
-  onQuery,
-  onStatus,
-  onClear,
-  onRefresh,
-  onOpen,
-  children,
+    statusCounts, count, rows, query, status, filtered, linked, loading, busy, message, error, etaDifference, etaSamples,
+    onQuery, onStatus, onClear, onRefresh, pagination, children,
 }: WorkspaceProps) {
-  const { t } = useLanguage();
-  const access = useContext(WorkspaceAccessContext);
-  const canCreate = canShowNavigation("/fleet/create-trip", access);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState("");
-  const unavailable =
-    statuses.length === 0 && message.startsWith("Could not load");
-  const counts = new Map<string, number>();
-  for (const state of statuses) counts.set(state, (counts.get(state) ?? 0) + 1);
-  const metrics = [
-    {
-      label: "All trips",
-      value: statuses.length,
-      filter: "",
-      icon: ClipboardList,
-    },
-    {
-      label: "To start",
-      value: counts.get("DRAFT") ?? 0,
-      filter: "DRAFT",
-      icon: Truck,
-    },
-    {
-      label: "On the road",
-      value: counts.get("IN_PROGRESS") ?? 0,
-      filter: "IN_PROGRESS",
-      icon: Route,
-    },
-    {
-      label: "Needs attention",
-      value: needsAttention.reduce(
-        (sum, state) => sum + (counts.get(state) ?? 0),
-        0,
-      ),
-      filter: "NEEDS_ACTION",
-      icon: CircleAlert,
-      alert: true,
-    },
-    {
-      label: "With manager",
-      value: counts.get("SUBMITTED") ?? 0,
-      filter: "SUBMITTED",
-      icon: ClipboardCheck,
-    },
-    {
-      label: "Finished",
-      value: counts.get("APPROVED") ?? 0,
-      filter: "APPROVED",
-      icon: CheckCircle2,
-    },
-  ];
+    const { t } = useLanguage();
+    const access = useContext(WorkspaceAccessContext);
+    const canCreate = canOpenWorkspacePage("/fleet/create-trip", access);
+    const [refreshing, setRefreshing] = useState(false);
+    const [refreshError, setRefreshError] = useState("");
+    const [presentation, setPresentation] = useState<"cards" | "table">("cards");
+    const unavailable = Boolean(error);
+    const metrics = [
+        { label: "All trips", value: Object.values(statusCounts).reduce((sum, value) => sum + value, 0), filter: "", icon: ClipboardList },
+        { label: "To start", value: statusCounts.DRAFT ?? 0, filter: "DRAFT", icon: Truck },
+        { label: "On the road", value: statusCounts.IN_PROGRESS ?? 0, filter: "IN_PROGRESS", icon: Route },
+        { label: "Needs attention", value: needsAttention.reduce((sum, state) => sum + (statusCounts[state] ?? 0), 0), filter: "NEEDS_ACTION", icon: CircleAlert, alert: true },
+        { label: "With manager", value: statusCounts.SUBMITTED ?? 0, filter: "SUBMITTED", icon: ClipboardCheck },
+        { label: "Finished", value: statusCounts.APPROVED ?? 0, filter: "APPROVED", icon: CheckCircle2 },
+    ];
 
   async function reload() {
     setRefreshing(true);
@@ -176,298 +104,75 @@ export function TripRegisterWorkspace({
     }
   }
 
-  return (
-    <Box
-      component="main"
-      sx={{
-        minWidth: 0,
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 },
-        py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
-        color: "#20372B",
-        containerType: "inline-size",
-        containerName: "trip-register",
-      }}
-    >
-      <Box
-        component="header"
-        sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "flex-start", sm: "center" },
-          justifyContent: "space-between",
-          gap: 1.5,
-          minHeight: { sm: 110 },
-          borderRadius: 2.5,
-          px: { xs: 2, sm: 3 },
-          py: { xs: 2, sm: 2.5 },
-          color: "#FFFFFF",
-          background:
-            "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-        }}
-      >
-        <Box>
-          <Typography
-            component="h1"
-            sx={{
-              fontSize: { xs: "1.5rem", sm: "2rem" },
-              fontWeight: 750,
-              letterSpacing: "-.035em",
-              lineHeight: 1.15,
-            }}
-          >
-            {t("Trip register")}
-          </Typography>
-          <Typography sx={{ mt: 0.5, fontSize: ".875rem", color: "#D7E9DC" }}>
-            {t(
-              "Track trip progress, record proof of delivery, and review earnings and costs.",
-            )}
-          </Typography>
+    return <Box component="main" sx={{
+        minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        containerType: "inline-size", containerName: "trip-register",
+    }}>
+        <EnterpriseHeading title="Trip register" description="Track trip progress, record proof of delivery, and review earnings and costs."
+            actions={canCreate && <Button component={NextLink} href="/fleet/create-trip" variant="contained"
+                startIcon={<Plus size={17} aria-hidden />}>{t("Create a trip")}</Button>} />
+
+        <Box component="section" aria-label={t("Filter trips by progress")} sx={{
+            display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
+            "@container trip-register (min-width: 570px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
+            "@container trip-register (min-width: 1020px)": { gridTemplateColumns: "repeat(6, minmax(0, 1fr))" },
+        }}>
+            {metrics.map(({ label, value, filter, icon: Icon, alert }) => <ButtonBase key={filter} type="button" disabled={loading || unavailable}
+                aria-pressed={status === filter} onClick={() => onStatus(status === filter ? "" : filter)} sx={{
+                    ...panel, justifyContent: "flex-start", gap: 1, minHeight: 68, p: { xs: 1, sm: 1.375 }, textAlign: "left",
+                    "&:hover": { bgcolor: "#F4F7F0" },
+                    "&[aria-pressed=true]": { bgcolor: "#F0F7EF", borderColor: "#ABCBB5", boxShadow: "inset 0 -2px #16734A" },
+                    "&.Mui-focusVisible": { outline: "2px solid #16734A", outlineOffset: -2 },
+                }}>
+                <Box component="span" sx={{ ...iconTile, width: { xs: 28, sm: 34 }, height: { xs: 28, sm: 34 }, ...(alert && value > 0 && { bgcolor: "#F8ECD9", color: "#794310" }) }}><Icon size={17} aria-hidden /></Box>
+                <Box component="span" sx={{ minWidth: 0 }}>
+                    <Typography component="span" sx={{ display: "block", color: "#53685C", fontSize: ".8125rem", fontWeight: 600, lineHeight: 1.2 }}>{label}</Typography>
+                    <Typography component="span" sx={{ display: "block", mt: .25, fontSize: { xs: "1.0625rem", sm: "1.375rem" }, fontWeight: 750, lineHeight: 1.15, fontVariantNumeric: "tabular-nums" }}>{loading || unavailable ? "—" : number.format(value)}</Typography>
+                </Box>
+            </ButtonBase>)}
         </Box>
-        {canCreate && (
-          <Button
-            component={NextLink}
-            href="/fleet/create-trip"
-            variant="contained"
-            startIcon={<Plus size={17} aria-hidden />}
-            sx={{
-              minHeight: 42,
-              flexShrink: 0,
-              bgcolor: "#ECF4E9",
-              color: "#193B2B",
-              "&:hover": { bgcolor: "#D7EBDD" },
-              "&.Mui-focusVisible": { outlineColor: "#FFFFFF" },
-            }}
-          >
-            {t("Create a trip")}
-          </Button>
-        )}
-      </Box>
 
-      <Box
-        component="section"
-        aria-label={t("Filter trips by progress")}
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          gap: { xs: 1, sm: 1.5 },
-          "@container trip-register (min-width: 570px)": {
-            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-          },
-          "@container trip-register (min-width: 1020px)": {
-            gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
-          },
-        }}
-      >
-        {metrics.map(({ label, value, filter, icon: Icon, alert }) => (
-          <ButtonBase
-            key={filter}
-            type="button"
-            disabled={loading || unavailable}
-            aria-pressed={status === filter}
-            onClick={() => onStatus(status === filter ? "" : filter)}
-            sx={{
-              ...panel,
-              justifyContent: "flex-start",
-              gap: 1,
-              minHeight: 68,
-              p: { xs: 1, sm: 1.375 },
-              textAlign: "left",
-              "&:hover": { bgcolor: "#F4F7F0" },
-              "&[aria-pressed=true]": {
-                bgcolor: "#F0F7EF",
-                borderColor: "#ABCBB5",
-                boxShadow: "inset 0 -2px #16734A",
-              },
-              "&.Mui-focusVisible": {
-                outline: "2px solid #16734A",
-                outlineOffset: -2,
-              },
-            }}
-          >
-            <Box
-              component="span"
-              sx={{
-                ...iconTile,
-                width: { xs: 28, sm: 34 },
-                height: { xs: 28, sm: 34 },
-                ...(alert &&
-                  value > 0 && { bgcolor: "#F8ECD9", color: "#794310" }),
-              }}
-            >
-              <Icon size={17} aria-hidden />
-            </Box>
-            <Box component="span" sx={{ minWidth: 0 }}>
-              <Typography
-                component="span"
-                sx={{
-                  display: "block",
-                  color: "#53685C",
-                  fontSize: ".8125rem",
-                  fontWeight: 600,
-                  lineHeight: 1.2,
-                }}
-              >
-                {label}
-              </Typography>
-              <Typography
-                component="span"
-                sx={{
-                  display: "block",
-                  mt: 0.25,
-                  fontSize: { xs: "1.0625rem", sm: "1.375rem" },
-                  fontWeight: 750,
-                  lineHeight: 1.15,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {loading || unavailable ? "—" : number.format(value)}
-              </Typography>
-            </Box>
-          </ButtonBase>
-        ))}
-      </Box>
+        {message && <WorkflowFeedback message={message} />}
+        {refreshError && <Alert severity="warning"><ProviderMessage message={refreshError} /></Alert>}
 
-      {message && <WorkflowFeedback message={message} />}
-      {refreshError && (
-        <Alert severity="warning">
-          <ProviderMessage message={refreshError} />
-        </Alert>
-      )}
-
-      <Box
-        component="section"
-        id="trips"
-        aria-labelledby="register-heading"
-        aria-busy={loading || refreshing}
-        sx={{ ...panel, overflow: "hidden" }}
-      >
-        <Box
-          component="header"
-          sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 1.25 }}
-        >
-          <Box
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 0.75,
-            }}
-          >
-            <Box>
-              <Typography
-                id="register-heading"
-                component="h2"
-                sx={{ fontSize: "1.0625rem", fontWeight: 750 }}
-              >
-                {t("Trips")}
-              </Typography>
-              {!loading && !unavailable && (
-                <Typography variant="caption" color="text.secondary">
-                  {number.format(rows.length)}{" "}
-                  {rows.length === 1 ? t("trip") : t("trips")}{" "}
-                  {filtered
-                    ? rows.length === 1
-                      ? t("matches your filters")
-                      : t("match your filters")
-                    : t("in the register")}
-                </Typography>
-              )}
+        <Box component="section" id="trips" aria-labelledby="register-heading" aria-busy={loading || refreshing} sx={{ ...panel, overflow: "hidden" }}>
+            <Box component="header" sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 1.25 }}>
+                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: .75 }}>
+                    <Box>
+                        <Typography id="register-heading" component="h2" sx={{ fontSize: "1.0625rem", fontWeight: 750 }}>{t("Trips")}</Typography>
+                        {!loading && !unavailable && <Typography variant="caption" color="text.secondary" role="status">{number.format(count)} {count === 1 ? t("trip") : t("trips")} {filtered ? count === 1 ? t("matches your filters") : t("match your filters") : t("in the register")}</Typography>}
+                    </Box>
+                    <Button type="button" size="small" disabled={loading || busy || refreshing} onClick={() => void reload()} startIcon={<RefreshCw size={15} aria-hidden />}>
+                        {refreshing ? t("Refreshing…") : t("Refresh")}
+                    </Button>
+                </Box>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) minmax(190px, 24%)" }, gap: 1, mt: 1.25 }}>
+                    <TextField fullWidth size="small" value={query} onChange={event => onQuery(event.target.value)} placeholder={t("Trip number, truck, driver, or route")}
+                        slotProps={{ htmlInput: { "aria-label": t("Find a trip"), maxLength: 200 }, input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> } }} />
+                    <UiSelect className="w-full" value={status} onChange={event => onStatus(event.target.value)} aria-label="Filter trips by status">
+                        <option value="">{t("All statuses")}</option><option value="NEEDS_ACTION">{t("Needs attention")}</option>
+                        {Object.entries(tripStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </UiSelect>
+                </Box>
+                {(filtered || etaDifference !== null) && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: .5, mt: .75 }}>
+                    {etaDifference !== null && <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: .5, color: "#53685C" }}>
+                        <Clock3 size={14} aria-hidden />{t("Average delivery estimate difference on this page")} · {etaDifference.toFixed(0)} {t("min")} · {number.format(etaSamples)} {etaSamples === 1 ? t("trip") : t("trips")}
+                    </Typography>}
+                    {filtered && <Button size="small" onClick={onClear} sx={{ ml: "auto" }}>{t(linked ? "Show all trips" : "Clear filters")}</Button>}
+                </Box>}
             </Box>
-            <Button
-              type="button"
-              size="small"
-              disabled={loading || busy || refreshing}
-              onClick={() => void reload()}
-              startIcon={<RefreshCw size={15} aria-hidden />}
-            >
-              {refreshing ? t("Refreshing…") : t("Refresh")}
-            </Button>
-          </Box>
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: {
-                xs: "minmax(0, 1fr)",
-                sm: "minmax(0, 1fr) minmax(190px, 24%)",
-              },
-              gap: 1,
-              mt: 1.25,
-            }}
-          >
-            <TextField
-              fullWidth
-              size="small"
-              value={query}
-              onChange={(event) => onQuery(event.target.value)}
-              placeholder={t("Trip number, truck, driver, or route")}
-              slotProps={{
-                htmlInput: { "aria-label": "Find a trip" },
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search size={16} aria-hidden />
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-            <UiSelect
-              className="w-full"
-              value={status}
-              onChange={(event) => onStatus(event.target.value)}
-              aria-label="Filter trips by status"
-            >
-              <option value="">{t("All statuses")}</option>
-              <option value="NEEDS_ACTION">{t("Needs attention")}</option>
-              {Object.entries(tripStatusLabel).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </UiSelect>
-          </Box>
-          {(filtered || etaDifference !== null) && (
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 0.5,
-                mt: 0.75,
-              }}
-            >
-              {etaDifference !== null && (
-                <Typography
-                  variant="caption"
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 0.5,
-                    color: "#53685C",
-                  }}
-                >
-                  <Clock3 size={14} aria-hidden />
-                  {t(" Average past delivery estimate difference: ")}
-                  {etaDifference.toFixed(0)}
-                  {t(" min across ")}
-                  {number.format(etaSamples)}{" "}
-                  {etaSamples === 1 ? t("trip") : t("trips")}
-                </Typography>
-              )}
-              {filtered && (
-                <Button size="small" onClick={onClear} sx={{ ml: "auto" }}>
-                  {t("Clear filters")}
-                </Button>
-              )}
+            <RegisterState loading={loading} error={error} empty={!rows.length} filtered={filtered} onRetry={() => void reload()} onClear={onClear}>
+            <Box sx={{
+                px: { xs: 1.25, sm: 1.75 }, pt: 1.25, bgcolor: "#F6F8F2", borderTop: "1px solid", borderColor: "divider",
+                "& .MuiToggleButtonGroup-root": { bgcolor: "#FFFFFF" },
+                "& .MuiToggleButton-root.Mui-selected": { bgcolor: "#E2F0E5", color: "#174C35" },
+            }}>
+                <CollectionExplorer rows={rows} recordPrefix="trip-record-" loadedPage
+                    presentation={presentation} onPresentationChange={setPresentation}>{children}</CollectionExplorer>
             </Box>
-          )}
+            {pagination}
+            </RegisterState>
         </Box>
         {loading ? (
           <ContentSkeleton
@@ -573,33 +278,17 @@ export function TripRegisterCard({
   actions: ReactNode;
   children: ReactNode;
 }) {
-  const { t } = useLanguage();
-  const tone = statusTones[trip.status] ?? statusTones.DRAFT;
-  return (
-    <Box
-      component="article"
-      id={`trip-record-${trip.id}`}
-      tabIndex={-1}
-      sx={{
-        ...panel,
-        scrollMarginTop: "calc(var(--workspace-navbar-height, 68px) + 62px)",
-        "&:focus-visible": { outlineOffset: -2 },
-      }}
-    >
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: 1,
-          px: { xs: 1.5, sm: 2 },
-          py: 1.25,
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Box sx={iconTile}>
-          <Route size={17} aria-hidden />
+    const { t } = useLanguage();
+    return <Box component="article" id={`trip-record-${trip.id}`} tabIndex={-1} sx={{
+        ...panel, scrollMarginTop: "calc(var(--workspace-navbar-height, 68px) + 62px)", "&:focus-visible": { outlineOffset: -2 },
+    }}>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, px: { xs: 1.5, sm: 2 }, py: 1.25, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Box sx={iconTile}><Route size={17} aria-hidden /></Box>
+            <Typography component="h3" sx={{ minWidth: 0, fontSize: "1.0625rem", fontWeight: 750, overflowWrap: "anywhere" }}>{trip.trip_number}</Typography>
+            <StatusBadge status={trip.status} tone={statusTones[trip.status] || "neutral"}
+                label={t(tripStatusLabel[trip.status] || trip.status.replaceAll("_", " "))} />
+            {trip.transport_order && <Typography variant="caption" color="text.secondary" sx={{ flex: "1 1 180px", overflowWrap: "anywhere" }}>{t("Order ")}{trip.transport_order.order_number} · {trip.transport_order.customer_name}
+            </Typography>}
         </Box>
         <Typography
           component="h3"

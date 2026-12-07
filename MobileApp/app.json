@@ -1,13 +1,11 @@
 {
   "expo": {
-    "name": "KriyoPay Driver",
+    "name": "KriyoConnect Driver",
     "slug": "kriyopay-driver",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#16734A"
     },
@@ -29,10 +27,6 @@
       }
     },
     "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#16734A"
-      },
       "package": "com.kriyopay.driver",
       "permissions": [
         "CAMERA",
@@ -47,21 +41,10 @@
         "READ_EXTERNAL_STORAGE"
       ]
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
     "plugins": [
       "expo-camera",
       "expo-location",
-      "expo-bluetooth",
-      "expo-notifications",
-      [
-        "expo-sqlite",
-        {
-          "enableFTS": true,
-          "useSQLCipher": false
-        }
-      ]
+      "expo-notifications"
     ]
   }
 }

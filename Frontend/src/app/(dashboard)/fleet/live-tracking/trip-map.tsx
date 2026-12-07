@@ -135,167 +135,25 @@ export function TripMap({
   }, [center, points, selected, size, zoom]);
 
   if (!selected || !map) return null;
-  return (
-    <div className="relative mt-2 overflow-hidden rounded-lg border border-slate-200 bg-[#DCE5E0]">
-      <div
-        ref={viewport}
-        {...interactions}
-        aria-label={t("Map viewport")}
-        className="relative h-[260px] w-full touch-none cursor-grab select-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest active:cursor-grabbing sm:h-[330px]"
-      >
-        <div className="absolute inset-0 overflow-hidden">
-          {map.tiles.map((tile) => (
-            <img
-              key={tile.key}
-              src={tile.src}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="pointer-events-none absolute max-w-none select-none"
-              style={{
-                left: tile.left,
-                top: tile.top,
-                width: TILE_SIZE,
-                height: TILE_SIZE,
-              }}
-            />
-          ))}
-          <svg
-            role="img"
-            aria-label={t(
-              "Recorded GPS route, start, destination, and selected playback position",
-            )}
-            viewBox={`0 0 ${size.width} ${size.height}`}
-            preserveAspectRatio="none"
-            className="absolute inset-0 h-full w-full overflow-hidden"
-          >
-            {map.paths.map((path, index) => (
-              <path
-                key={`route-${index}`}
-                d={path}
-                fill="none"
-                stroke="#16734A"
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity=".9"
-              />
-            ))}
-            {map.gapSegments.map((gap, index) => (
-              <g key={`gap-${index}`}>
-                <path
-                  d={`M ${gap.from.x.toFixed(1)} ${gap.from.y.toFixed(1)} L ${gap.to.x.toFixed(1)} ${gap.to.y.toFixed(1)}`}
-                  fill="none"
-                  stroke="#d97706"
-                  strokeWidth="4"
-                  strokeDasharray="7 7"
-                  strokeLinecap="round"
-                  opacity=".9"
-                >
-                  <title>
-                    No GPS fixes for approximately {gap.minutes} minutes
-                  </title>
-                </path>
-                <circle
-                  cx={gap.from.x}
-                  cy={gap.from.y}
-                  r="5"
-                  fill="#f59e0b"
-                  stroke="white"
-                  strokeWidth="2"
-                />
-                <circle
-                  cx={gap.to.x}
-                  cy={gap.to.y}
-                  r="5"
-                  fill="#f59e0b"
-                  stroke="white"
-                  strokeWidth="2"
-                />
-              </g>
-            ))}
-            {points.length > 1 && (
-              <>
-                <circle
-                  cx={map.startPosition.x}
-                  cy={map.startPosition.y}
-                  r="7"
-                  fill="#16734A"
-                  stroke="white"
-                  strokeWidth="3"
-                />
-                <circle
-                  cx={map.endPosition.x}
-                  cy={map.endPosition.y}
-                  r="7"
-                  fill="#be123c"
-                  stroke="white"
-                  strokeWidth="3"
-                />
-              </>
-            )}
-            <circle
-              cx={map.selectedPosition.x}
-              cy={map.selectedPosition.y}
-              r="9"
-              fill="#16734A"
-              stroke="white"
-              strokeWidth="4"
-            />
-          </svg>
-        </div>
-        <div className="absolute right-2 top-2 grid overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
-          <button
-            type="button"
-            aria-label={t("Zoom in")}
-            onClick={() => zoomBy(1)}
-            disabled={!canZoomIn}
-            className="grid size-9 place-items-center text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-          >
-            <Plus size={16} />
-          </button>
-          <button
-            type="button"
-            aria-label={t("Zoom out")}
-            onClick={() => zoomBy(-1)}
-            disabled={!canZoomOut}
-            className="grid size-9 place-items-center border-t border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-          >
-            <Minus size={16} />
-          </button>
-        </div>
-        {isAdjusted && (
-          <button
-            type="button"
-            onClick={resetView}
-            className="absolute left-2 top-2 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-forest shadow-sm"
-          >
-            {t("Reset map view")}
-          </button>
-        )}
-        <div className="absolute bottom-2 left-2 rounded bg-white/90 px-2 py-1 text-[10px] text-slate-700 shadow">
-          {t("Zoom ")}
-          {zoom}
-          {map.gapSegments.length > 0 && (
-            <span className="ml-2 text-amber-800">
-              {t("Dashed amber: GPS gap over 2 min")}
-            </span>
-          )}
-        </div>
-        <a
-          href={mapAttribution.url}
-          target="_blank"
-          rel="noreferrer"
-          className="absolute bottom-2 right-2 rounded bg-white/90 px-2 py-1 text-[10px] text-slate-700 shadow"
-        >
-          {mapAttribution.text}
-        </a>
+  return <div className="relative mt-2 overflow-hidden rounded-lg border border-line bg-[var(--brand-subtle)]">
+    <div ref={viewport} {...interactions} aria-label={t("Map viewport")} className="relative h-[260px] w-full touch-none cursor-grab select-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest active:cursor-grabbing sm:h-[330px]">
+      <div className="absolute inset-0 overflow-hidden">
+        {map.tiles.map(tile=><img key={tile.key} src={tile.src} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute max-w-none select-none" style={{left:tile.left,top:tile.top,width:TILE_SIZE,height:TILE_SIZE}}/>)}
+        <svg role="img" aria-label={t("Recorded GPS route, start, destination, and selected playback position")} viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-hidden">
+          {map.paths.map((path,index)=><path key={`route-${index}`} d={path} fill="none" stroke="var(--brand-green)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" opacity=".9"/>)}
+          {map.gapSegments.map((gap,index)=><g key={`gap-${index}`}><path d={`M ${gap.from.x.toFixed(1)} ${gap.from.y.toFixed(1)} L ${gap.to.x.toFixed(1)} ${gap.to.y.toFixed(1)}`} fill="none" stroke="var(--brand-overdue-text)" strokeWidth="4" strokeDasharray="7 7" strokeLinecap="round" opacity=".9"><title>No GPS fixes for approximately {gap.minutes} minutes</title></path><circle cx={gap.from.x} cy={gap.from.y} r="5" fill="var(--brand-overdue-text)" stroke="var(--brand-surface)" strokeWidth="2"/><circle cx={gap.to.x} cy={gap.to.y} r="5" fill="var(--brand-overdue-text)" stroke="var(--brand-surface)" strokeWidth="2"/></g>)}
+          {points.length>1&&<><circle cx={map.startPosition.x} cy={map.startPosition.y} r="7" fill="var(--brand-green)" stroke="var(--brand-surface)" strokeWidth="3"/><circle cx={map.endPosition.x} cy={map.endPosition.y} r="7" fill="var(--brand-chart-secondary)" stroke="var(--brand-surface)" strokeWidth="3"/></>}
+          <circle cx={map.selectedPosition.x} cy={map.selectedPosition.y} r="9" fill="var(--brand-green)" stroke="var(--brand-surface)" strokeWidth="4"/>
+        </svg>
       </div>
-      <p className="border-t border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-500">
-        {t(
-          "Map tiles are provided by the configured map service. Requested map areas are sent to that provider.",
-        )}
-      </p>
+      <div className="absolute right-2 top-2 grid overflow-hidden rounded-lg border border-[var(--brand-control-border)] bg-[var(--brand-surface)] shadow-sm">
+        <button type="button" aria-label={t("Zoom in")} onClick={() => zoomBy(1)} disabled={!canZoomIn} className="grid size-9 place-items-center text-[var(--brand-text)] hover:bg-[var(--brand-subtle)] disabled:opacity-40"><Plus size={16}/></button>
+        <button type="button" aria-label={t("Zoom out")} onClick={() => zoomBy(-1)} disabled={!canZoomOut} className="grid size-9 place-items-center border-t border-line text-[var(--brand-text)] hover:bg-[var(--brand-subtle)] disabled:opacity-40"><Minus size={16}/></button>
+      </div>
+      {isAdjusted && <button type="button" onClick={resetView} className="absolute left-2 top-2 rounded-lg border border-[var(--brand-control-border)] bg-[var(--brand-surface)] px-2 py-1 text-xs font-semibold text-forest shadow-sm">{t("Reset map view")}</button>}
+      <div className="absolute bottom-2 left-2 rounded bg-[var(--brand-surface)] px-2 py-1 text-[10px] text-[var(--brand-text)] shadow">{t("Zoom ")}{zoom}{map.gapSegments.length>0&&<span className="ml-2 text-[var(--brand-overdue-text)]">{t("Dashed amber: GPS gap over 2 min")}</span>}</div>
+      <a href={mapAttribution.url} target="_blank" rel="noreferrer" className="absolute bottom-2 right-2 rounded bg-[var(--brand-surface)] px-2 py-1 text-[10px] text-[var(--brand-text)] shadow">{mapAttribution.text}</a>
     </div>
-  );
+    <p className="border-t border-line bg-[var(--brand-surface)] px-2 py-1 text-[10px] text-[var(--brand-muted)]">{t("Map tiles are provided by the configured map service. Requested map areas are sent to that provider.")}</p>
+  </div>;
 }

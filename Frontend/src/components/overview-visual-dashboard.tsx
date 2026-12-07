@@ -2,6 +2,7 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
+import { MainCard } from "@/mantis/components/main-card";
 import NextLink from "next/link";
 import {
   Alert,
@@ -113,20 +114,8 @@ const Section = memo(function Section({
   variant = "default",
 }: SectionProps) {
   return (
-    <Box
-      component="section"
-      sx={variant === "elevated" ? sectionSxElevated : sectionSxDefault}
-    >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          mb: 2,
-          flexWrap: "wrap",
-          gap: 1,
-        }}
-      >
+    <MainCard component="section" withContent={false} sx={variant === "elevated" ? sectionSxElevated : sectionSxDefault}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
             sx={{
@@ -156,7 +145,7 @@ const Section = memo(function Section({
         {action && <Box>{action}</Box>}
       </Box>
       <Box sx={{ flex: 1, minHeight: 0 }}>{children}</Box>
-    </Box>
+    </MainCard>
   );
 });
 
@@ -337,18 +326,8 @@ const StatCard = memo(function StatCard({
   icon: Icon,
 }: StatCardProps) {
   return (
-    <Box sx={statCardSx}>
-      <Box
-        sx={{
-          display: "grid",
-          placeItems: "center",
-          width: 40,
-          height: 40,
-          borderRadius: 1.25,
-          bgcolor: `${color}15`,
-          color: color,
-        }}
-      >
+    <MainCard withContent={false} sx={statCardSx}>
+      <Box sx={{ display: "grid", placeItems: "center", width: 40, height: 40, borderRadius: 1.25, bgcolor: `${color}15`, color: color }}>
         <Icon size={18} aria-hidden />
       </Box>
       <Box sx={{ minWidth: 0 }}>
@@ -378,7 +357,7 @@ const StatCard = memo(function StatCard({
           {typeof value === "number" ? value.toLocaleString("en-IN") : value}
         </Typography>
       </Box>
-    </Box>
+    </MainCard>
   );
 });
 

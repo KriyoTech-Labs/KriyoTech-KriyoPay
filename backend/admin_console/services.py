@@ -2,10 +2,11 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .models import PlanFeature, TenantFeatureOverride
+from .product_access import company_product_access
 
 
-def entitlements_for(tenant):
-    subscription = tenant.admin_subscriptions.select_related('plan').order_by('-created_at').first()
+def entitlements_for(tenant, *, include_products=False):
+    subscription = tenant.admin_subscriptions.select_related("plan").order_by("-created_at", "-pk").first()
     values = {}
     if subscription:
         for row in PlanFeature.objects.filter(plan=subscription.plan, feature__is_active=True).select_related(
@@ -38,25 +39,18 @@ def entitlements_for(tenant):
     catalog = Feature.objects.filter(is_active=True)
     for feature in catalog:
         if feature.key not in values:
-            inherited = feature.key in FLEET_KEYS and values.get('fleet_management', {}).get('enabled', False)
-            if feature.key == 'settlement_review':
-                inherited = values.get('payment_tracking', {}).get('enabled', False)
-            values[feature.key] = {
-                'enabled': bool(inherited),
-                'limit_value': None,
-                'source': 'legacy fleet' if inherited else 'not included',
-            }
-        values[feature.key].update(
-            {
-                'name': feature.name,
-                'solution_name': feature.solution_name,
-                'monthly_price': feature.monthly_price,
-                'price_basis': feature.price_basis,
-            }
-        )
-        if feature.key in FLEET_KEYS and not values.get('fleet_management', {}).get('enabled', False):
-            values[feature.key]['enabled'] = False
-    return {'plan': subscription.plan.name if subscription else None, 'features': values}
+            inherited = feature.key in FLEET_KEYS and values.get("fleet_management", {}).get("enabled", False)
+            if feature.key == "settlement_review":
+                inherited = values.get("payment_tracking", {}).get("enabled", False)
+            values[feature.key] = {"enabled": bool(inherited), "limit_value": None, "source": "legacy fleet" if inherited else "not included"}
+        values[feature.key].update({"name": feature.name, "solution_name": feature.solution_name,
+            "monthly_price": feature.monthly_price, "price_basis": feature.price_basis})
+        if feature.key in FLEET_KEYS and not values.get("fleet_management", {}).get("enabled", False):
+            values[feature.key]["enabled"] = False
+    result = {"plan": subscription.plan.name if subscription else None, "features": values}
+    if include_products:
+        result["products"] = company_product_access(tenant.pk, subscription.plan_id if subscription else None)
+    return result
 
 
 def models_q_expiry(now):

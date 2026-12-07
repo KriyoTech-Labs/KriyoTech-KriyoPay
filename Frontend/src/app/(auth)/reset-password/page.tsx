@@ -1,145 +1,181 @@
 "use client";
-import { ProviderMessage } from "@/components/provider-message";
-import { useLanguage } from "@/components/language-provider";
-import { ProductName } from "@/components/partner-brand";
 
-import { partnerHeaders } from "@/lib/partner";
-import {
-  UiAlert,
-  UiButton,
-  UiForm,
-  UiH1,
-  UiInput,
-  UiLabel,
-  UiMain,
-  UiSection,
-  UiSpan,
-  UiStrong,
-  UiText,
-} from "@/components/product-ui";
-import { AppLink as Link } from "@/components/product-ui";
-import { FormEvent, useEffect, useState } from "react";
-import { ArrowLeft, LockKeyhole, ReceiptIndianRupee } from "lucide-react";
-import { API_URL } from "@/lib/api";
+import Link from "next/link";
+import { useRef, useState, type FormEvent } from "react";
+import { useLanguage } from "@/components/language-provider";
+import { IdentityAlert } from "@/features/auth/identity-frame";
+import { clearIdentity, identityRequest } from "@/lib/api";
+import { AuthWrapper, AuthCard, AuthBack } from "@/mantis";
+import { Button, Typography, Box, InputAdornment } from "@mui/material";
+import { Visibility, VisibilityOff } from "@mui/icons-material";
+
 export default function ResetPasswordPage() {
   const { t } = useLanguage();
-  const [uid, setUid] = useState("");
-  const [token, setToken] = useState("");
-  const [message, setMessage] = useState("");
+  const link = typeof window !== "undefined" ? {
+    uid: new URLSearchParams(window.location.search).get("uid"),
+    token: new URLSearchParams(window.location.search).get("token"),
+  } : { uid: null, token: null };
   const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setUid(params.get("uid") || "");
-    setToken(params.get("token") || "");
-  }, []);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const inFlight = useRef(false);
+  const valid = Boolean(link?.uid && link?.token);
+
+  const handleClickShowPassword = () => setShowPassword(!showPassword);
+  const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault();
+  const handleClickShowConfirmation = () => setShowConfirmation(!showConfirmation);
+  const handleMouseDownConfirmation = (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault();
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
-    setMessage("");
+    if (inFlight.current || !valid || !link) return;
     const form = new FormData(event.currentTarget);
+    const password = form.get("password");
+    if (password !== form.get("confirmation")) {
+      setError("The passwords do not match.");
+      (event.currentTarget.elements.namedItem("confirmation") as HTMLInputElement | null)?.focus();
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
     try {
-      const response = await fetch(`${API_URL}/auth/password-reset/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...partnerHeaders() },
-        body: JSON.stringify({
-          uid,
-          token,
-          new_password: form.get("new_password"),
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(
-          data.error || "This reset link is invalid or has expired.",
-        );
+      const response = await identityRequest("/auth/password-reset/confirm", { uid: link.uid, token: link.token, new_password: password });
+      if (response.status === 429) { setError("Too many recovery attempts. Wait before trying again."); return; }
+      if (response.status === 400) {
+        const body = await response.json().catch(() => null);
+        setError(typeof body?.error === "string" ? body.error : "This reset link is invalid or has expired.");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      clearIdentity();
       setDone(true);
-      setMessage(data.detail);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not reset your password. Please request a new link.",
-      );
+    } catch {
+      setError("Could not reset your password. Try again.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
+
   return (
-    <UiMain className="grid min-h-screen place-items-center bg-[#F5F7F5] px-5 py-10">
-      <UiSection className="w-full max-w-md rounded-2xl border border-line bg-white p-7 shadow-card sm:p-9">
-        <Link href="/login" className="flex items-center gap-3">
-          <UiSpan className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-white">
-            <ReceiptIndianRupee size={20} />
-          </UiSpan>
-          <UiStrong className="text-lg">
-            <ProductName />
-          </UiStrong>
-        </Link>
-        <UiText className="mt-8 text-[10px] font-bold uppercase tracking-[.18em] text-forest">
-          {t("Account recovery")}
-        </UiText>
-        <UiH1 className="mt-2 text-2xl font-bold tracking-tight text-ink">
+    <AuthWrapper>
+      <AuthCard>
+        <Typography variant="h4" component="h1" sx={{ mb: 1, textAlign: "center" }}>
           {t("Set a new password")}
-        </UiH1>
-        <UiText className="mt-2 text-sm leading-6 text-slate-500">
-          {t("Choose a password with at least 12 characters.")}
-        </UiText>
-        {message && (
-          <UiAlert
-            role={done ? "status" : "alert"}
-            className={`mt-5 rounded-lg p-3 text-sm leading-5 ${done ? "border border-emerald-100 bg-emerald-50 text-emerald-900" : "border border-rose-100 bg-rose-50 text-rose-800"}`}
-          >
-            <ProviderMessage message={message} />
-          </UiAlert>
-        )}
-        {!uid || !token ? (
-          <UiAlert
-            role="alert"
-            className="mt-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-          >
-            {t(
-              "This reset link is incomplete. Request another link to continue.",
-            )}
-          </UiAlert>
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+          {t("Use a unique passphrase with at least 12 characters.")}
+        </Typography>
+
+        {done ? (
+          <Box sx={{ textAlign: "center" }}>
+            <IdentityAlert success>{t("Password reset successful. You can now sign in with your new password.")}</IdentityAlert>
+          </Box>
+        ) : !link ? (
+          <Box sx={{ textAlign: "center" }}>
+            <IdentityAlert success>{t("Opening your reset link…")}</IdentityAlert>
+          </Box>
+        ) : !valid ? (
+          <>
+            <IdentityAlert>{t("This reset link is incomplete. Request another link to continue.")}</IdentityAlert>
+            <AuthBack href="/forgot-password" label={t("Request a new reset link")} />
+          </>
         ) : (
-          !done && (
-            <UiForm onSubmit={submit} className="mt-6 space-y-4">
-              <UiLabel className="block text-xs font-semibold text-slate-700">
+          <Box component="form" onSubmit={submit} aria-busy={busy} sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
+            <Box>
+              <Typography variant="body2" component="label" sx={{ display: "block", mb: 1, textAlign: "left" }}>
                 {t("New password")}
-                <UiSpan className="relative mt-2 block">
-                  <LockKeyhole
-                    size={16}
-                    className="absolute left-3 top-3.5 text-slate-400"
-                  />
-                  <UiInput
-                    name="new_password"
-                    type="password"
-                    autoComplete="new-password"
-                    minLength={12}
-                    required
-                    placeholder={t("At least 12 characters")}
-                    className="h-11 w-full rounded-lg border border-line pl-10 pr-3 text-sm font-normal outline-none focus:border-forest focus:ring-2 focus:ring-forest/10"
-                  />
-                </UiSpan>
-              </UiLabel>
-              <UiButton
-                disabled={busy}
-                className="h-11 w-full rounded-lg bg-forest px-4 text-sm font-semibold text-white hover:bg-[#172F21] disabled:opacity-60"
-              >
-                {busy ? t("Updating password…") : t("Reset password")}
-              </UiButton>
-            </UiForm>
-          )
+              </Typography>
+              <Box sx={{
+                width: "100%",
+                padding: "10px 14px",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                fontSize: "0.875rem",
+                "&:focus-within": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  autoComplete="new-password"
+                  required
+                  disabled={busy}
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    fontSize: "0.875rem",
+                    color: "inherit",
+                  }}
+                />
+                <Button
+                  type="button"
+                  onClick={handleClickShowPassword}
+                  onMouseDown={handleMouseDownPassword}
+                  color="secondary"
+                  variant="text"
+                  size="small"
+                  sx={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)" }}
+                >
+                  {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                </Button>
+              </Box>
+            </Box>
+            <Box>
+              <Typography variant="body2" component="label" sx={{ display: "block", mb: 1, textAlign: "left" }}>
+                {t("Confirm new password")}
+              </Typography>
+              <Box sx={{
+                width: "100%",
+                padding: "10px 14px",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                fontSize: "0.875rem",
+                "&:focus-within": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+              }}>
+                <input
+                  type={showConfirmation ? "text" : "password"}
+                  name="confirmation"
+                  autoComplete="new-password"
+                  required
+                  disabled={busy}
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    fontSize: "0.875rem",
+                    color: "inherit",
+                  }}
+                />
+                <Button
+                  type="button"
+                  onClick={handleClickShowConfirmation}
+                  onMouseDown={handleMouseDownConfirmation}
+                  color="secondary"
+                  variant="text"
+                  size="small"
+                  sx={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)" }}
+                >
+                  {showConfirmation ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                </Button>
+              </Box>
+            </Box>
+            <IdentityAlert>{error}</IdentityAlert>
+            <Button fullWidth type="submit" variant="contained" disabled={busy}>
+              {busy ? t("Updating password…") : t("Reset password")}
+            </Button>
+          </Box>
         )}
-        <Link
-          href="/login"
-          className="mt-6 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-forest"
-        >
-          <ArrowLeft size={14} />
-          {done ? t("Go to sign in") : t("Back to sign in")}
-        </Link>
-      </UiSection>
-    </UiMain>
+
+        <AuthBack label={done ? t("Go to sign in") : undefined} onClick={() => !done && window.history.back()} />
+      </AuthCard>
+    </AuthWrapper>
   );
 }

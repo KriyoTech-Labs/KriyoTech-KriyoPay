@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
@@ -6,20 +7,11 @@ import { Alert, Box, Button, Chip, Typography } from "@mui/material";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
 import NextLink from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  ClipboardList,
-  Clock3,
-  FileText,
-  RefreshCw,
-  Truck,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, ArrowRight, CheckCircle2, ClipboardList, Clock3, FileText, RefreshCw, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canShowNavigation } from "@/lib/navigation-access";
 type QueueItem = {
   id: string;
   category: string;
@@ -300,269 +292,153 @@ function QueueRow({ item }: { item: QueueItem }) {
 }
 
 export default function AttentionPage() {
-  const { t } = useLanguage();
-  const [items, setItems] = useState<QueueItem[]>([]);
-  const [filter, setFilter] = useState("All");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    setError("");
-    const results = await Promise.allSettled([
-      apiFetch("/invoices/"),
-      apiFetch("/approvals/pending"),
-      apiFetch("/exceptions"),
-      apiFetch("/fleet/follow-ups"),
-      apiFetch("/fleet/driver-salaries"),
-    ]);
-    try {
-      if (
-        results.every(
-          (result) => result.status === "rejected" || !result.value.ok,
-        )
-      )
-        throw new Error("All attention sources are unavailable.");
-      if (
-        results.some(
-          (result) => result.status === "rejected" || !result.value.ok,
-        )
-      )
-        setError(
-          "Some sources could not load, so this queue may be incomplete.",
-        );
-      const payloads = await Promise.all(
-        results.map(async (result) => {
-          if (result.status === "rejected") return [];
-          if (!result.value.ok) return [];
-          return rows(await result.value.json());
-        }),
-      );
-      const [invoices, approvals, exceptions, followUps, salaries] = payloads;
-      const next: QueueItem[] = [];
-      const localNow = new Date();
-      localNow.setMinutes(localNow.getMinutes() - localNow.getTimezoneOffset());
-      const localDate = localNow.toISOString().slice(0, 10);
-      for (const invoice of invoices) {
-        const id = display(invoice.id);
-        if (!id) continue;
-        const number = display(invoice.invoice_number) || id.slice(0, 8);
-        const vendor =
-          display(invoice.vendor_name || invoice.supplier_name) ||
-          "Supplier to review";
-        const status = display(invoice.status);
-        const base = {
-          id,
-          title: `${vendor} · ${number}`,
-          detail: `Invoice ${status.replaceAll("_", " ").toLowerCase()}`,
-          href: "/invoices",
-          due: display(invoice.due_date) || null,
+    const { t } = useLanguage();
+    const access = useContext(WorkspaceAccessContext);
+    const canSeeBilling = canShowNavigation("/fleet/ready-to-bill", access);
+    const [items, setItems] = useState<QueueItem[]>([]);
+    const [moreBilling, setMoreBilling] = useState(false);
+    const [filter, setFilter] = useState("All");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const activeLoad = useRef<AbortController | null>(null);
+    const load = useCallback(async (silent = false) => {
+        activeLoad.current?.abort();
+        const controller = new AbortController();
+        activeLoad.current = controller;
+        const fetchSource = (path: string) => apiFetch(path, { signal: controller.signal });
+        if (!silent)
+            setLoading(true);
+        setError("");
+        const results = await Promise.allSettled([
+            fetchSource("/invoices/"), fetchSource("/approvals/pending"), fetchSource("/exceptions"),
+            fetchSource("/fleet/follow-ups"), fetchSource("/fleet/driver-salaries"),
+            ...(canSeeBilling ? [fetchSource("/fleet/ready-to-bill?attention=1")] : []),
+        ]);
+        try {
+            if (controller.signal.aborted) return;
+            if (results.every(result => result.status === "rejected" || !result.value.ok))
+                throw new Error("All attention sources are unavailable.");
+            if (results.some(result => result.status === "rejected" || !result.value.ok))
+                setError("Some sources could not load, so this queue may be incomplete.");
+            const payloads = await Promise.all(results.slice(0, 5).map(async (result) => {
+                if (result.status === "rejected")
+                    return [];
+                if (!result.value.ok)
+                    return [];
+                return rows(await result.value.json());
+            }));
+            const [invoices, approvals, exceptions, followUps, salaries] = payloads;
+            const next: QueueItem[] = [];
+            const localNow = new Date();
+            localNow.setMinutes(localNow.getMinutes() - localNow.getTimezoneOffset());
+            const localDate = localNow.toISOString().slice(0, 10);
+            for (const invoice of invoices) {
+                const id = display(invoice.id);
+                if (!id)
+                    continue;
+                const number = display(invoice.invoice_number) || id.slice(0, 8);
+                const vendor = display(invoice.vendor_name || invoice.supplier_name) || "Supplier to review";
+                const status = display(invoice.status);
+                const base = { id, title: `${vendor} · ${number}`, detail: `Invoice ${status.replaceAll("_", " ").toLowerCase()}`, href: "/invoices", due: display(invoice.due_date) || null };
+                const automation=invoice.automation && typeof invoice.automation==="object" ? invoice.automation as {status?:string;message?:string} : {};
+                if (["QUEUED","RUNNING","RETRY"].includes(automation.status||"")) continue;
+                if (["NEEDS_ATTENTION","FAILED"].includes(automation.status||"") && !["PAYMENT_READY","EXPORTED","APPROVAL_PENDING"].includes(status))
+                    next.push({...base,category:"Invoice review",detail:automation.message||"Automatic processing needs a decision.",priority:1});
+                else if (["UPLOADED", "EXTRACTING", "EXTRACTION_FAILED"].includes(status))
+                    next.push({ ...base, category: status === "EXTRACTION_FAILED" ? "Failed extraction" : "Invoice processing", detail: status === "EXTRACTION_FAILED" ? "Extraction failed. Retry or review the fields." : status === "EXTRACTING" ? "Invoice is being extracted." : "Invoice is waiting for extraction.", href: "/invoices", priority: status === "EXTRACTION_FAILED" ? 1 : 3 });
+                else if (["REVIEW_REQUIRED", "EXCEPTION"].includes(status))
+                    next.push({ ...base, category: status === "EXCEPTION" ? "Invoice exception" : "Invoice review", detail: status === "EXCEPTION" ? "Resolve invoice issues before matching or approval." : "Check the extracted fields and line items.", priority: status === "EXCEPTION" ? 1 : 2 });
+                const dueDate = display(invoice.due_date);
+                if (dueDate && dueDate < localDate && display(invoice.payment_status) !== "PAID" && display(invoice.payment_status) !== "CANCELLED")
+                    next.push({ ...base, id: `${id}-payment`, category: "Overdue payment", detail: "Payment is past its due date.", href: "/payments", due: dueDate, priority: 1 });
+            }
+            for (const invoice of approvals) {
+                const id = display(invoice.id);
+                if (id)
+                    next.push({ id: `approval-${id}`, category: "Pending approval", title: `${display(invoice.vendor_name || invoice.supplier_name) || "Invoice"} · ${display(invoice.invoice_number) || id.slice(0, 8)}`, detail: "This invoice is waiting for your approval.", href: "/approvals", priority: 2 });
+            }
+            for (const exception of exceptions) {
+                const id = display(exception.id);
+                if (id)
+                    next.push({ id: `exception-${id}`, category: "Invoice exception", title: `${display(exception.invoice_number) || "Invoice"} · ${display(exception.code).replaceAll("_", " ")}`, detail: `Severity: ${display(exception.severity)}. Review the supporting evidence.`, href: "/exceptions", priority: 1 });
+            }
+            for (const followUp of followUps) {
+                if (!["OPEN", "IN_PROGRESS"].includes(display(followUp.status)))
+                    continue;
+                const id = display(followUp.id);
+                if (id)
+                    next.push({ id: `fleet-${id}`, category: "Fleet follow-up", title: display(followUp.description) || "Fleet follow-up", detail: display(followUp.status).replaceAll("_", " "), href: "/fleet/follow-ups", due: display(followUp.due_at) || null, priority: 1 });
+            }
+            for (const salary of salaries) {
+                const remaining = Number(salary.remaining_amount || 0);
+                if (remaining <= 0)
+                    continue;
+                const id = display(salary.id);
+                if (id)
+                    next.push({ id: `salary-${id}`, category: "Driver salary balance", title: `${display((salary.driver as RecordRow | undefined)?.name) || "Driver"} · ${display(salary.period_start).slice(0, 7)}`, detail: `₹${remaining.toLocaleString("en-IN", { minimumFractionDigits: 2 })} remains to be paid.`, href: "/fleet/driver-salaries", priority: 2 });
+            }
+            const billing = results[5];
+            const billingPage = billing?.status === "fulfilled" && billing.value.ok ? await billing.value.json() : null;
+            for (const trip of rows(billingPage?.results?.trips)) {
+                const id = display(trip.id);
+                if (!id || trip.state === "INVOICED") continue;
+                const blockers = Array.isArray(trip.blockers) ? trip.blockers : [];
+                const shipmentHold = rows(trip.shipments).find(order => Array.isArray(order.blockers) && order.blockers.length);
+                const shipmentBlockers = Array.isArray(shipmentHold?.blockers) ? shipmentHold.blockers : [];
+                next.push({ id: `billing-${id}`, category: "Trip billing", title: `${display(trip.trip_number)} · ${t("Billing review")}`,
+                    detail: display(blockers[0] ?? shipmentBlockers[0]) || t("Review or prepare the customer invoice draft."),
+                    href: `/fleet/ready-to-bill?trip=${encodeURIComponent(id)}`, priority: trip.state === "MISSING" ? 1 : 2 });
+            }
+            next.sort((a, b) => a.priority - b.priority || (a.due || "9999").localeCompare(b.due || "9999"));
+            if (controller.signal.aborted) return;
+            if (silent && results.some(result => result.status === "rejected" || !result.value.ok))
+                throw new Error("Some attention sources could not refresh.");
+            setItems(next);
+            setMoreBilling(Boolean(billingPage?.next));
+        }
+        catch (error) {
+            if (controller.signal.aborted) return;
+            if (silent)
+                throw error;
+            setError("Could not load the attention queue. Refresh to try again.");
+        }
+        finally {
+            if (!silent && !controller.signal.aborted)
+                setLoading(false);
+        }
+    }, [canSeeBilling, t]);
+    useEffect(() => {
+        function refreshBranch() {
+            setItems([]);
+            setMoreBilling(false);
+            void load();
+        }
+        void load();
+        window.addEventListener("kriyopay:branch-change", refreshBranch);
+        return () => {
+            activeLoad.current?.abort();
+            window.removeEventListener("kriyopay:branch-change", refreshBranch);
         };
-        const automation =
-          invoice.automation && typeof invoice.automation === "object"
-            ? (invoice.automation as { status?: string; message?: string })
-            : {};
-        if (["QUEUED", "RUNNING", "RETRY"].includes(automation.status || ""))
-          continue;
-        if (
-          ["NEEDS_ATTENTION", "FAILED"].includes(automation.status || "") &&
-          !["PAYMENT_READY", "EXPORTED", "APPROVAL_PENDING"].includes(status)
-        )
-          next.push({
-            ...base,
-            category: "Invoice review",
-            detail:
-              automation.message || "Automatic processing needs a decision.",
-            priority: 1,
-          });
-        else if (
-          ["UPLOADED", "EXTRACTING", "EXTRACTION_FAILED"].includes(status)
-        )
-          next.push({
-            ...base,
-            category:
-              status === "EXTRACTION_FAILED"
-                ? "Failed extraction"
-                : "Invoice processing",
-            detail:
-              status === "EXTRACTION_FAILED"
-                ? "Extraction failed. Retry or review the fields."
-                : status === "EXTRACTING"
-                  ? "Invoice is being extracted."
-                  : "Invoice is waiting for extraction.",
-            href: "/invoices",
-            priority: status === "EXTRACTION_FAILED" ? 1 : 3,
-          });
-        else if (["REVIEW_REQUIRED", "EXCEPTION"].includes(status))
-          next.push({
-            ...base,
-            category:
-              status === "EXCEPTION" ? "Invoice exception" : "Invoice review",
-            detail:
-              status === "EXCEPTION"
-                ? "Resolve invoice issues before matching or approval."
-                : "Check the extracted fields and line items.",
-            priority: status === "EXCEPTION" ? 1 : 2,
-          });
-        const dueDate = display(invoice.due_date);
-        if (
-          dueDate &&
-          dueDate < localDate &&
-          display(invoice.payment_status) !== "PAID" &&
-          display(invoice.payment_status) !== "CANCELLED"
-        )
-          next.push({
-            ...base,
-            id: `${id}-payment`,
-            category: "Overdue payment",
-            detail: "Payment is past its due date.",
-            href: "/payments",
-            due: dueDate,
-            priority: 1,
-          });
-      }
-      for (const invoice of approvals) {
-        const id = display(invoice.id);
-        if (id)
-          next.push({
-            id: `approval-${id}`,
-            category: "Pending approval",
-            title: `${display(invoice.vendor_name || invoice.supplier_name) || "Invoice"} · ${display(invoice.invoice_number) || id.slice(0, 8)}`,
-            detail: "This invoice is waiting for your approval.",
-            href: "/approvals",
-            priority: 2,
-          });
-      }
-      for (const exception of exceptions) {
-        const id = display(exception.id);
-        if (id)
-          next.push({
-            id: `exception-${id}`,
-            category: "Invoice exception",
-            title: `${display(exception.invoice_number) || "Invoice"} · ${display(exception.code).replaceAll("_", " ")}`,
-            detail: `Severity: ${display(exception.severity)}. Review the supporting evidence.`,
-            href: "/exceptions",
-            priority: 1,
-          });
-      }
-      for (const followUp of followUps) {
-        if (!["OPEN", "IN_PROGRESS"].includes(display(followUp.status)))
-          continue;
-        const id = display(followUp.id);
-        if (id)
-          next.push({
-            id: `fleet-${id}`,
-            category: "Fleet follow-up",
-            title: display(followUp.description) || "Fleet follow-up",
-            detail: display(followUp.status).replaceAll("_", " "),
-            href: "/fleet/follow-ups",
-            due: display(followUp.due_at) || null,
-            priority: 1,
-          });
-      }
-      for (const salary of salaries) {
-        const remaining = Number(salary.remaining_amount || 0);
-        if (remaining <= 0) continue;
-        const id = display(salary.id);
-        if (id)
-          next.push({
-            id: `salary-${id}`,
-            category: "Driver salary balance",
-            title: `${display((salary.driver as RecordRow | undefined)?.name) || "Driver"} · ${display(salary.period_start).slice(0, 7)}`,
-            detail: `₹${remaining.toLocaleString("en-IN", { minimumFractionDigits: 2 })} remains to be paid.`,
-            href: "/fleet/driver-salaries",
-            priority: 2,
-          });
-      }
-      next.sort(
-        (a, b) =>
-          a.priority - b.priority ||
-          (a.due || "9999").localeCompare(b.due || "9999"),
-      );
-      if (
-        silent &&
-        results.some(
-          (result) => result.status === "rejected" || !result.value.ok,
-        )
-      )
-        throw new Error("Some attention sources could not refresh.");
-      setItems(next);
-    } catch (error) {
-      if (silent) throw error;
-      setError("Could not load the attention queue. Refresh to try again.");
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>([["All", items.length]]);
-    for (const item of items)
-      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
-    return counts;
-  }, [items]);
-  const categories = [...categoryCounts.keys()];
-  if (!categoryCounts.has(filter)) categories.push(filter);
-  const visible =
-    filter === "All" ? items : items.filter((item) => item.category === filter);
-  const pagination = useListPagination(
-    visible,
-    filter,
-    "Attention queue pagination",
-  );
-  const showSkeleton = loading && items.length === 0;
-  const countsAvailable = !showSkeleton && (!error || items.length > 0);
-  const highPriorityCount = items.filter((item) => item.priority === 1).length;
+    }, [load]);
+    const categoryCounts = useMemo(() => {
+        const counts = new Map<string, number>([["All", items.length]]);
+        for (const item of items) counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+        return counts;
+    }, [items]);
+    const categories = [...categoryCounts.keys()];
+    if (!categoryCounts.has(filter)) categories.push(filter);
+    const visible = filter === "All" ? items : items.filter(item => item.category === filter);
+    const pagination = useListPagination(visible, filter, "Attention queue pagination");
+    const showSkeleton = loading && items.length === 0;
+    const countsAvailable = !showSkeleton && (!error || items.length > 0);
+    const highPriorityCount = items.filter(item => item.priority === 1).length;
 
-  return (
-    <Box
-      component="main"
-      sx={{
-        minWidth: 0,
-        minHeight: "calc(100dvh - var(--workspace-navbar-height, 0px))",
-        bgcolor: "#FAF9F5",
-        color: "#20372B",
-        px: { xs: 1.5, sm: 2.5, lg: 3 },
-        py: { xs: 1.5, sm: 2.5 },
-        display: "grid",
-        alignContent: "start",
-        gap: { xs: 1.5, sm: 2 },
-      }}
-    >
-      <Box
-        component="header"
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: 0.5,
-          borderRadius: 2.5,
-          background:
-            "radial-gradient(ellipse at 92% 0%, #356147, transparent 61%), linear-gradient(110deg, #193B2B, #234A37)",
-          color: "#FFFFFF",
-          px: { xs: 2, sm: 3 },
-          py: { xs: 2, sm: 2.5 },
-          minHeight: { sm: 110 },
-        }}
-      >
-        <Typography
-          component="h1"
-          sx={{
-            fontSize: { xs: "1.5rem", sm: "2rem" },
-            fontWeight: 750,
-            letterSpacing: "-.035em",
-            lineHeight: 1.15,
-          }}
-        >
-          {t("Needs attention")}
-        </Typography>
-        <Typography sx={{ fontSize: ".875rem", color: "#D7E9DC" }}>
-          {t(
-            "Review invoice issues, approvals, payments, and fleet follow-ups.",
-          )}
-        </Typography>
-      </Box>
+    return <Box component="main" sx={{
+        minWidth: 0, minHeight: "calc(100dvh - var(--workspace-navbar-height, 0px))",
+        bgcolor: "#FAF9F5", color: "#20372B", px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 },
+        display: "grid", alignContent: "start", gap: { xs: 1.5, sm: 2 },
+    }}>
+        <EnterpriseHeading title="Needs attention" description="Review invoice issues, trip billing, approvals, payments, and fleet follow-ups." />
 
       <Box
         component="section"
@@ -698,7 +574,33 @@ export default function AttentionPage() {
                 );
               })}
             </Box>
-          )}
+
+            {showSkeleton ? <ContentSkeleton variant="table" rows={4} label={t("Loading attention items")} />
+                : visible.length ? <>
+                    <Box sx={{
+                        ...rowLayout, display: { xs: "none", md: "grid" }, borderTop: "1px solid", borderColor: "divider",
+                        py: .75, bgcolor: "#F6F8F2", color: "#53685C", fontSize: ".75rem", fontWeight: 700,
+                    }}>
+                        <span>{t("Item")}</span><span>{t("Due")}</span><Box component="span" sx={{ textAlign: "right", pr: 1.25 }}>{t("Action")}</Box>
+                    </Box>
+                    <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>
+                        {pagination.rows.map(item => <QueueRow key={item.id} item={item} />)}
+                    </Box>
+                    {pagination.controls}
+                    {moreBilling && (filter === "All" || filter === "Trip billing") && <Button component={NextLink} href="/fleet/ready-to-bill?billing_attention=1" sx={{ m: 1 }}>
+                        {t("View all trips needing billing review")}
+                    </Button>}
+                </> : <Box sx={{ textAlign: "center", px: 2, py: { xs: 3, sm: 4 }, borderTop: "1px solid", borderColor: "divider" }}>
+                    <Box sx={{
+                        mx: "auto", display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: 1.5,
+                        bgcolor: error ? "#F8ECD9" : "#E8F1E8", color: error ? "#794310" : "#234A37",
+                    }}>{error ? <AlertCircle size={22} aria-hidden /> : <CheckCircle2 size={22} aria-hidden />}</Box>
+                    <Typography component="h3" sx={{ mt: 1, fontSize: "1rem", fontWeight: 700 }}>
+                        {error ? t("No items to show from the loaded sources") : filter === "All" ? t("You’re all caught up") : t("No items in this category")}
+                    </Typography>
+                    {filter !== "All" && <Button onClick={() => setFilter("All")} sx={{ mt: .5 }}>{t("Show all items")}</Button>}
+                    {!error && filter === "All" && <Typography sx={{ mt: .5, fontSize: ".8125rem", color: "#53685C" }}>{t("New work will appear here when it needs action.")}</Typography>}
+                </Box>}
         </Box>
 
         {showSkeleton ? (

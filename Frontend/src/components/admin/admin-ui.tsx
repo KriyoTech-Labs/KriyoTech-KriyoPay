@@ -9,7 +9,7 @@ import {
   type ComponentProps,
 } from "react";
 import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -23,135 +23,25 @@ import {
 import { ValidatedForm, useFieldFeedback } from "@/components/form-validation";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 import { cn } from "@/lib/utils";
-export {
-  Table as UiTable,
-  TableHeader as UiTableHead,
-  TableBody as UiTableBody,
-  TableRow as UiTableRow,
-  TableHead as UiTh,
-  TableCell as UiTd,
-} from "@/components/ui/table";
+import { MainCard } from "@/mantis/components/main-card";
+export { Table as UiTable, TableHeader as UiTableHead, TableBody as UiTableBody, TableRow as UiTableRow, TableHead as UiTh, TableCell as UiTd } from "@/components/ui/table";
 export const UiForm = ValidatedForm;
-export const UiBox = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  function UiBox(props, ref) {
-    return <div ref={ref} {...props} />;
-  },
-);
-export function UiMain(props: HTMLAttributes<HTMLElement>) {
-  return <main {...props} />;
-}
-export function UiNav(props: HTMLAttributes<HTMLElement>) {
-  return <nav {...props} />;
-}
-export function UiSection({
-  className,
-  ...props
-}: HTMLAttributes<HTMLElement>) {
-  return (
-    <section
-      className={cn(
-        className?.includes("bg-white") &&
-          "rounded-xl border border-border bg-card shadow-sm",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-export function UiArticle({
-  className,
-  ...props
-}: HTMLAttributes<HTMLElement>) {
-  return (
-    <article
-      className={cn(
-        "rounded-xl border border-border bg-card shadow-sm",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-export function UiText(props: HTMLAttributes<HTMLParagraphElement>) {
-  return <p {...props} />;
-}
-export function UiH1({
-  className,
-  ...props
-}: HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h1
-      className={cn(
-        "text-2xl font-semibold tracking-tight text-foreground md:text-[28px]",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-export function UiH2({
-  className,
-  ...props
-}: HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h2
-      className={cn("text-base font-semibold tracking-tight", className)}
-      {...props}
-    />
-  );
-}
-export function UiStrong(props: HTMLAttributes<HTMLElement>) {
-  return <strong {...props} />;
-}
-export function UiSmall(props: HTMLAttributes<HTMLElement>) {
-  return <small {...props} />;
-}
-export function UiSpan({
-  className,
-  children,
-  ...props
-}: HTMLAttributes<HTMLSpanElement>) {
-  return className?.includes("rounded-full") && !className.includes("grid") ? (
-    <Badge variant="secondary" className={className} {...props}>
-      {children}
-    </Badge>
-  ) : (
-    <span className={className} {...props}>
-      {children}
-    </span>
-  );
-}
-export function UiLabel({
-  className,
-  ...props
-}: HTMLAttributes<HTMLLabelElement> & { htmlFor?: string }) {
-  return (
-    <Label
-      className={cn("block text-xs font-medium text-foreground", className)}
-      {...props}
-    />
-  );
-}
-export const UiButton = forwardRef<
-  HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement>
->(function UiButton({ className, type = "submit", ...props }, ref) {
-  const variant = /bg-(?:rose|red)/.test(className || "")
-    ? "destructive"
-    : /bg-(?:forest|emerald-[6789])/.test(className || "")
-      ? "default"
-      : className?.includes("border")
-        ? "outline"
-        : "ghost";
-  return (
-    <Button
-      ref={ref}
-      type={type}
-      variant={variant}
-      className={cn("rounded-lg", className)}
-      {...props}
-    />
-  );
+export const UiBox = forwardRef<HTMLDivElement,HTMLAttributes<HTMLDivElement>>(function UiBox(props,ref){return <div ref={ref} {...props}/>;});
+export function UiMain(props:HTMLAttributes<HTMLElement>){return <main {...props}/>;}
+export function UiNav(props:HTMLAttributes<HTMLElement>){return <nav {...props}/>;}
+export function UiSection({className,...props}:HTMLAttributes<HTMLElement>){return <MainCard component="section" withContent={false} border={!className?.split(/\s+/).includes("border-0")} className={cn(className?.includes("bg-white")&&"rounded-xl border border-border bg-card shadow-sm",className)} {...props}/>;}
+export function UiArticle({className,...props}:HTMLAttributes<HTMLElement>){return <MainCard component="article" withContent={false} border={!className?.split(/\s+/).includes("border-0")} className={cn("rounded-xl border border-border bg-card shadow-sm",className)} {...props}/>;}
+export function UiText(props:HTMLAttributes<HTMLParagraphElement>){return <p {...props}/>;}
+export function UiH1({className,...props}:HTMLAttributes<HTMLHeadingElement>){return <h1 className={cn("text-2xl font-semibold tracking-tight text-foreground md:text-[28px]",className)} {...props}/>;}
+export function UiH2({className,...props}:HTMLAttributes<HTMLHeadingElement>){return <h2 className={cn("text-base font-semibold tracking-tight",className)} {...props}/>;}
+export function UiStrong(props:HTMLAttributes<HTMLElement>){return <strong {...props}/>;}
+export function UiSmall(props:HTMLAttributes<HTMLElement>){return <small {...props}/>;}
+export function UiSpan({className,children,...props}:HTMLAttributes<HTMLSpanElement>){return className?.includes("rounded-full")&&!className.includes("grid")?<Badge variant="secondary" className={className} {...props}>{children}</Badge>:<span className={className} {...props}>{children}</span>;}
+export function UiLabel({className,...props}:HTMLAttributes<HTMLLabelElement>&{htmlFor?:string}){return <Label className={cn("block text-xs font-medium text-foreground",className)} {...props}/>;}
+export { Badge as UiBadge };
+export const UiButton=forwardRef<HTMLButtonElement,ButtonProps>(function UiButton({className,type="submit",variant: explicitVariant,...props},ref){
+  const variant=/bg-(?:rose|red)/.test(className||"")?"destructive":/bg-(?:forest|emerald-[6789])/.test(className||"")?"default":className?.includes("border")?"outline":"ghost";
+  return <Button ref={ref} type={type} variant={explicitVariant ?? variant} className={cn("rounded-lg",className)} {...props}/>;
 });
 export const UiInput = forwardRef<
   HTMLInputElement,

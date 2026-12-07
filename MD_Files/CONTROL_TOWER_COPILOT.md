@@ -1,4 +1,6 @@
-# KriyoPay Control Tower Copilot — Implementation Specification
+# KriyoConnect Control Tower Copilot — Implementation Specification
+
+> Historical proposal. The Tally export preview and mappings were retired with the Tally export workflow.
 
 > **Goal:** Add an AI-assisted decision-support layer that prepares work, explains exceptions, proposes next actions, and waits for human approval. Keeps all existing controls, maker-checker, and audit trails intact.
 
@@ -676,4 +678,4 @@ Every Copilot action logged to existing audit log with:
 
 ---
 
-*KriyoPay Control Tower Copilot — Making every rupee payable visible, explainable, controlled, and ready for human-approved payment.*
+*KriyoConnect Control Tower Copilot — Making every rupee payable visible, explainable, controlled, and ready for human-approved payment.*

@@ -9,6 +9,15 @@ from documents.models import Document
 from tenants.models import Branch, Tenant, default_branch_for
 
 
+class FleetOperatingKPITargets(models.Model):
+    branch = models.OneToOneField(Branch, on_delete=models.CASCADE, related_name="operating_kpi_targets")
+    targets = models.JSONField(default=dict, blank=True)
+    active_breaches = models.JSONField(default=list, blank=True)
+    evaluation_month = models.DateField(null=True, blank=True)
+    evaluated_at = models.DateTimeField(null=True, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+
+
 class FleetCustomer(models.Model):
     class Status(models.TextChoices):
         ACTIVE = 'ACTIVE', 'Active'

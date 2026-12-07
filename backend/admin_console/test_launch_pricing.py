@@ -44,16 +44,11 @@ def test_launch_price_review_is_previewable_audited_and_preserves_financial_hist
     assert plan.monthly_price == 750000 and feature.monthly_price == 99900
     assert not AdminAuditLog.objects.filter(action='PLAN_PRICING_REVIEW_APPLIED').exists()
 
-    call_command('apply_launch_pricing', apply=True, stdout=StringIO())
-    plan.refresh_from_db()
-    feature.refresh_from_db()
-    custom.refresh_from_db()
-    pending.refresh_from_db()
-    invoice.refresh_from_db()
-    subscription.refresh_from_db()
-    grant.refresh_from_db()
-    assert (plan.monthly_price, plan.quarterly_price, plan.annual_price) == PLAN_PRICES['starter']
-    assert feature.monthly_price == 39900 and feature.price_basis == 'COMPANY'
+    call_command("apply_launch_pricing", apply=True, stdout=StringIO())
+    plan.refresh_from_db(); feature.refresh_from_db(); custom.refresh_from_db()
+    pending.refresh_from_db(); invoice.refresh_from_db(); subscription.refresh_from_db(); grant.refresh_from_db()
+    assert (plan.monthly_price, plan.quarterly_price, plan.annual_price) == PLAN_PRICES["starter"]
+    assert feature.monthly_price == 19900 and feature.price_basis == "VEHICLE"
     assert custom.monthly_price == 123456
     assert pending.amount == 750000 and pending.status == 'PENDING'
     assert invoice.total_amount == 750000 and invoice.status == 'PAID'

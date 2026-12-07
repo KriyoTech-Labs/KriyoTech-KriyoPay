@@ -9,7 +9,7 @@
 
 This Data Processing Addendum ("DPA") forms part of the Terms of Service between **KriyoTech Labs Private Limited** ("Processor") and the Customer ("Controller").
 
-This DPA applies to all Personal Data processed by Processor on behalf of Controller in connection with the KriyoPay Platform.
+This DPA applies to all Personal Data processed by Processor on behalf of Controller in connection with the KriyoConnect Platform.
 
 ---
 

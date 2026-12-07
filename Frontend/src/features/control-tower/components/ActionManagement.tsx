@@ -849,41 +849,27 @@ function CreateActionModal({
 // ============================================
 
 interface ActionDetailModalProps {
-  action: ActionItem;
-  onClose: () => void;
-  onStart: (id: string) => void;
-  onComplete: (id: string, result: string) => void;
-  onCompleteStep: (actionId: string, stepId: string, result?: string) => void;
-  onCancel: (id: string, reason: string) => void;
-  currentUserId: string;
+  action: ActionItem
+  onClose: () => void
+  onStart: (id: string) => void
+  onComplete: (id: string, result: string) => void
+  onCompleteStep: (actionId: string, stepId: string, result?: string) => void
+  onCancel: (id: string, reason: string) => void
+  currentUserId: string
 }
 
-function ActionDetailModal({
-  action,
-  onClose,
-  onStart,
-  onComplete,
-  onCompleteStep,
-  onCancel,
-  currentUserId,
-}: ActionDetailModalProps) {
-  const [completionResult, setCompletionResult] = useState("");
-  const [cancellationReason, setCancellationReason] = useState("");
-  const [activeTab, setActiveTab] = useState<"details" | "steps" | "timeline">(
-    "details",
-  );
-  const startMutation = useStartAction();
-  const completeMutation = useCompleteAction();
-  const completeStepMutation = useCompleteActionStep();
-  const cancelMutation = useCancelAction();
+function ActionDetailModal({ action, onClose, onStart, onComplete, onCompleteStep, onCancel, currentUserId }: ActionDetailModalProps) {
+  const [completionResult, setCompletionResult] = useState('')
+  const [cancellationReason, setCancellationReason] = useState('')
+  const [activeTab, setActiveTab] = useState<'details' | 'steps' | 'timeline'>('details')
+  const startMutation = useStartAction()
+  const completeMutation = useCompleteAction()
+  const completeStepMutation = useCompleteActionStep()
+  const cancelMutation = useCancelAction()
 
-  const typeConfig = ACTION_TYPE_CONFIG[action.type] || {
-    label: action.type,
-    icon: <Plus className="w-4 h-4" />,
-    color: "text-gray-500",
-  };
-  const priorityConfig = PRIORITY_CONFIG[action.priority];
-  const statusConfig = STATUS_CONFIG[action.status];
+  const typeConfig = ACTION_TYPE_CONFIG[action.type] || { label: action.type, icon: <Plus className="w-4 h-4" />, color: 'text-gray-500' }
+  const priorityConfig = PRIORITY_CONFIG[action.priority]
+  const statusConfig = STATUS_CONFIG[action.status]
 
   const handleStart = () => {
     startMutation.mutate(

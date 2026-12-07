@@ -68,23 +68,26 @@ def get_totp_token(secret: str, interval: int = 30, for_time: float = None) -> s
 
 
 def verify_totp_token(secret: str, code: str, valid_window: int = 1) -> bool:
-    """Validate 6-digit TOTP code against time drift window (+/- 1 interval by default)."""
+    return matching_totp_step(secret, code, valid_window) is not None
+
+
+def matching_totp_step(secret: str, code: str, valid_window: int = 1) -> int | None:
     if not secret or not code:
-        return False
+        return None
 
     clean_code = str(code).strip()
-    if len(clean_code) != 6 or not clean_code.isdigit():
-        return False
+    if len(clean_code) != 6 or not clean_code.isascii() or not clean_code.isdigit():
+        return None
 
-    now = time.time()
-    for i in range(-valid_window, valid_window + 1):
-        expected_code = get_totp_token(secret, for_time=now + (i * 30))
+    step = int(time.time()) // 30
+    for candidate in range(step + valid_window, step - valid_window - 1, -1):
+        expected_code = get_totp_token(secret, for_time=candidate * 30)
         if expected_code and hmac.compare_digest(expected_code, clean_code):
-            return True
-    return False
+            return candidate
+    return None
 
 
-def get_totp_uri(secret: str, email: str, issuer: str = 'KriyoPay Admin') -> str:
+def get_totp_uri(secret: str, email: str, issuer: str = "KriyoConnect Admin") -> str:
     """Generate otpauth:// URI for authenticator QR codes."""
     label = urllib.parse.quote(f'{issuer}:{email}')
     issuer_param = urllib.parse.quote(issuer)

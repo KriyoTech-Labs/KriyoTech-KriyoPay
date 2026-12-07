@@ -27,7 +27,7 @@ import {
 } from "@/components/product-ui";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
   Truck,
@@ -132,104 +132,100 @@ export default function ComplianceDashboard() {
   const [drivers, setDrivers] = useState<DriverLicenseRow[]>([]);
   const [driverLoading, setDriverLoading] = useState(false);
 
-  useEffect(() => {
-    loadTabData(activeTab);
-  }, [activeTab, gstr2bPeriod]);
+    const loadEwayBills = useCallback(async () => {
+        setEwayLoading(true);
+        try {
+            const res = await apiFetch("/compliance/eway-bills");
+            if (res.ok) {
+                const data = await res.json();
+                setEwayBills(data.results || []);
+            }
+        } catch (e) {
+            console.error("Failed to load E-Way Bills:", e);
+        } finally {
+            setEwayLoading(false);
+        }
+    }, []);
 
-  async function loadTabData(tab: string) {
-    switch (tab) {
-      case "eway":
-        await loadEwayBills();
-        break;
-      case "einvoice":
-        await loadEinvoices();
-        break;
-      case "gstr2b":
-        await loadGSTR2B();
-        break;
-      case "vehicle":
-        await loadVehicles();
-        break;
-      case "driver":
-        await loadDrivers();
-        break;
-    }
-  }
+    const loadEinvoices = useCallback(async () => {
+        setEinvoiceLoading(true);
+        try {
+            const res = await apiFetch("/compliance/einvoices");
+            if (res.ok) {
+                const data = await res.json();
+                setEinvoices(data.results || []);
+            }
+        } catch (e) {
+            console.error("Failed to load E-Invoices:", e);
+        } finally {
+            setEinvoiceLoading(false);
+        }
+    }, []);
 
-  async function loadEwayBills() {
-    setEwayLoading(true);
-    try {
-      const res = await apiFetch("/compliance/eway-bills");
-      if (res.ok) {
-        const data = await res.json();
-        setEwayBills(data.results || []);
-      }
-    } catch (e) {
-      console.error("Failed to load E-Way Bills:", e);
-    } finally {
-      setEwayLoading(false);
-    }
-  }
+    const loadGSTR2B = useCallback(async () => {
+        setGstr2bLoading(true);
+        try {
+            const res = await apiFetch(`/compliance/gstr2b?period=${gstr2bPeriod}`);
+            if (res.ok) {
+                const data = await res.json();
+                setGstr2bMismatches(data.missing_in_gstr2b || []);
+            }
+        } catch (e) {
+            console.error("Failed to load GSTR-2B:", e);
+        } finally {
+            setGstr2bLoading(false);
+        }
+    }, [gstr2bPeriod]);
 
-  async function loadEinvoices() {
-    setEinvoiceLoading(true);
-    try {
-      const res = await apiFetch("/compliance/einvoices");
-      if (res.ok) {
-        const data = await res.json();
-        setEinvoices(data.results || []);
-      }
-    } catch (e) {
-      console.error("Failed to load E-Invoices:", e);
-    } finally {
-      setEinvoiceLoading(false);
-    }
-  }
+    const loadVehicles = useCallback(async () => {
+        setVehicleLoading(true);
+        try {
+            const res = await apiFetch("/compliance/vehicles");
+            if (res.ok) {
+                const data = await res.json();
+                setVehicles(data.results || []);
+            }
+        } catch (e) {
+            console.error("Failed to load vehicles:", e);
+        } finally {
+            setVehicleLoading(false);
+        }
+    }, []);
 
-  async function loadGSTR2B() {
-    setGstr2bLoading(true);
-    try {
-      const res = await apiFetch(`/compliance/gstr2b?period=${gstr2bPeriod}`);
-      if (res.ok) {
-        const data = await res.json();
-        setGstr2bMismatches(data.missing_in_gstr2b || []);
-      }
-    } catch (e) {
-      console.error("Failed to load GSTR-2B:", e);
-    } finally {
-      setGstr2bLoading(false);
-    }
-  }
+    const loadDrivers = useCallback(async () => {
+        setDriverLoading(true);
+        try {
+            const res = await apiFetch("/compliance/drivers");
+            if (res.ok) {
+                const data = await res.json();
+                setDrivers(data.results || []);
+            }
+        } catch (e) {
+            console.error("Failed to load drivers:", e);
+        } finally {
+            setDriverLoading(false);
+        }
+    }, []);
 
-  async function loadVehicles() {
-    setVehicleLoading(true);
-    try {
-      const res = await apiFetch("/compliance/vehicles");
-      if (res.ok) {
-        const data = await res.json();
-        setVehicles(data.results || []);
-      }
-    } catch (e) {
-      console.error("Failed to load vehicles:", e);
-    } finally {
-      setVehicleLoading(false);
-    }
-  }
-
-  async function loadDrivers() {
-    setDriverLoading(true);
-    try {
-      const res = await apiFetch("/compliance/drivers");
-      if (res.ok) {
-        const data = await res.json();
-        setDrivers(data.results || []);
-      }
-    } catch (e) {
-      console.error("Failed to load drivers:", e);
-    } finally {
-      setDriverLoading(false);
-    }
-  }
+    useEffect(() => {
+        switch (activeTab) {
+            case "eway":
+                void loadEwayBills();
+                break;
+            case "einvoice":
+                void loadEinvoices();
+                break;
+            case "gstr2b":
+                void loadGSTR2B();
+                break;
+            case "vehicle":
+                void loadVehicles();
+                break;
+            case "driver":
+                void loadDrivers();
+                break;
+        }
+    }, [activeTab, loadEwayBills, loadEinvoices, loadGSTR2B, loadVehicles, loadDrivers]);
 
   async function verifyVehicle(registrationNumber: string) {
     try {

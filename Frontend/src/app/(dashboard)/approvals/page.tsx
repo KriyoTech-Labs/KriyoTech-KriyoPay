@@ -1,4 +1,5 @@
 "use client";
+import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
@@ -9,20 +10,14 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
-import {
-  ArrowRight,
-  Check,
-  ClipboardCheck,
-  ExternalLink,
-  Search,
-  X,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, ClipboardCheck, ExternalLink, X } from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
-import { AppLink } from "@/components/product-ui";
 import { apiFetch } from "@/lib/api";
+import { MainCard, SearchInput } from "@/mantis";
 
 type Invoice = {
   id: string;
@@ -447,7 +442,12 @@ function InvoiceReview({
 }
 
 export default function ApprovalsPage() {
+  return <Suspense fallback={null}><ApprovalQueue /></Suspense>;
+}
+
+function ApprovalQueue() {
   const { t } = useLanguage();
+  const selectedParam = useSearchParams()?.get("invoice");
   const [rows, setRows] = useState<Invoice[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -487,28 +487,36 @@ export default function ApprovalsPage() {
 
   useEffect(() => {
     void load();
+    function changeBranch() {
+      setSelected(undefined);
+      setRows([]);
+      void load();
+    }
+    window.addEventListener("kriyopay:branch-change", changeBranch);
     return () => {
       latestRequest.current += 1;
+      window.removeEventListener("kriyopay:branch-change", changeBranch);
     };
   }, [load]);
 
-  function completeDecision(
-    invoice: Invoice,
-    decision: Decision,
-    status?: string,
-  ) {
+  useEffect(() => {
+    const match = selectedParam && rows.find(row => row.id === selectedParam);
+    if (!match) return;
+    setSelected(match);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("invoice");
+    window.history.replaceState(null, "", url);
+  }, [rows, selectedParam]);
+
+  function completeDecision(invoice: Invoice, decision: Decision, status?: string) {
     setSelected(undefined);
     setRows((previous) => previous.filter((row) => row.id !== invoice.id));
     const label = invoice.invoice_number || "Invoice";
-    setNotice(
-      decision === "reject"
-        ? `${label} was sent back for correction.`
-        : status === "PAYMENT_READY"
-          ? `${label} is approved and ready for payment.`
-          : status === "APPROVAL_PENDING"
-            ? `Approval recorded for ${label}. It still needs another approval.`
-            : `Approval recorded for ${label}.`,
-    );
+    setNotice(decision === "reject" ? `${label} was sent back for correction.`
+      : status === "PAYMENT_READY" ? `${label} is approved and ready for payment.`
+      : status === "APPROVAL_PENDING" ? `Approval recorded for ${label}. It still needs another approval.`
+      : `Approval recorded for ${label}.`);
+    window.dispatchEvent(new Event("kriyo:approvals-changed"));
     void load();
   }
 
@@ -524,166 +532,47 @@ export default function ApprovalsPage() {
     "Approval queue pages",
   );
 
-  return (
-    <main className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
-      <AppLink href="/" className="text-sm font-semibold text-forest">
-        {t("← Overview")}
-      </AppLink>
-      <header className="mb-5 mt-4 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            {t("Invoice approvals")}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {t("Review invoices waiting for your decision.")}
-          </p>
-        </div>
-        <LiveData
-          compact
-          onRefresh={() => load(true)}
-          paused={Boolean(selected || loading)}
-        />
-      </header>
-      {notice && (
-        <Alert severity="success" onClose={() => setNotice("")} sx={{ mb: 2 }}>
-          <ProviderMessage message={notice} />
-        </Alert>
-      )}
-      {error && (
-        <Alert
-          severity="error"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              disabled={loading}
-              onClick={() => void load()}
-            >
-              {t("Retry")}
-            </Button>
-          }
-          sx={{ mb: 2 }}
-        >
-          <ProviderMessage message={error} />
-        </Alert>
-      )}
-      <section
-        className="overflow-hidden rounded-xl border border-line bg-white shadow-card"
-        aria-labelledby="waiting-approvals"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-800">
-              <ClipboardCheck size={20} />
-            </span>
-            <div>
-              <h2
-                id="waiting-approvals"
-                className="text-base font-bold text-slate-900"
-              >
-                {t("Waiting for approval")}
-              </h2>
-              {!loading && !error && (
-                <p className="text-sm text-slate-600">
-                  {rows.length}{" "}
-                  {rows.length === 1 ? t("invoice") : t("invoices")}
-                  {t(" assigned to you")}
-                </p>
-              )}
-            </div>
+  return <main className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mb-5"><EnterpriseHeading title="Invoice approvals" description="Review invoices waiting for your decision."
+      actions={<LiveData compact onRefresh={() => load(true)} paused={Boolean(selected || loading)} />} /></div>
+    {notice && <Alert severity="success" onClose={() => setNotice("")} sx={{ mb: 2 }}><ProviderMessage message={notice} /></Alert>}
+    {error && <Alert severity="error" action={<Button color="inherit" size="small" disabled={loading} onClick={() => void load()}>{t("Retry")}</Button>} sx={{ mb: 2 }}><ProviderMessage message={error} /></Alert>}
+    <MainCard component="section" withContent={false} className="overflow-hidden rounded-xl bg-white shadow-card" aria-labelledby="waiting-approvals">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-800"><ClipboardCheck size={20} /></span>
+          <div>
+            <h2 id="waiting-approvals" className="text-base font-bold text-slate-900">{t("Waiting for approval")}</h2>
+            {!loading && !error && <p className="text-sm text-slate-600">{rows.length} {rows.length === 1 ? t("invoice") : t("invoices")}{t(" assigned to you")}</p>}
           </div>
-          <label className="flex w-full items-center gap-2 rounded-lg border border-line px-3 text-slate-500 focus-within:ring-2 focus-within:ring-emerald-700 sm:w-72">
-            <Search size={17} className="shrink-0" aria-hidden />
-            <span className="sr-only">
-              {t("Search by invoice number or supplier")}
-            </span>
-            <input
-              type="search"
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-slate-900 outline-none"
-              placeholder={t("Invoice number or supplier")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
         </div>
-        {loading ? (
-          <ContentSkeleton variant="table" label={t("Loading approvals")} />
-        ) : error && rows.length === 0 ? null : pagination.rows.length === 0 ? (
-          <div className="border-t border-line px-4 py-12 text-center">
-            <p className="font-semibold text-slate-900">
-              {search && rows.length
-                ? t("No matching invoices")
-                : t("You're all caught up")}
-            </p>
-            <p className="mt-1 text-sm text-slate-600">
-              {search && rows.length
-                ? t("Try a different invoice number or supplier.")
-                : t(
-                    "New invoices will appear here when they need your approval.",
-                  )}
-            </p>
+        <SearchInput ariaLabel={t("Search by invoice number or supplier")} placeholder={t("Invoice number or supplier")} value={query} onChange={setQuery} size="small" style={{ width: "min(100%, 18rem)" }} />
+      </div>
+      {loading ? <ContentSkeleton variant="table" label={t("Loading approvals")} /> : error && rows.length === 0 ? null : pagination.rows.length === 0
+        ? <div className="border-t border-line px-4 py-12 text-center">
+          <p className="font-semibold text-slate-900">{search && rows.length ? t("No matching invoices") : t("You're all caught up")}</p>
+          <p className="mt-1 text-sm text-slate-600">{search && rows.length ? t("Try a different invoice number or supplier.") : t("New invoices will appear here when they need your approval.")}</p>
+        </div>
+        : <>
+          <div aria-hidden className="hidden border-y border-line bg-slate-50 px-5 py-2.5 text-xs font-semibold text-slate-600 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_10rem] sm:gap-4">
+            <span>{t("Invoice / Supplier")}</span><span>{t("Invoice date")}</span><span className="text-right">{t("Amount")}</span>
           </div>
-        ) : (
-          <>
-            <div
-              aria-hidden
-              className="hidden border-y border-line bg-slate-50 px-5 py-2.5 text-xs font-semibold text-slate-600 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_10rem] sm:gap-4"
-            >
-              <span>{t("Invoice / Supplier")}</span>
-              <span>{t("Invoice date")}</span>
-              <span className="text-right">{t("Amount")}</span>
-            </div>
-            <ul className="divide-y divide-slate-200 border-t border-line sm:border-t-0">
-              {pagination.rows.map((invoice) => (
-                <li
-                  key={invoice.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-4 hover:bg-slate-50 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_10rem] sm:px-5"
-                >
-                  <div className="min-w-0 break-words">
-                    <div className="text-sm font-bold text-slate-900">
-                      {invoiceNumber(invoice)}
-                    </div>
-                    <div className="mt-0.5 text-sm text-slate-600">
-                      {supplier(invoice)}
-                    </div>
-                  </div>
-                  <div className="col-start-1 row-start-2 text-sm text-slate-600 sm:col-auto sm:row-auto">
-                    <span className="sr-only">{t("Invoice date ")}</span>
-                    {date(invoice.invoice_date)}
-                  </div>
-                  <div className="col-start-2 row-start-1 text-right text-sm font-bold tabular-nums text-slate-900 sm:col-auto sm:row-auto">
-                    <span className="sr-only">{t("Amount ")}</span>
-                    {money(invoice.invoice_total)}
-                  </div>
-                  <div className="justify-self-end">
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      endIcon={<ArrowRight size={15} />}
-                      onClick={() => setSelected(invoice)}
-                      aria-label={t("Review invoice {value1} from {value2}", {
-                        value1: String(invoiceNumber(invoice)),
-                        value2: String(supplier(invoice)),
-                      })}
-                    >
-                      {t("Review invoice")}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {filtered.length > 10 && pagination.controls}
-          </>
-        )}
-      </section>
-      {selected && (
-        <InvoiceReview
-          key={selected.id}
-          invoice={selected}
-          onClose={() => setSelected(undefined)}
-          onDecision={completeDecision}
-        />
-      )}
-    </main>
-  );
+          <ul className="divide-y divide-slate-200 border-t border-line sm:border-t-0">
+            {pagination.rows.map(invoice => <li key={invoice.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-4 hover:bg-slate-50 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_10rem] sm:px-5">
+              <div className="min-w-0 break-words">
+                <div className="text-sm font-bold text-slate-900">{invoiceNumber(invoice)}</div>
+                <div className="mt-0.5 text-sm text-slate-600">{supplier(invoice)}</div>
+              </div>
+              <div className="col-start-1 row-start-2 text-sm text-slate-600 sm:col-auto sm:row-auto"><span className="sr-only">{t("Invoice date ")}</span>{date(invoice.invoice_date)}</div>
+              <div className="col-start-2 row-start-1 text-right text-sm font-bold tabular-nums text-slate-900 sm:col-auto sm:row-auto"><span className="sr-only">{t("Amount ")}</span>{money(invoice.invoice_total)}</div>
+              <div className="justify-self-end">
+                <Button size="small" variant="outlined" endIcon={<ArrowRight size={15} />} onClick={() => setSelected(invoice)} aria-label={t("Review invoice {value1} from {value2}", { value1: String(invoiceNumber(invoice)), value2: String(supplier(invoice)) })}>{t("Review invoice")}</Button>
+              </div>
+            </li>)}
+          </ul>
+          {filtered.length > 10 && pagination.controls}
+        </>}
+    </MainCard>
+    {selected && <InvoiceReview key={selected.id} invoice={selected} onClose={() => setSelected(undefined)} onDecision={completeDecision} />}
+  </main>;
 }

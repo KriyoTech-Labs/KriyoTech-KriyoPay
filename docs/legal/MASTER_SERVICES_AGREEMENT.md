@@ -28,7 +28,7 @@ Collectively, the "Parties"; individually, a "Party".
 ## 2. Services
 
 ### 2.1 Scope
-Provider shall deliver the KriyoPay Platform ("Services") as described in the applicable **Order Form** and **Service Level Agreement (SLA)**.
+Provider shall deliver the KriyoConnect Platform ("Services") as described in the applicable **Order Form** and **Service Level Agreement (SLA)**.
 
 Services include:
 - Invoice automation and processing

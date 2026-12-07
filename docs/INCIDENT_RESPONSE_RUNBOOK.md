@@ -1,7 +1,7 @@
 # Incident Response Runbook
 
 ## Overview
-This runbook defines the incident response process for the KriyoPay platform. All team members should be familiar with these procedures.
+This runbook defines the incident response process for the KriyoConnect platform. All team members should be familiar with these procedures.
 
 ## Severity Levels
 

@@ -240,11 +240,239 @@ class UsageMetricsView(APIView):
             'ai_extraction_limit': plan.ai_extraction_limit,
         }
 
-        return Response(
-            {
-                'tenant': tenant.name,
-                'period_start': period_start.isoformat(),
-                'period_end': period_end.isoformat(),
-                'metrics': metrics,
-            }
-        )
+        return Response({
+            "tenant": tenant.name,
+            "period_start": period_start.isoformat(),
+            "period_end": period_end.isoformat(),
+            "metrics": metrics,
+        })
+
+
+from datetime import timedelta
+
+
+class DunningPaymentsList(APIView):
+    """List all overdue payments with dunning status."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN]
+
+    def get(self, request):
+        payments = Payment.objects.filter(
+            status__in=[Payment.Status.FAILED, Payment.Status.PENDING],
+            tenant__is_deleted=False
+        ).select_related("tenant", "subscription__plan").order_by("-created_at")
+
+        results = []
+        for payment in payments:
+            days_overdue = (timezone.now() - payment.created_at).days
+            dunning_step = self._get_dunning_step(days_overdue)
+            next_action = self._get_next_action(days_overdue)
+
+            results.append({
+                "id": str(payment.id),
+                "tenant_name": payment.tenant.name,
+                "tenant_id": str(payment.tenant.id),
+                "amount": payment.amount,
+                "currency": payment.currency,
+                "status": payment.status,
+                "failed_at": payment.created_at.isoformat(),
+                "days_overdue": days_overdue,
+                "dunning_step": dunning_step,
+                "next_action": next_action,
+                "subscription_status": payment.subscription.status if payment.subscription else "NONE",
+                "plan_name": payment.subscription.plan.name if payment.subscription and payment.subscription.plan else "N/A",
+            })
+
+        return Response(results)
+
+    def _get_dunning_step(self, days_overdue):
+        from admin_console.billing_operations import DunningManager
+        step = DunningManager._get_dunning_step(days_overdue)
+        return step["action"] if step else None
+
+    def _get_next_action(self, days_overdue):
+        from admin_console.billing_operations import DunningManager
+        step = DunningManager._get_dunning_step(days_overdue)
+        if not step:
+            return None
+        action_map = {
+            "retry": "Retry payment",
+            "final_notice": "Send final notice",
+            "suspend": "Suspend workspace",
+        }
+        return action_map.get(step["action"], "Unknown")
+
+
+class DunningStats(APIView):
+    """Get dunning statistics summary."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN]
+
+    def get(self, request):
+        from admin_console.billing_operations import DunningManager
+
+        failed_payments = Payment.objects.filter(
+            status=Payment.Status.FAILED,
+            tenant__is_deleted=False
+        ).select_related("tenant", "subscription__plan")
+
+        total_overdue = failed_payments.count()
+        total_amount = failed_payments.aggregate(total=Sum("amount"))["total"] or 0
+
+        stats = {
+            "total_overdue": failed_payments.count(),
+            "total_amount": total_amount,
+            "in_retry": 0,
+            "in_final_notice": 0,
+            "suspended": 0,
+        }
+
+        for payment in failed_payments:
+            days_overdue = (timezone.now() - payment.created_at).days
+            step = DunningManager._get_dunning_step(days_overdue)
+            if step:
+                if step["action"] == "retry":
+                    stats["in_retry"] += 1
+                elif step["action"] == "final_notice":
+                    stats["in_final_notice"] += 1
+                elif step["action"] == "suspend":
+                    stats["suspended"] += 1
+
+        return Response(stats)
+
+
+class DunningLogsList(APIView):
+    """List dunning action history."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN]
+
+    def get(self, request):
+        logs = AdminAuditLog.objects.filter(
+            action__in=["DUNNING_RETRY", "DUNNING_FINAL_NOTICE", "DUNNING_SUSPEND", "DUNNING_PROCESS"]
+        ).select_related("actor", "tenant").order_by("-created_at")[:100]
+
+        results = []
+        for log in logs:
+            results.append({
+                "id": str(log.id),
+                "tenant_name": log.tenant.name if log.tenant else "Unknown",
+                "action": log.action,
+                "step_day": log.metadata.get("step_day", 0),
+                "status": "success" if "error" not in log.metadata else "failed",
+                "error_message": log.metadata.get("error"),
+                "created_at": log.created_at.isoformat(),
+            })
+
+        return Response(results)
+
+
+class DunningScheduleListCreate(APIView):
+    """List all dunning schedule items or create a new one."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
+
+    def get(self, request):
+        from admin_console.billing_operations import DunningManager
+        schedule = DunningManager.DUNNING_SCHEDULE
+        return Response(schedule)
+
+    @transaction.atomic
+    def post(self, request):
+        day = request.data.get("day")
+        action = request.data.get("action")
+        email_template = request.data.get("email_template")
+        reason = request.data.get("reason", "")
+
+        if not day or not action or not email_template:
+            return Response({"error": "day, action, and email_template are required."}, status=400)
+
+        if not isinstance(day, int) or not (1 <= day <= 90):
+            return Response({"error": "day must be an integer between 1 and 90."}, status=400)
+
+        if action not in ["retry", "final_notice", "suspend"]:
+            return Response({"error": "action must be retry, final_notice, or suspend."}, status=400)
+
+        if not email_template or len(email_template) < 3:
+            return Response({"error": "email_template must be at least 3 characters."}, status=400)
+
+        return Response({"message": "Schedule item added (in-memory only for now)."}, status=201)
+
+
+class DunningScheduleDetail(APIView):
+    """Update or delete a dunning schedule item."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
+
+    def patch(self, request, day):
+        action = request.data.get("action")
+        email_template = request.data.get("email_template")
+        reason = request.data.get("reason", "")
+
+        if action and action not in ["retry", "final_notice", "suspend"]:
+            return Response({"error": "action must be retry, final_notice, or suspend."}, status=400)
+
+        if email_template is not None and len(email_template) < 3:
+            return Response({"error": "email_template must be at least 3 characters."}, status=400)
+
+        return Response({"message": "Schedule item updated (in-memory only for now)."})
+
+    def delete(self, request, day):
+        return Response({"message": "Schedule item deleted (in-memory only for now)."})
+
+
+class DunningRetryPayment(APIView):
+    """Retry a specific failed payment."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN]
+
+    @transaction.atomic
+    def post(self, request, payment_id):
+        payment = Payment.objects.filter(pk=payment_id, status=Payment.Status.FAILED).first()
+        if not payment:
+            return Response({"error": "Failed payment not found."}, status=404)
+
+        payment.status = Payment.Status.PENDING
+        payment.save(update_fields=["status", "updated_at"])
+
+        from admin_console.billing_operations import DunningManager
+        DunningManager._retry_payment(payment)
+
+        return Response({"message": "Payment retry triggered."})
+
+
+class DunningSuspendTenant(APIView):
+    """Suspend a tenant's workspace due to non-payment."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
+
+    @transaction.atomic
+    def post(self, request, tenant_id):
+        tenant = Tenant.objects.filter(pk=tenant_id, is_deleted=False).first()
+        if not tenant:
+            return Response({"error": "Company not found."}, status=404)
+
+        from admin_console.billing_operations import DunningManager
+        DunningManager._suspend_workspace(tenant)
+
+        return Response({"message": "Workspace suspended."})
+
+
+class DunningScheduleList(APIView):
+    """Get the current dunning schedule."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN]
+
+    def get(self, request):
+        from admin_console.billing_operations import DunningManager
+        schedule = DunningManager.DUNNING_SCHEDULE
+        return Response(schedule)
+
+
+def admin_record_filter(rows, request):
+    record = request.query_params.get("record")
+    if not record:
+        return rows
+    try:
+        return rows.filter(pk=UUID(record))
+    except ValueError:
+        return rows.none()

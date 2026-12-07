@@ -21,7 +21,6 @@ Required invariants: no cross-tenant references; no auditor mutation; Purchase/S
 
 - Matching: vendor/item mapping, missing PO/GRN, quantity over receipt, rate tolerance boundaries, GST mismatch, duplicate checksum, and unapproved vendor.
 - Invoice state transitions and version invalidation; manual creation with no extraction provider.
-- Tally CSV headers, detail values, totals, rejection of open blocking exceptions, and balanced totals.
 - Audit immutability and override reason requirements.
 
 ## Integration tests
@@ -35,7 +34,6 @@ Required invariants: no cross-tenant references; no auditor mutation; Purchase/S
 - Gmail OAuth read-only scope and encrypted refresh token; mocked mailbox sync imports an attachment once, repeat sync is idempotent, and non-finance roles cannot trigger sync. Never use live Google credentials in tests.
 - Bank reconciliation suggestions enforce tenant scope and exact amount/date bounds, explain their reference/vendor evidence, and never change transaction state without an explicit match action.
 - PO receipt tests cover multiple partial GRNs, default no-overage behavior, configured over-receipt tolerance, and rejection beyond the configured ceiling.
-- Tally export tests verify tenant ledger mappings, category/rate/TDS/cost-center resolution, withheld-TDS gross balancing, and the payment-ready export gate.
 
 ## Frontend tests
 

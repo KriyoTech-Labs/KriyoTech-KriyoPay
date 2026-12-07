@@ -1,305 +1,141 @@
 "use client";
-import { ProviderMessage } from "@/components/provider-message";
-import { useLanguage } from "@/components/language-provider";
 
-import { useCallback, useEffect, useRef, useState, memo, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
-import Badge from "@mui/material/Badge";
-import IconButton from "@mui/material/IconButton";
-import Popover from "@mui/material/Popover";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import Link from "@mui/material/Link";
-import Alert from "@mui/material/Alert";
+import { Alert, Badge, Box, Button, IconButton, List, ListItem, Popover, Stack } from "@mui/material";
 import { Bell, Check } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
+import { navbarControl } from "@/components/navbar-button";
+import { ProviderMessage } from "@/components/provider-message";
 import { apiFetch } from "@/lib/api";
-import {
-  canShowNavigation,
-  type NavigationAccess,
-} from "@/lib/navigation-access";
-import { EmptyState } from "@/components/empty-state";
-import { ContentSkeleton } from "@/components/content-skeleton";
+import { canOpenWorkspacePage, canShowNavigation, type NavigationAccess } from "@/lib/navigation-access";
 
 type Notification = {
   id: string;
   read_at: string | null;
   created_at: string;
-  payload: { title?: string; body?: string; link?: string };
+  payload: { title?: string; body?: string; link?: string; priority?: string; category?: string };
 };
 
-interface NotificationBellInnerProps {
-  access: NavigationAccess | null;
+function priority(row: Notification) {
+  return row.payload.priority === "critical" ? 2 : row.payload.priority === "high" ? 1 : 0;
 }
 
-function NotificationBellInner({ access }: NotificationBellInnerProps) {
-  const { t } = useLanguage();
+export function NotificationBell({ access }: { access: NavigationAccess | null }) {
+  const { t, locale } = useLanguage();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [rows, setRows] = useState<Notification[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [limit, setLimit] = useState(30);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState("");
-  const fetching = useRef(false);
-  const enabled = canShowNavigation("/notifications", access);
-
-  const refresh = useCallback(async () => {
-    if (!enabled || fetching.current) return;
-    fetching.current = true;
-    try {
-      const response = await apiFetch("/notifications");
-      if (!response.ok) throw new Error("Notifications could not load.");
-      const data = await response.json();
-      setRows(Array.isArray(data) ? data : data.results || []);
-      setError("");
-    } catch {
-      setError("Notifications could not load. Retry to see current alerts.");
-    } finally {
-      fetching.current = false;
-      setLoading(false);
-    }
-  }, [enabled]);
+  const [busy, setBusy] = useState(false);
+  const enabled = canOpenWorkspacePage("/notifications", access);
+  const writable = access?.role !== "AUDITOR" && access?.workspace_writable !== false;
 
   useEffect(() => {
-    if (!enabled) {
-      setRows([]);
-      return;
+    if (!enabled) return;
+    let active = true;
+    let pending: AbortController | undefined;
+    async function refresh() {
+      pending?.abort();
+      const request = new AbortController();
+      pending = request;
+      try {
+        const response = await apiFetch(`/notifications?preview=1&limit=${limit}`, { signal: request.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        const next = Array.isArray(data) ? data : data.results;
+        if (!Array.isArray(next)) throw new Error();
+        if (!active || request.signal.aborted) return;
+        setRows(next.filter(row => row?.payload && typeof row.payload === "object"));
+        setHasMore(data.has_more === true);
+        setError("");
+      } catch {
+        if (active && !request.signal.aborted) setError("Notifications could not load. Retry to see current alerts.");
+      } finally {
+        if (active && !request.signal.aborted) setLoading(false);
+      }
     }
+    const update = () => { if (!document.hidden) void refresh(); };
     void refresh();
-    const update = () => {
-      if (!document.hidden) void refresh();
-    };
-    const timer = window.setInterval(update, 30000);
+    const timer = window.setInterval(update, 60000);
     window.addEventListener("focus", update);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", update);
-    };
-  }, [enabled, refresh]);
+    return () => { active = false; pending?.abort(); clearInterval(timer); window.removeEventListener("focus", update); };
+  }, [enabled, limit, refreshVersion]);
 
-  const visible = useMemo(
-    () =>
-      enabled
-        ? rows.filter((row) => {
-            const href = row.payload.link || "/notifications";
-            return (
-              href.startsWith("/") &&
-              !href.startsWith("//") &&
-              canShowNavigation(href.split(/[?#]/)[0], access)
-            );
-          })
-        : [],
-    [enabled, rows, access],
-  );
-
-  const unread = useMemo(
-    () => visible.filter((row) => !row.read_at).length,
-    [visible],
-  );
+  const visible = useMemo(() => enabled ? rows.filter(row => {
+    const href = row.payload.link || "/notifications";
+    return typeof href === "string" && href.startsWith("/") && !href.startsWith("//") && !href.includes("\\") && canShowNavigation(href, access);
+  }).sort((a, b) => priority(b) - priority(a) || b.created_at.localeCompare(a.created_at)) : [], [enabled, rows, access]);
+  const unread = visible.filter(row => !row.read_at);
 
   if (!enabled) return null;
 
-  async function read(id: string) {
-    setBusy(id);
+  async function read(id?: string) {
+    setBusy(true);
+    const ids = id ? [id] : unread.map(row => row.id);
     try {
-      const response = await apiFetch(`/notifications/${id}/read`, {
-        method: "PATCH",
+      const response = await apiFetch(id ? `/notifications/${id}/read` : "/notifications/read", {
+        method: "PATCH", ...(id ? {} : { body: JSON.stringify({ ids }) }),
       });
       if (!response.ok) throw new Error();
-      const result = await response.json();
-      setRows((current) =>
-        current.map((row) =>
-          row.id === id ? { ...row, read_at: result.read_at } : row,
-        ),
-      );
+      const { read_at } = await response.json();
+      setRows(current => current.map(row => ids.includes(row.id) ? { ...row, read_at } : row));
+      setRefreshVersion(value => value + 1);
     } catch {
-      setError("Could not mark this notification as read. Please retry.");
+      setError("Could not mark notifications as read. Please retry.");
     } finally {
-      setBusy("");
+      setBusy(false);
     }
   }
 
-  const bellButton = (
-    <IconButton
-      aria-label={
-        error
-          ? t("Notifications unavailable")
-          : t("Notifications, {value1} unread", { value1: String(unread) })
-      }
-      aria-haspopup="dialog"
-      aria-expanded={Boolean(anchor)}
-      aria-controls={anchor ? "notification-preview" : undefined}
-      onClick={(event) => {
-        setAnchor(event.currentTarget);
-        void refresh();
-      }}
-      sx={{
-        width: 44,
-        height: 44,
-        borderRadius: 1.5,
-        border: "1px solid #DDE5DC",
-        color: "#234A37",
-        bgcolor: "#F6F8F1",
-        '&:hover, &[aria-expanded="true"]': {
-          bgcolor: "#E2F0E5",
-          borderColor: "#C7DFCD",
-        },
-      }}
-    >
-      <Badge
-        badgeContent={error ? "!" : unread}
-        color={error ? "warning" : "error"}
-        max={99}
-        sx={{
-          "& .MuiBadge-badge": {
-            border: "2px solid #F6F8F1",
-            fontWeight: 700,
-            fontSize: ".6875rem",
-            fontFamily: "var(--font-mono)",
-          },
-        }}
-      >
-        <Bell size={19} aria-hidden />
-      </Badge>
+  function timestamp(value: string) {
+    const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 60000));
+    if (minutes >= 1440) return new Date(value).toLocaleDateString(locale, { dateStyle: "medium" });
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    return minutes >= 60 ? relative.format(-Math.floor(minutes / 60), "hour") : relative.format(-minutes, "minute");
+  }
+
+  return <>
+    <IconButton type="button" title={t("Notifications")}
+      aria-label={t("Notifications")} aria-description={t("{value1} unread in recent notifications", { value1: unread.length })}
+      aria-haspopup="dialog" aria-expanded={Boolean(anchor)}
+      onClick={event => { setAnchor(event.currentTarget); setRefreshVersion(value => value + 1); }} sx={navbarControl}>
+      <Badge badgeContent={unread.length} color="error" max={99}><Bell size={19} aria-hidden /></Badge>
     </IconButton>
-  );
-
-  const popoverContent = (
-    <>
-      <Stack
-        direction="row"
-        sx={{ justifyContent: "space-between", alignItems: "center" }}
-      >
-        <Typography variant="h6" sx={{ fontFamily: "var(--font-display)" }}>
-          {t("Notifications")}
-        </Typography>
-        <Button onClick={() => void refresh()}>{t("Refresh")}</Button>
+    <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)}
+      anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}
+      slotProps={{ paper: { role: "dialog", "aria-label": t("Notifications"), sx: { width: 375, maxWidth: "calc(100vw - 24px)", maxHeight: "72dvh", p: 1.5, mt: 1 } } }}>
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <Box component="h2" sx={{ fontSize: 15, fontWeight: 750 }}>{t("Notifications")}</Box>
+        {writable && unread.length > 0 && <Button size="small" disabled={busy} onClick={() => void read()}>{t("Mark displayed as read")}</Button>}
       </Stack>
-      {error && (
-        <Alert severity="error">
-          <ProviderMessage message={error} />
-        </Alert>
-      )}
-      {loading ? (
-        <ContentSkeleton
-          variant="cards"
-          rows={2}
-          label={t("Loading notifications")}
-        />
-      ) : !visible.length ? (
-        <EmptyState
-          title={t("No notifications yet")}
-          description={t("Your workspace alerts will appear here.")}
-        />
-      ) : (
-        <List disablePadding>
-          {visible.slice(0, 8).map((row) => (
-            <ListItem
-              key={row.id}
-              disableGutters
-              sx={{
-                borderBottom: "1px solid",
-                borderColor: "divider",
-                alignItems: "flex-start",
-                gap: 1,
-                py: 1.5,
-              }}
-            >
-              <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
-                <Link
-                  component={NextLink}
-                  href={row.payload.link || "/notifications"}
-                  onClick={() => setAnchor(null)}
-                  sx={{
-                    fontWeight: row.read_at ? 400 : 700,
-                    fontFamily: "var(--font-sans)",
-                  }}
-                >
-                  {row.payload.title || t("Workspace update")}
-                </Link>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ fontFamily: "var(--font-sans)" }}
-                >
-                  {row.payload.body}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontFamily: "var(--font-sans)" }}
-                >
-                  {new Date(row.created_at).toLocaleString()}
-                </Typography>
-              </Stack>
-              {!row.read_at && (
-                <IconButton
-                  size="small"
-                  disabled={Boolean(busy)}
-                  aria-label={t("Mark {value1} as read", {
-                    value1: String(row.payload.title || "notification"),
-                  })}
-                  onClick={() => void read(row.id)}
-                >
-                  <Check size={17} />
-                </IconButton>
-              )}
-            </ListItem>
-          ))}
-        </List>
-      )}
-      <Button
-        fullWidth
-        component={NextLink}
-        href="/notifications"
-        onClick={() => setAnchor(null)}
-        sx={{ mt: 1 }}
-      >
-        {t("View all notifications")}
-      </Button>
-    </>
-  );
-
-  return (
-    <>
-      {bellButton}
-      <Popover
-        id="notification-preview"
-        open={Boolean(anchor)}
-        anchorEl={anchor}
-        onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{
-          paper: {
-            role: "dialog",
-            "aria-label": "Notifications",
-            sx: {
-              width: 400,
-              maxWidth: "calc(100vw - 24px)",
-              maxHeight: "75vh",
-              p: 2,
-              mt: 1,
-              border: "1px solid var(--brand-border)",
-              borderRadius: 2,
-              boxShadow: "0 12px 32px rgba(31, 61, 43, .12)",
-            },
-          },
-        }}
-      >
-        {popoverContent}
-      </Popover>
-    </>
-  );
-}
-
-const NotificationBellInnerMemo = memo(NotificationBellInner);
-
-export function NotificationBell({
-  access,
-}: {
-  access: NavigationAccess | null;
-}) {
-  return <NotificationBellInnerMemo access={access} />;
+      {error && <Alert severity="error" action={<Button onClick={() => setRefreshVersion(value => value + 1)}>{t("Retry")}</Button>}><ProviderMessage message={error} /></Alert>}
+      {loading && <Box role="status" sx={{ py: 1 }}>{t("Loading notifications")}</Box>}
+      {!loading && !error && !visible.length && <Box sx={{ py: 1.25, color: "var(--brand-muted)", fontSize: 13 }}>{t("No notifications yet")}</Box>}
+      <List disablePadding>
+        {visible.map(row => <ListItem key={row.id} disableGutters divider sx={{ gap: 1, py: 1, alignItems: "flex-start", fontSize: 13 }}>
+          <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+            <NextLink href={row.payload.link || "/notifications"} onClick={() => setAnchor(null)} className={row.read_at ? "text-forest" : "font-semibold text-forest"}>
+              {row.payload.title || t("Workspace update")}
+            </NextLink>
+            {row.payload.body && <Box sx={{ color: "var(--brand-muted)", mt: .25 }}>{row.payload.body}</Box>}
+            <Box sx={{ display: "flex", gap: .75, flexWrap: "wrap", mt: .25, color: "var(--brand-muted)", fontSize: 11 }}>
+              {priority(row) > 0 && <strong>{t(priority(row) === 2 ? "Critical" : "High priority")}</strong>}
+              {row.payload.category && <span>{row.payload.category}</span>}
+              <time dateTime={row.created_at}>{timestamp(row.created_at)}</time>
+            </Box>
+          </Box>
+          {!row.read_at && writable && <IconButton size="small" disabled={busy} aria-label={t("Mark {value1} as read", { value1: row.payload.title || "notification" })}
+            onClick={() => void read(row.id)} sx={{ minWidth: 32, minHeight: 32 }}><Check size={16} aria-hidden /></IconButton>}
+        </ListItem>)}
+      </List>
+      <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "space-between", gap: .5, mt: .75 }}>
+        {hasMore && limit < 200 && <Button size="small" onClick={() => setLimit(current => Math.min(current + 30, 200))}>{t("Show more")}</Button>}
+        <Button size="small" component={NextLink} href="/notifications" onClick={() => setAnchor(null)}>{t("View all notifications")}</Button>
+      </Stack>
+    </Popover>
+  </>;
 }

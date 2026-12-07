@@ -1,6 +1,6 @@
-# KriyoPay Backend
+# KriyoConnect Backend
 
-Industry-standard Django project structure for the KriyoPay Business Operations Platform.
+Industry-standard Django project structure for the KriyoConnect Business Operations Platform.
 
 ## Architecture Overview
 

@@ -63,16 +63,14 @@ class PublicShipmentV2(APIView):
         from .access import fleet_enabled
 
         links = ShipmentAccessLink.objects.filter(
-            expires_at__gt=timezone.now(),
-            revoked_at__isnull=True,
-            tenant__is_deleted=False,
-        ).select_related('tenant', 'trip__transport_order__customer', 'trip__delivery_proof')
-        if token.startswith('pod.'):
+            expires_at__gt=timezone.now(), revoked_at__isnull=True, tenant__is_deleted=False,
+        ).select_related("tenant", "trip__transport_order__customer", "trip__delivery_proof", "order__customer")
+        if token.startswith("pod."):
             try:
                 link_id = UUID(token.split('.')[1])
             except ValueError:
                 return None
-            link = links.filter(pk=link_id, notify_email__gt='', consent_note__gt='').first()
+            link = links.filter(pk=link_id, order__isnull=True, notify_email__gt="", consent_note__gt="").first()
             if not link or not constant_time_compare(token, delivery_notice_token(link)):
                 return None
         else:
@@ -95,7 +93,14 @@ class PublicShipmentV2(APIView):
     def get(self, request, token, download=None):
         link = self._get_link(token, request.method)
         if not link:
-            return Response({'error': 'This shipment link has expired or was revoked.'}, status=404)
+            return Response({"error": "This shipment link has expired or was revoked."}, status=404)
+        if link.order_id:
+            from .shipment_portal import scoped_shipment_summary
+            if download or link.order.tenant_id != link.tenant_id:
+                return Response({"error": "This shipment download is unavailable."}, status=404)
+            return Response({"shipment": scoped_shipment_summary(link), "route_events": [], "gps_history": [],
+                             "stops_timeline": [], "live_eta": None, "epod": None, "invoice": None, "issues": [],
+                             "pod_pdf_available": False, "delivery_proof_available": False, "invoice_available": False})
         trip = link.trip
         order = trip.transport_order
         if not order:
@@ -204,18 +209,12 @@ class PublicShipmentV2(APIView):
             return Response({'error': 'Downloads do not accept issue submissions.'}, status=405)
         link = self._get_link(token, request.method)
         if not link:
-            return Response({'error': 'This shipment link has expired or was revoked.'}, status=404)
-        if request.data.get('action') == 'unsubscribe':
-            same_shipment = ShipmentAccessLink.objects.filter(tenant=link.tenant, trip=link.trip)
-            if link.notify_email:
-                same_shipment.filter(notify_email__iexact=link.notify_email).update(notify_email='')
-            if link.notify_phone:
-                same_shipment.filter(notify_phone=link.notify_phone).update(notify_phone='')
-            link.notify_email = ''
-            link.notify_phone = ''
-            link.save(update_fields=['notify_email', 'notify_phone'])
-            return Response({'unsubscribed': True})
-        description = str(request.data.get('description', '')).strip()
+            return Response({"error": "This shipment link has expired or was revoked."}, status=404)
+        if request.data.get("action") == "unsubscribe":
+            from .shipment_portal import unsubscribe_shipment
+            unsubscribe_shipment(link)
+            return Response({"unsubscribed": True})
+        description = str(request.data.get("description", "")).strip()
         if not 5 <= len(description) <= 1000:
             return Response({'error': 'Describe the delivery issue or dispute in 5–1000 characters.'}, status=400)
         case = FleetExceptionCase.objects.create(
@@ -492,19 +491,13 @@ class PublicShipmentKML(APIView):
         from .access import fleet_enabled
 
         links = ShipmentAccessLink.objects.filter(
-            expires_at__gt=timezone.now(),
-            revoked_at__isnull=True,
-            tenant__is_deleted=False,
-        ).select_related('tenant', 'trip__transport_order')
-
-        link = links.filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
-        if (
-            not link
-            or workspace_access_denial(link.tenant, method='GET')
-            or not fleet_enabled(link.tenant, 'fleet_portal')
-        ):
-            return Response({'error': 'Invalid or expired link'}, status=404)
-
+            expires_at__gt=timezone.now(), revoked_at__isnull=True, tenant__is_deleted=False,
+        ).select_related("tenant", "trip__transport_order")
+        
+        link = links.filter(token_hash=hashlib.sha256(token.encode()).hexdigest(), order__isnull=True).first()
+        if not link or workspace_access_denial(link.tenant, method="GET") or not fleet_enabled(link.tenant, "fleet_portal"):
+            return Response({"error": "Invalid or expired link"}, status=404)
+        
         trip = link.trip
         kml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
@@ -735,64 +728,26 @@ class PublicShipment(APIView):
             response = HttpResponse(kml, content_type='application/vnd.google-earth.kml+xml')
             response['Content-Disposition'] = f'attachment; filename="route-{trip.trip_number}.kml"'
             return response
-        if download:
-            return Response({'error': 'Unknown shipment download.'}, status=404)
-        issues = FleetExceptionCase.objects.filter(tenant=link.tenant, evidence__portal_id=str(link.id)).order_by(
-            '-created_at'
-        )[:50]
-        return Response(
-            {
-                'order_number': order.order_number,
-                'customer': order.customer.name,
-                'origin': order.origin,
-                'destination': order.destination,
-                'status': order.status,
-                'pickup_at': trip.pickup_at,
-                'loaded_at': trip.loaded_at,
-                'delivery_at': trip.delivery_at,
-                'eta': trip.predicted_arrival_at,
-                'eta_source': trip.eta_source,
-                'eta_updated_at': trip.route_refreshed_at,
-                'pod_pdf_available': delivered and epod.exists(),
-                'delivery_proof_available': bool(trip.delivery_proof_id),
-                'invoice_available': bool(invoice),
-                'issues': [
-                    {
-                        'reference': str(i.id),
-                        'status': i.status,
-                        'description': i.evidence.get('message'),
-                        'resolution': i.public_resolution,
-                        'created_at': i.created_at.isoformat(),
-                    }
-                    for i in issues
-                ],
-            }
-        )
-
-    def post(self, request, token, download=None):
-        if download:
-            return Response({'error': 'Downloads do not accept issue submissions.'}, status=405)
-        link = self.link(token, request.method)
-        if not link:
-            return Response({'error': 'This shipment link has expired or was revoked.'}, status=404)
-        if request.data.get('action') == 'unsubscribe':
-            same_shipment = ShipmentAccessLink.objects.filter(tenant=link.tenant, trip=link.trip)
-            if link.notify_email:
-                same_shipment.filter(notify_email__iexact=link.notify_email).update(notify_email='')
-            if link.notify_phone:
-                same_shipment.filter(notify_phone=link.notify_phone).update(notify_phone='')
-            link.notify_email = ''
-            link.notify_phone = ''
-            link.save(update_fields=['notify_email', 'notify_phone'])
-            return Response({'unsubscribed': True})
-        description = str(request.data.get('description', '')).strip()
-        if not 5 <= len(description) <= 1000:
-            return Response({'error': 'Describe the delivery issue or dispute in 5–1000 characters.'}, status=400)
-        case = FleetExceptionCase.objects.create(
-            tenant=link.tenant,
-            source_key=f'customer:{secrets.token_hex(16)}',
-            category='CUSTOMER_DELIVERY_DISPUTE',
-            evidence={'portal_id': str(link.id), 'trip_id': str(link.trip_id), 'message': description},
-            due_at=timezone.now() + timedelta(hours=24),
-        )
-        return Response({'reference': str(case.id), 'status': case.status}, status=201)
+        if download:return Response({"error":"Unknown shipment download."},status=404)
+        issues=FleetExceptionCase.objects.filter(tenant=link.tenant,evidence__portal_id=str(link.id)).order_by("-created_at")[:50]
+        return Response({"order_number":order.order_number,"customer":order.customer.name,"origin":order.origin,"destination":order.destination,
+            "status":order.status,"pickup_at":trip.pickup_at,"loaded_at":trip.loaded_at,"delivery_at":trip.delivery_at,
+            "eta":trip.predicted_arrival_at,"eta_source":trip.eta_source,"eta_updated_at":trip.route_refreshed_at,
+            "pod_pdf_available": delivered and epod.exists(),
+            "delivery_proof_available":bool(trip.delivery_proof_id),"invoice_available":bool(invoice),
+            "issues":[{"reference":str(i.id),"status":i.status,"description":i.evidence.get("message"),"resolution":i.public_resolution,"created_at":i.created_at.isoformat()} for i in issues]})
+    def post(self,request,token,download=None):
+        if download:return Response({"error":"Downloads do not accept issue submissions."},status=405)
+        link=self.link(token,request.method)
+        if not link:return Response({"error":"This shipment link has expired or was revoked."},status=404)
+        if request.data.get("action")=="unsubscribe":
+            same_shipment=ShipmentAccessLink.objects.filter(tenant=link.tenant,trip=link.trip)
+            if link.notify_email:same_shipment.filter(notify_email__iexact=link.notify_email).update(notify_email="")
+            if link.notify_phone:same_shipment.filter(notify_phone=link.notify_phone).update(notify_phone="")
+            link.notify_email="";link.notify_phone="";link.save(update_fields=["notify_email","notify_phone"])
+            return Response({"unsubscribed":True})
+        description=str(request.data.get("description","")).strip()
+        if not 5<=len(description)<=1000:return Response({"error":"Describe the delivery issue or dispute in 5–1000 characters."},status=400)
+        case=FleetExceptionCase.objects.create(tenant=link.tenant,source_key=f"customer:{secrets.token_hex(16)}",category="CUSTOMER_DELIVERY_DISPUTE",
+            evidence={"portal_id":str(link.id),"trip_id":str(link.trip_id),"message":description},due_at=timezone.now()+timedelta(hours=24))
+        return Response({"reference":str(case.id),"status":case.status},status=201)

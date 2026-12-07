@@ -1,10 +1,11 @@
 import { MMKV } from 'react-native-mmkv';
 import { store } from '../store';
-import { setToken, logout } from '../store/slices/authSlice';
+import { Platform } from 'react-native';
 
 const storage = new MMKV();
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/v1'; // Default, overridden by settings
+const localHost = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || `http://${localHost}:8000/api/v1`;
 
 let isRefreshing = false;
 let refreshPromise: Promise<string | null> | null = null;
@@ -66,7 +67,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
       const data = await response.json();
       if (data.access) {
-        await setAuthTokens(data.access, data.refresh || (await getRefreshToken()));
+        await setAuthTokens(data.access, data.refresh || refresh);
         return data.access;
       }
       throw new Error('No access token in response');
@@ -97,6 +98,8 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
+    const workspace = store.getState().auth.user?.workspaceId;
+    if (workspace && !headers.has('X-Workspace')) headers.set('X-Workspace', workspace);
     if (!(init.body instanceof FormData)) {
       headers.set('Content-Type', 'application/json');
     }
@@ -111,14 +114,8 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
       const newToken = await refreshAccessToken();
       if (newToken) {
         // Retry with new token
-        return fetch(`${getApiBaseUrl()}${path}`, {
-          ...init,
-          headers: {
-            ...init.headers,
-            'Authorization': `Bearer ${newToken}`,
-            'Content-Type': 'application/json',
-          },
-        });
+        headers.set('Authorization', `Bearer ${newToken}`);
+        return fetch(`${getApiBaseUrl()}${path}`, { ...init, headers });
       }
       // Refresh failed - logout
       store.dispatch({ type: 'auth/logout' });

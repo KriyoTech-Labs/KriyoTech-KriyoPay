@@ -1,5 +1,5 @@
 """
-E-Invoice (IRN & QR Code) Adapter for KriyoPay Fleet module.
+E-Invoice (IRN & QR Code) Adapter for KriyoConnect Fleet module.
 
 Provides integration with the GST IRP (Invoice Registration Portal)
 for generating IRNs (Invoice Reference Numbers) and digitally signed

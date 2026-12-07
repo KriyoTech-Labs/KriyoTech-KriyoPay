@@ -1,4 +1,4 @@
-# KriyoPay transport platform architecture
+# KriyoConnect transport platform architecture
 
 Date: 31 October 2026. Status: proposed build architecture, grounded in the current repository.
 
@@ -6,7 +6,7 @@ Companion: [implementation plan and acceptance backlog](transport-platform-build
 
 ## 1. Product direction and architecture decisions
 
-Extend KriyoPay into a transport operations and finance platform using the existing Next.js, Django, PostgreSQL, Redis and Celery foundation. Keep a modular monolith with independently scalable workers. A separate microservice fleet would introduce deployment and consistency costs before current traffic establishes a need.
+Extend KriyoConnect into a transport operations and finance platform using the existing Next.js, Django, PostgreSQL, Redis and Celery foundation. Keep a modular monolith with independently scalable workers. A separate microservice fleet would introduce deployment and consistency costs before current traffic establishes a need.
 
 The complete target includes fleet tracking; dispatch and multi-stop planning; fuel, toll and maintenance; transport billing; driver operations; customer accounts/POD; AI assistance; Indian transport integrations; and later warehouse and load-marketplace modules.
 

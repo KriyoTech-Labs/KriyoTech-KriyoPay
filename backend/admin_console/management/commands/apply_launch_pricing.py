@@ -3,7 +3,7 @@ from django.db import transaction
 
 from admin_console.launch_pricing import PLAN_PRICES, REASON, REVIEW_DATE
 from admin_console.models import AdminAuditLog, Feature, Plan
-from admin_console.solution_catalog import STARTING_MONTHLY_PRICES
+from admin_console.solution_catalog import STARTING_MONTHLY_PRICES, VEHICLE_BASED_FEATURES
 
 
 class Command(BaseCommand):
@@ -20,28 +20,24 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         applied = options['apply']
         changed = 0
-        for feature in Feature.objects.select_for_update().filter(key__in=STARTING_MONTHLY_PRICES).order_by('key'):
-            after = {'monthly_price': STARTING_MONTHLY_PRICES[feature.key], 'price_basis': 'COMPANY'}
+        for feature in Feature.objects.select_for_update().filter(key__in=STARTING_MONTHLY_PRICES).order_by("key"):
+            price_basis = "VEHICLE" if feature.key in VEHICLE_BASED_FEATURES else "COMPANY"
+            after = {"monthly_price": STARTING_MONTHLY_PRICES[feature.key], "price_basis": price_basis}
             before = {key: getattr(feature, key) for key in after}
             if before == after:
                 continue
             changed += 1
-            self.stdout.write(
-                f'Feature {feature.key}: {before["monthly_price"]} -> {after["monthly_price"]} paise/month'
-            )
+            basis_label = "/vehicle/mo" if price_basis == "VEHICLE" else "/company/mo"
+            self.stdout.write(f"Feature {feature.key}: {before['monthly_price']} -> {after['monthly_price']} paise{basis_label}")
             if applied:
                 for key, value in after.items():
                     setattr(feature, key, value)
                 feature.save(update_fields=list(after))
-                AdminAuditLog.objects.create(
-                    action='FEATURE_PRICING_REVIEW_APPLIED',
-                    object_type='Feature',
-                    object_id=str(feature.pk),
-                    reason=REASON,
-                    metadata={'review_date': REVIEW_DATE, 'feature_key': feature.key, 'before': before, 'after': after},
-                )
-        fields = ('monthly_price', 'quarterly_price', 'annual_price')
-        for plan in Plan.objects.select_for_update().filter(slug__in=PLAN_PRICES, currency='INR').order_by('slug'):
+                AdminAuditLog.objects.create(action="FEATURE_PRICING_REVIEW_APPLIED", object_type="Feature",
+                    object_id=str(feature.pk), reason=REASON, metadata={"review_date": REVIEW_DATE,
+                        "feature_key": feature.key, "before": before, "after": after})
+        fields = ("monthly_price", "quarterly_price", "semi_annual_price", "annual_price")
+        for plan in Plan.objects.select_for_update().filter(slug__in=PLAN_PRICES, currency="INR").order_by("slug"):
             before = {field: getattr(plan, field) for field in fields}
             after = dict(zip(fields, PLAN_PRICES[plan.slug], strict=False))
             if before == after:

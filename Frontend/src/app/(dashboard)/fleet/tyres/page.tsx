@@ -28,7 +28,7 @@ import {
   UiIconButton,
 } from "@/components/product-ui";
 import { showNotice } from "@/components/product-dialogs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
   Truck,
@@ -161,51 +161,49 @@ export default function TyresPage() {
     vehicle: "",
   });
 
-  useEffect(() => {
-    loadTabData(activeTab);
-  }, [activeTab, filters]);
+    const loadTabData = useCallback(async (tab: string) => {
+        setLoading(prev => ({ ...prev, [tab]: true }));
+        try {
+            switch (tab) {
+                case "tyres":
+                    const tr = await apiFetch(`/fleet/tyres?status=${filters.status}&brand=${filters.brand}`);
+                    if (tr.ok) setTyres((await tr.json()).results || []);
+                    break;
+                case "brands":
+                    const br = await apiFetch("/fleet/tyre/brands");
+                    if (br.ok) setBrands(await br.json());
+                    break;
+                case "models":
+                    const mo = await apiFetch("/fleet/tyre/models");
+                    if (mo.ok) setModels(await mo.json());
+                    break;
+                case "rotations":
+                    const ro = await apiFetch("/fleet/tyre/rotations");
+                    if (ro.ok) setRotations(await ro.json());
+                    break;
+                case "retreads":
+                    const rt = await apiFetch("/fleet/tyre/retreads");
+                    if (rt.ok) setRetreads(await rt.json());
+                    break;
+                case "schedules":
+                    const sc = await apiFetch("/fleet/tyre/rotation-schedules");
+                    if (sc.ok) setSchedules(await sc.json());
+                    break;
+                case "analytics":
+                    const an = await apiFetch("/fleet/tyre/analytics");
+                    if (an.ok) setAnalytics(await an.json());
+                    break;
+            }
+        } catch (e) {
+            console.error("Failed to load:", e);
+        } finally {
+            setLoading(prev => ({ ...prev, [tab]: false }));
+        }
+    }, [filters]);
 
-  async function loadTabData(tab: string) {
-    setLoading((prev) => ({ ...prev, [tab]: true }));
-    try {
-      switch (tab) {
-        case "tyres":
-          const tr = await apiFetch(
-            `/fleet/tyres?status=${filters.status}&brand=${filters.brand}`,
-          );
-          if (tr.ok) setTyres((await tr.json()).results || []);
-          break;
-        case "brands":
-          const br = await apiFetch("/fleet/tyre/brands");
-          if (br.ok) setBrands(await br.json());
-          break;
-        case "models":
-          const mo = await apiFetch("/fleet/tyre/models");
-          if (mo.ok) setModels(await mo.json());
-          break;
-        case "rotations":
-          const ro = await apiFetch("/fleet/tyre/rotations");
-          if (ro.ok) setRotations(await ro.json());
-          break;
-        case "retreads":
-          const rt = await apiFetch("/fleet/tyre/retreads");
-          if (rt.ok) setRetreads(await rt.json());
-          break;
-        case "schedules":
-          const sc = await apiFetch("/fleet/tyre/rotation-schedules");
-          if (sc.ok) setSchedules(await sc.json());
-          break;
-        case "analytics":
-          const an = await apiFetch("/fleet/tyre/analytics");
-          if (an.ok) setAnalytics(await an.json());
-          break;
-      }
-    } catch (e) {
-      console.error("Failed to load:", e);
-    } finally {
-      setLoading((prev) => ({ ...prev, [tab]: false }));
-    }
-  }
+    useEffect(() => {
+        void loadTabData(activeTab);
+    }, [activeTab, loadTabData]);
 
   async function createBrand(name: string, manufacturer: string) {
     setSaving(true);

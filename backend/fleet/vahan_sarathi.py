@@ -1,5 +1,5 @@
 """
-VAHAN & SARATHI Automated Verification for KriyoPay Fleet module.
+VAHAN & SARATHI Automated Verification for KriyoConnect Fleet module.
 
 Provides integration with government APIs for:
 - VAHAN: Vehicle RC details, road tax validity, national permits, fitness certificate

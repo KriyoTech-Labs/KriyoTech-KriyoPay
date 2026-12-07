@@ -1,4 +1,4 @@
-# KriyoPay Three-Way Matching Rules
+# KriyoConnect Three-Way Matching Rules
 
 ## Principles
 

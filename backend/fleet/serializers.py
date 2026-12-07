@@ -494,47 +494,29 @@ class FleetTripSerializer(serializers.ModelSerializer):
     def get_manifest_items(self, obj):
         items = list(obj.manifest_items.all())
         if not items and obj.transport_order_id:
-            return [
-                {
-                    'order_id': str(obj.transport_order_id),
-                    'order_number': obj.transport_order.order_number,
-                    'customer': obj.transport_order.customer.name,
-                    'quantity': str(obj.transport_order.load_quantity)
-                    if obj.transport_order.load_quantity is not None
-                    else None,
-                    'load_unit': obj.transport_order.load_unit,
-                }
-            ]
-        return [
-            {
-                'order_id': str(item.order_id),
-                'order_number': item.order.order_number,
-                'customer': item.order.customer.name,
-                'quantity': str(item.quantity) if item.quantity is not None else None,
-                'load_unit': item.load_unit,
-            }
-            for item in items
-        ]
+            return [{"order_id": str(obj.transport_order_id), "order_number": obj.transport_order.order_number,
+                     "customer": obj.transport_order.customer.name, "quantity": str(obj.transport_order.load_quantity) if obj.transport_order.load_quantity is not None else None,
+                     "load_unit": obj.transport_order.load_unit}]
+        return [{"order_id": str(item.order_id), "order_number": item.order.order_number,
+                 "customer": item.order.customer.name, "quantity": str(item.quantity) if item.quantity is not None else None,
+                 "load_unit": item.load_unit, "status": item.status} for item in items]
 
     def get_stops(self, obj):
-        return [
-            {
-                'id': str(stop.id),
-                'sequence': stop.sequence,
-                'order_id': str(stop.order_id),
-                'order_number': stop.order.order_number,
-                'kind': stop.kind,
-                'address': stop.address,
-                'latitude': str(stop.latitude) if stop.latitude is not None else None,
-                'longitude': str(stop.longitude) if stop.longitude is not None else None,
-                'window_start': stop.window_start.isoformat() if stop.window_start else None,
-                'window_end': stop.window_end.isoformat() if stop.window_end else None,
-                'service_minutes': stop.service_minutes,
-                'planned_at': stop.planned_at.isoformat() if stop.planned_at else None,
-                'status': stop.status,
-            }
-            for stop in obj.stops.select_related('order').order_by('sequence')
-        ]
+        cached = getattr(obj, "_prefetched_objects_cache", {})
+        stops = cached["stops"] if "stops" in cached else obj.stops.select_related("order").order_by("sequence")
+        photo_stops = set()
+        if self.context.get("include_driver_captures"):
+            from fleet_trips.models import DriverTripCapture
+            photo_stops = set(obj.driver_captures.filter(kind=DriverTripCapture.Kind.POD)
+                              .values_list("stop_id", flat=True))
+        return [{"id": str(stop.id), "sequence": stop.sequence, "order_id": str(stop.order_id),
+                 "order_number": stop.order.order_number, "kind": stop.kind, "address": stop.address,
+                 "latitude": str(stop.latitude) if stop.latitude is not None else None,
+                 "longitude": str(stop.longitude) if stop.longitude is not None else None,
+                 "window_start": stop.window_start.isoformat() if stop.window_start else None,
+                 "window_end": stop.window_end.isoformat() if stop.window_end else None,
+                 "service_minutes": stop.service_minutes, "planned_at": stop.planned_at.isoformat() if stop.planned_at else None,
+                 "status": stop.status, "pod_uploaded": stop.pk in photo_stops} for stop in stops]
 
     def _totals(self, obj):
         cached = getattr(obj, '_fleet_totals_cache', None)
@@ -776,59 +758,21 @@ class DriverSalaryRecordSerializer(serializers.ModelSerializer):
     deductions = serializers.SerializerMethodField()
     adjustments = serializers.SerializerMethodField()
     driver_id = serializers.UUIDField(write_only=True, required=False)
-    submitted_by_name = serializers.CharField(source='submitted_by.get_full_name', read_only=True, default='')
-    approved_by_name = serializers.CharField(source='approved_by.get_full_name', read_only=True, default='')
+    submitted_by_name = serializers.CharField(source="submitted_by.get_full_name", read_only=True, default="")
+    approved_by_name = serializers.CharField(source="approved_by.get_full_name", read_only=True, default="")
+    submitted_by_current_user = serializers.SerializerMethodField()
 
     class Meta:
         model = DriverSalaryRecord
-        fields = [
-            'id',
-            'driver_id',
-            'driver',
-            'period_start',
-            'settlement_number',
-            'salary_amount',
-            'trip_earnings_amount',
-            'driver_expense_reimbursement_amount',
-            'driver_expense_reimbursements',
-            'gross_earnings_amount',
-            'deductions',
-            'adjustments',
-            'advance_recovered_amount',
-            'net_payable_amount',
-            'paid_amount',
-            'remaining_amount',
-            'status',
-            'submitted_by_name',
-            'submitted_at',
-            'approved_by_name',
-            'approved_at',
-            'review_note',
-            'notes',
-            'payments',
-            'created_at',
-        ]
-        read_only_fields = [
-            'id',
-            'driver',
-            'settlement_number',
-            'trip_earnings_amount',
-            'gross_earnings_amount',
-            'paid_amount',
-            'remaining_amount',
-            'status',
-            'submitted_by_name',
-            'submitted_at',
-            'approved_by_name',
-            'approved_at',
-            'review_note',
-            'payments',
-            'created_at',
-        ]
-        extra_kwargs = {'salary_amount': {'required': False}}
+        fields = ["id", "driver_id", "driver", "period_start", "settlement_number", "salary_amount", "trip_earnings_amount", "driver_expense_reimbursement_amount", "driver_expense_reimbursements", "gross_earnings_amount", "deductions", "adjustments", "advance_recovered_amount", "net_payable_amount", "paid_amount", "remaining_amount", "status", "submitted_by_name", "submitted_by_current_user", "submitted_at", "approved_by_name", "approved_at", "review_note", "notes", "payments", "created_at"]
+        read_only_fields = ["id", "driver", "settlement_number", "trip_earnings_amount", "gross_earnings_amount", "paid_amount", "remaining_amount", "status", "submitted_by_name", "submitted_at", "approved_by_name", "approved_at", "review_note", "payments", "created_at"]
+        extra_kwargs = {"salary_amount": {"required": False}}
 
     def get_driver(self, obj):
         return {'id': str(obj.driver_id), 'name': obj.driver.name}
+
+    def get_submitted_by_current_user(self, obj):
+        return obj.submitted_by_id is not None and obj.submitted_by_id == self.context.get("viewer_id")
 
     def get_paid_amount(self, obj):
         paid = obj.payments.aggregate(total=Sum('amount'))['total'] or 0
@@ -867,23 +811,16 @@ class DriverSalaryRecordSerializer(serializers.ModelSerializer):
         return f'{total:.2f}'
 
     def get_adjustments(self, obj):
-        return [
-            {
-                'id': str(item.id),
-                'kind': item.kind,
-                'category': item.category,
-                'amount': f'{item.amount:.2f}',
-                'reason': item.reason,
-                'adjustment_date': item.adjustment_date.isoformat(),
-                'status': item.status,
-                'review_note': item.review_note,
-                'original_payment_id': str(item.original_payment_id) if item.original_payment_id else None,
-                'evidence_filename': item.evidence.filename if item.evidence_id else '',
-            }
-            for item in obj.adjustments.select_related(
-                'evidence', 'original_payment', 'submitted_by', 'approved_by'
-            ).order_by('-created_at')
-        ]
+        viewer_id = self.context.get("viewer_id")
+        return [{
+            "id": str(item.id), "kind": item.kind, "category": item.category,
+            "amount": f"{item.amount:.2f}", "reason": item.reason,
+            "adjustment_date": item.adjustment_date.isoformat(), "status": item.status,
+            "review_note": item.review_note,
+            "original_payment_id": str(item.original_payment_id) if item.original_payment_id else None,
+            "evidence_filename": item.evidence.filename if item.evidence_id else "",
+            "submitted_by_current_user": viewer_id is not None and item.submitted_by_id == viewer_id,
+        } for item in obj.adjustments.select_related("evidence").order_by("-created_at")]
 
     def get_advance_recovered_amount(self, obj):
         recovered = obj.advance_recoveries.aggregate(total=Sum('amount'))['total'] or 0

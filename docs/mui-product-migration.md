@@ -1,4 +1,4 @@
-# KriyoPay MUI migration
+# KriyoConnect MUI migration
 
 ## Coverage
 

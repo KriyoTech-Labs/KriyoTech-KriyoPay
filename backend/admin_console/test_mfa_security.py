@@ -117,9 +117,10 @@ def test_challenges_expire_are_scoped_and_lock_after_five_failures(staff):
 
 def test_auth_challenge_is_consumed_once_and_both_login_routes_use_same_policy(staff):
     enroll(staff)
-    pending = login(staff, '/api/v1/admin/auth/login')
-    assert 'access' not in pending
-    body = {'mfa_pending_token': pending['mfa_pending_token'], 'code': get_totp_token(decrypt_secret(staff.mfa_secret))}
+    pending = login(staff, "/api/v1/admin/auth/login")
+    assert "access" not in pending
+    next_step = staff.mfa_last_verified_at.timestamp() + 30
+    body = {"mfa_pending_token": pending["mfa_pending_token"], "code": get_totp_token(decrypt_secret(staff.mfa_secret), for_time=next_step)}
     client = APIClient()
     response = client.post('/api/v1/admin/auth/mfa/verify', body, format='json')
     assert response.status_code == HTTPStatus.OK, response.data

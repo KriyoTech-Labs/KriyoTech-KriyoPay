@@ -50,21 +50,14 @@ test("adds a branch through the directory and switches the active branch", async
   await expectNoPageOverflow(page);
 });
 
-test("scopes invoice requests to the branch selected in the workspace header", async ({
-  page,
-}) => {
+test('scopes invoice requests to the branch selected in the workspace header', async ({ page, isMobile }) => {
   await signIn(page);
-  await page.goto("/invoices");
-  await expect(
-    page.getByRole("heading", { name: "Supplier invoices" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Switch branch" }).click();
-  const south = page.waitForRequest(
-    (request) =>
-      new URL(request.url()).pathname.endsWith("/invoices/") &&
-      request.headers()["x-branch"] === "south",
-  );
-  await page.getByRole("menuitem", { name: /South depot/ }).click();
+  await page.goto('/invoices');
+  await expect(page.getByRole('heading', { name: 'Supplier invoices' })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Workspace actions' }).click();
+  await page.getByRole('button', { name: 'Switch branch' }).click();
+  const south = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/invoices/') && request.headers()['x-branch'] === 'south');
+  await page.getByRole('menuitem', { name: /South depot/ }).click();
   await south;
   await expect(
     page.getByRole("button", { name: "Switch branch" }),

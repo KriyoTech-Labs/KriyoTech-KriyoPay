@@ -4,7 +4,7 @@ Implemented: 26 October 2026 (Asia/Calcutta).
 
 ## Scope
 
-This stage repairs R1–R5 from KRIYOPAY_PROMPT_COMPARISON.md. It does not add merchant settlement ingestion, multi-currency matching, AI or bank transfer initiation.
+This stage repairs R1–R5 from KRIYOCONNECT_PROMPT_COMPARISON.md. It does not add merchant settlement ingestion, multi-currency matching, AI or bank transfer initiation.
 
 ### Billing webhook recovery
 

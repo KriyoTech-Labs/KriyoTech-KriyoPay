@@ -1,4 +1,4 @@
-# KriyoPay Data Model
+# KriyoConnect Data Model
 
 ## Conventions
 
