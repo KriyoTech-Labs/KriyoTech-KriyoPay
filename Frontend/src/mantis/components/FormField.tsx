@@ -20,7 +20,10 @@ export interface FormFieldProps {
 }
 
 export interface TextFieldProps extends FormFieldProps {
-  type?: "text" | "email" | "password" | "number" | "tel" | "url";
+  type?: "text" | "email" | "password" | "number" | "tel" | "url" | "search" | "date" | "datetime-local";
+  multiline?: boolean;
+  minRows?: number;
+  maxRows?: number;
   placeholder?: string;
   min?: string | number;
   max?: string | number;
@@ -43,6 +46,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
     fullWidth = true,
     size = "medium",
     type = "text",
+    multiline,
+    minRows,
+    maxRows,
     placeholder,
     min,
     max,
@@ -66,6 +72,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         fullWidth={fullWidth}
         size={size}
         type={type}
+        multiline={multiline}
+        minRows={minRows}
+        maxRows={maxRows}
         placeholder={placeholder}
         value={value}
         onChange={onChange}

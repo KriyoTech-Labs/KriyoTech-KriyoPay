@@ -5,27 +5,31 @@ import { ArrowRight, ClipboardList, PackageOpen, Plus, RefreshCw, Settings2 } fr
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
+import { MainCard, SearchInput } from "@/mantis";
+import MuiTable from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import { WorkspaceRegister, type Register } from "@/components/workspace-register";
 import {
-  Field, LocationForm, NewWork, Select, SetupForm, WorkStep, fieldStyle, kinds, labels, warehouseRequest,
+  Field, LocationForm, NewWork, Select, SetupForm, WorkStep, kinds, labels, warehouseRequest,
   type Page, type Setup, type Work, type WorkRow,
 } from "./forms";
 
 const workStatuses = ["OPEN", "RECEIVED", "PICKED", "PACKED", "STAGED", "COUNTED", "CLOSED", "CANCELLED"];
-const tableStyle = "w-full text-left text-sm [&_th]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2.5";
 const panel = "rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5";
 const readable = (value: string) => value.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
 const standardError = (error: unknown) => error instanceof Error ? error.message : "Could not load warehouse records.";
 
 function Table({ columns, children }: { columns: string[]; children: ReactNode }) {
-  return <div className="overflow-x-auto rounded-lg border">
-    <table className={tableStyle}>
-      <thead className="bg-muted/70 text-muted-foreground">
-        <tr>{columns.map(label => <th scope="col" key={label}>{label}</th>)}</tr>
-      </thead>
-      <tbody className="divide-y">{children}</tbody>
-    </table>
-  </div>;
+  return <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1, maxWidth: "100%" }}>
+    <MuiTable size="small" aria-label={columns.join(", ")}>
+      <TableHead><TableRow>{columns.map(label => <TableCell key={label} component="th" scope="col" sx={{ whiteSpace: "nowrap" }}>{label}</TableCell>)}</TableRow></TableHead>
+      <TableBody>{children}</TableBody>
+    </MuiTable>
+  </TableContainer>;
 }
 
 function Pager({ page, result, setPage }: { page: number; result: Page<unknown>; setPage: (n: number) => void }) {
@@ -39,7 +43,7 @@ function Pager({ page, result, setPage }: { page: number; result: Page<unknown>;
 function WorkDetail({ work, writable, onSave, onClose }: { work: Work; writable: boolean; onSave: (work: Work) => void; onClose: () => void }) {
   const [step, setStep] = useState("");
   const onChange = (next: Work) => { setStep(""); onSave(next); };
-  return <section className={panel} aria-label="Selected warehouse work order">
+  return <MainCard component="section" withContent={false} className={panel} aria-label="Selected warehouse work order">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="text-xs font-medium text-muted-foreground">{kinds[work.kind]} · {work.site_name}</p>
@@ -55,13 +59,13 @@ function WorkDetail({ work, writable, onSave, onClose }: { work: Work; writable:
       {work.dispatch_reference && <span>Dispatch reference {work.dispatch_reference}</span>}
     </div>
     <Table columns={["Item", "Bin", "Planned / system", "Actual", "Batch / serial", "Disposition"]}>
-      {work.lines.map(line => <tr key={line.id}>
-        <td><strong>{line.sku}</strong><div className="text-muted-foreground">{line.name}</div></td>
-        <td>{line.bin_code || "—"}{line.destination_code ? " → " + line.destination_code : ""}</td><td>{readable(line.quantity)}</td><td>{line.actual === null ? "—" : readable(line.actual)}</td>
-        <td>{[line.batch, line.expiry, ...line.serials].filter(Boolean).join(" · ") || "—"}</td>
-        <td>{({ RESTOCK: "In storage", QUARANTINE: "On hold", SCRAP: "Written off" } as Record<string, string>)[line.disposition] || "—"}
-          {line.inspection_note && <div className="text-muted-foreground">{line.inspection_note}</div>}</td>
-      </tr>)}
+      {work.lines.map(line => <TableRow key={line.id}>
+        <TableCell><strong>{line.sku}</strong><div className="text-muted-foreground">{line.name}</div></TableCell>
+        <TableCell>{line.bin_code || "—"}{line.destination_code ? " → " + line.destination_code : ""}</TableCell><TableCell>{readable(line.quantity)}</TableCell><TableCell>{line.actual === null ? "—" : readable(line.actual)}</TableCell>
+        <TableCell>{[line.batch, line.expiry, ...line.serials].filter(Boolean).join(" · ") || "—"}</TableCell>
+        <TableCell>{({ RESTOCK: "In storage", QUARANTINE: "On hold", SCRAP: "Written off" } as Record<string, string>)[line.disposition] || "—"}
+          {line.inspection_note && <div className="text-muted-foreground">{line.inspection_note}</div>}</TableCell>
+      </TableRow>)}
     </Table>
     {writable && <div className="mt-4">
       {step && work.actions.includes(step) ? <WorkStep work={work} action={step} onSave={onChange} onClose={() => setStep("")} /> :
@@ -77,7 +81,7 @@ function WorkDetail({ work, writable, onSave, onClose }: { work: Work; writable:
           {" · "}{entry.actor__username || "Former user"}{" · "}{new Date(entry.created_at).toLocaleString()}</li>
       )}</ol>
     </details>
-  </section>;
+  </MainCard>;
 }
 
 function Trace({ branchRevision }: { branchRevision: number }) {
@@ -98,7 +102,7 @@ function Trace({ branchRevision }: { branchRevision: number }) {
   const lot = register === "lots";
   const fields = lot ? ["sku", "client", "location", "quantity", "batch", "serial", "expiry"]
     : ["sku", "client", "reference", "type", "quantity", "batch", "serials", "from", "to", "date"];
-  return <section className={panel} aria-label="Stock traceability">
+  return <MainCard component="section" withContent={false} className={panel} aria-label="Stock traceability">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-base font-semibold">Traceability</h2>
       <div className="flex gap-2">
@@ -108,7 +112,7 @@ function Trace({ branchRevision }: { branchRevision: number }) {
       </div>
     </div>
     <form className="mb-3 flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(value); }}>
-      <Field label="Search traceability"><input className={fieldStyle} value={value} onChange={event => setValue(event.target.value)} /></Field>
+          <SearchInput ariaLabel="Search traceability" placeholder="Search traceability" value={value} onChange={setValue} size="small" />
       <Button type="submit" variant="outline">Search</Button>
       <Button type="button" variant="ghost" aria-label="Refresh traceability" onClick={() => setRefresh(n => n + 1)}><RefreshCw /></Button>
     </form>
@@ -116,11 +120,11 @@ function Trace({ branchRevision }: { branchRevision: number }) {
       !result.count ? <p className="text-sm text-muted-foreground">No matching {lot ? "lots or serials" : "stock movements"}.</p> : <>
         <Table columns={lot ? ["Item", "Stock owner", "Location", "Quantity", "Batch", "Serial", "Expiry"]
           : ["Item", "Stock owner", "Reference", "Movement", "Quantity", "Batch", "Serials", "From", "To", "Date"]}>
-          {result.results.map(row => <tr key={row.id}>{fields.map(field => <td key={field}>{field === "quantity" ? readable(String(row[field])) : row[field] || "—"}</td>)}</tr>)}
+          {result.results.map(row => <TableRow key={row.id}>{fields.map(field => <TableCell key={field}>{field === "quantity" ? readable(String(row[field])) : row[field] || "—"}</TableCell>)}</TableRow>)}
         </Table>
         <Pager page={page} result={result} setPage={setPage} />
       </>}
-  </section>;
+  </MainCard>;
 }
 
 const tabs = [["operations", "Operations"], ["stock", "Stock registers"], ["trace", "Traceability"], ["setup", "Warehouse setup"]] as const;
@@ -217,7 +221,7 @@ export function WarehouseWorkspace({ registers }: { registers: readonly [Registe
         aria-current={id === tab ? "page" : undefined} onClick={() => { if (id !== tab) switchTab(id); }}>{name}</Button>)}
     </nav>
     {feedback && <p role="status" className="text-sm font-medium text-primary">{feedback}</p>}
-    {tab === "setup" && <section className={panel} aria-label="Warehouse setup">
+    {tab === "setup" && <MainCard component="section" withContent={false} className={panel} aria-label="Warehouse setup">
       <h2 className="mb-3 flex items-center gap-2 text-base font-semibold"><Settings2 size={18} /> Site, location and item setup</h2>
       {setupError ? <p role="alert" className="text-sm text-destructive">{setupError}</p> : !setup ? <p role="status">Loading setup…</p> :
         !setup.writable ? <p className="text-sm text-muted-foreground">Your role can review warehouse records.</p> :
@@ -226,25 +230,25 @@ export function WarehouseWorkspace({ registers }: { registers: readonly [Registe
             {setup.locations.length > 0 && <LocationForm setup={setup} key={"location-" + branchRevision}
               onSave={() => { setFeedback("Warehouse location updated."); refresh(); }} />}
           </div>}
-    </section>}
+    </MainCard>}
     {tab === "stock" && <WorkspaceRegister title="Stock registers" description="Review stock by item, location and owner." registers={registers} embedded />}
     {tab === "trace" && <Trace key={branchRevision} branchRevision={branchRevision} />}
     {tab === "operations" && <>
       {setupError && <p role="alert" className="text-sm text-destructive">{setupError}</p>}
-      {setup && !setup.sites.length && <section className={panel}>
+      {setup && !setup.sites.length && <MainCard component="section" withContent={false} className={panel}>
         <h2 className="flex items-center gap-2 font-semibold"><PackageOpen size={18} /> No warehouse sites in this branch</h2>
         {setup.writable && <Button type="button" variant="link" className="px-0" onClick={() => switchTab("setup")}>Set up a warehouse</Button>}
-      </section>}
-      {creating && setup && <section className={panel} aria-label="New warehouse work order">
+      </MainCard>}
+      {creating && setup && <MainCard component="section" withContent={false} className={panel} aria-label="New warehouse work order">
         <h2 className="mb-4 text-base font-semibold">New work order</h2>
         <NewWork setup={setup} onSave={saved} onClose={() => setCreating(false)} />
-      </section>}
+      </MainCard>}
       {loadingWork && <p role="status">Loading work order…</p>}
       {work && <WorkDetail key={work.id} work={work} writable={Boolean(setup?.writable)} onSave={saved} onClose={() => setWork(null)} />}
-      <section className={panel} aria-label="Warehouse register">
+      <MainCard component="section" withContent={false} className={panel} aria-label="Warehouse register">
         <h2 className="mb-3 flex items-center gap-2 text-base font-semibold"><ClipboardList size={18} /> Work orders</h2>
         <form onSubmit={search} className="mb-3 flex flex-wrap items-end gap-2">
-          <Field label="Search by reference or client"><input className={fieldStyle} value={searchValue} onChange={event => setSearchValue(event.target.value)} /></Field>
+          <SearchInput ariaLabel="Search by reference or client" placeholder="Search by reference or client" value={searchValue} onChange={setSearchValue} size="small" style={{ minWidth: 240 }} />
           <Field label="Work type"><Select value={filter.kind} onChange={value => updateFilter("kind", value)} placeholder="All types"
             options={Object.entries(kinds).map(([id, name]) => ({ id, name }))} /></Field>
           <Field label="Status"><Select value={filter.status} onChange={value => updateFilter("status", value)} placeholder="All statuses"
@@ -257,15 +261,15 @@ export function WarehouseWorkspace({ registers }: { registers: readonly [Registe
         {result && !result.count && <p className="text-sm text-muted-foreground">No matching work orders.</p>}
         {result && result.count > 0 && <>
           <Table columns={["Reference", "Type", "Warehouse", "Stock owner", "Planned", "Status"]}>
-            {result.results.map(row => <tr key={row.id}>
-              <td><Button size="sm" type="button" variant="link" className="px-0" disabled={loadingWork} onClick={() => void open(row)}>{row.reference}</Button></td>
-              <td>{kinds[row.kind]}</td><td>{row.site_name}</td><td>{row.client}</td><td>{row.planned_date || "—"}</td>
-              <td><StatusBadge status={row.status} label={labels[row.status]} tone={row.status === "CLOSED" ? "success" : row.status === "CANCELLED" ? "neutral" : "information"} /></td>
-            </tr>)}
+            {result.results.map(row => <TableRow key={row.id}>
+              <TableCell><Button size="sm" type="button" variant="link" className="px-0" disabled={loadingWork} onClick={() => void open(row)}>{row.reference}</Button></TableCell>
+              <TableCell>{kinds[row.kind]}</TableCell><TableCell>{row.site_name}</TableCell><TableCell>{row.client}</TableCell><TableCell>{row.planned_date || "—"}</TableCell>
+              <TableCell><StatusBadge status={row.status} label={labels[row.status]} tone={row.status === "CLOSED" ? "success" : row.status === "CANCELLED" ? "neutral" : "information"} /></TableCell>
+            </TableRow>)}
           </Table>
           <Pager page={page} result={result} setPage={setPage} />
         </>}
-      </section>
+      </MainCard>
     </>}
   </main>;
 }

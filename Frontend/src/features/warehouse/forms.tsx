@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useEffect, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SearchInput, SelectField, TextField } from "@/mantis";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import { apiFetch } from "@/lib/api";
 
 export const kinds = { INBOUND: "Inbound ASN", OUTBOUND: "Outbound order", RETURN: "Return authorization", COUNT: "Cycle count", TRANSFER: "Bin transfer" } as const;
@@ -57,27 +60,30 @@ export async function warehouseRequest<T>(path: string, data?: object, method = 
   return body as T;
 }
 
-export const fieldStyle = "w-full min-h-9 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground";
 export const fieldsStyle = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 export function Field({ label, children }: { label: string; children: ReactNode }) {
+  const content = Children.toArray(children);
+  if (content.some(child => isValidElement(child) && (child.type === Select || child.type === Edit))) {
+    return <div className="min-w-0">{content.map((child, index) => isValidElement(child) && (child.type === Select || child.type === Edit)
+      ? cloneElement(child as ReactElement<{ label?: string }>, { label, key: child.key ?? index }) : child)}</div>;
+  }
   return <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">{label}{children}</label>;
 }
 
-export function Select({ value, onChange, options, placeholder, required }: {
-  value: string; onChange: (value: string) => void; options: Option[]; placeholder: string; required?: boolean;
+export function Select({ value, onChange, options, placeholder, required, label = placeholder }: {
+  value: string; onChange: (value: string) => void; options: Option[]; placeholder: string; required?: boolean; label?: string;
 }) {
-  return <select className={fieldStyle} value={value} onChange={event => onChange(event.target.value)} required={required}>
-    <option value="">{placeholder}</option>
-    {options.map(option => <option value={option.id} key={option.id}>{option.code ? option.code + " · " : ""}{option.name}</option>)}
-  </select>;
+  return <SelectField name={label.toLowerCase().replace(/[^a-z0-9]+/g, "-")} label={label} value={value} onChange={event => onChange((event.target as HTMLSelectElement).value)}
+    options={[{ value: "", label: placeholder }, ...options.map(option => ({ value: option.id, label: (option.code ? option.code + " · " : "") + option.name }))]}
+    required={required} native size="small" />;
 }
 
-function Edit({ values, name, onChange, type = "text", required = false, min, step, maxLength }: {
+function Edit({ values, name, onChange, type = "text", required = false, min, step, maxLength, label = name }: {
   values: Record<string, string>; name: string; onChange: (name: string, value: string) => void;
-  type?: string; required?: boolean; min?: string; step?: string; maxLength?: number;
+  type?: "text" | "date" | "number"; required?: boolean; min?: string; step?: string; maxLength?: number; label?: string;
 }) {
-  return <input className={fieldStyle} type={type} value={values[name] || ""} onChange={event => onChange(name, event.target.value)}
-    required={required} min={min} step={step} maxLength={maxLength} />;
+  return <TextField name={name} label={label} type={type} size="small" value={values[name] || ""} onChange={event => onChange(name, event.target.value)}
+    required={required} min={min} step={step} inputProps={{ maxLength }} />;
 }
 
 function serials(value: string) { return value.split(/[\n,]+/).map(entry => entry.trim()).filter(Boolean); }
@@ -203,9 +209,9 @@ export function NewWork({ setup, onSave, onClose }: { setup: Setup; onSave: (wor
         <Field label="Dispatch staging"><Select value={values.staging || ""} onChange={value => change("staging", value)} options={area("STAGING")} placeholder="Choose staging area" required /></Field>
       </>}
       <Field label="Notes"><Edit values={values} name="notes" onChange={change} maxLength={2000} /></Field>
-      {kind !== "RETURN" && values.site && <Field label="Find an item by code or name"><input className={fieldStyle} value={itemSearch} onChange={event => setItemSearch(event.target.value)} /></Field>}
+      {kind !== "RETURN" && values.site && <SearchInput ariaLabel="Find an item by code or name" placeholder="Find an item by code or name" value={itemSearch} onChange={setItemSearch} size="small" />}
       {kind === "RETURN" && values.site && <>
-        <Field label="Find a dispatched order"><input className={fieldStyle} value={shipmentSearch} onChange={event => setShipmentSearch(event.target.value)} /></Field>
+        <SearchInput ariaLabel="Find a dispatched order" placeholder="Find a dispatched order" value={shipmentSearch} onChange={setShipmentSearch} size="small" />
         <Field label="Dispatched order"><Select value={shipment?.id || ""} options={shipmentOptions.map(row => ({ id: row.id, name: row.reference }))}
           placeholder="Choose dispatched order" required onChange={async id => {
             setShipment(null); setLines([newLine()]);
@@ -374,8 +380,8 @@ export function SetupForm({ setup, onSave }: { setup: Setup; onSave: () => void 
     </div>
     {type === "ITEM" && <div className="flex flex-wrap gap-4">
       {Object.entries({ track_batch_numbers: "Track batches", track_serial_numbers: "Track serials", expiry_tracking: "Track expiry" }).map(([id, label]) =>
-        <label key={id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(flags[id])}
-          onChange={event => setFlags(current => ({ ...current, [id]: event.target.checked }))} />{label}</label>)}
+        <FormControlLabel key={id} control={<Checkbox size="small" checked={Boolean(flags[id])}
+          onChange={event => setFlags(current => ({ ...current, [id]: event.target.checked }))} />} label={label} />)}
     </div>}
     <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Create " + (type === "ITEM" ? "item" : "location")}</Button>
   </form>;

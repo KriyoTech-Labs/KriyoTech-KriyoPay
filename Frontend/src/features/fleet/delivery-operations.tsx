@@ -6,6 +6,9 @@ import { ArrowLeft, CalendarClock, CheckCircle2, CircleAlert, RefreshCw, Truck }
 import { EnterprisePage } from "@/components/enterprise-page";
 import { StatusBadge, type StatusTone } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { AnalyticEcommerce, MainCard, SearchInput, SelectField, TextField } from "@/mantis";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import { canOpenWorkspacePage } from "@/lib/navigation-access";
@@ -41,7 +44,6 @@ const noticeLabels: Record<string, [string, StatusTone]> = {
   SENT: ["Sent", "information"], DELIVERED: ["Delivered", "success"], READ: ["Read", "success"],
   FAILED: ["Failed", "critical"], UNKNOWN: ["Needs verification", "warning"], CANCELLED: ["Cancelled", "neutral"],
 };
-const inputClass = "block min-h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 const localDate = (date: string) => new Date(date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 function dateInput(iso: string | null | undefined) {
   if (!iso) return "";
@@ -111,7 +113,7 @@ function DeliveryCard({ trip, delivery, writable, reasons, onUpdated }: {
     finally { setSaving(false); }
   }
 
-  return <section aria-label={"Delivery " + delivery.order_number} className="space-y-3 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] p-3">
+  return <MainCard component="section" withContent={false} aria-label={"Delivery " + delivery.order_number} className="space-y-3 rounded-lg p-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
         <h3 className="font-semibold">{delivery.order_number}</h3>
@@ -154,31 +156,18 @@ function DeliveryCard({ trip, delivery, writable, reasons, onUpdated }: {
       <form onSubmit={submit} className="space-y-3 rounded-md bg-[var(--brand-subtle)] p-3" aria-label={actionLabel[action]}>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {action === "fail" && <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium"><span>Failure reason</span>
-            <select required className={inputClass} value={reason} onChange={event => setReason(event.target.value)}>
-              <option value="">Choose a reason</option>
-              {Object.entries(reasons).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium"><span>Attempt note{reason === "OTHER" ? "" : " (optional)"}</span>
-            <textarea className={inputClass} maxLength={500} rows={2} required={reason === "OTHER"} value={note} onChange={event => setNote(event.target.value)} />
-          </label>
+          <SelectField name="failure-reason" label="Failure reason" required native size="small" value={reason} onChange={event => setReason((event.target as HTMLSelectElement).value)}
+            placeholder="Choose a reason" options={Object.entries(reasons).map(([value, label]) => ({ value, label }))} />
+          <TextField name="attempt-note" label={`Attempt note${reason === "OTHER" ? "" : " (optional)"}`} size="small" multiline minRows={2} maxRows={5}
+            inputProps={{ maxLength: 500 }} required={reason === "OTHER"} value={note} onChange={event => setNote(event.target.value)} />
         </div>}
         {action === "schedule" && <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium"><span>Window starts</span>
-            <input required type="datetime-local" className={inputClass} value={start} onChange={event => setStart(event.target.value)} />
-          </label>
-          <label className="space-y-1 text-sm font-medium"><span>Window ends</span>
-            <input required type="datetime-local" className={inputClass} value={end} min={start || undefined} onChange={event => setEnd(event.target.value)} />
-          </label>
-          <label className="flex items-start gap-2 text-sm sm:col-span-2">
-            <input type="checkbox" className="mt-0.5" checked={confirmHours} onChange={event => setConfirmHours(event.target.checked)} />
-            <span>I verified the driver’s working hours for this window if no roster shift is recorded.</span>
-          </label>
+          <TextField name="window-start" label="Window starts" type="datetime-local" size="small" required value={start} onChange={event => setStart(event.target.value)} />
+          <TextField name="window-end" label="Window ends" type="datetime-local" size="small" required min={start || undefined} value={end} onChange={event => setEnd(event.target.value)} />
+          <FormControlLabel className="sm:col-span-2" control={<Checkbox size="small" checked={confirmHours} onChange={event => setConfirmHours(event.target.checked)} />}
+            label="I verified the driver’s working hours for this window if no roster shift is recorded." />
         </div>}
-        {action === "complete" && !delivery.stop_id && <label className="space-y-1 text-sm font-medium"><span>Recipient name (optional)</span>
-          <input className={inputClass} maxLength={160} value={signature} onChange={event => setSignature(event.target.value)} />
-        </label>}
+        {action === "complete" && !delivery.stop_id && <TextField name="recipient-name" label="Recipient name (optional)" size="small" inputProps={{ maxLength: 160 }} value={signature} onChange={event => setSignature(event.target.value)} />}
         {action === "complete" && <p className="text-sm">Confirm that the recipient accepted this delivery.</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant={action === "fail" ? "destructive" : "default"} disabled={saving}>
@@ -191,7 +180,7 @@ function DeliveryCard({ trip, delivery, writable, reasons, onUpdated }: {
           variant={next === "fail" || next === "schedule" && delivery.status === "SCHEDULED" ? "outline" : "default"}
           onClick={() => choose(next)}>{next === "schedule" && delivery.status === "SCHEDULED" ? "Change retry window" : actionLabel[next]}</Button>)}
       </div>)}
-  </section>;
+    </MainCard>;
 }
 
 export default function DeliveryOperations() {
@@ -264,48 +253,36 @@ export default function DeliveryOperations() {
       <Button type="button" variant="outline" disabled={loading} onClick={() => void refresh()}><RefreshCw /> Refresh</Button>
     </>}>
     <section aria-label="Delivery metrics" className="grid gap-3 sm:grid-cols-3">
-      <div className="enterprise-panel p-4">
-        <p className="flex items-center gap-2 text-sm text-[var(--brand-muted)]"><CheckCircle2 size={16} aria-hidden /> First-attempt delivery rate</p>
-        <p className="mt-1 text-2xl font-semibold">{metrics?.first_attempt_rate != null ? metrics.first_attempt_rate + "%" : "—"}</p>
-        <p className="mt-1 text-xs text-[var(--brand-muted)]">{metrics?.attempted ? metrics.first_delivered + " of " + metrics.attempted + " first attempts succeeded" : "No recorded first attempts"}</p>
-      </div>
-      <div className="enterprise-panel p-4">
-        <p className="flex items-center gap-2 text-sm text-[var(--brand-muted)]"><CircleAlert size={16} aria-hidden /> First attempts failed</p>
-        <p className="mt-1 text-2xl font-semibold">{metrics ? metrics.attempted - metrics.first_delivered : "—"}</p>
-      </div>
-      <div className="enterprise-panel p-4">
-        <p className="flex items-center gap-2 text-sm text-[var(--brand-muted)]"><Truck size={16} aria-hidden /> Delivered after retry</p>
-        <p className="mt-1 text-2xl font-semibold">{metrics?.redelivered ?? "—"}</p>
-      </div>
+      <AnalyticEcommerce title="First-attempt delivery rate" count={metrics?.first_attempt_rate != null ? metrics.first_attempt_rate + "%" : "—"}
+        description={metrics?.attempted ? metrics.first_delivered + " of " + metrics.attempted + " first attempts succeeded" : "No recorded first attempts"}
+        icon={<CheckCircle2 size={16} aria-hidden />} color="success" />
+      <AnalyticEcommerce title="First attempts failed" count={metrics ? String(metrics.attempted - metrics.first_delivered) : "—"}
+        icon={<CircleAlert size={16} aria-hidden />} color="warning" />
+      <AnalyticEcommerce title="Delivered after retry" count={String(metrics?.redelivered ?? "—")}
+        icon={<Truck size={16} aria-hidden />} color="primary" />
     </section>
     <p className="text-xs text-[var(--brand-muted)]">Metrics cover recorded outcomes in the selected branch over the last 30 days. Each delivery stop or direct order counts once for the first-attempt rate.</p>
-    <div className="enterprise-panel p-4">
+    <MainCard withContent={false} className="p-4">
       <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setSearch(searchInput); setPage(1); }}>
-        <label className="space-y-1 text-sm font-medium"><span>Search trips or orders</span>
-          <input type="search" className={inputClass} value={searchInput} onChange={event => setSearchInput(event.target.value)} />
-        </label>
-        <label className="space-y-1 text-sm font-medium"><span>Delivery view</span>
-          <select className={inputClass} value={view} onChange={event => { setView(event.target.value); setPage(1); }}>
-            <option value="all">Active and recorded</option><option value="active">In progress</option>
-            <option value="needs-retry">Needs redelivery scheduling</option>
-          </select>
-        </label>
+        <SearchInput ariaLabel="Search trips or orders" placeholder="Search trips or orders" size="small" value={searchInput} onChange={setSearchInput} style={{ width: "min(100%, 300px)" }} />
+        <SelectField name="delivery-view" label="Delivery view" size="small" value={view} onChange={event => { setView((event.target as HTMLInputElement).value); setPage(1); }}
+          options={[{ value: "all", label: "Active and recorded" }, { value: "active", label: "In progress" }, { value: "needs-retry", label: "Needs redelivery scheduling" }]} sx={{ minWidth: 230 }} />
         <Button type="submit" variant="outline">Search</Button>
         {tripFilter && <Button type="button" variant="ghost" onClick={clearTrip}>Show all trips</Button>}
       </form>
-    </div>
+    </MainCard>
     {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
     {loading && <p className="text-sm text-[var(--brand-muted)]" role="status">Loading deliveries…</p>}
     {data && !data.results.length && !loading && <p className="enterprise-panel p-4 text-sm text-[var(--brand-muted)]">No deliveries match this view.</p>}
     {data?.results.map(trip =>
-      <article key={branchRevision + "/" + trip.id} className="enterprise-panel space-y-3 p-4">
+      <MainCard component="article" withContent={false} key={branchRevision + "/" + trip.id} className="space-y-3 p-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{trip.trip_number}</h2>
           <p className="text-sm text-[var(--brand-muted)]">{trip.vehicle} · {trip.driver}</p>
         </header>
         {trip.deliveries.map(delivery => <DeliveryCard key={delivery.stop_id || "direct"} trip={trip} delivery={delivery}
           writable={data.writable && access?.workspace_writable !== false} reasons={data.reasons} onUpdated={refresh} />)}
-      </article>,
+      </MainCard>,
     )}
     {!!data?.count && <nav aria-label="Delivery pages" className="flex flex-wrap items-center justify-end gap-2">
       <span className="mr-auto text-sm text-[var(--brand-muted)]">{data.count} trips · Page {page}</span>
