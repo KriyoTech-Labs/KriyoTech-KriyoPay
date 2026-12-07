@@ -3,7 +3,7 @@ import { matchNavigation, workspaceNavigation } from "@/lib/workspace-navigation
 
 const authPages = new Set(["/login", "/admin-login", "/admin-mfa", "/signup", "/onboarding", "/forgot-password", "/reset-password", "/invite/accept"]);
 export function publicIdentityPath(path: string) {
-  return authPages.has(path) || path === "/vendor-portal" || path.startsWith("/portal/");
+  return authPages.has(path) || path.startsWith("/portal/");
 }
 
 export function safeReturnPath(input: string | null) {

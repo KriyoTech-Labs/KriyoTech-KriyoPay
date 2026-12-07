@@ -1,7 +1,8 @@
 "use client";
 
-import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { TextField as MuiTextField, Select, MenuItem, FormControl, InputLabel, FormHelperText, InputAdornment } from "@mui/material";
+import type { TextFieldProps as MuiTextFieldProps } from "@mui/material/TextField";
 import { CalendarMonth, Visibility, VisibilityOff } from "@mui/icons-material";
 import { useState } from "react";
 import { IconButton } from "@mui/material";
@@ -29,7 +30,7 @@ export interface TextFieldProps extends FormFieldProps {
   max?: string | number;
   step?: string | number;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
-  slotProps?: { htmlInput?: React.InputHTMLAttributes<HTMLInputElement>; select?: SelectHTMLAttributes<HTMLSelectElement> };
+  slotProps?: MuiTextFieldProps["slotProps"];
   value?: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
   sx?: SxProps<Theme>;
@@ -78,9 +79,10 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         placeholder={placeholder}
         value={value}
         onChange={onChange}
-        inputProps={{ min, max, step, ...inputProps }}
-        // @ts-expect-error - MUI TextField accepts slotProps at runtime
-        slotProps={slotProps}
+        slotProps={{
+          ...slotProps,
+          htmlInput: { min, max, step, ...inputProps, ...slotProps?.htmlInput },
+        }}
         sx={sx}
         {...props}
       />
@@ -143,25 +145,18 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           onChange={onChange}
           sx={{ minWidth: fullWidth ? "100%" : undefined }}
         >
-          {native ? (
-            <>
-              {placeholder && <option value="" disabled>{placeholder}</option>}
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </>
-          ) : (
-            <>
-              {placeholder && <MenuItem value="" disabled>{placeholder}</MenuItem>}
-              {options.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </>
-          )}
+          {native && placeholder && <option value="" disabled>{placeholder}</option>}
+          {native && options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+          {!native && placeholder && <MenuItem value="" disabled>{placeholder}</MenuItem>}
+          {!native && options.map((option) => (
+            <MenuItem key={option.value} value={option.value}>
+              {option.label}
+            </MenuItem>
+          ))}
         </Select>
         {error && helperText && <FormHelperText error>{helperText}</FormHelperText>}
       </FormControl>
@@ -199,17 +194,17 @@ export function DateField({ label, name, required, disabled, error, helperText, 
       type="date"
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      min={min}
-      max={max}
       sx={sx}
       {...props}
-      // @ts-expect-error - InputProps is valid for MUI TextField but not in types
-      InputProps={{
-        endAdornment: (
-          <InputAdornment position="end">
-            <CalendarMonth color="action" />
-          </InputAdornment>
-        ),
+      slotProps={{
+        htmlInput: { min, max },
+        input: {
+          endAdornment: (
+            <InputAdornment position="end">
+              <CalendarMonth color="action" />
+            </InputAdornment>
+          ),
+        },
       }}
     />
   );
@@ -267,9 +262,8 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
         placeholder={placeholder}
         sx={sx}
         {...props}
-        // @ts-expect-error - InputProps is valid for MUI TextField but not in types
-        InputProps={{
-          ...props,
+        slotProps={{
+          input: {
           endAdornment: showToggle ? (
             <InputAdornment position="end">
               <IconButton
@@ -284,6 +278,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
               </IconButton>
             </InputAdornment>
           ) : undefined,
+          },
         }}
       />
     );

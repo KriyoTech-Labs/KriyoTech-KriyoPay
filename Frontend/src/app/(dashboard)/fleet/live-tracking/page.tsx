@@ -3,12 +3,13 @@ import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Skeleton, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
+import { MainCard, SearchInput, StatusBadge, LoadingSkeleton, EmptyState } from "@/mantis/components";
 import NextLink from "next/link";
 import { UiBox, UiText } from "@/components/product-ui";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { EnterpriseHeading } from "@/components/enterprise-page";
-import { ArrowLeft, ArrowRight, Clock3, History, LocateFixed, MapPin, MapPinOff, Pause, Play, Radio, RefreshCw, Route, Search, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, History, LocateFixed, MapPin, MapPinOff, Pause, Play, Radio, RefreshCw, Route, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { canOpenWorkspacePage } from "@/lib/navigation-access";
 import { tripRegisterHref } from "@/lib/fleet-workflow-links";
@@ -37,12 +38,7 @@ const panel = {
 const count = new Intl.NumberFormat("en-IN");
 
 function GpsBadge({ status }: { status: LiveTruck["status"] }) {
-  const style = gpsStyles[status];
-  return <Box component="span" sx={{
-    display: "inline-flex", alignItems: "center", gap: .5, bgcolor: style.background, color: style.color,
-    px: .75, py: .25, borderRadius: 99, fontSize: ".6875rem", fontWeight: 700, whiteSpace: "nowrap",
-    "&::before": { content: '""', width: 6, height: 6, borderRadius: "50%", bgcolor: "currentColor" },
-  }}>{gpsLabels[status]}</Box>;
+  return <StatusBadge variant={status === "LIVE" ? "success" : status === "STALE" ? "warning" : "default"} label={gpsLabels[status]} />;
 }
 function locationAge(truck: LiveTruck) {
   if (!truck.captured_at) return "No location received";
@@ -298,9 +294,9 @@ export default function FleetLiveTrackingPage() {
       </ButtonBase>)}
     </Box>
 
-    {loading ? <Box role="status" aria-label={t("Loading live truck locations")} sx={{ ...panel, p: 2 }}>
-      <Skeleton aria-hidden variant="rounded" height={320} />
-    </Box> : !trips.length ? <Box component="section" sx={{ ...panel, flex: 1, minHeight: 260, display: "grid", placeItems: "center", textAlign: "center", p: 3 }}>
+    {loading ? <MainCard component="section" withContent={false} role="status" aria-label={t("Loading live truck locations")} sx={{ ...panel, p: 2 }}>
+      <LoadingSkeleton variant="rectangular" height={320} />
+    </MainCard> : !trips.length ? <MainCard component="section" withContent={false} sx={{ ...panel, flex: 1, minHeight: 260, display: "grid", placeItems: "center", textAlign: "center", p: 3 }}>
       <Box>
         <Box sx={{ mx: "auto", display: "grid", placeItems: "center", width: 48, height: 48, borderRadius: 1.5, bgcolor: "var(--brand-selected)", color: "var(--brand-text)" }}><MapPin size={22} aria-hidden /></Box>
         <Typography component="h2" sx={{ mt: 1.5, fontSize: "1.125rem", fontWeight: 700 }}>{error ? t("Live locations unavailable") : t("No active trips to track")}</Typography>
@@ -309,7 +305,7 @@ export default function FleetLiveTrackingPage() {
         </Typography>
         {!error && canOpenWorkspacePage("/fleet/dispatch", access) && <Button component={NextLink} href="/fleet/dispatch" endIcon={<ArrowRight size={15} aria-hidden />} sx={{ mt: 1 }}>{t("Open dispatch")}</Button>}
       </Box>
-    </Box> : <Box sx={{
+    </MainCard> : <Box sx={{
       flex: 1, minWidth: 0, display: "grid", alignItems: "start", gap: { xs: 1.5, sm: 2 },
       gridTemplateColumns: "minmax(0, 1fr)", gridTemplateAreas: '"trucks" "map" "details"',
       "@container live-operations (min-width: 720px)": {
@@ -319,16 +315,12 @@ export default function FleetLiveTrackingPage() {
         gridTemplateColumns: "minmax(250px, 22%) minmax(0, 1fr) minmax(270px, 23%)", gridTemplateAreas: '"trucks map details"',
       },
     }}>
-      <Box component="section" aria-labelledby="live-trucks-heading" sx={{ ...panel, gridArea: "trucks" }}>
+      <MainCard component="section" withContent={false} aria-labelledby="live-trucks-heading" sx={{ ...panel, gridArea: "trucks" }}>
         <Box sx={{ p: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
           <Typography id="live-trucks-heading" component="h2" sx={{ fontSize: "1rem", fontWeight: 700 }}>{t("Active trucks")}</Typography>
           <Typography variant="caption" color="text.secondary">{count.format(visibleTrips.length)}{t(" of ")}{count.format(trips.length)}{t(" trips shown")}</Typography>
-          <TextField fullWidth size="small" value={query} onChange={event => { setQuery(event.target.value); setFocusTruck(false); }}
-            placeholder={t("Truck, driver, trip, or route")}
-            slotProps={{
-              htmlInput: { "aria-label": "Search active trucks" },
-              input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> },
-            }} sx={{ mt: 1.25 }} />
+          <SearchInput size="small" value={query} onChange={value => { setQuery(value); setFocusTruck(false); }}
+            placeholder={t("Truck, driver, trip, or route")} ariaLabel={t("Search active trucks")} />
         </Box>
         {visibleTrips.length ? <Box component="ul" sx={{
           m: 0, p: 0, listStyle: "none", overflowY: "auto",
@@ -354,13 +346,10 @@ export default function FleetLiveTrackingPage() {
               </Typography>
             </ButtonBase>
           </Box>)}
-        </Box> : <Box sx={{ p: 1.5 }}>
-          <Typography variant="body2" color="text.secondary">{t("No trucks match these filters.")}</Typography>
-          <Button size="small" onClick={clearFilters} sx={{ mt: .5 }}>{t("Clear filters")}</Button>
-        </Box>}
-      </Box>
+        </Box> : <EmptyState variant="search" title={t("No trucks match these filters.")} actionLabel={t("Clear filters")} onAction={clearFilters} sx={{ p: 1.5, minHeight: 0 }} />}
+      </MainCard>
 
-      <Box component="section" aria-labelledby="live-map-heading" sx={{
+      <MainCard component="section" withContent={false} aria-labelledby="live-map-heading" sx={{
         ...panel, gridArea: "map", alignSelf: "stretch", display: "flex", flexDirection: "column",
         "& .fleet-control-map": { flex: 1 },
         "& .fleet-control-map .fleet-map-viewport": { flex: 1, height: "auto", minHeight: "clamp(310px, 48dvh, 620px)" },
@@ -385,7 +374,7 @@ export default function FleetLiveTrackingPage() {
           : <Box sx={{ flex: 1, minHeight: 240, display: "grid", placeItems: "center", p: 2, bgcolor: "var(--brand-subtle)", textAlign: "center" }}>
             <Typography variant="body2" color="text.secondary">{t("Clear the filters to see truck locations.")}</Typography>
           </Box>}
-      </Box>
+      </MainCard>
 
       <Box sx={{ minWidth: 0, gridArea: "details" }}>
         {selected ? <SelectedTrip truck={selected} hasCoordinates={canFocus} /> : <Box component="section" aria-label={t("Selected trip")} sx={{ ...panel, p: 1.5 }}>

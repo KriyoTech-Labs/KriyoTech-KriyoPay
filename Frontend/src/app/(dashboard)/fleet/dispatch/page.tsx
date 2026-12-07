@@ -1,10 +1,10 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
-import { Alert, Box, Button, ButtonBase, Chip, InputAdornment, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, ButtonBase, Typography } from "@mui/material";
 import NextLink from "next/link";
 import { UiForm, UiInput, UiSelect } from "@/components/product-ui";
-import { ContentSkeleton } from "@/components/content-skeleton";
+import { MainCard, SearchInput, StatusBadge, LoadingSkeleton } from "@/mantis/components";
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
@@ -13,7 +13,7 @@ import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import { canOpenWorkspacePage } from "@/lib/navigation-access";
 import { tripBillingHref, tripRegisterHref, tripTrackingHref } from "@/lib/fleet-workflow-links";
-import { ArrowRight, ChevronDown, ClipboardList, FileCheck2, PackageCheck, Route, Search, Truck } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardList, FileCheck2, PackageCheck, Route, Truck } from "lucide-react";
 type Customer = {
     id: string;
     name: string;
@@ -337,7 +337,7 @@ export default function FleetDispatchPage() {
         {loadError && <Alert severity="warning" action={<Button color="inherit" disabled={loading} onClick={() => void load()}>{t("Retry")}</Button>}><ProviderMessage message={loadError} /></Alert>}
         {message && <Alert severity={message.severity}>{message.text}</Alert>}
 
-        <Box component="section" aria-labelledby="dispatch-orders" aria-busy={loading} sx={{
+        <MainCard component="section" withContent={false} aria-labelledby="dispatch-orders" aria-busy={loading} sx={{
             minWidth: 0, overflow: "hidden", bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider",
             borderRadius: 2, boxShadow: "0 2px 6px #20372B08",
         }}>
@@ -345,7 +345,7 @@ export default function FleetDispatchPage() {
                 <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: .75, "& > div": { mt: 0 } }}>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <Typography id="dispatch-orders" component="h2" sx={{ fontSize: "1.0625rem", fontWeight: 700 }}>{t("Order queue")}</Typography>
-                        {loaded && <Chip size="small" label={count.format(visibleOrders.length)} sx={{ bgcolor: "#E8F1E8", color: "#234A37", fontVariantNumeric: "tabular-nums" }} />}
+                        {loaded && <StatusBadge size="small" variant="info" label={count.format(visibleOrders.length)} />}
                     </Box>
                     <LiveData compact onRefresh={refresh} paused={Boolean(loading || busy || exception)} interval={20000} />
                 </Box>
@@ -353,11 +353,8 @@ export default function FleetDispatchPage() {
                     display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) minmax(190px, 24%)" },
                     gap: 1, mt: 1,
                 }}>
-                    <TextField fullWidth size="small" value={search} onChange={event => setSearch(event.target.value)}
-                        placeholder={t("Order, customer, trip, or truck")} slotProps={{
-                            htmlInput: { "aria-label": "Search dispatch orders" },
-                            input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> },
-                        }} />
+                    <SearchInput size="small" value={search} onChange={setSearch}
+                        placeholder={t("Order, customer, trip, or truck")} ariaLabel={t("Search dispatch orders")} />
                     <UiSelect className={input} aria-label="Filter orders by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
                         <option value="">{t("All statuses")}</option><option value="TO_ASSIGN">{t("Needs assignment")}</option><option value="MOVING">{t("In progress")}</option><option value="NEEDS_PROOF">{t("Missing delivery proof")}</option>
                         {lanes.map(lane => <option key={lane.id} value={lane.id}>{lane.title}</option>)}
@@ -365,7 +362,7 @@ export default function FleetDispatchPage() {
                 </Box>
             </Box>
 
-            {loading && !loaded ? <ContentSkeleton variant="table" label={t("Loading dispatch orders")} rows={4} />
+            {loading && !loaded ? <LoadingSkeleton variant="table" rows={4} />
             : visibleOrders.length > 0 ? <>
                 <Box sx={{
                     ...orderRow, display: "none", py: .75, borderTop: "1px solid", borderColor: "divider",
@@ -389,8 +386,6 @@ export default function FleetDispatchPage() {
                         const availableTrucks = suggestions ? suggestions.vehicles.map(candidate => ({ id: candidate.vehicle_id, registration_number: candidate.registration_number })) : activeVehicles;
                         const availableDrivers = suggestions ? suggestions.drivers : activeDrivers;
                         const requiresAttention = proofMissing || awaitingAssignment;
-                        const tone = requiresAttention ? { background: "#F8ECD9", color: "#794310" } : order.status === "DELIVERED"
-                            ? { background: "#E8F1E8", color: "#174C35" } : { background: "#EEF2EC", color: "#53685C" };
                         return <Box component="li" key={order.id} sx={{ borderTop: "1px solid", borderColor: "divider" }}>
                             <Box component="details" className="group">
                                 <Box component="summary" sx={{
@@ -418,9 +413,8 @@ export default function FleetDispatchPage() {
                                         {assignedTrip && <Typography component="span" variant="caption" color="text.secondary">{assignedTrip.vehicle.registration_number} · {assignedTrip.driver.name}</Typography>}
                                     </Box>
                                     <Box component="span" sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: .5 }}>
-                                        <Box component="span" sx={{ px: .75, py: .25, borderRadius: 99, bgcolor: tone.background, color: tone.color, fontWeight: 700, fontSize: ".75rem" }}>
-                                            {proofMissing ? t("Delivery proof missing") : lane?.title || order.status.replaceAll("_", " ")}
-                                        </Box>
+                                        <StatusBadge variant={requiresAttention ? "warning" : order.status === "DELIVERED" ? "success" : "default"}
+                                            label={proofMissing ? t("Delivery proof missing") : lane?.title || order.status.replaceAll("_", " ")} />
                                         {exceptions.length > 0 && <Box component="span" sx={{ color: "#794310", fontSize: ".75rem", fontWeight: 700 }}>
                                             {exceptions.length} {exceptions.length === 1 ? t("follow-up") : t("follow-ups")}
                                         </Box>}
@@ -533,6 +527,6 @@ export default function FleetDispatchPage() {
                 {loaded && filtered ? <Button size="small" onClick={clearFilters} sx={{ mt: .5 }}>{t("Clear filters")}</Button>
                   : loaded && <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t("New transport orders will appear here.")}</Typography>}
             </Box>}
-        </Box>
+        </MainCard>
     </Box>;
 }

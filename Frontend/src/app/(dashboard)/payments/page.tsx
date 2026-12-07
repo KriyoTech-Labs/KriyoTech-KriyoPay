@@ -228,8 +228,8 @@ export default function PaymentsPage() {
     const columns = [
         { id: "invoice", label: t("Invoice / Supplier"), minWidth: 250, render: (invoice: Invoice) => (
             <div>
-                <div className="font-bold text-slate-900">{invoiceNumber(selectedInvoice!)}</div>
-                <div className="mt-0.5 text-slate-600 text-sm">{supplierName(selectedInvoice!)}</div>
+                <div className="font-bold text-slate-900">{invoiceNumber(invoice)}</div>
+                <div className="mt-0.5 text-slate-600 text-sm">{supplierName(invoice)}</div>
             </div>
         )},
         { id: "dueDate", label: t("Due date"), minWidth: 120, align: "center" as const, render: (invoice: Invoice) => invoice.due_date ? dateFormat.format(new Date(invoice.due_date)) : "—" },

@@ -124,7 +124,22 @@ export function useCommercialList<T>(endpoint: string, filters: string) {
       signal: controller.signal,
     })
       .then((result) => {
-        if (!controller.signal.aborted) setData(result);
+        if (controller.signal.aborted) return;
+        // Accept the conventional DRF page shape and legacy unpaginated arrays.
+        if (Array.isArray(result)) {
+          setData({ results: result, count: result.length, previous: null, next: null });
+          return;
+        }
+        if (result && Array.isArray(result.results)) {
+          setData({
+            ...result,
+            count: Number.isFinite(result.count) ? result.count : result.results.length,
+            previous: result.previous ?? null,
+            next: result.next ?? null,
+          });
+          return;
+        }
+        setError("The CRM API returned an unexpected list response. Refresh and try again.");
       })
       .catch((failure: Error) => {
         if (!controller.signal.aborted) setError(failure.message);
@@ -193,11 +208,12 @@ export function CommercialSearch({ onSearch, onClear, children }: { onSearch: (v
 
 export function CommercialResults<T>({ data, error, refresh, setPage, filtered, children }: ReturnType<typeof useCommercialList<T>> & { filtered?: boolean; children: (items: T[]) => ReactNode }) {
   const { t, locale } = useLanguage();
-  if (!data || !data.results.length) return <div className="enterprise-panel">
+  const results = Array.isArray(data?.results) ? data.results : [];
+  if (!data || !results.length) return <div className="enterprise-panel">
     <RegisterState loading={!data && !error} error={error} empty={true} filtered={filtered} onRetry={refresh}>{null}</RegisterState>
   </div>;
   return <>
-    {children(data.results)}
+    {children(results)}
     <nav aria-label={t("Register pagination")} className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <span role="status">{t("{value1} records", { value1: new Intl.NumberFormat(locale).format(data.count) })}</span>
       <div className="flex gap-2">

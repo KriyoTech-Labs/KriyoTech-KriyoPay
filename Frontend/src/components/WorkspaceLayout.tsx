@@ -645,11 +645,11 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
 
   function secondaryActions() {
     return <>
-      {profile && <BranchSwitcher key={scope} onLabelChange={setBranchLabel} showLabel={compact} />}
+      {profile && <BranchSwitcher key={`branch-switcher:${scope}`} onLabelChange={setBranchLabel} showLabel={compact} />}
       <LanguagePicker compact={!compact} />
       {actions.length > 0 && <NavbarButton label={t("Quick create")} showLabel={compact}
         expanded={Boolean(quickAnchor)} onClick={event => setQuickAnchor(event.currentTarget)}><Plus size={19} aria-hidden /></NavbarButton>}
-      {showIntelligence && <ChatbotLauncher key={scope} available={canUseChatbot(profile)} showLabel={compact} />}
+      {showIntelligence && <ChatbotLauncher key={`chatbot:${scope}`} available={canUseChatbot(profile)} showLabel={compact} />}
       {showApprovals && <ApprovalCenter key={`${scope}:${financeBranch}`} onNavigate={closeMenus} showLabel={compact} />}
     </>;
   }

@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from accounts.permissions import HasTenantMembership
@@ -28,6 +29,12 @@ from .serializers import (
     QuoteStatus,
     QuoteTerms,
 )
+
+
+class LeadPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 100
 
 
 def record_event(request, record, action, **metadata):
@@ -73,6 +80,7 @@ class CommercialView:
 
 class LeadList(CommercialView, generics.ListCreateAPIView):
     serializer_class = LeadSerializer
+    pagination_class = LeadPagination
 
     def get_queryset(self):
         return self.scope(Lead.objects.select_related('branch'))

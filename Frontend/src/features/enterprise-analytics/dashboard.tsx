@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Fragment, useCallback, useContext, useEffect, useState, useMemo } from "react";
+import { Fragment, useCallback, useContext, useEffect, useState, useMemo, type ReactNode } from "react";
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
@@ -28,6 +28,8 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Paper from "@mui/material/Paper";
 import Divider from "@mui/material/Divider";
+import { BarChart } from "@mui/x-charts/BarChart";
+import { LineChart } from "@mui/x-charts/LineChart";
 import { ArrowDown, ArrowRight, ArrowUp, Building2, CalendarDays, Download, GitBranch, GripVertical, RefreshCw, Settings2, X, Filter } from "lucide-react";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { LoadingTrack } from "@/components/workspace-loading";
@@ -41,20 +43,7 @@ import type { AnalyticsData, AnalyticsMetric } from "./types";
 import { WidgetBoundary } from "./widget-boundary";
 import { BusinessQuestions } from "./questions";
 import { ActivityCalendar } from "./calendar";
-import { 
-  MainCard, 
-  AnalyticEcommerce, 
-  MonthlyBarChart, 
-  ReportAreaChart, 
-  IncomeAreaChart,
-  SalesChart,
-  UniqueVisitorCard,
-  SaleReportCard,
-  OrdersTable,
-  TransactionHistory,
-  AnalyticsReportCard,
-  RecentOrdersCard
-} from "@/mantis";
+import { MainCard } from "@/mantis";
 
 const number = new Intl.NumberFormat("en-IN");
 const chartNames = {
@@ -148,6 +137,20 @@ function KPI({ metric, currency, canLink }: { metric: AnalyticsMetric; currency:
     </MainCard>
   );
 }
+
+function DashboardChartPanel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return <MainCard variant="outlined" sx={{ height: "100%" }}>
+    <Stack sx={{ gap: 1.5 }}>
+      <Box>
+        <Typography variant="h6" sx={{ fontWeight: 650 }}>{title}</Typography>
+        {description && <Typography variant="body2" color="text.secondary">{description}</Typography>}
+      </Box>
+      {children}
+    </Stack>
+  </MainCard>;
+}
+
+const chartColors = ["#3478D4", "#34BFC0", "#7A6CE0", "#E6A23C", "#D76868", "#608D73"];
 
 export default function EnterpriseAnalytics() {
   const access = useContext(WorkspaceAccessContext);
@@ -435,9 +438,17 @@ export default function EnterpriseAnalytics() {
           )}
           {data?.forecast && activeTab === "intelligence" && (
             <MainCard variant="outlined" sx={{ mt: 2 }}>
-              <div style={{ height: 400 }}>
-                {/* Forecast chart would go here */}
-              </div>
+              <Typography variant="h6" sx={{ fontWeight: 650 }}>Estimated trip deliveries</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Recorded weekly deliveries and the estimate for {windowLabel(data.forecast.start, data.forecast.end)}.
+              </Typography>
+              <BarChart
+                height={300}
+                xAxis={[{ scaleType: "band", data: [...data.forecast.history.map(point => reportingDate(point.start, data.timezone)), reportingDate(data.forecast.start, data.timezone)], tickLabelStyle: { fontSize: 11 } }]}
+                yAxis={[{ min: 0, tickMinStep: 1 }]}
+                series={[{ data: [...data.forecast.history.map(point => point.actual), data.forecast.estimate], label: "Trips", color: chartColors[1] }]}
+                margin={{ top: 18, bottom: 36, left: 12, right: 18 }}
+              />
             </MainCard>
           )}
           {data?.financial_forecasts?.map(forecast => (
@@ -921,51 +932,86 @@ export default function EnterpriseAnalytics() {
 
                 <Grid container spacing={3} sx={{ mt: 2 }}>
                   {layout.map(widget => {
-                    const size = widgetSizes[widget] || "default";
+                    const size = widgetSizes[widget] || (widget === "trend" || widget === "activity" || widget === "cash" || widget === "aging" || widget === "comparison" ? "half" : "default");
                     const gridSize = gridWidgetSizes[size];
                     if (widget === "trend" && trend.length) return (
                       <Grid key={widget} {...gridSize}>
-                        <MainCard variant="outlined" sx={{ height: "100%" }}>
-                          <div style={{ height: 400 }}>
-                            {/* Trend chart */}
-                          </div>
-                        </MainCard>
+                        <DashboardChartPanel title={chartNames.trend} description={windowLabel(data.start, data.end)}>
+                          <LineChart
+                            height={320}
+                            grid={{ horizontal: true }}
+                            xAxis={[{ scaleType: "point", data: trend[0].points.map(point => reportingDate(point.date, data.timezone)), tickLabelStyle: { fontSize: 11 } }]}
+                            yAxis={[{ min: 0, tickMinStep: 1 }]}
+                            series={trend.map((metric, index) => ({
+                              id: metric.id, label: metric.label, data: metric.points.map(point => Number(point.value)),
+                              color: chartColors[index % chartColors.length], area: true, showMark: false,
+                              valueFormatter: value => metric.unit === "money" ? formatMoney(String(value ?? 0), data.currency) : number.format(Number(value ?? 0)),
+                            }))}
+                            margin={{ top: 18, bottom: 34, left: 12, right: 18 }}
+                          />
+                        </DashboardChartPanel>
                       </Grid>
                     );
-                    if (widget === "activity" && breakdown) return (
+                    if (widget === "activity" && breakdown?.items.length) return (
                       <Grid key={widget} {...gridSize}>
-                        <MainCard variant="outlined" sx={{ height: "100%" }}>
-                          <div style={{ height: 400 }}>
-                            {/* Distribution chart */}
-                          </div>
-                        </MainCard>
+                        <DashboardChartPanel title={breakdown.title} description={chartNames.activity}>
+                          <BarChart
+                            layout="horizontal" height={320}
+                            yAxis={[{ scaleType: "band", data: breakdown.items.slice(0, 8).map(item => item.label), tickLabelStyle: { fontSize: 11 } }]}
+                            xAxis={[{ min: 0, tickMinStep: 1 }]}
+                            series={[{ data: breakdown.items.slice(0, 8).map(item => item.value), label: breakdown.title, color: chartColors[0] }]}
+                            margin={{ top: 12, bottom: 28, left: 12, right: 24 }}
+                          />
+                        </DashboardChartPanel>
                       </Grid>
                     );
                     if (widget === "cash" && cash.length) return (
                       <Grid key={widget} {...gridSize}>
-                        <MainCard variant="outlined" sx={{ height: "100%" }}>
-                          <div style={{ height: 400 }}>
-                            {/* Cash chart */}
-                          </div>
-                        </MainCard>
+                        <DashboardChartPanel title={chartNames.cash} description={windowLabel(data.start, data.end)}>
+                          <LineChart
+                            height={320} grid={{ horizontal: true }}
+                            xAxis={[{ scaleType: "point", data: cash[0].points.map(point => reportingDate(point.date, data.timezone)), tickLabelStyle: { fontSize: 11 } }]}
+                            yAxis={[{ min: 0, tickMinStep: 1 }]}
+                            series={cash.map((metric, index) => ({
+                              id: metric.id, label: metric.label, data: metric.points.map(point => Number(point.value)),
+                              color: chartColors[(index + 1) % chartColors.length], area: true, showMark: false,
+                              valueFormatter: value => formatMoney(String(value ?? 0), data.currency),
+                            }))}
+                            margin={{ top: 18, bottom: 34, left: 12, right: 18 }}
+                          />
+                        </DashboardChartPanel>
                       </Grid>
                     );
                     if (widget === "aging" && (overview || section?.id === "finance") && data.aging) return (
                       <Grid key={widget} {...gridSize}>
-                        <MainCard variant="outlined" sx={{ height: "100%" }}>
-                          <div style={{ height: 400 }}>
-                            {/* Aging chart */}
-                          </div>
-                        </MainCard>
+                        <DashboardChartPanel title={chartNames.aging}>
+                          <BarChart
+                            layout="horizontal" height={320}
+                            yAxis={[{ scaleType: "band", data: data.aging.labels, tickLabelStyle: { fontSize: 11 } }]}
+                            xAxis={[{ min: 0, tickMinStep: 1 }]}
+                            series={Object.entries(data.aging.series).map(([label, values], index) => ({
+                              id: label, label, data: values.map(Number), stack: "aging", color: chartColors[index % chartColors.length],
+                              valueFormatter: value => formatMoney(String(value ?? 0), data.currency),
+                            }))}
+                            margin={{ top: 12, bottom: 28, left: 12, right: 24 }}
+                          />
+                        </DashboardChartPanel>
                       </Grid>
                     );
-                    if (widget === "comparison" && comparison && (!overview || comparison.rows.length > 1)) return (
+                    if (widget === "comparison" && comparison?.rows.length) return (
                       <Grid key={widget} {...gridSize}>
-                        <MainCard variant="outlined" sx={{ height: "100%" }}>
-                          <div style={{ height: 400 }}>
-                            {/* Comparison chart */}
-                          </div>
-                        </MainCard>
+                        <DashboardChartPanel title={comparison.title} description={chartNames.comparison}>
+                          <BarChart
+                            layout="horizontal" height={320}
+                            yAxis={[{ scaleType: "band", data: comparison.rows.map(row => row.label), tickLabelStyle: { fontSize: 11 } }]}
+                            xAxis={[{ tickMinStep: 1 }]}
+                            series={Array.from(new Set(comparison.rows.flatMap(row => Object.keys(row.values)))).map((label, index) => ({
+                              id: label, label, data: comparison.rows.map(row => Number(row.values[label] ?? 0)), color: chartColors[index % chartColors.length],
+                              valueFormatter: value => comparison.unit === "money" ? formatMoney(String(value ?? 0), data.currency) : number.format(Number(value ?? 0)),
+                            }))}
+                            margin={{ top: 12, bottom: 28, left: 12, right: 24 }}
+                          />
+                        </DashboardChartPanel>
                       </Grid>
                     );
                     if (widget === "calendar" && data.calendar && (overview || section?.id === data.calendar.section)) {

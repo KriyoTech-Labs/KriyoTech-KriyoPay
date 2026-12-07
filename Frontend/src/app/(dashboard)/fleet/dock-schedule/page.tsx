@@ -3,8 +3,8 @@ import { EnterpriseHeading } from "@/components/enterprise-page";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
 
-import { Alert, Box, Button, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
-import { ContentSkeleton } from "@/components/content-skeleton";
+import { Alert, Box, Button, IconButton, Typography } from "@mui/material";
+import { MainCard, SearchInput, StatusBadge, LoadingSkeleton } from "@/mantis/components";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { UiForm, UiInput, UiSelect, UiTextarea } from "@/components/product-ui";
 import { useListPagination } from "@/components/list-pagination";
@@ -15,7 +15,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { CalendarClock, ChevronDown, CircleAlert, Clock3, ClipboardList, Plus, RefreshCw, Search, Truck, Warehouse, X } from "lucide-react";
+import { CalendarClock, ChevronDown, CircleAlert, Clock3, ClipboardList, Plus, RefreshCw, Truck, Warehouse, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 
 type Dock = { id: string; site_name: string; code: string; name: string; parallel_capacity: number };
@@ -39,13 +39,6 @@ const dateTime = (value: string) => new Date(value).toLocaleString("en-IN", { da
 const count = new Intl.NumberFormat("en-IN");
 const appointmentStatuses = ["BOOKED", "ARRIVED", "LOADING", "COMPLETED", "CANCELLED"];
 const activeStatuses = new Set(["BOOKED", "ARRIVED", "LOADING"]);
-const statusTone: Record<string, { background: string; text: string }> = {
-    BOOKED: { background: "#E7EFED", text: "#245346" },
-    ARRIVED: { background: "#F8ECD9", text: "#794310" },
-    LOADING: { background: "#ECEAF6", text: "#52407F" },
-    COMPLETED: { background: "#E2F0E5", text: "#174C35" },
-    CANCELLED: { background: "#EDF0EB", text: "#53685C" },
-};
 const panel = { minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 2, boxShadow: "0 2px 6px #20372B08", overflow: "hidden" };
 const wideSchedule = "@container dock-workspace (min-width: 860px)";
 const scheduleRow = {
@@ -268,7 +261,7 @@ export default function DockSchedulePage() {
                 "& > :last-child": { gridColumn: "auto" },
             },
         }}>
-            {metrics.map(({ label, value, icon: Icon, note, alert }) => <Box key={label} sx={{
+            {metrics.map(({ label, value, icon: Icon, note, alert }) => <MainCard component="article" withContent={false} key={label} sx={{
                 ...panel, display: "flex", alignItems: "center", gap: 1, minHeight: 74, p: { xs: 1, sm: 1.5 },
             }}>
                 <Box sx={{
@@ -282,13 +275,13 @@ export default function DockSchedulePage() {
                     </Typography>
                     {loaded && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: .25, lineHeight: 1.3 }}>{note}</Typography>}
                 </Box>
-            </Box>)}
+            </MainCard>)}
         </Box>
 
         {loadError && <Alert severity="warning"><ProviderMessage message={loadError} />{loaded ? t(" Showing the previously loaded schedule.") : ""}</Alert>}
         {message && <WorkflowFeedback message={message} />}
 
-        <Box component="section" aria-labelledby="appointments-heading" aria-busy={loading} sx={panel}>
+        <MainCard component="section" withContent={false} aria-labelledby="appointments-heading" aria-busy={loading} sx={panel}>
             <Box component="header" sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 1.25 }}>
                 <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: .75 }}>
                     <Box>
@@ -302,18 +295,14 @@ export default function DockSchedulePage() {
                     </Button>
                 </Box>
                 <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) minmax(190px, 24%)" }, gap: 1, mt: 1.25 }}>
-                    <TextField fullWidth size="small" value={search} onChange={event => setSearch(event.target.value)} placeholder={t("Order, dock, site, or customer")}
-                        slotProps={{
-                            htmlInput: { "aria-label": "Search appointments", maxLength: 150 },
-                            input: { startAdornment: <InputAdornment position="start"><Search size={16} aria-hidden /></InputAdornment> },
-                        }} />
+                    <SearchInput size="small" value={search} onChange={setSearch} placeholder={t("Order, dock, site, or customer")} ariaLabel={t("Search appointments")} />
                     <UiSelect className={input} value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter appointment status">
                         <option value="">{t("All statuses")}</option>{appointmentStatuses.map(status => <option key={status} value={status}>{appointmentStatus(status)}</option>)}
                     </UiSelect>
                 </Box>
             </Box>
 
-            {loading && !loaded ? <ContentSkeleton variant="table" label={t("Loading dock schedule")} rows={4} /> : page.rows.length ? <>
+            {loading && !loaded ? <LoadingSkeleton variant="table" rows={4} /> : page.rows.length ? <>
                 <Box sx={{
                     ...scheduleRow, display: "none", py: .75, bgcolor: "#F6F8F2", borderTop: "1px solid", borderColor: "divider",
                     color: "#53685C", fontSize: ".75rem", fontWeight: 700, [wideSchedule]: { ...scheduleRow[wideSchedule], display: "grid" },
@@ -322,7 +311,6 @@ export default function DockSchedulePage() {
                 </Box>
                 <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
                     {page.rows.map(row => {
-                        const tone = statusTone[row.status] ?? statusTone.CANCELLED;
                         const start = new Date(row.starts_at);
                         const end = new Date(row.ends_at);
                         const endLabel = start.toDateString() === end.toDateString()
@@ -339,7 +327,7 @@ export default function DockSchedulePage() {
                                 <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                                     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: .5 }}>
                                         <Typography component="h3" sx={{ fontSize: ".9375rem", fontWeight: 750 }}>{row.order_number}</Typography>
-                                        <Box component="span" sx={{ px: .75, py: .25, borderRadius: 99, fontSize: ".75rem", fontWeight: 700, bgcolor: tone.background, color: tone.text }}>{appointmentStatus(row.status)}</Box>
+                                        <StatusBadge variant={row.status === "COMPLETED" ? "success" : row.status === "ARRIVED" ? "warning" : row.status === "LOADING" ? "processing" : row.status === "CANCELLED" ? "default" : "info"} label={appointmentStatus(row.status)} />
                                         <Typography component="span" variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>{row.appointment_type === "PICKUP" ? t("Pickup") : t("Delivery")}</Typography>
                                     </Box>
                                     <Typography variant="body2" sx={{ mt: .25 }}>{row.origin} → {row.destination}</Typography>
@@ -390,7 +378,7 @@ export default function DockSchedulePage() {
                     <Button size="small" onClick={() => openDialog(docks.length ? "booking" : "dock")} startIcon={<Plus size={15} aria-hidden />} sx={{ mt: .75 }}>{docks.length ? t("Book dock time") : t("Add dock")}</Button>
                 </>)}
             </Box>}
-        </Box>
+        </MainCard>
 
         <Box component="details" sx={{ ...panel, "&[open] .detention-chevron": { transform: "rotate(180deg)" } }}>
             <Box component="summary" sx={{

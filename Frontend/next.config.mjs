@@ -8,6 +8,7 @@ const nextConfig = {
   output: process.env.NEXT_LOCAL_PREVIEW === "1" ? undefined : "standalone",
   distDir: process.env.NEXT_DIST_DIR || ".next",
   transpilePackages: ["lucide-react"],
+  skipTrailingSlashRedirect: true,
   async redirects() {
     return Object.entries(productUrlRedirects).map(([source, destination]) => ({ source, destination, permanent: true }));
   },
@@ -53,7 +54,12 @@ const nextConfig = {
     ? {
         async rewrites() {
           const backend = process.env.KRIYO_LOCAL_BACKEND_URL || "http://127.0.0.1:8002";
-          return [{ source: "/api/v1/:path*", destination: `${backend}/api/v1/:path*` }];
+          return [
+            // DRF's invoice router requires the root trailing slash. Keep it
+            // explicit because Next's catch-all rewrite can normalize it away.
+            { source: "/api/v1/invoices/", destination: `${backend}/api/v1/invoices/` },
+            { source: "/api/v1/:path*", destination: `${backend}/api/v1/:path*` },
+          ];
         },
       }
     : {}),
