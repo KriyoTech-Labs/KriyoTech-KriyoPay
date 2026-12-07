@@ -12,6 +12,7 @@ export interface SearchInputProps {
   onSearch?: () => void;
   debounceMs?: number;
   size?: "small" | "medium";
+  ariaLabel?: string;
   style?: React.CSSProperties;
 }
 
@@ -24,6 +25,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
     onSearch,
     debounceMs = 300,
     size = "medium",
+    ariaLabel,
     style,
     ...props
   }, ref) {
@@ -44,6 +46,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        slotProps={{ htmlInput: { "aria-label": ariaLabel } }}
         // @ts-expect-error - InputProps is valid for MUI TextField but not in types
         InputProps={{
           startAdornment: (

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MainCard } from "@/mantis";
 import { CommercialPage, CommercialResults, CommercialSearch, commercialRequest, leadStages, useCloseOnBranchChange, useCommercialList, useCommercialWriteAccess, type Lead } from "@/features/commercial/workspace";
 
 type Stage = Lead["stage"];
@@ -70,7 +71,7 @@ export default function CRMPage() {
       onClear={stage ? () => { setStage(""); list.setPage(1); } : undefined} />
     {notice && <p role="status" className="text-sm text-forest">{t(notice)}</p>}
     <CommercialResults {...list} filtered={Boolean(stage || search)}>{leads => <div className="grid gap-3 sm:grid-cols-2">
-      {leads.map(lead => <article key={lead.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+      {leads.map(lead => <MainCard component="article" withContent={false} key={lead.id} className="min-w-0 space-y-3 rounded-xl bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 break-words"><h2 className="font-semibold">{lead.title}</h2><p className="text-sm text-muted-foreground">{lead.company_name} · {lead.branch_name}</p></div>
           <Badge variant="secondary">{t(leadStages[lead.stage])}</Badge>
@@ -82,7 +83,7 @@ export default function CRMPage() {
           <Button size="sm" variant="outline" asChild><Link href={`/quotations?lead=${lead.id}`}>{t("View quotations")}</Link></Button>
           {canWrite && lead.stage !== "LOST" && <Button size="sm" asChild><Link href={`/quotations?lead=${lead.id}&new=1`}>{t("Create quotation")}</Link></Button>}
         </div>
-      </article>)}
+      </MainCard>)}
     </div>}</CommercialResults>
     <Dialog open={editor !== null} onOpenChange={open => { if (!open && !busy) closeEditor(); }}>
       {editor && <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">

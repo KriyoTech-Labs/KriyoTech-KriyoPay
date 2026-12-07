@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
+import { SelectField } from "@/mantis";
 import { financialDate, formatMoney } from "@/lib/finance";
 import { QuoteEditor } from "@/features/commercial/quote-editor";
 import { CommercialPage, CommercialResults, CommercialSearch, commercialRequest, quoteStatuses, useCloseOnBranchChange, useCommercialList, useCommercialWriteAccess, type Quotation, type QuoteDetail } from "@/features/commercial/workspace";
@@ -125,9 +126,7 @@ function Quotations() {
   </>}>
     <CommercialSearch onSearch={value => { setSearch(value); setPage(1); }}
       onClear={status ? () => { setStatus(""); setPage(1); } : undefined}>
-      <select aria-label={t("Quotation status")} value={status} onChange={event => { setStatus(event.target.value); setPage(1); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
-        <option value="">{t("All statuses")}</option>{Object.entries(quoteStatuses).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-      </select>
+      <SelectField name="status" label={t("Quotation status")} native value={status} onChange={event => { setStatus((event.target as HTMLSelectElement).value); setPage(1); }} options={[{ value: "", label: t("All statuses") }, ...Object.entries(quoteStatuses).map(([value, label]) => ({ value, label: t(label) }))]} size="small" sx={{ minWidth: 180 }} />
       {leadId && <Button variant="outline" asChild><Link href="/quotations">{t("Show all quotations")}</Link></Button>}
     </CommercialSearch>
     {notice && <p role="status" className="text-sm text-forest">{t(notice)}</p>}

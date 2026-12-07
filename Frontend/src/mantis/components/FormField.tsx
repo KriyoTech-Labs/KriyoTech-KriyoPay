@@ -134,12 +134,25 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           onChange={onChange}
           sx={{ minWidth: fullWidth ? "100%" : undefined }}
         >
-          {placeholder && <MenuItem value="" disabled>{placeholder}</MenuItem>}
-          {options.map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
-            </MenuItem>
-          ))}
+          {native ? (
+            <>
+              {placeholder && <option value="" disabled>{placeholder}</option>}
+              {options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </>
+          ) : (
+            <>
+              {placeholder && <MenuItem value="" disabled>{placeholder}</MenuItem>}
+              {options.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </>
+          )}
         </Select>
         {error && helperText && <FormHelperText error>{helperText}</FormHelperText>}
       </FormControl>

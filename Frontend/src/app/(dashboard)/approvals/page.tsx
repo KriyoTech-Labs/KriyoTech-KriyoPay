@@ -10,13 +10,14 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
-import { ArrowRight, Check, ClipboardCheck, ExternalLink, Search, X } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, ExternalLink, X } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
 import { apiFetch } from "@/lib/api";
+import { MainCard, SearchInput } from "@/mantis";
 
 type Invoice = {
   id: string;
@@ -283,7 +284,7 @@ function ApprovalQueue() {
       actions={<LiveData compact onRefresh={() => load(true)} paused={Boolean(selected || loading)} />} /></div>
     {notice && <Alert severity="success" onClose={() => setNotice("")} sx={{ mb: 2 }}><ProviderMessage message={notice} /></Alert>}
     {error && <Alert severity="error" action={<Button color="inherit" size="small" disabled={loading} onClick={() => void load()}>{t("Retry")}</Button>} sx={{ mb: 2 }}><ProviderMessage message={error} /></Alert>}
-    <section className="overflow-hidden rounded-xl border border-line bg-white shadow-card" aria-labelledby="waiting-approvals">
+    <MainCard component="section" withContent={false} className="overflow-hidden rounded-xl bg-white shadow-card" aria-labelledby="waiting-approvals">
       <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-800"><ClipboardCheck size={20} /></span>
@@ -292,11 +293,7 @@ function ApprovalQueue() {
             {!loading && !error && <p className="text-sm text-slate-600">{rows.length} {rows.length === 1 ? t("invoice") : t("invoices")}{t(" assigned to you")}</p>}
           </div>
         </div>
-        <label className="flex w-full items-center gap-2 rounded-lg border border-line px-3 text-slate-500 focus-within:ring-2 focus-within:ring-emerald-700 sm:w-72">
-          <Search size={17} className="shrink-0" aria-hidden />
-          <span className="sr-only">{t("Search by invoice number or supplier")}</span>
-          <input type="search" className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-slate-900 outline-none" placeholder={t("Invoice number or supplier")} value={query} onChange={event => setQuery(event.target.value)} />
-        </label>
+        <SearchInput ariaLabel={t("Search by invoice number or supplier")} placeholder={t("Invoice number or supplier")} value={query} onChange={setQuery} size="small" style={{ width: "min(100%, 18rem)" }} />
       </div>
       {loading ? <ContentSkeleton variant="table" label={t("Loading approvals")} /> : error && rows.length === 0 ? null : pagination.rows.length === 0
         ? <div className="border-t border-line px-4 py-12 text-center">
@@ -322,7 +319,7 @@ function ApprovalQueue() {
           </ul>
           {filtered.length > 10 && pagination.controls}
         </>}
-    </section>
+    </MainCard>
     {selected && <InvoiceReview key={selected.id} invoice={selected} onClose={() => setSelected(undefined)} onDecision={completeDecision} />}
   </main>;
 }

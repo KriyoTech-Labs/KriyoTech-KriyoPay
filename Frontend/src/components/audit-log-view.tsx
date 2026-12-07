@@ -4,9 +4,10 @@ import { useLanguage, translateLabel } from "@/components/language-provider";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
-import { Alert, Box, Button, Chip, Divider, Drawer, FormControl, IconButton, InputAdornment, InputLabel, MenuItem, Select, Skeleton, TextField, Typography } from "@mui/material";
-import { ArrowLeft, Clock3, FileSearch, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { Alert, Box, Button, Divider, Drawer, IconButton, Skeleton, Typography } from "@mui/material";
+import { ArrowLeft, Clock3, FileSearch, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { AnalyticEcommerce, MainCard, SearchInput, SelectField, StatusBadge } from "@/mantis";
 
 type AuditEvent = {
   id: string;
@@ -87,23 +88,13 @@ export function AuditLogView() {
           { label: "Events shown", value: events.length, helper: "Most recent workspace activity" },
           { label: "People and systems", value: actors, helper: "Distinct actors in this list" },
           { label: "Latest activity", value: events[0] ? dateTime(events[0].created_at) : "—", helper: "Most recent recorded event" },
-        ].map(item => <Box key={item.label} sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.paper" }}>
-          <Typography variant="body2" color="text.secondary">{translateLabel(item.label, t)}</Typography>
-          <Typography sx={{ mt: .5, fontSize: item.label === "Latest activity" ? 17 : 24, lineHeight: 1.3, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{loading ? "…" : item.value}</Typography>
-          <Typography variant="caption" color="text.secondary">{item.helper}</Typography>
-        </Box>)}
+        ].map(item => <AnalyticEcommerce key={item.label} title={translateLabel(item.label, t)} count={loading ? "…" : String(item.value)} description={translateLabel(item.helper, t)} icon={item.label === "Events shown" ? <FileSearch size={18}/> : item.label === "People and systems" ? <ShieldCheck size={18}/> : <Clock3 size={18}/>} color="primary" sx={{ height: "100%" }}/>) }
       </Box>
 
-      <Box sx={{ overflow: "hidden", border: "1px solid", borderColor: "divider", borderRadius: 2.5, bgcolor: "background.paper" }}>
+      <MainCard withContent={false} sx={{ overflow: "hidden", borderRadius: 2.5 }}>
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, p: { xs: 1.5, sm: 2 }, borderBottom: "1px solid", borderColor: "divider" }}>
-          <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Search events, people, records…")} aria-label={t("Search audit events")} sx={{ flex: "1 1 280px", maxWidth: 460 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search size={16}/></InputAdornment> } }}/>
-          <FormControl size="small" sx={{ width: { xs: "100%", sm: 250 } }}>
-            <InputLabel id="audit-action-label">{t("Action")}</InputLabel>
-            <Select labelId="audit-action-label" value={actionFilter} label={t("Action")} onChange={event => setActionFilter(event.target.value)}>
-              <MenuItem value="all">{t("All actions")}</MenuItem>
-              {actions.map(action => <MenuItem key={action} value={action}>{readable(action)}</MenuItem>)}
-            </Select>
-          </FormControl>
+          <SearchInput ariaLabel={t("Search audit events")} size="small" value={query} onChange={setQuery} placeholder={t("Search events, people, records…")} style={{ width: "min(100%, 460px)", flex: "1 1 280px" }}/>
+          <SelectField name="audit-action" label={t("Action")} size="small" value={actionFilter} onChange={event => setActionFilter((event.target as HTMLInputElement).value)} options={[{ value: "all", label: t("All actions") }, ...actions.map(action => ({ value: action, label: readable(action) }))]} sx={{ width: { xs: "100%", sm: 250 } }}/>
           <Typography variant="caption" color="text.secondary" sx={{ ml: "auto" }}>{loading ? t("Loading…") : `${filtered.length} ${filtered.length === 1 ? "event" : "events"}`}</Typography>
         </Box>
 
@@ -118,7 +109,7 @@ export function AuditLogView() {
           <Box>
             {filtered.map((event, index) => <Box key={event.id} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(190px,1.1fr) minmax(180px,1fr) minmax(140px,.7fr) minmax(190px,1fr) 150px 90px" }, alignItems: "center", gap: { xs: 1, md: 2 }, px: { xs: 2, sm: 2.5 }, py: { xs: 1.75, md: 1.5 }, borderTop: index ? "1px solid" : "none", borderColor: "divider", "&:hover": { bgcolor: "action.hover" } }}>
               <Box sx={{ minWidth: 0 }}><Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{event.actor || t("System")}</Typography><Typography variant="caption" color="text.secondary" noWrap>{event.actor_email || t("Automated event")}</Typography></Box>
-              <Box sx={{ minWidth: 0 }}><Chip size="small" label={readable(event.action)} sx={{ maxWidth: "100%", fontWeight: 600, bgcolor: "action.selected", "& .MuiChip-label": { overflow: "hidden", textOverflow: "ellipsis" } }}/></Box>
+              <Box sx={{ minWidth: 0 }}><StatusBadge size="small" label={readable(event.action)}/></Box>
               <Typography variant="body2" noWrap>{readable(event.object_type || "Record")}</Typography>
               <Typography variant="body2" color="text.secondary" noWrap sx={{ fontFamily: "ui-monospace, SFMono-Regular, monospace", fontSize: 12 }}>{event.object_id}</Typography>
               <Box sx={{ display: "flex", alignItems: "center", gap: .75, color: "text.secondary" }}><Clock3 size={14}/><Typography variant="caption">{dateTime(event.created_at)}</Typography></Box>
@@ -128,7 +119,7 @@ export function AuditLogView() {
           <Divider/>
           <Box sx={{ px: 2.5, py: 1.5, display: "flex", justifyContent: "space-between", gap: 2 }}><Typography variant="caption" color="text.secondary">{t("Showing up to 200 recent events.")}</Typography><Typography variant="caption" color="text.secondary">{filtered.length}{t(" shown")}</Typography></Box>
         </>}
-      </Box>
+      </MainCard>
     </Box>
 
     <Drawer anchor="right" open={Boolean(selected)} onClose={() => setSelected(null)} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 }, maxWidth: "100%", p: 3 } } }}>
