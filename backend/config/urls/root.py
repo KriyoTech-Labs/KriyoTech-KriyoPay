@@ -2,11 +2,17 @@
 Root URL configuration for KriyoConnect project.
 """
 
+from django.contrib import admin
 from django.conf import settings
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.urls import include, path
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularRedocView,
+    SpectacularSwaggerView,
+)
 from inventory.warehouse_api import WarehouseAvailability, WarehouseSetup, WarehouseTrace, WarehouseWorkDetail, WarehouseWorkList
 from config.workspace_registers import (
     AccountingAccounts, AccountingJournal, GoodsReceiptRegister, JournalRegisterDetail,
@@ -18,6 +24,7 @@ import json
 
 from config.views import bad_request, permission_denied, page_not_found, server_error
 from accounts.auth import UnifiedLoginView
+from accounts.password_reset import PasswordResetConfirm, PasswordResetRequest
 from accounts.browser_sessions import SessionLogoutView, SessionRefreshView
 from accounts.workspace_mfa_views import WorkspaceSecurity, WorkspaceVerification
 from config.health import health_check, readiness_check, liveness_check

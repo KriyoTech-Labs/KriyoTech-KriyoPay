@@ -34,6 +34,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import Membership, User
+from accounts.permissions import HasTenantMembership
 from accounts.browser_sessions import NoStoreAuth, browser_requested, issue_browser_session
 from audit.models import AuditLog
 from config.branch_scope import BranchScopedAPIViewMixin, apply_branch_filter
