@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, Building2, ChevronRight, CreditCard, HeartPulse, LayoutDashboard, LogOut, Menu, Package, Palette, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, UsersRound } from "lucide-react";
-import { Alert, Avatar, Box, Button, Chip, CssBaseline, Dialog, DialogContent, DialogTitle, Divider, Drawer, IconButton, List, ListItemIcon, ListItemText, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Avatar, Box, Button, Chip, CssBaseline, Dialog, DialogContent, DialogTitle, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useLanguage } from "@/components/language-provider";
 import { LanguagePicker } from "@/components/language-picker";
 import { ProductName } from "@/components/partner-brand";
@@ -153,7 +153,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <DialogTitle id="admin-page-search-title">{t("Find a page")}</DialogTitle>
         <DialogContent>
           <TextField autoFocus fullWidth placeholder={t("Search admin pages...")} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setSearchOpen(false); }} />
-          <List sx={{ mt: 1 }}>{searchResults.map(item => <MenuItem key={item.href} component={Link} href={item.href} onClick={() => setSearchOpen(false)} sx={{ borderRadius: 1.5, mb: 0.25 }}><ListItemText primary={<Typography component="span" variant="body2">{t(item.label)}</Typography>} secondary={<Typography component="span" variant="caption" color="text.secondary">{t(item.description)}</Typography>} /><ChevronRight size={16} /></MenuItem>)}{searchResults.length === 0 && <Typography component="p" color="text.secondary" variant="body2" sx={{ px: 2, py: 3 }}>{t("No pages found.")}</Typography>}</List>
+          <List sx={{ mt: 1 }}>{searchResults.map(item => <ListItemButton key={item.href} component={Link} href={item.href} onClick={() => setSearchOpen(false)} sx={{ borderRadius: 1.5, mb: 0.25 }}><ListItemText primary={<Typography component="span" variant="body2">{t(item.label)}</Typography>} secondary={<Typography component="span" variant="caption" color="text.secondary">{t(item.description)}</Typography>} /><ChevronRight size={16} /></ListItemButton>)}{searchResults.length === 0 && <Typography component="p" color="text.secondary" variant="body2" sx={{ px: 2, py: 3 }}>{t("No pages found.")}</Typography>}</List>
         </DialogContent>
       </Dialog>
     </Box>

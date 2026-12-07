@@ -2,6 +2,7 @@
 
 import { Button, ButtonBase, Checkbox, FormControlLabel, Typography, Link as MuiLink, Box } from "@mui/material";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
@@ -13,6 +14,7 @@ import { applyIdentity, clearIdentity, identityRequest, refreshAccessToken } fro
 import { authStorage, authSessionStorage } from "@/lib/partner";
 import { getWorkspaceProfile, listWorkspaces, passwordSignIn, type SignInResponse, type Workspace } from "@/features/auth/services/authService";
 import { AuthWrapper, AuthLogin } from "@/mantis";
+import { ProductName } from "@/components/partner-brand";
 
 const googleReturnKey = "kriyo_google_return";
 
@@ -223,7 +225,18 @@ export default function LoginPage() {
   const selecting = choices.length > 0;
 
   return (
-    <AuthWrapper>
+    <AuthWrapper brand={
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 0.5 }}>
+        <Link href="/login" aria-label="KriyoTech Labs sign in" style={{ display: "grid", justifyItems: "end", flexShrink: 0, borderRadius: 8 }}>
+          <Image src="/kriyotech-logistics-wordmark.png" alt="KriyoTech Labs" width={300} height={80} priority style={{ display: "block", width: "clamp(132px, 36vw, 174px)", height: "auto" }} />
+          <Typography component="span" variant="overline" sx={{ mt: -0.4, color: "primary.main", fontSize: 9, fontWeight: 700, lineHeight: 1, letterSpacing: ".22em" }}>LABS</Typography>
+        </Link>
+        <Box sx={{ borderLeft: 1, borderColor: "divider", pl: 1.5 }}>
+          <Typography component="div" variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.2, whiteSpace: "nowrap" }}><ProductName /></Typography>
+          <Typography component="div" variant="body2" color="text.secondary" sx={{ mt: 0.35, whiteSpace: "nowrap" }}>Enterprise ERP</Typography>
+        </Box>
+      </Box>
+    }>
       <Box sx={{ textAlign: "center", mb: 3 }}>
         <Typography variant="h4" component="h1" id="identity-heading" sx={{ mb: 1 }}>
           {t(challenge ? challenge.workspace_mfa_setup ? "Set up two-factor access" : "Verify your sign-in" : selecting ? "Choose a workspace" : googleOpen ? "Sign in with Google" : "Sign in to KriyoConnect")}

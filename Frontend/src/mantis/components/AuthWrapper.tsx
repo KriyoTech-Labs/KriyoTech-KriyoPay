@@ -8,16 +8,15 @@ import type { ReactNode } from "react";
 
 interface AuthWrapperProps {
   children: ReactNode;
+  brand?: ReactNode;
 }
 
-export function AuthWrapper({ children }: AuthWrapperProps) {
+export function AuthWrapper({ children, brand }: AuthWrapperProps) {
   return (
-    <Box sx={{ minHeight: "100vh" }}>
+    <Box sx={{ minHeight: "100vh", position: "relative" }}>
       <AuthBackground />
+      {brand && <Box component="header" sx={{ position: "absolute", zIndex: 2, top: { xs: 1.5, sm: 2.5 }, left: { xs: 1.5, sm: 2.5 } }}>{brand}</Box>}
       <Stack sx={{ minHeight: "100vh", justifyContent: "flex-end" }}>
-        <Box sx={{ px: 3, mt: 3, width: "100%" }}>
-          {/* Logo will be added by the page component */}
-        </Box>
         <Box sx={{ width: "100%" }}>
           <Box
             sx={{
