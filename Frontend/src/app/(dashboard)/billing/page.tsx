@@ -25,40 +25,40 @@ type Plan = {
 };
 
 type Billing = {
-    subscription: {
-        status: string;
-        billing_cycle: string;
-        trial_ends_at: string | null;
-        next_billing_at: string | null;
-    } | null;
-    plan: {
-        id: string;
-        name: string;
-    } | null;
-    usage: {
-        id: string;
-        metric: string;
-        used_count: number;
-        limit_value: number | null;
-        period_start: string;
-    }[];
-    available_plans: Plan[];
-    payments: {
-        id: string;
-        amount: number;
-        currency: string;
-        status: string;
-        paid_at: string | null;
-    }[];
-    billing_invoices: {
-        id: string;
-        invoice_number: string;
-        total_amount: number;
-        currency: string;
-        status: string;
-        created_at: string;
-    }[];
-    gateway_configured: boolean;
+  subscription: {
+    status: string;
+    billing_cycle: string;
+    trial_ends_at: string | null;
+    next_billing_at: string | null;
+  } | null;
+  plan: {
+    id: string;
+    name: string;
+  } | null;
+  usage: {
+    id: string;
+    metric: string;
+    used_count: number;
+    limit_value: number | null;
+    period_start: string;
+  }[];
+  available_plans: Plan[];
+  payments: {
+    id: string;
+    amount: number;
+    currency: string;
+    status: string;
+    paid_at: string | null;
+  }[];
+  billing_invoices: {
+    id: string;
+    invoice_number: string;
+    total_amount: number;
+    currency: string;
+    status: string;
+    created_at: string;
+  }[];
+  gateway_configured: boolean;
 };
 
 const money = (paise: number | null, currency = "INR") => paise == null ? "Custom" : new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(paise / 100);

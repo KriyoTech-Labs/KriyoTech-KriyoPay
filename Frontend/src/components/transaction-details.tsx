@@ -14,11 +14,30 @@ import Link from "@mui/material/Link";
 import NextLink from "next/link";
 import { X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { apiError, financialErrorMessage, financialDate, type BankRow, type LedgerPayment } from "@/lib/finance";
-import { Money, FinancialStatus, DetailGroup, CopyReference } from "@/components/financial-ui";
+import {
+  apiError,
+  financialErrorMessage,
+  financialDate,
+  type BankRow,
+  type LedgerPayment,
+} from "@/lib/finance";
+import {
+  Money,
+  FinancialStatus,
+  DetailGroup,
+  CopyReference,
+} from "@/components/financial-ui";
 import { ContentSkeleton } from "@/components/content-skeleton";
 
-export function TransactionDetails({ payment, counterparty, onClose }: { payment:LedgerPayment|null;counterparty:string;onClose:()=>void }) {
+export function TransactionDetails({
+  payment,
+  counterparty,
+  onClose,
+}: {
+  payment: LedgerPayment | null;
+  counterparty: string;
+  onClose: () => void;
+}) {
   const { t } = useLanguage();
   const [bank,setBank]=useState<BankRow|null>(null),[linkedCount,setLinkedCount]=useState(0);
   const [loading,setLoading]=useState(false);

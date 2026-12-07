@@ -1,16 +1,20 @@
+import hashlib
+import hmac
 import json
 import os
 import re
-import hashlib
-import hmac
 from datetime import timedelta
-from urllib.request import Request,urlopen
-from urllib.error import HTTPError,URLError
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from uuid import UUID
+
 from django.conf import settings
-from django.core.mail import send_mail,get_connection
+from django.core.mail import get_connection, send_mail
 from django.db import transaction
-from django.utils import timezone
+from django.db.models import Exists, OuterRef
 from django.http import HttpResponse
+from django.utils import timezone
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny
@@ -91,22 +95,28 @@ def stale_delivery_notice(notice):
 
 
 def provider_status():
-    whatsapp_keys=["WHATSAPP_ACCESS_TOKEN","WHATSAPP_PHONE_NUMBER_ID","WHATSAPP_GRAPH_VERSION","WHATSAPP_SHIPMENT_TEMPLATE"]
-    return {"email_configured":bool(getattr(settings,"EMAIL_HOST","") and "smtp" in settings.EMAIL_BACKEND),
-        "whatsapp_configured":all(os.environ.get(key) for key in whatsapp_keys),
-        "google_routes_configured":bool(os.environ.get("GOOGLE_MAPS_ROUTES_API_KEY")),
-        "whatsapp_template_parameters":["order number","shipment status","estimated arrival"],
-        "notice":"Accepted means submitted to the provider; it does not confirm delivery to the recipient."}
+    whatsapp_keys = [
+        'WHATSAPP_ACCESS_TOKEN',
+        'WHATSAPP_PHONE_NUMBER_ID',
+        'WHATSAPP_GRAPH_VERSION',
+        'WHATSAPP_SHIPMENT_TEMPLATE',
+    ]
+    return {
+        'email_configured': bool(getattr(settings, 'EMAIL_HOST', '') and 'smtp' in settings.EMAIL_BACKEND),
+        'whatsapp_configured': all(os.environ.get(key) for key in whatsapp_keys),
+        'google_routes_configured': bool(os.environ.get('GOOGLE_MAPS_ROUTES_API_KEY')),
+        'whatsapp_template_parameters': ['order number', 'shipment status', 'estimated arrival'],
+        'notice': 'Accepted means submitted to the provider; it does not confirm delivery to the recipient.',
+    }
 
 
 def queue_customer_notices(trip_id=None):
-    from .access import fleet_enabled
     from accounts.workspace_access import workspace_is_operational
     count=0;now=timezone.now()
     links=ShipmentAccessLink.objects.filter(revoked_at__isnull=True,expires_at__gt=now,tenant__is_deleted=False).select_related("tenant","trip__transport_order","order")
     if trip_id is not None:
         links = links.filter(trip_id=trip_id)
-    links = links.annotate(has_pod=Exists(TripDeliveryProof.objects.filter(trip_id=OuterRef("trip_id"))))
+    links = links.annotate(has_pod=Exists(TripDeliveryProof.objects.filter(trip_id=OuterRef('trip_id'))))
     for link in links:
         if not workspace_is_operational(link.tenant) or not fleet_enabled(link.tenant, "fleet_notifications"):continue
         trip=link.trip;order=link.order or trip.transport_order
@@ -129,9 +139,10 @@ def queue_customer_notices(trip_id=None):
 
 
 def send_notice(notice):
-    p=notice.payload
-    if notice.channel=="EMAIL":
-        if not provider_status()["email_configured"]:return "FAILED","SMTP email is not configured.",""
+    p = notice.payload
+    if notice.channel == 'EMAIL':
+        if not provider_status()['email_configured']:
+            return 'FAILED', 'SMTP email is not configured.', ''
         try:
             subject = f"Shipment {p['order_number']} update"
             message = f"Status: {p['status']}\nEstimated arrival: {p['eta']}\nContact your transporter for shipment queries."
@@ -142,31 +153,71 @@ def send_notice(notice):
                 message = f"Shipment {p['order_number']}\n\n{p['status']}.\n{details}\n\nContact your transporter for shipment queries."
             if notice.event_key == "delivery:pod-pdf":
                 from partners.services import frontend_link
+
                 from .shipment_portal import delivery_notice_token
-                url = frontend_link(f"/portal/shipment/{delivery_notice_token(notice.link)}")
-                subject = f"Shipment {p['order_number']} delivered"
-                message = f"Your shipment has been delivered. Open your private tracking link to download the proof of delivery PDF:\n\n{url}"
-            sent=send_mail(subject,message,settings.DEFAULT_FROM_EMAIL,[p["recipient"]],fail_silently=False,connection=get_connection(timeout=15))
-            return ("ACCEPTED","","") if sent else ("FAILED","Email backend did not accept the message.","")
+
+                url = frontend_link(f'/portal/shipment/{delivery_notice_token(notice.link)}')
+                subject = f'Shipment {p["order_number"]} delivered'
+                message = f'Your shipment has been delivered. Open your private tracking link to download the proof of delivery PDF:\n\n{url}'
+            sent = send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [p['recipient']],
+                fail_silently=False,
+                connection=get_connection(timeout=15),
+            )
+            return ('ACCEPTED', '', '') if sent else ('FAILED', 'Email backend did not accept the message.', '')
         except Exception:
-            return "UNKNOWN","Email send result is uncertain; check your mail provider before retrying.",""
-    if not provider_status()["whatsapp_configured"]:return "FAILED","WhatsApp Business credentials and approved template are not configured.",""
-    version=os.environ["WHATSAPP_GRAPH_VERSION"];phone_id=os.environ["WHATSAPP_PHONE_NUMBER_ID"]
-    if not re.fullmatch(r"v\d+\.\d+",version) or not phone_id.isdigit():return "FAILED","WhatsApp API version or sender ID is invalid.",""
-    payload={"messaging_product":"whatsapp","to":p["recipient"].lstrip("+"),"type":"template","template":{
-        "name":os.environ["WHATSAPP_SHIPMENT_TEMPLATE"],"language":{"code":os.environ.get("WHATSAPP_TEMPLATE_LANGUAGE","en_US")},
-        "components":[{"type":"body","parameters":[{"type":"text","text":str(p[key])} for key in ["order_number","status","eta"]]}]}}
-    request=Request(f"https://graph.facebook.com/{version}/{phone_id}/messages",data=json.dumps(payload).encode(),method="POST",
-        headers={"Content-Type":"application/json","Authorization":f"Bearer {os.environ['WHATSAPP_ACCESS_TOKEN']}"})
+            return 'UNKNOWN', 'Email send result is uncertain; check your mail provider before retrying.', ''
+    if not provider_status()['whatsapp_configured']:
+        return 'FAILED', 'WhatsApp Business credentials and approved template are not configured.', ''
+    version = os.environ['WHATSAPP_GRAPH_VERSION']
+    phone_id = os.environ['WHATSAPP_PHONE_NUMBER_ID']
+    if not re.fullmatch(r'v\d+\.\d+', version) or not phone_id.isdigit():
+        return 'FAILED', 'WhatsApp API version or sender ID is invalid.', ''
+    payload = {
+        'messaging_product': 'whatsapp',
+        'to': p['recipient'].lstrip('+'),
+        'type': 'template',
+        'template': {
+            'name': os.environ['WHATSAPP_SHIPMENT_TEMPLATE'],
+            'language': {'code': os.environ.get('WHATSAPP_TEMPLATE_LANGUAGE', 'en_US')},
+            'components': [
+                {
+                    'type': 'body',
+                    'parameters': [{'type': 'text', 'text': str(p[key])} for key in ['order_number', 'status', 'eta']],
+                }
+            ],
+        },
+    }
+    request = Request(
+        f'https://graph.facebook.com/{version}/{phone_id}/messages',
+        data=json.dumps(payload).encode(),
+        method='POST',
+        headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {os.environ["WHATSAPP_ACCESS_TOKEN"]}'},
+    )
     try:
-        with urlopen(request,timeout=15) as response:result=json.loads(response.read())
-        reference=str(result.get("messages",[{}])[0].get("id",""))
-        return ("ACCEPTED","",reference) if reference else ("UNKNOWN","WhatsApp response had no message reference.","")
+        with urlopen(request, timeout=15) as response:
+            result = json.loads(response.read())
+        reference = str(result.get('messages', [{}])[0].get('id', ''))
+        return (
+            ('ACCEPTED', '', reference) if reference else ('UNKNOWN', 'WhatsApp response had no message reference.', '')
+        )
     except HTTPError as error:
-        if error.code==429:return "PENDING","Provider rate limit; retry scheduled.",""
-        return ("FAILED",f"WhatsApp rejected the request (HTTP {error.code}). Check template and account configuration.","") if error.code<500 else ("UNKNOWN","WhatsApp send result is uncertain; check provider logs.","")
-    except (URLError,OSError,ValueError,KeyError,IndexError):
-        return "UNKNOWN","WhatsApp send result is uncertain; check provider logs before retrying.",""
+        if error.code == 429:
+            return 'PENDING', 'Provider rate limit; retry scheduled.', ''
+        return (
+            (
+                'FAILED',
+                f'WhatsApp rejected the request (HTTP {error.code}). Check template and account configuration.',
+                '',
+            )
+            if error.code < 500
+            else ('UNKNOWN', 'WhatsApp send result is uncertain; check provider logs.', '')
+        )
+    except (URLError, OSError, ValueError, KeyError, IndexError):
+        return 'UNKNOWN', 'WhatsApp send result is uncertain; check provider logs before retrying.', ''
 
 
 def recover_stale_notices(*, delivery_only=False, notice_id=None):
@@ -179,6 +230,7 @@ def recover_stale_notices(*, delivery_only=False, notice_id=None):
     ids = list(rows.values_list("id", flat=True)[:100])
     recovered=0
     from audit.models import AuditLog
+
     for notice_id in ids:
         with transaction.atomic():
             row=ShipmentNotice.objects.select_for_update(of=("self",)).select_related("link__trip").get(id=notice_id)
@@ -191,9 +243,11 @@ def recover_stale_notices(*, delivery_only=False, notice_id=None):
 
 
 def process_notices(notice_id=None):
-    from .access import fleet_enabled
     from accounts.workspace_access import workspace_is_operational
-    now=timezone.now()
+
+    from .access import fleet_enabled
+
+    now = timezone.now()
     # A worker interrupted after sending must never blindly resend the same message.
     recover_stale_notices(notice_id=notice_id)
     pending=ShipmentNotice.objects.filter(status="PENDING",next_attempt_at__lte=now).order_by("created_at")
@@ -231,27 +285,32 @@ class CustomerNotificationStatus(APIView):
         rows = rows.order_by("-created_at")[:200]
         notices = [
             {
-                "id": str(row.id),
-                "channel": row.channel,
-                "status": row.status,
-                "event": row.event_key,
-                "attempts": row.attempts,
-                "last_error": row.last_error,
-                "provider_reference": row.provider_reference,
-                "trip_number": row.link.trip.trip_number,
-                "order_number": (row.payload or {}).get("order_number", ""),
-                "updated_at": row.updated_at.isoformat(),
+                'id': str(row.id),
+                'channel': row.channel,
+                'status': row.status,
+                'event': row.event_key,
+                'attempts': row.attempts,
+                'last_error': row.last_error,
+                'provider_reference': row.provider_reference,
+                'trip_number': row.link.trip.trip_number,
+                'order_number': (row.payload or {}).get('order_number', ''),
+                'updated_at': row.updated_at.isoformat(),
             }
             for row in rows
         ]
-        return Response({**provider_status(), "notices": notices})
-    def post(self,request):
-        from uuid import UUID
+        return Response({**provider_status(), 'notices': notices})
+
+    def post(self, request):
+
         from .views import audit
-        if request.membership.role not in {"OWNER","FINANCE","FLEET"}:return Response({"error":"Fleet edit access required."},status=403)
-        try:notice_id=UUID(str(request.data.get("notice_id")))
-        except (ValueError,TypeError):return Response({"error":"Choose a valid failed notice."},status=400)
-        reason=str(request.data.get("reason","")).strip()[:500]
+
+        if request.membership.role not in {'OWNER', 'FINANCE', 'FLEET'}:
+            return Response({'error': 'Fleet edit access required.'}, status=403)
+        try:
+            notice_id = UUID(str(request.data.get('notice_id')))
+        except (ValueError, TypeError):
+            return Response({'error': 'Choose a valid failed notice.'}, status=400)
+        reason = str(request.data.get('reason', '')).strip()[:500]
         with transaction.atomic():
             rows = scope_to_selected_branch(ShipmentNotice.objects.filter(link__tenant=request.tenant, link__trip__tenant=request.tenant),
                                             request, branch_field="link__trip__branch")
@@ -288,16 +347,21 @@ class WhatsAppDeliveryWebhook(APIView):
         except (ValueError,UnicodeDecodeError):return Response({"error":"Invalid JSON."},status=400)
         if not isinstance(data,dict):return Response({"error":"Invalid webhook envelope."},status=400)
         from audit.models import AuditLog
-        ranks={"ACCEPTED":0,"SENT":1,"DELIVERED":2,"READ":3}
-        for entry in data.get("entry",[]) or []:
-            if not isinstance(entry,dict):continue
-            for change in entry.get("changes",[]) or []:
-                if not isinstance(change,dict) or not isinstance(change.get("value"),dict):continue
-                for event in change.get("value",{}).get("statuses",[]) or []:
-                    if not isinstance(event,dict):continue
-                    reference=str(event.get("id",""))
-                    state=str(event.get("status","")).upper()
-                    if not reference or state not in {"SENT","DELIVERED","READ","FAILED"}:continue
+
+        ranks = {'ACCEPTED': 0, 'SENT': 1, 'DELIVERED': 2, 'READ': 3}
+        for entry in data.get('entry', []) or []:
+            if not isinstance(entry, dict):
+                continue
+            for change in entry.get('changes', []) or []:
+                if not isinstance(change, dict) or not isinstance(change.get('value'), dict):
+                    continue
+                for event in change.get('value', {}).get('statuses', []) or []:
+                    if not isinstance(event, dict):
+                        continue
+                    reference = str(event.get('id', ''))
+                    state = str(event.get('status', '')).upper()
+                    if not reference or state not in {'SENT', 'DELIVERED', 'READ', 'FAILED'}:
+                        continue
                     with transaction.atomic():
                         row=ShipmentNotice.objects.select_for_update(of=("self",)).select_related("link__trip").filter(channel="WHATSAPP",provider_reference=reference).first()
                         if not row or row.status==state:continue

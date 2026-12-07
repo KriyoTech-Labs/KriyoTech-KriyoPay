@@ -7,16 +7,40 @@ import { Download, Plus } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import { SelectField } from "@/mantis";
 import { financialDate, formatMoney } from "@/lib/finance";
 import { QuoteEditor } from "@/features/commercial/quote-editor";
-import { CommercialPage, CommercialResults, CommercialSearch, commercialRequest, quoteStatuses, useCloseOnBranchChange, useCommercialList, useCommercialWriteAccess, type Quotation, type QuoteDetail } from "@/features/commercial/workspace";
+import {
+  CommercialPage,
+  CommercialResults,
+  CommercialSearch,
+  commercialRequest,
+  quoteStatuses,
+  useCloseOnBranchChange,
+  useCommercialList,
+  useCommercialWriteAccess,
+  type Quotation,
+  type QuoteDetail,
+} from "@/features/commercial/workspace";
 
 const transitions = {
-  DRAFT: [["SENT", "Mark as sent"], ["CANCELLED", "Cancel quotation"]],
-  SENT: [["ACCEPTED", "Record acceptance"], ["DECLINED", "Record decline"], ["CANCELLED", "Cancel quotation"]],
+  DRAFT: [
+    ["SENT", "Mark as sent"],
+    ["CANCELLED", "Cancel quotation"],
+  ],
+  SENT: [
+    ["ACCEPTED", "Record acceptance"],
+    ["DECLINED", "Record decline"],
+    ["CANCELLED", "Cancel quotation"],
+  ],
   EXPIRED: [["CANCELLED", "Cancel quotation"]],
 } satisfies Partial<Record<Quotation["status"], string[][]>>;
 
@@ -36,7 +60,10 @@ function Quotations() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
-  const list = useCommercialList<Quotation>("quotations", new URLSearchParams({ search, status, lead: leadId }).toString());
+  const list = useCommercialList<Quotation>(
+    "quotations",
+    new URLSearchParams({ search, status, lead: leadId }).toString(),
+  );
 
   const { setPage } = list;
 
@@ -58,9 +85,15 @@ function Quotations() {
   useEffect(() => {
     if (!selectedId) return;
     const controller = new AbortController();
-    commercialRequest<QuoteDetail>(`quotations/${selectedId}`, { signal: controller.signal })
-      .then(item => { if (!controller.signal.aborted) setQuote(item); })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
+    commercialRequest<QuoteDetail>(`quotations/${selectedId}`, {
+      signal: controller.signal,
+    })
+      .then((item) => {
+        if (!controller.signal.aborted) setQuote(item);
+      })
+      .catch((failure: Error) => {
+        if (!controller.signal.aborted) setError(failure.message);
+      });
     return () => controller.abort();
   }, [selectedId]);
 
@@ -85,15 +118,23 @@ function Quotations() {
     setBusy(true);
     setError("");
     try {
-      const changed = await commercialRequest<QuoteDetail>(`quotations/${quote.id}/status`, {
-        method: "POST", body: JSON.stringify({ status: pendingStatus }),
-      });
+      const changed = await commercialRequest<QuoteDetail>(
+        `quotations/${quote.id}/status`,
+        {
+          method: "POST",
+          body: JSON.stringify({ status: pendingStatus }),
+        },
+      );
       setQuote(changed);
       setPendingStatus(null);
       setNotice("Quotation status updated.");
       list.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not update the quotation.");
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not update the quotation.",
+      );
     } finally {
       setBusy(false);
     }
@@ -105,7 +146,8 @@ function Quotations() {
     setError("");
     try {
       const response = await apiFetch(`/commercial/quotations/${quote.id}/pdf`);
-      if (!response.ok) throw new Error("Could not download the quotation PDF.");
+      if (!response.ok)
+        throw new Error("Could not download the quotation PDF.");
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -113,7 +155,11 @@ function Quotations() {
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not download the quotation PDF.");
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not download the quotation PDF.",
+      );
     } finally {
       setBusy(false);
     }
@@ -178,5 +224,15 @@ function Quotations() {
 }
 
 export default function QuotationsPage() {
-  return <Suspense fallback={<p role="status" className="p-6">Loading quotations…</p>}><Quotations /></Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <p role="status" className="p-6">
+          Loading quotations…
+        </p>
+      }
+    >
+      <Quotations />
+    </Suspense>
+  );
 }

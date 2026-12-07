@@ -1,6 +1,12 @@
 "use client";
 
-import { useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
@@ -10,42 +16,96 @@ import { apiError } from "@/lib/finance";
 import { EnterprisePage, RegisterState } from "@/components/enterprise-page";
 
 export const leadStages = {
-  NEW: "New", QUALIFIED: "Qualified", PROPOSAL: "Proposal", WON: "Won", LOST: "Lost",
+  NEW: "New",
+  QUALIFIED: "Qualified",
+  PROPOSAL: "Proposal",
+  WON: "Won",
+  LOST: "Lost",
 } as const;
 
 export const quoteStatuses = {
-  DRAFT: "Draft", SENT: "Sent", ACCEPTED: "Accepted", DECLINED: "Declined", CANCELLED: "Cancelled", EXPIRED: "Expired",
+  DRAFT: "Draft",
+  SENT: "Sent",
+  ACCEPTED: "Accepted",
+  DECLINED: "Declined",
+  CANCELLED: "Cancelled",
+  EXPIRED: "Expired",
 } as const;
 
 export type Lead = {
-  id: string; branch_name: string; title: string; company_name: string; contact_name: string;
-  email: string; phone: string; notes: string; stage: keyof typeof leadStages;
+  id: string;
+  branch_name: string;
+  title: string;
+  company_name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  notes: string;
+  stage: keyof typeof leadStages;
 };
 export type Quotation = {
-  id: string; reference: string; lead: string; branch_name: string; company_name: string; title: string;
-  valid_until: string; total: string; status: keyof typeof quoteStatuses; updated_at: string;
+  id: string;
+  reference: string;
+  lead: string;
+  branch_name: string;
+  company_name: string;
+  title: string;
+  valid_until: string;
+  total: string;
+  status: keyof typeof quoteStatuses;
+  updated_at: string;
 };
-export type QuoteLine = { description: string; quantity: string; unit_price: string };
+export type QuoteLine = {
+  description: string;
+  quantity: string;
+  unit_price: string;
+};
 export type QuoteDetail = Quotation & {
-  state: Exclude<Quotation["status"], "EXPIRED">; contact_name: string; email: string; terms: string;
-  created_at: string; sent_at: string | null; decided_at: string | null; lines: (QuoteLine & { amount: string })[];
+  state: Exclude<Quotation["status"], "EXPIRED">;
+  contact_name: string;
+  email: string;
+  terms: string;
+  created_at: string;
+  sent_at: string | null;
+  decided_at: string | null;
+  lines: (QuoteLine & { amount: string })[];
   transport_order?: { id: string; order_number: string; status: string } | null;
 };
-type Page<T> = { results: T[]; count: number; previous: string | null; next: string | null; stage_counts?: Partial<Record<Lead["stage"], number>> };
+type Page<T> = {
+  results: T[];
+  count: number;
+  previous: string | null;
+  next: string | null;
+  stage_counts?: Partial<Record<Lead["stage"], number>>;
+};
 
 function firstError(value: unknown, path: string[] = []): string | undefined {
-  if (typeof value === "string") return path.length ? `${path.join(" · ")}: ${value}` : value;
-  if (Array.isArray(value)) return value.map(entry => firstError(entry, path)).find(Boolean);
+  if (typeof value === "string")
+    return path.length ? `${path.join(" · ")}: ${value}` : value;
+  if (Array.isArray(value))
+    return value.map((entry) => firstError(entry, path)).find(Boolean);
   if (value && typeof value === "object") {
-    return Object.entries(value).map(([key, entry]) => firstError(entry, [...path, key.replaceAll("_", " ")])).find(Boolean);
+    return Object.entries(value)
+      .map(([key, entry]) =>
+        firstError(entry, [...path, key.replaceAll("_", " ")]),
+      )
+      .find(Boolean);
   }
 }
 
-export async function commercialRequest<T>(path: string, init?: RequestInit): Promise<T> {
+export async function commercialRequest<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
   const response = await apiFetch(`/commercial/${path}`, init);
   const body = await response.json().catch(() => null);
   if (response.ok && body != null) return body as T;
-  throw new Error(apiError(body, firstError(body) || "Could not complete the request. Please retry."));
+  throw new Error(
+    apiError(
+      body,
+      firstError(body) || "Could not complete the request. Please retry.",
+    ),
+  );
 }
 
 export function useCommercialList<T>(endpoint: string, filters: string) {
@@ -60,9 +120,15 @@ export function useCommercialList<T>(endpoint: string, filters: string) {
     setError("");
     const params = new URLSearchParams(filters);
     params.set("page", String(page));
-    commercialRequest<Page<T>>(`${endpoint}?${params}`, { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
+    commercialRequest<Page<T>>(`${endpoint}?${params}`, {
+      signal: controller.signal,
+    })
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((failure: Error) => {
+        if (!controller.signal.aborted) setError(failure.message);
+      });
     return () => controller.abort();
   }, [endpoint, filters, page, revision]);
 
@@ -70,13 +136,18 @@ export function useCommercialList<T>(endpoint: string, filters: string) {
     function refresh() {
       setData(null);
       setPage(1);
-      setRevision(current => current + 1);
+      setRevision((current) => current + 1);
     }
     window.addEventListener("kriyopay:branch-change", refresh);
     return () => window.removeEventListener("kriyopay:branch-change", refresh);
   }, []);
 
-  return { data, error, setPage, refresh: () => setRevision(current => current + 1) };
+  return {
+    data,
+    error,
+    setPage,
+    refresh: () => setRevision((current) => current + 1),
+  };
 }
 
 export function useCommercialWriteAccess() {
@@ -91,8 +162,16 @@ export function useCloseOnBranchChange(close: () => void) {
   }, [close]);
 }
 
-export function CommercialPage({ title, description, actions, children }: {
-  title: string; description: string; actions?: ReactNode; children: ReactNode;
+export function CommercialPage({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  description: string;
+  actions?: ReactNode;
+  children: ReactNode;
 }) {
   return <EnterprisePage title={title} description={description} actions={actions}>{children}</EnterprisePage>;
 }

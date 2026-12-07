@@ -1,6 +1,9 @@
 """
 Development settings - extends base.
 """
+
+from importlib.util import find_spec
+
 from .base import *
 
 DEBUG = True
@@ -15,20 +18,16 @@ SECURITY_HSTS_INCLUDE_SUBDOMAINS = False
 SECURITY_HSTS_PRELOAD = False
 
 # Console logging
-LOG_FORMAT = "console"
+LOG_FORMAT = 'console'
 
 # Django Debug Toolbar (if installed)
-if DEBUG:
-    try:
-        import debug_toolbar
-        INSTALLED_APPS += ["debug_toolbar"]
-        MIDDLEWARE = ["debug_toolbar.middleware.DebugToolbarMiddleware"] + MIDDLEWARE
-        INTERNAL_IPS = ["127.0.0.1", "localhost"]
-    except ImportError:
-        pass
+if DEBUG and find_spec('debug_toolbar') is not None:
+    INSTALLED_APPS = [*INSTALLED_APPS, 'debug_toolbar']
+    MIDDLEWARE = ['debug_toolbar.middleware.DebugToolbarMiddleware', *MIDDLEWARE]
+    INTERNAL_IPS = ['127.0.0.1', 'localhost']
 
 # Email to console
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # CORS for local frontend
 CORS_ALLOWED_ORIGINS = [

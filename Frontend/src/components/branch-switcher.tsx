@@ -87,12 +87,12 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         aria-controls={anchor ? menuId : undefined}
-        onClick={e => setAnchor(e.currentTarget)}
+        onClick={(e) => setAnchor(e.currentTarget)}
         sx={{
           ...navbarControl,
-          gap: .75,
+          gap: 0.75,
           px: 1,
-          py: .5,
+          py: 0.5,
           fontFamily: "inherit",
           fontSize: 13, fontWeight: 650,
         }}
@@ -111,12 +111,37 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "left" }}
         slotProps={{
-          list: { id: menuId, "aria-labelledby": `${menuId}-button`, sx: { p: .75 } },
-          paper: { sx: { minWidth: 220, maxWidth: 300, mt: .75, border: "1px solid var(--brand-border)", borderRadius: 2, boxShadow: "0 12px 32px rgba(31, 61, 43, .12)" } },
+          list: {
+            id: menuId,
+            "aria-labelledby": `${menuId}-button`,
+            sx: { p: 0.75 },
+          },
+          paper: {
+            sx: {
+              minWidth: 220,
+              maxWidth: 300,
+              mt: 0.75,
+              border: "1px solid var(--brand-border)",
+              borderRadius: 2,
+              boxShadow: "0 12px 32px rgba(31, 61, 43, .12)",
+            },
+          },
         }}
       >
-        <UiBox sx={{ px: 1.25, py: .75, fontSize: ".75rem", fontWeight: 700, color: "#526659", textTransform: "uppercase", letterSpacing: ".06em" }}>{t("Branch")}</UiBox>
-        <Divider sx={{ mb: .5 }} />
+        <UiBox
+          sx={{
+            px: 1.25,
+            py: 0.75,
+            fontSize: ".75rem",
+            fontWeight: 700,
+            color: "#526659",
+            textTransform: "uppercase",
+            letterSpacing: ".06em",
+          }}
+        >
+          {t("Branch")}
+        </UiBox>
+        <Divider sx={{ mb: 0.5 }} />
 
         {/* Clearing the selection shows the branches allowed by the membership. */}
         <MenuItem
@@ -128,7 +153,7 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
           {!currentId && <Check size={14} aria-hidden />}
         </MenuItem>
 
-        {branches.map(branch => (
+        {branches.map((branch) => (
           <MenuItem
             key={branch.id}
             selected={branch.id === currentId}
@@ -136,8 +161,15 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
             sx={{ borderRadius: 1, fontSize: ".875rem", gap: 1 }}
           >
             <UiBox sx={{ flex: 1 }}>
-              <UiBox component="strong" sx={{ display: "block" }}>{branch.name}</UiBox>
-              <UiBox component="span" sx={{ fontSize: ".75rem", color: "#526659" }}>{branch.code}</UiBox>
+              <UiBox component="strong" sx={{ display: "block" }}>
+                {branch.name}
+              </UiBox>
+              <UiBox
+                component="span"
+                sx={{ fontSize: ".75rem", color: "#526659" }}
+              >
+                {branch.code}
+              </UiBox>
             </UiBox>
             {branch.id === currentId && <Check size={14} aria-hidden />}
           </MenuItem>

@@ -7,6 +7,6 @@ class KriyoPayTask(Task):
 
     def __call__(self, *args, **kwargs):
         headers = self.request.headers or {}
-        if headers.get("partner_schema", "public") != "public" or headers.get("product_instance"):
-            raise RuntimeError("Retired reseller task refused; no company data changed")
+        if headers.get('partner_schema', 'public') != 'public' or headers.get('product_instance'):
+            raise RuntimeError('Retired reseller task refused; no company data changed')
         return self.run(*args, **kwargs)

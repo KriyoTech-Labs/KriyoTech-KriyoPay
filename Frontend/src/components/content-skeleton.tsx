@@ -9,7 +9,11 @@ import { LoadingTrack } from "@/components/workspace-loading";
 type SkeletonVariant = "table" | "cards" | "form" | "chart";
 
 /** Layout placeholders for initial loads. Keep existing records visible during background refresh. */
-export function ContentSkeleton({ variant = "table", label = "Loading records", rows = 5 }: {
+export function ContentSkeleton({
+  variant = "table",
+  label = "Loading records",
+  rows = 5,
+}: {
   variant?: SkeletonVariant;
   label?: string;
   rows?: number;
@@ -42,7 +46,7 @@ export function ContentSkeleton({ variant = "table", label = "Loading records", 
       </Box>}
       {variant === "chart" && <><Skeleton width="35%" height={28} /><Skeleton variant="rounded" height={280} sx={{ mt: 2 }} /></>}
     </Box>
-  </Box>;
+  );
 }
 
 export function PageSkeleton({ variant = "table", label = "Loading page" }: { variant?: SkeletonVariant; label?: string }) {

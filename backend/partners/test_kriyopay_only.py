@@ -1,14 +1,17 @@
+from http import HTTPStatus
+
 import pytest
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.test import APIClient
+
 from .authentication import check_binding
 from .services import branding, frontend_link
 
 
 def test_retired_reseller_tokens_cannot_enter_kriyopay():
     check_binding({})
-    check_binding({"partner_schema":"public"})
-    for token in ({"partner_schema":"partner_"+"a"*32}, {"product_instance":"retired-product"}):
+    check_binding({'partner_schema': 'public'})
+    for token in ({'partner_schema': 'partner_' + 'a' * 32}, {'product_instance': 'retired-product'}):
         with pytest.raises(AuthenticationFailed):
             check_binding(token)
 
@@ -24,13 +27,15 @@ def test_reseller_endpoints_are_retired_and_hints_do_not_select_schema():
 
 
 def test_old_reseller_jobs_are_refused():
-    from .tasks import KriyoPayTask
     from config.celery import app
+
+    from .tasks import KriyoPayTask
+
     KriyoPayTask.bind(app)
     task = KriyoPayTask()
-    task.push_request(headers={"partner_schema":"partner_"+"b"*32})
+    task.push_request(headers={'partner_schema': 'partner_' + 'b' * 32})
     try:
-        with pytest.raises(RuntimeError, match="Retired reseller"):
+        with pytest.raises(RuntimeError, match='Retired reseller'):
             task()
     finally:
         task.pop_request()

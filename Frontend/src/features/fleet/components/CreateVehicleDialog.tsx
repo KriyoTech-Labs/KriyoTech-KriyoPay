@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
@@ -10,32 +10,37 @@ import { useCreateVehicle } from '@/features/fleet/hooks/useVehicles'
 import { toast } from 'sonner'
 
 export function CreateVehicleDialog() {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState({
-    registrationNumber: '',
-    model: '',
-    capacity: '',
-    fuelType: 'diesel',
-  })
+    registrationNumber: "",
+    model: "",
+    capacity: "",
+    fuelType: "diesel",
+  });
 
-  const createVehicle = useCreateVehicle()
+  const createVehicle = useCreateVehicle();
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+    e.preventDefault();
     try {
       await createVehicle.mutateAsync({
         registrationNumber: formData.registrationNumber,
         model: formData.model,
         capacity: parseInt(formData.capacity),
         fuelType: formData.fuelType,
-      })
-      toast.success('Vehicle created successfully')
-      setIsOpen(false)
-      setFormData({ registrationNumber: '', model: '', capacity: '', fuelType: 'diesel' })
+      });
+      toast.success("Vehicle created successfully");
+      setIsOpen(false);
+      setFormData({
+        registrationNumber: "",
+        model: "",
+        capacity: "",
+        fuelType: "diesel",
+      });
     } catch {
-      toast.error('Failed to create vehicle')
+      toast.error("Failed to create vehicle");
     }
-  }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -53,7 +58,12 @@ export function CreateVehicleDialog() {
               <Input
                 id="registrationNumber"
                 value={formData.registrationNumber}
-                onChange={(e) => setFormData(prev => ({ ...prev, registrationNumber: e.target.value }))}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    registrationNumber: e.target.value,
+                  }))
+                }
                 placeholder="MH 12 AB 1234"
                 required
               />
@@ -63,7 +73,9 @@ export function CreateVehicleDialog() {
               <Input
                 id="model"
                 value={formData.model}
-                onChange={(e) => setFormData(prev => ({ ...prev, model: e.target.value }))}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, model: e.target.value }))
+                }
                 placeholder="Tata LPT 2518"
                 required
               />
@@ -74,7 +86,9 @@ export function CreateVehicleDialog() {
                 id="capacity"
                 type="number"
                 value={formData.capacity}
-                onChange={(e) => setFormData(prev => ({ ...prev, capacity: e.target.value }))}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, capacity: e.target.value }))
+                }
                 placeholder="25000"
                 required
               />
@@ -91,11 +105,11 @@ export function CreateVehicleDialog() {
           </div>
           <DialogFooter>
             <Button type="submit" disabled={createVehicle.isPending}>
-              {createVehicle.isPending ? 'Creating...' : 'Create Vehicle'}
+              {createVehicle.isPending ? "Creating..." : "Create Vehicle"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

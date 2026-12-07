@@ -7,8 +7,18 @@ import Button from "@mui/material/Button";
 import { useTheme } from "@mui/material/styles";
 import { FolderOpen, SearchX, CircleAlert } from "lucide-react";
 
-export function EmptyState({ kind = "empty", title, description, actionLabel, onAction }: {
-  kind?: "empty" | "search" | "error"; title?: string; description?: string; actionLabel?: string; onAction?: () => void;
+export function EmptyState({
+  kind = "empty",
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: {
+  kind?: "empty" | "search" | "error";
+  title?: string;
+  description?: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   const { t } = useLanguage();
   const theme = useTheme();

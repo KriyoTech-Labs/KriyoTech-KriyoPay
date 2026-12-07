@@ -1,7 +1,7 @@
 import { apiFetch } from '@/lib/api'
 
 interface RequestOptions extends RequestInit {
-  params?: Record<string, string>
+  params?: Record<string, string>;
 }
 
 class ApiClient {
@@ -12,47 +12,66 @@ class ApiClient {
     const response = await apiFetch(path, { ...fetchOptions, headers })
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Request failed' }))
-      throw new Error(error.message || `HTTP error! status: ${response.status}`)
+      const error = await response
+        .json()
+        .catch(() => ({ message: "Request failed" }));
+      throw new Error(
+        error.message || `HTTP error! status: ${response.status}`,
+      );
     }
 
     if (response.status === 204) {
-      return undefined as T
+      return undefined as T;
     }
 
-    return response.json()
+    return response.json();
   }
 
   async get<T>(endpoint: string, params?: Record<string, string>): Promise<T> {
-    return this.request<T>(endpoint, { method: 'GET', params })
+    return this.request<T>(endpoint, { method: "GET", params });
   }
 
-  async post<T>(endpoint: string, data?: unknown, params?: Record<string, string>): Promise<T> {
+  async post<T>(
+    endpoint: string,
+    data?: unknown,
+    params?: Record<string, string>,
+  ): Promise<T> {
     return this.request<T>(endpoint, {
-      method: 'POST',
+      method: "POST",
       body: data ? JSON.stringify(data) : undefined,
       params,
-    })
+    });
   }
 
-  async patch<T>(endpoint: string, data?: unknown, params?: Record<string, string>): Promise<T> {
+  async patch<T>(
+    endpoint: string,
+    data?: unknown,
+    params?: Record<string, string>,
+  ): Promise<T> {
     return this.request<T>(endpoint, {
-      method: 'PATCH',
+      method: "PATCH",
       body: data ? JSON.stringify(data) : undefined,
       params,
-    })
+    });
   }
 
-  async put<T>(endpoint: string, data?: unknown, params?: Record<string, string>): Promise<T> {
+  async put<T>(
+    endpoint: string,
+    data?: unknown,
+    params?: Record<string, string>,
+  ): Promise<T> {
     return this.request<T>(endpoint, {
-      method: 'PUT',
+      method: "PUT",
       body: data ? JSON.stringify(data) : undefined,
       params,
-    })
+    });
   }
 
-  async delete<T>(endpoint: string, params?: Record<string, string>): Promise<T> {
-    return this.request<T>(endpoint, { method: 'DELETE', params })
+  async delete<T>(
+    endpoint: string,
+    params?: Record<string, string>,
+  ): Promise<T> {
+    return this.request<T>(endpoint, { method: "DELETE", params });
   }
 }
 

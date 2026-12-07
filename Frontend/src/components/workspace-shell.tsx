@@ -39,9 +39,7 @@ type WorkspaceChoice = {
   role: string;
 };
 
-export function WorkspaceShell({ children }: {
-  children: React.ReactNode;
-}) {
+export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   const pathname = usePathname() || "/";
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null);
@@ -72,9 +70,12 @@ export function WorkspaceShell({ children }: {
   useEffect(() => {
     setSavedWorkspaceKey(workspaceKey());
     if (hidden || !accessToken()) return;
-    apiFetch("/auth/workspaces").then(async workspacesResponse => {
-      if (workspacesResponse.ok) setWorkspaces(await workspacesResponse.json());
-    }).catch(() => { });
+    apiFetch("/auth/workspaces")
+      .then(async (workspacesResponse) => {
+        if (workspacesResponse.ok)
+          setWorkspaces(await workspacesResponse.json());
+      })
+      .catch(() => {});
   }, [hidden]);
 
   useEffect(() => {
@@ -114,7 +115,9 @@ export function WorkspaceShell({ children }: {
       }
     };
     void refreshAccess();
-    const whenVisible = () => { if (!document.hidden) void refreshAccess(); };
+    const whenVisible = () => {
+      if (!document.hidden) void refreshAccess();
+    };
     window.addEventListener("focus", refreshAccess);
     window.addEventListener("kriyopay:access-check", refreshAccess);
     window.addEventListener("kriyopay:branch-change", refreshAccess);
@@ -249,10 +252,25 @@ export function WorkspaceShell({ children }: {
             }}>
               <Link href={home} aria-label={t("KriyoConnect overview")} className="block min-w-0 rounded-md">
                 {sidebarCollapsed ? (
-                  <UiBox sx={{ width: 40, height: 40, borderRadius: 1.5, overflow: 'hidden' }}>
-                    <Image src="/kriyotech-monogram-ivory.jpg" alt="KriyoTech" width={40} height={40} className="block" />
+                  <UiBox
+                    sx={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 1.5,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <Image
+                      src="/kriyotech-monogram-ivory.jpg"
+                      alt="KriyoTech"
+                      width={40}
+                      height={40}
+                      className="block"
+                    />
                   </UiBox>
-                ) : wordmark}
+                ) : (
+                  wordmark
+                )}
               </Link>
             </UiBox>
             {desktop && workspaceCard(sidebarCollapsed)}

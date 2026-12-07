@@ -2,7 +2,15 @@
 
 import { useContext } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, ChartNoAxesColumn, CircleAlert, ClipboardList, MapPin, Truck } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bell,
+  ChartNoAxesColumn,
+  CircleAlert,
+  ClipboardList,
+  MapPin,
+  Truck,
+} from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";

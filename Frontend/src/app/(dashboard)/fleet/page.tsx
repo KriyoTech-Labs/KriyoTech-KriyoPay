@@ -3,18 +3,62 @@ import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { applyFieldErrors } from "@/components/form-validation";
 import { PageSkeleton } from "@/components/content-skeleton";
-import { AppLink as Link, UiAlert, UiArticle, UiBox, UiButton, UiForm, UiH1, UiH2, UiH3, UiInput, UiLabel, UiMain, UiSection, UiSelect, UiSpan, UiStrong, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/product-ui";
+import {
+  AppLink as Link,
+  UiAlert,
+  UiArticle,
+  UiBox,
+  UiButton,
+  UiForm,
+  UiH1,
+  UiH2,
+  UiH3,
+  UiInput,
+  UiLabel,
+  UiMain,
+  UiSection,
+  UiSelect,
+  UiSpan,
+  UiStrong,
+  UiTable,
+  UiTableBody,
+  UiTableHead,
+  UiTableRow,
+  UiTd,
+  UiText,
+  UiTh,
+} from "@/components/product-ui";
 import { requestInput } from "@/components/product-dialogs";
 import { TripPodDialog } from "@/components/trip-pod-dialog";
 import { ListPagination, useListPagination } from "@/components/list-pagination";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import type { FleetMapVehicle } from "./live-tracking/fleet-live-map";
-import { FleetControlCenter, type FleetControlSnapshot } from "./fleet-control-center";
+import {
+  FleetControlCenter,
+  type FleetControlSnapshot,
+} from "./fleet-control-center";
 import { alertTypeLabel, type FleetAlert } from "./fleet-alerts";
 import { CreateTripWorkspace } from "./create-trip-workspace";
-import { FleetAssetsWorkspace, type AssetView, type Driver, type Member, type Vehicle } from "./fleet-assets-workspace";
-import { TripRegisterCard, TripRegisterWorkspace, tripStatusLabel } from "./trip-register-workspace";
-import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  FleetAssetsWorkspace,
+  type AssetView,
+  type Driver,
+  type Member,
+  type Vehicle,
+} from "./fleet-assets-workspace";
+import {
+  TripRegisterCard,
+  TripRegisterWorkspace,
+  tripStatusLabel,
+} from "./trip-register-workspace";
+import {
+  FormEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
@@ -29,97 +73,108 @@ import { MainCard, TextField, SelectField, DateField, SearchInput, EmptyState, L
 import { Button, Box, Typography, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TablePagination, TableSortLabel, Checkbox, FormControl, InputLabel, Select, MenuItem, Alert } from "@mui/material";
 type TrackingTrip = FleetMapVehicle & { trip_number: string; driver: string; origin: string; destination: string; age_seconds: number | null };
 type TransportOrder = {
+  id: string;
+  order_number: string;
+  customer: {
     id: string;
-    order_number: string;
-    customer: {
-        id: string;
-        name: string;
-    };
-    origin: string;
-    destination: string;
-    agreed_amount: string | null;
-    status: string;
+    name: string;
+  };
+  origin: string;
+  destination: string;
+  agreed_amount: string | null;
+  status: string;
 };
 type Line = {
-    id: string;
-    description: string;
-    amount: string;
-    budgeted_amount?: string | null;
-    quantity_litres?: string | null;
-    fuel_fill_type?: "UNKNOWN" | "FULL" | "PARTIAL";
-    odometer_km?: string | null;
-    incurred_at?: string | null;
-    payment_reference?: string;
-    category?: string;
-    status: string;
-    receipt_name?: string | null;
+  id: string;
+  description: string;
+  amount: string;
+  budgeted_amount?: string | null;
+  quantity_litres?: string | null;
+  fuel_fill_type?: "UNKNOWN" | "FULL" | "PARTIAL";
+  odometer_km?: string | null;
+  incurred_at?: string | null;
+  payment_reference?: string;
+  category?: string;
+  status: string;
+  receipt_name?: string | null;
 };
 type Trip = {
-    pod_available?: boolean;
-    delivery_exception?: boolean;
-    stops?: { id: string; sequence: number; kind: "PICKUP" | "DELIVERY"; address: string; status: string }[];
+  pod_available?: boolean;
+  delivery_exception?: boolean;
+  stops?: {
     id: string;
-    trip_number: string;
-    vehicle: {
-        id: string;
-        registration_number: string;
-    };
-    driver: {
-        id: string;
-        name: string;
-    };
-    transport_order: {
-        id: string;
-        order_number: string;
-        customer_name: string;
-    } | null;
-    origin: string;
-    destination: string;
-    starts_at: string | null;
-    ends_at: string | null;
-    pickup_at: string | null;
-    loaded_at: string | null;
-    delivery_at: string | null;
-    predicted_arrival_at: string | null;
-    eta_error_minutes: number | null;
-    odometer_start: string | null;
-    odometer_end: string | null;
+    sequence: number;
+    kind: "PICKUP" | "DELIVERY";
+    address: string;
     status: string;
-    revenue_total: string;
-    expense_total: string;
-    margin: string | null;
-    revenue_lines: Line[];
-    expense_lines: Line[];
-    review_note: string;
+  }[];
+  id: string;
+  trip_number: string;
+  vehicle: {
+    id: string;
+    registration_number: string;
+  };
+  driver: {
+    id: string;
+    name: string;
+  };
+  transport_order: {
+    id: string;
+    order_number: string;
+    customer_name: string;
+  } | null;
+  origin: string;
+  destination: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  pickup_at: string | null;
+  loaded_at: string | null;
+  delivery_at: string | null;
+  predicted_arrival_at: string | null;
+  eta_error_minutes: number | null;
+  odometer_start: string | null;
+  odometer_end: string | null;
+  status: string;
+  revenue_total: string;
+  expense_total: string;
+  margin: string | null;
+  revenue_lines: Line[];
+  expense_lines: Line[];
+  review_note: string;
 };
 const nextRouteStop = (trip: Trip) => trip.stops?.find(stop => ["PLANNED", "ARRIVED"].includes(stop.status));
 const tripNextStep = (trip: Trip) => {
-    if (trip.status === "DRAFT") return "Next: confirm the truck has arrived at pickup.";
-    if (trip.status === "IN_PROGRESS" && nextRouteStop(trip)) return "Record arrival and completion for each route stop.";
-    if (trip.status === "IN_PROGRESS" && !trip.loaded_at) return "Next: confirm the goods are loaded.";
-    if (trip.status === "IN_PROGRESS") return "Next: mark the delivery finished.";
-    if (trip.status === "COMPLETED" || trip.status === "REJECTED") return "Next: send this trip for approval.";
-    if (trip.status === "SUBMITTED") return "A manager needs to approve this trip.";
-    return "This trip is approved and finished.";
+  if (trip.status === "DRAFT")
+    return "Next: confirm the truck has arrived at pickup.";
+  if (trip.status === "IN_PROGRESS" && nextRouteStop(trip))
+    return "Record arrival and completion for each route stop.";
+  if (trip.status === "IN_PROGRESS" && !trip.loaded_at)
+    return "Next: confirm the goods are loaded.";
+  if (trip.status === "IN_PROGRESS") return "Next: mark the delivery finished.";
+  if (trip.status === "COMPLETED" || trip.status === "REJECTED")
+    return "Next: send this trip for approval.";
+  if (trip.status === "SUBMITTED")
+    return "A manager needs to approve this trip.";
+  return "This trip is approved and finished.";
 };
 type SalaryRecord = {
+  id: string;
+  driver: {
     id: string;
-    driver: {
-        id: string;
-        name: string;
-    };
-    period_start: string;
-    salary_amount: string;
-    paid_amount: string;
-    remaining_amount: string;
+    name: string;
+  };
+  period_start: string;
+  salary_amount: string;
+  paid_amount: string;
+  remaining_amount: string;
+  notes: string;
+  payments: {
+    id: string;
+    amount: string;
+    payment_date: string;
+    payment_reference: string;
     notes: string;
-    payments: {
-        id: string;
-        amount: string;
-        payment_date: string;
-        payment_reference: string;
-        notes: string;
-    }[];
+  }[];
 };
 type TripFilters = {
     search: string;
@@ -129,20 +184,20 @@ type TripFilters = {
     date_to: string;
 };
 type ReportGroup = {
-    id: string;
-    name: string;
-    trips: number;
-    income: string;
-    costs: string;
-    margin: string;
+  id: string;
+  name: string;
+  trips: number;
+  income: string;
+  costs: string;
+  margin: string;
 };
 type CostCategoryReport = {
-    id: string;
-    name: string;
-    trips: number;
-    actual: string;
-    budgeted: string;
-    over_budget: string;
+  id: string;
+  name: string;
+  trips: number;
+  actual: string;
+  budgeted: string;
+  over_budget: string;
 };
 type TripReport = {
     trip_count: number;
@@ -156,7 +211,8 @@ type TripReport = {
     by_month: ReportGroup[];
     by_cost_category?: CostCategoryReport[];
 };
-const inputClass = "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest";
+const inputClass =
+  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest";
 const cardClass = "rounded-xl border border-line bg-white p-5 shadow-sm";
 const lineStatusLabel: Record<string, string> = { DRAFT: "Not checked yet", SUBMITTED: "Waiting for approval", APPROVED: "Approved", REJECTED: "Needs changes" };
 const localToday = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; };
@@ -370,50 +426,106 @@ export default function FleetPage() {
             throw Object.assign(new Error(payload?.error?.message || (typeof payload?.error === "string" ? payload.error : "Request failed")), { payload });
         return payload;
     }
-    async function submitForm(event: FormEvent<HTMLFormElement>, path: string) {
-        event.preventDefault();
-        setMessage("");
-        setBusy(true);
-        const formElement = event.currentTarget;
-        const data = Object.fromEntries(new FormData(formElement).entries());
-        if (data.user_id === "")
-            delete data.user_id;
-        if (data.transport_order_id === "")
-            delete data.transport_order_id;
-        if (path === "/fleet/trips") {
-            for (const field of ["customer_reference", "origin", "destination", "starts_at", "odometer_start"])
-                if (data[field] === "") delete data[field];
-        }
-        try {
-            await send(path, "POST", data);
-            formElement.reset();
-            if (path === "/fleet/vehicles" || path === "/fleet/drivers") setAssetForm(null);
-            try {
-                await refresh();
-                setMessage(path === "/fleet/trips" ? "Trip created and ready for dispatch." : "Saved successfully.");
-            } catch {
-                setMessage(path === "/fleet/trips" ? "Trip created, but the page could not refresh. Refresh before continuing." : "Saved successfully, but the page could not refresh. Refresh before continuing.");
-            }
-        }
-        catch (error) {
-            if (error && typeof error === "object" && "payload" in error) applyFieldErrors(formElement, error.payload);
-            setMessage(error instanceof Error ? error.message : "Could not save this record.");
-        }
-        finally {
-            setBusy(false);
-        }
+    const overview = focusSection === "overview";
+    const needVehicles = [
+      "fleet-setup",
+      "trip-create",
+      "trip-reports",
+      "trips",
+    ].includes(focusSection);
+    const needDrivers = needVehicles;
+    const needTrips = focusSection === "trips";
+    const needMembers = focusSection === "fleet-setup";
+    const needDashboard = overview;
+    const needSalaries = focusSection === "driver-salaries";
+    const needAlerts = overview;
+    const needOrders = focusSection === "trip-create";
+    const needAccess = overview;
+    const [
+      v,
+      d,
+      t,
+      membersResponse,
+      summary,
+      salariesResponse,
+      alertsResponse,
+      ordersResponse,
+      accessResponse,
+    ] = await Promise.all([
+      needVehicles
+        ? apiFetch(buildUrlWithBranch("/fleet/vehicles"))
+        : Promise.resolve(null),
+      needDrivers
+        ? apiFetch(buildUrlWithBranch("/fleet/drivers"))
+        : Promise.resolve(null),
+      needTrips
+        ? apiFetch(
+            buildUrlWithBranch(
+              `/fleet/trips${params.size ? `?${params}` : ""}`,
+            ),
+          )
+        : Promise.resolve(null),
+      needMembers ? apiFetch("/users") : Promise.resolve(null),
+      needDashboard
+        ? apiFetch(buildUrlWithBranch("/fleet/dashboard"))
+        : Promise.resolve(null),
+      needSalaries
+        ? apiFetch(buildUrlWithBranch("/fleet/driver-salaries"))
+        : Promise.resolve(null),
+      needAlerts
+        ? apiFetch(buildUrlWithBranch("/fleet/alerts"))
+        : Promise.resolve(null),
+      needOrders
+        ? apiFetch(buildUrlWithBranch("/fleet/orders?status=OPEN"))
+        : Promise.resolve(null),
+      needAccess ? apiFetch("/auth/me") : Promise.resolve(null),
+    ]);
+    if (v?.ok) setVehicles(await v.json());
+    if (d?.ok) setDrivers(await d.json());
+    if (t?.ok) setTrips(await t.json());
+    if (membersResponse?.ok) setMembers(await membersResponse.json());
+    if (summary?.ok) setDashboard(await summary.json());
+    if (salariesResponse?.ok) setSalaryRecords(await salariesResponse.json());
+    if (alertsResponse?.ok) {
+      setAlerts((await alertsResponse.json()).alerts || []);
+      setAlertsError("");
+    } else if (needAlerts) {
+      setAlerts([]);
+      setAlertsError(
+        "Fleet alerts could not be loaded. Retry before relying on the alert count.",
+      );
     }
-    async function updateRouteStop(trip: Trip, stopId: string, action: "arrive" | "complete") {
-        setBusy(true);
-        try {
-            await send(`/fleet/trips/${trip.id}/stops/${stopId}/${action}`, "POST", {});
-            await refresh();
-            setMessage(action === "arrive" ? "Stop arrival recorded." : "Route stop completed.");
-        } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Could not update the route stop.");
-        } finally {
-            setBusy(false);
+    if (ordersResponse?.ok) setOrders(await ordersResponse.json());
+    if (accessResponse?.ok) {
+      const access = (await accessResponse.json()) as NavigationAccess;
+      setNavigationAccess(access);
+      if (canShowNavigation("/fleet/live-tracking", access)) {
+        setTrackingAccess(true);
+        const trackingResponse = await apiFetch("/fleet/live-locations");
+        if (trackingResponse.ok) {
+          const tracking = await trackingResponse.json();
+          const liveTrips: TrackingTrip[] = tracking.trips || [];
+          setTrackingTrips(liveTrips);
+          setSelectedTrackingTrip((current) =>
+            liveTrips.some((trip) => trip.trip_id === current)
+              ? current
+              : liveTrips[0]?.trip_id || null,
+          );
+          setTrackingMessage("");
+        } else {
+          setTrackingTrips([]);
+          setTrackingMessage("Live location data is temporarily unavailable.");
         }
+      } else {
+        setTrackingAccess(false);
+        setTrackingTrips([]);
+        setTrackingMessage("Live tracking access is restricted for your role.");
+      }
+    } else if (needAccess) {
+      setNavigationAccess(null);
+      setTrackingAccess(false);
+      setTrackingTrips([]);
+      setTrackingMessage("Could not verify live tracking access.");
     }
     async function downloadTripPod(trip: Trip) {
         try {
@@ -640,12 +752,33 @@ export default function FleetPage() {
             }}
         />;
     }
-    if (focusSection === "trip-create") {
-        return <CreateTripWorkspace
-            vehicles={vehicles} drivers={drivers} orders={orders} loading={initialLoading} saving={busy} message={message}
-            onSubmit={event => void submitForm(event, "/fleet/trips")}
-            onRefresh={async () => { await refresh(); setMessage(""); }}
-        />;
+    try {
+      await send(path, "POST", data);
+      formElement.reset();
+      if (path === "/fleet/vehicles" || path === "/fleet/drivers")
+        setAssetForm(null);
+      try {
+        await refresh();
+        setMessage(
+          path === "/fleet/trips"
+            ? "Trip created and ready for dispatch."
+            : "Saved successfully.",
+        );
+      } catch {
+        setMessage(
+          path === "/fleet/trips"
+            ? "Trip created, but the page could not refresh. Refresh before continuing."
+            : "Saved successfully, but the page could not refresh. Refresh before continuing.",
+        );
+      }
+    } catch (error) {
+      if (error && typeof error === "object" && "payload" in error)
+        applyFieldErrors(formElement, error.payload);
+      setMessage(
+        error instanceof Error ? error.message : "Could not save this record.",
+      );
+    } finally {
+      setBusy(false);
     }
     if (focusSection === "trips") {
         const registerRows = trips.map((trip, index) => ({
@@ -760,9 +893,15 @@ if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading fleet
     return <UiMain className="w-full min-w-0 px-4 py-7 sm:px-6 lg:px-8">
       <UiBox className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <UiBox>
-          <UiText className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">{currentPage.eyebrow}</UiText>
-          <UiH1 className="mt-1 text-3xl font-semibold tracking-tight text-ink">{t(currentPage.title)}</UiH1>
-          <UiText className="mt-1 max-w-2xl text-sm text-slate-500">{t(currentPage.description)}</UiText>
+          <UiText className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">
+            {currentPage.eyebrow}
+          </UiText>
+          <UiH1 className="mt-1 text-3xl font-semibold tracking-tight text-ink">
+            {t(currentPage.title)}
+          </UiH1>
+          <UiText className="mt-1 max-w-2xl text-sm text-slate-500">
+            {t(currentPage.description)}
+          </UiText>
         </UiBox>
         <UiBox className="flex flex-wrap items-center gap-2">
           {/* Branch Selector */}
@@ -774,25 +913,205 @@ if (initialLoading) return <PageSkeleton variant="cards" label={t("Loading fleet
               className="min-w-[180px] rounded-lg border border-line px-3 py-2 text-sm"
             >
               <option value="">{t("All branches")}</option>
-              {branches.filter(b => b.active).map(branch => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name} ({branch.code}){branch.is_default && " (Default)"}
-                </option>
-              ))}
+              {branches
+                .filter((b) => b.active)
+                .map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name} ({branch.code})
+                    {branch.is_default && " (Default)"}
+                  </option>
+                ))}
             </UiSelect>
           )}
 
           <UiButton type="button" onClick={focusSection === "trip-reports" ? refreshTripReport : () => void refresh()} disabled={busy || (focusSection === "trip-reports" && reportLoading)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw size={14}/>{busy ? t("Refreshing") : t("Refresh data")}</UiButton>
         </UiBox>
       </UiBox>
-      {message && <UiBox role="status" className="mb-5 rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-700"><ProviderMessage message={message} /></UiBox>}
+      {message && (
+        <UiBox
+          role="status"
+          className="mb-5 rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-700"
+        >
+          <ProviderMessage message={message} />
+        </UiBox>
+      )}
 
-    {false && <>
-    <UiSection id="driver-salaries" className="mb-7"><UiBox className="mb-3"><UiH2 className="text-lg font-semibold">{t("Driver salary and payments")}</UiH2><UiText className="mt-1 text-sm text-slate-500">{t("Record the salary owed for a month, then add one or more payments. The remaining balance updates automatically.")}</UiText></UiBox>
-      <UiForm className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_2fr_auto] lg:items-end`} onSubmit={createSalaryRecord}><UiLabel className="text-xs text-slate-500">{t("Driver")}<UiSelect className={inputClass} name="driver_id" required defaultValue=""><option value="" disabled>{t("Select driver")}</option>{drivers.filter(d => d.status === "ACTIVE").map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Salary month")}<UiInput className={inputClass} name="period_start" type="month" required/></UiLabel><UiLabel className="text-xs text-slate-500">{t("Salary owed")}<UiInput className={inputClass} name="salary_amount" type="number" min="0.01" step="0.01" placeholder={t("₹ amount")} required/></UiLabel><UiLabel className="text-xs text-slate-500">{t("Note ")}<UiSpan className="text-slate-400">{t("(optional)")}</UiSpan><UiInput className={inputClass} name="notes" placeholder={t("Monthly salary, trip allowance, etc.")}/></UiLabel><UiButton disabled={busy || !drivers.some(d => d.status === "ACTIVE")} className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{t("Record salary")}</UiButton></UiForm>
-      <UiBox className="space-y-3">{salaryPage.rows.map(record => <UiArticle key={record.id} className={cardClass}><UiBox className="flex flex-wrap items-start justify-between gap-3"><UiBox><UiH3 className="font-semibold">{record.driver.name} · {new Date(`${record.period_start}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</UiH3><UiText className="mt-1 text-sm text-slate-500">{t("Salary ₹")}{record.salary_amount}{t(" · Paid ₹")}{record.paid_amount} · <UiSpan className="font-semibold text-ink">{t("Remaining ₹")}{record.remaining_amount}</UiSpan></UiText>{record.notes && <UiText className="mt-1 text-xs text-slate-500">{record.notes}</UiText>}</UiBox>{Number(record.remaining_amount) > 0 && <UiForm className="flex flex-wrap gap-2" onSubmit={e => void paySalary(e, record)}><UiInput className="w-28 rounded-lg border border-line px-3 py-2 text-sm" name="amount" type="number" min="0.01" max={record.remaining_amount} step="0.01" placeholder={t("₹ payment")} required/><UiInput className="w-36 rounded-lg border border-line px-3 py-2 text-sm" name="payment_date" type="date" required defaultValue={localToday()} aria-label={t("Payment date")}/><UiInput className="w-40 rounded-lg border border-line px-3 py-2 text-sm" name="payment_reference" placeholder={t("Reference (optional)")}/><UiButton disabled={busy} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-50">{t("Record payment")}</UiButton></UiForm>}</UiBox>{record.payments.length > 0 && <UiBox className="mt-3 border-t border-line pt-3 text-xs text-slate-500">{record.payments.map(payment => <UiText key={payment.id} className="mt-1 flex justify-between gap-3"><UiSpan>{t("Payment · ")}{payment.payment_date}{payment.payment_reference ? ` · ${payment.payment_reference}` : ""}</UiSpan><UiSpan>₹{payment.amount}</UiSpan></UiText>)}</UiBox>}</UiArticle>)}{salaryRecords.length === 0 && <EmptyState description={t("No salary records yet. Add a driver’s monthly salary above to start tracking payments.")} onAction={()=>void refresh()} actionLabel={t("Refresh data")} />}</UiBox>
-    {salaryPage.controls}</UiSection>
-    </>}
+      {false && (
+        <>
+          <UiSection id="driver-salaries" className="mb-7">
+            <UiBox className="mb-3">
+              <UiH2 className="text-lg font-semibold">
+                {t("Driver salary and payments")}
+              </UiH2>
+              <UiText className="mt-1 text-sm text-slate-500">
+                {t(
+                  "Record the salary owed for a month, then add one or more payments. The remaining balance updates automatically.",
+                )}
+              </UiText>
+            </UiBox>
+            <UiForm
+              className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_2fr_auto] lg:items-end`}
+              onSubmit={createSalaryRecord}
+            >
+              <UiLabel className="text-xs text-slate-500">
+                {t("Driver")}
+                <UiSelect
+                  className={inputClass}
+                  name="driver_id"
+                  required
+                  defaultValue=""
+                >
+                  <option value="" disabled>
+                    {t("Select driver")}
+                  </option>
+                  {drivers
+                    .filter((d) => d.status === "ACTIVE")
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                </UiSelect>
+              </UiLabel>
+              <UiLabel className="text-xs text-slate-500">
+                {t("Salary month")}
+                <UiInput
+                  className={inputClass}
+                  name="period_start"
+                  type="month"
+                  required
+                />
+              </UiLabel>
+              <UiLabel className="text-xs text-slate-500">
+                {t("Salary owed")}
+                <UiInput
+                  className={inputClass}
+                  name="salary_amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  placeholder={t("₹ amount")}
+                  required
+                />
+              </UiLabel>
+              <UiLabel className="text-xs text-slate-500">
+                {t("Note ")}
+                <UiSpan className="text-slate-400">{t("(optional)")}</UiSpan>
+                <UiInput
+                  className={inputClass}
+                  name="notes"
+                  placeholder={t("Monthly salary, trip allowance, etc.")}
+                />
+              </UiLabel>
+              <UiButton
+                disabled={busy || !drivers.some((d) => d.status === "ACTIVE")}
+                className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {t("Record salary")}
+              </UiButton>
+            </UiForm>
+            <UiBox className="space-y-3">
+              {salaryPage.rows.map((record) => (
+                <UiArticle key={record.id} className={cardClass}>
+                  <UiBox className="flex flex-wrap items-start justify-between gap-3">
+                    <UiBox>
+                      <UiH3 className="font-semibold">
+                        {record.driver.name} ·{" "}
+                        {new Date(
+                          `${record.period_start}T00:00:00`,
+                        ).toLocaleDateString(undefined, {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </UiH3>
+                      <UiText className="mt-1 text-sm text-slate-500">
+                        {t("Salary ₹")}
+                        {record.salary_amount}
+                        {t(" · Paid ₹")}
+                        {record.paid_amount} ·{" "}
+                        <UiSpan className="font-semibold text-ink">
+                          {t("Remaining ₹")}
+                          {record.remaining_amount}
+                        </UiSpan>
+                      </UiText>
+                      {record.notes && (
+                        <UiText className="mt-1 text-xs text-slate-500">
+                          {record.notes}
+                        </UiText>
+                      )}
+                    </UiBox>
+                    {Number(record.remaining_amount) > 0 && (
+                      <UiForm
+                        className="flex flex-wrap gap-2"
+                        onSubmit={(e) => void paySalary(e, record)}
+                      >
+                        <UiInput
+                          className="w-28 rounded-lg border border-line px-3 py-2 text-sm"
+                          name="amount"
+                          type="number"
+                          min="0.01"
+                          max={record.remaining_amount}
+                          step="0.01"
+                          placeholder={t("₹ payment")}
+                          required
+                        />
+                        <UiInput
+                          className="w-36 rounded-lg border border-line px-3 py-2 text-sm"
+                          name="payment_date"
+                          type="date"
+                          required
+                          defaultValue={localToday()}
+                          aria-label={t("Payment date")}
+                        />
+                        <UiInput
+                          className="w-40 rounded-lg border border-line px-3 py-2 text-sm"
+                          name="payment_reference"
+                          placeholder={t("Reference (optional)")}
+                        />
+                        <UiButton
+                          disabled={busy}
+                          className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-50"
+                        >
+                          {t("Record payment")}
+                        </UiButton>
+                      </UiForm>
+                    )}
+                  </UiBox>
+                  {record.payments.length > 0 && (
+                    <UiBox className="mt-3 border-t border-line pt-3 text-xs text-slate-500">
+                      {record.payments.map((payment) => (
+                        <UiText
+                          key={payment.id}
+                          className="mt-1 flex justify-between gap-3"
+                        >
+                          <UiSpan>
+                            {t("Payment · ")}
+                            {payment.payment_date}
+                            {payment.payment_reference
+                              ? ` · ${payment.payment_reference}`
+                              : ""}
+                          </UiSpan>
+                          <UiSpan>₹{payment.amount}</UiSpan>
+                        </UiText>
+                      ))}
+                    </UiBox>
+                  )}
+                </UiArticle>
+              ))}
+              {salaryRecords.length === 0 && (
+                <EmptyState
+                  description={t(
+                    "No salary records yet. Add a driver’s monthly salary above to start tracking payments.",
+                  )}
+                  onAction={() => void refresh()}
+                  actionLabel={t("Refresh data")}
+                />
+              )}
+            </UiBox>
+            {salaryPage.controls}
+          </UiSection>
+        </>
+      )}
 
     {(!focusSection || focusSection === 'trip-reports') && <>
     <UiSection id="trip-reports" className="mb-7"><UiBox className="mb-3"><UiH2 className="text-lg font-semibold">{t("Trip reports")}</UiH2><UiText className="mt-1 text-sm text-slate-500">{t("Income, costs, and margin from approved actual amounts only.")}</UiText></UiBox><UiForm className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4`} onSubmit={applyTripFilters}><UiLabel className="text-xs text-slate-500">{t("From date")}<UiInput className={inputClass} type="date" value={filterInputs.date_from} onChange={e => updateTripFilter("date_from", e.target.value)}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("To date")}<UiInput className={inputClass} type="date" value={filterInputs.date_to} onChange={e => updateTripFilter("date_to", e.target.value)}/></UiLabel><UiLabel className="text-xs text-slate-500">{t("Truck")}<UiSelect aria-label="Filter truck" className={inputClass} value={filterInputs.vehicle_id} onChange={e => updateTripFilter("vehicle_id", e.target.value)}><option value="">{t("All trucks")}</option>{vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.registration_number}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Driver")}<UiSelect aria-label="Filter driver" className={inputClass} value={filterInputs.driver_id} onChange={e => updateTripFilter("driver_id", e.target.value)}><option value="">{t("All drivers")}</option>{drivers.map(driver => <option key={driver.id} value={driver.id}>{driver.name}</option>)}</UiSelect></UiLabel><UiLabel className="text-xs text-slate-500">{t("Search trip, route, or customer")}<UiInput className={inputClass} value={filterInputs.search} onChange={e => updateTripFilter("search", e.target.value)} placeholder={t("Trip no., route, customer")}/></UiLabel><UiBox className="flex items-end gap-2"><UiButton className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white">{t("Apply filters")}</UiButton><UiButton className="rounded-lg border border-line px-4 py-2 text-sm" type="button" onClick={clearTripFilters}>{t("Clear")}</UiButton></UiBox></UiForm>

@@ -1,11 +1,10 @@
 """Shared staff MFA policy and JWT assurance, independent of login surface."""
+
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from partners.authentication import CredentialRefreshToken
 
-from .models import AdminStaff
 from .totp import decrypt_secret
-
 
 MFA_SESSION_SECONDS = 24 * 60 * 60
 
@@ -32,9 +31,9 @@ def current_staff_session(staff, token):
 
 
 def verified_session(staff, token):
-    if not token or not hasattr(token, "get") or not staff.mfa_enabled or not decrypt_secret(staff.mfa_secret):
+    if not token or not hasattr(token, 'get') or not staff.mfa_enabled or not decrypt_secret(staff.mfa_secret):
         return False
-    verified_at = token.get("admin_mfa_at")
+    verified_at = token.get('admin_mfa_at')
     if type(verified_at) is not int or not 0 <= timezone.now().timestamp() - verified_at < MFA_SESSION_SECONDS:
         return False
     return (current_staff_session(staff, token)

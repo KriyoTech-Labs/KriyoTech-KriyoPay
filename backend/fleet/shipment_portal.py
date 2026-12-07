@@ -1,21 +1,21 @@
-from partners.services import frontend_link
 import hashlib
-import secrets
 import re
-from uuid import UUID
-from django.core.validators import validate_email
-from django.core.exceptions import ValidationError
+import secrets
 from datetime import timedelta
-from django.conf import settings
+from uuid import UUID
+
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.http import FileResponse, HttpResponse
 from django.db.models import Prefetch, Q
 from django.utils import timezone
-from django.utils.html import escape
 from django.utils.crypto import constant_time_compare, salted_hmac
+from django.utils.html import escape
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
+
 from accounts.permissions import HasTenantMembership
 from config.branch_scope import scope_to_selected_branch
 from fleet_trips.models import FleetDeliveryAttempt
@@ -26,9 +26,11 @@ from .views import EDIT_ROLES, REVIEW_ROLES, audit
 
 def delivery_notice_token(link):
     signature = salted_hmac(
-        "fleet.shipment-pod-email", f"{link.id}:{link.notify_email}", algorithm="sha256",
+        'fleet.shipment-pod-email',
+        f'{link.id}:{link.notify_email}',
+        algorithm='sha256',
     ).hexdigest()
-    return f"pod.{link.id}.{signature}"
+    return f'pod.{link.id}.{signature}'
 
 
 def shipment_orders(trip):
@@ -75,6 +77,7 @@ def scoped_shipment_summary(link):
 
 class ShipmentLinks(APIView):
     permission_classes = [HasTenantMembership]
+
     def get(self, request):
         if request.membership.role not in EDIT_ROLES | REVIEW_ROLES:
             return Response({"error":"Shipment sharing access required."},status=403)
@@ -92,13 +95,7 @@ class ShipmentLinks(APIView):
                 for t in trips]})
     def post(self, request):
         if request.membership.role not in EDIT_ROLES:
-            return Response({"error":"Fleet edit access required."},status=403)
-        try: trip_id=UUID(str(request.data.get("trip_id")))
-        except (ValueError,TypeError):return Response({"error":"Choose a valid shipment."},status=400)
-        email=str(request.data.get("notify_email","")).strip()
-        phone=str(request.data.get("notify_phone","")).strip()
-        consent=str(request.data.get("consent_note","")).strip()[:500]
-        if len(email)>254:return Response({"error":"Notification email is too long."},status=400)
+            return Response({'error': 'Fleet edit access required.'}, status=403)
         try:
             if email:validate_email(email)
         except ValidationError:return Response({"error":"Enter a valid notification email."},status=400)
@@ -134,25 +131,32 @@ class ShipmentLinks(APIView):
 
 
 class ShipmentThrottle(SimpleRateThrottle):
-    scope="shipment_portal"
-    rate="30/hour"
-    def get_cache_key(self,request,view):
-        return self.cache_format % {"scope":self.scope,"ident":self.get_ident(request)+hashlib.sha256(str(view.kwargs.get("token","")).encode()).hexdigest()}
+    scope = 'shipment_portal'
+    rate = '30/hour'
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': self.get_ident(request) + hashlib.sha256(str(view.kwargs.get('token', '')).encode()).hexdigest(),
+        }
 
 
 class PublicShipment(APIView):
-    authentication_classes=[]
-    permission_classes=[AllowAny]
-    throttle_classes=[ShipmentThrottle]
-    def link(self,token,method="GET"):
-        from .access import fleet_enabled
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ShipmentThrottle]
+
+    def link(self, token, method='GET'):
         from accounts.workspace_access import workspace_access_denial
+
+        from .access import fleet_enabled
+
         links = ShipmentAccessLink.objects.filter(
             expires_at__gt=timezone.now(), revoked_at__isnull=True, tenant__is_deleted=False,
         ).select_related("tenant", "trip__transport_order__customer", "trip__delivery_proof", "order__customer")
         if token.startswith("pod."):
             try:
-                link_id = UUID(token.split(".")[1])
+                link_id = UUID(token.split('.')[1])
             except ValueError:
                 return None
             link = links.filter(pk=link_id, order__isnull=True, notify_email__gt="", consent_note__gt="").first()
@@ -160,10 +164,19 @@ class PublicShipment(APIView):
                 return None
         else:
             link = links.filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
-        return link if link and not workspace_access_denial(link.tenant,method=method) and fleet_enabled(link.tenant, "fleet_portal") else None
-    def finalize_response(self,request,response,*args,**kwargs):
-        response=super().finalize_response(request,response,*args,**kwargs)
-        response["Cache-Control"]="no-store";response["Referrer-Policy"]="no-referrer";response["X-Robots-Tag"]="noindex, nofollow"
+        return (
+            link
+            if link
+            and not workspace_access_denial(link.tenant, method=method)
+            and fleet_enabled(link.tenant, 'fleet_portal')
+            else None
+        )
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response['Cache-Control'] = 'no-store'
+        response['Referrer-Policy'] = 'no-referrer'
+        response['X-Robots-Tag'] = 'noindex, nofollow'
         return response
     def get(self,request,token,download=None):
         link=self.link(token,request.method)
@@ -179,11 +192,15 @@ class PublicShipment(APIView):
         if not order:return Response({"error":"Shipment unavailable."},status=404)
         epod = TripDeliveryProof.objects.filter(trip_id=link.trip_id, trip__tenant_id=link.tenant_id)
         delivered = trip.delivery_at is not None
-        invoice=TransportInvoice.objects.filter(tenant=link.tenant,trip=trip).exclude(status__in=["DRAFT","CANCELLED"]).first()
-        if download == "pod-pdf":
+        invoice = (
+            TransportInvoice.objects.filter(tenant=link.tenant, trip=trip)
+            .exclude(status__in=['DRAFT', 'CANCELLED'])
+            .first()
+        )
+        if download == 'pod-pdf':
             proof = epod.first() if delivered else None
             if not proof:
-                return Response({"error": "POD PDF is not available."}, status=404)
+                return Response({'error': 'POD PDF is not available.'}, status=404)
             return pod_pdf_response(proof, trip.trip_number)
         if download=="pod":
             proof=trip.delivery_proof

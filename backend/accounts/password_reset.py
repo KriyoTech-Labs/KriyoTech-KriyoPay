@@ -24,7 +24,7 @@ class PasswordResetRequest(NoStoreAuth, APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "password_reset"
+    throttle_scope = 'password_reset'
 
     def post(self, request):
         email = request.data.get("email", "") if isinstance(request.data, dict) else ""
@@ -38,8 +38,8 @@ class PasswordResetRequest(NoStoreAuth, APIView):
             product = branding()["product_name"]
             try:
                 send_mail(
-                    f"Reset your {product} password",
-                    f"A password reset was requested for your {product} account.\n\nOpen this one-time link within 24 hours to choose a new password:\n{reset_url}\n\nIf you did not request this, you can ignore this email.",
+                    f'Reset your {product} password',
+                    f'A password reset was requested for your {product} account.\n\nOpen this one-time link within 24 hours to choose a new password:\n{reset_url}\n\nIf you did not request this, you can ignore this email.',
                     settings.DEFAULT_FROM_EMAIL,
                     [user.email],
                     fail_silently=False,
@@ -55,7 +55,7 @@ class PasswordResetConfirm(NoStoreAuth, APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "password_reset"
+    throttle_scope = 'password_reset'
 
     @transaction.atomic
     def post(self, request):
@@ -71,11 +71,11 @@ class PasswordResetConfirm(NoStoreAuth, APIView):
         except (TypeError, ValueError, OverflowError, ValidationError, get_user_model().DoesNotExist):
             return Response({"error": "This reset link is invalid or has expired."}, status=status.HTTP_400_BAD_REQUEST)
         if not default_token_generator.check_token(user, token):
-            return Response({"error": "This reset link is invalid or has expired."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'This reset link is invalid or has expired.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             password_validation.validate_password(password, user)
         except ValidationError as error:
-            return Response({"error": " ".join(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': ' '.join(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(password)
         user.save(update_fields=["password"])
         tokens = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now()).values_list("pk", flat=True)

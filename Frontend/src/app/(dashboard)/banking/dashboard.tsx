@@ -15,74 +15,78 @@ import {
 import { Button, Box, Typography, Stack, Table, TableBody, TableCell, TableHead, TableRow, TableContainer, Chip } from "@mui/material";
 
 type PayoutRow = {
-    id: string;
-    instruction_id: string;
-    invoice_number: string;
-    vendor: string;
-    amount: number;
-    currency: string;
-    mode: string;
-    status: "PENDING" | "PROCESSING" | "SUCCESS" | "FAILED" | "REJECTED";
-    provider_ref: string;
-    created_at: string;
-    processed_at: string | null;
+  id: string;
+  instruction_id: string;
+  invoice_number: string;
+  vendor: string;
+  amount: number;
+  currency: string;
+  mode: string;
+  status: "PENDING" | "PROCESSING" | "SUCCESS" | "FAILED" | "REJECTED";
+  provider_ref: string;
+  created_at: string;
+  processed_at: string | null;
 };
 
 type FastagRow = {
-    id: string;
-    vehicle_number: string;
-    tag_id: string;
-    provider: string;
-    balance: number;
-    last_synced: string;
-    unmatched_count: number;
-    status: "ACTIVE" | "SYNCING" | "ERROR";
+  id: string;
+  vehicle_number: string;
+  tag_id: string;
+  provider: string;
+  balance: number;
+  last_synced: string;
+  unmatched_count: number;
+  status: "ACTIVE" | "SYNCING" | "ERROR";
 };
 
 type FuelCardRow = {
-    id: string;
-    card_number: string;
-    vehicle_number: string;
-    provider: string;
-    balance: number;
-    last_synced: string;
-    anomalies_count: number;
-    status: "ACTIVE" | "SYNCING" | "ERROR";
+  id: string;
+  card_number: string;
+  vehicle_number: string;
+  provider: string;
+  balance: number;
+  last_synced: string;
+  anomalies_count: number;
+  status: "ACTIVE" | "SYNCING" | "ERROR";
 };
 
 type UPIRow = {
-    id: string;
-    invoice_number: string;
-    customer: string;
-    vpa: string;
-    amount: number;
-    currency: string;
-    status: "ACTIVE" | "PAID" | "EXPIRED" | "PENDING";
-    expires_at: string;
-    paid_at: string | null;
-    qr_code_url: string;
+  id: string;
+  invoice_number: string;
+  customer: string;
+  vpa: string;
+  amount: number;
+  currency: string;
+  status: "ACTIVE" | "PAID" | "EXPIRED" | "PENDING";
+  expires_at: string;
+  paid_at: string | null;
+  qr_code_url: string;
 };
 
 export default function BankingDashboard() {
-    const { t } = useLanguage();
-    const [activeTab, setActiveTab] = useState<"payouts" | "fastag" | "fuel" | "upi">("payouts");
+  const { t } = useLanguage();
+  const [activeTab, setActiveTab] = useState<
+    "payouts" | "fastag" | "fuel" | "upi"
+  >("payouts");
 
-    // Payouts state
-    const [payouts, setPayouts] = useState<PayoutRow[]>([]);
-    const [payoutsLoading, setPayoutsLoading] = useState(false);
-    const [payoutsFilter, setPayoutsFilter] = useState<"all" | "pending" | "success" | "failed">("all");
+  // Payouts state
+  const [payouts, setPayouts] = useState<PayoutRow[]>([]);
+  const [payoutsLoading, setPayoutsLoading] = useState(false);
+  const [payoutsFilter, setPayoutsFilter] = useState<
+    "all" | "pending" | "success" | "failed"
+  >("all");
 
-    // FASTag state
-    const [fastagAccounts, setFastagAccounts] = useState<FastagRow[]>([]);
-    const [fastagLoading, setFastagLoading] = useState(false);
+  // FASTag state
+  const [fastagAccounts, setFastagAccounts] = useState<FastagRow[]>([]);
+  const [fastagLoading, setFastagLoading] = useState(false);
 
-    // Fuel card state
-    const [fuelCards, setFuelCards] = useState<FuelCardRow[]>([]);
-    const [fuelLoading, setFuelLoading] = useState(false);
+  // Fuel card state
+  const [fuelCards, setFuelCards] = useState<FuelCardRow[]>([]);
+  const [fuelLoading, setFuelLoading] = useState(false);
 
-    // UPI state
-    const [upiAccounts, setUpiAccounts] = useState<UPIRow[]>([]);
-    const [upiLoading, setUpiLoading] = useState(false);
+  // UPI state
+  const [upiAccounts, setUpiAccounts] = useState<UPIRow[]>([]);
+  const [upiLoading, setUpiLoading] = useState(false);
 
     const loadPayouts = useCallback(async () => {
         setPayoutsLoading(true);
@@ -161,64 +165,70 @@ export default function BankingDashboard() {
         }
     }, [activeTab, loadPayouts, loadFastagAccounts, loadFuelCards, loadUpiAccounts]);
 
-    async function triggerPayout(instructionId: string) {
-        try {
-            const res = await apiFetch(`/banking/payouts/${instructionId}/process`, { method: "POST" });
-            if (res.ok) {
-                showNotice("Payout processed successfully");
-                await loadPayouts();
-            } else {
-                showNotice("Payout processing failed");
-            }
-        } catch (e) {
-            showNotice("Payout processing failed");
-        }
+  async function triggerPayout(instructionId: string) {
+    try {
+      const res = await apiFetch(`/banking/payouts/${instructionId}/process`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        showNotice("Payout processed successfully");
+        await loadPayouts();
+      } else {
+        showNotice("Payout processing failed");
+      }
+    } catch (e) {
+      showNotice("Payout processing failed");
     }
+  }
 
-    async function syncFastag(accountId: string) {
-        try {
-            const res = await apiFetch(`/banking/fastag/accounts/${accountId}/sync`, { method: "POST" });
-            if (res.ok) {
-                showNotice("FASTag sync completed");
-                await loadFastagAccounts();
-            } else {
-                showNotice("FASTag sync failed");
-            }
-        } catch (e) {
-            showNotice("FASTag sync failed");
-        }
+  async function syncFastag(accountId: string) {
+    try {
+      const res = await apiFetch(`/banking/fastag/accounts/${accountId}/sync`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        showNotice("FASTag sync completed");
+        await loadFastagAccounts();
+      } else {
+        showNotice("FASTag sync failed");
+      }
+    } catch (e) {
+      showNotice("FASTag sync failed");
     }
+  }
 
-    async function syncFuelCard(cardId: string) {
-        try {
-            const res = await apiFetch(`/banking/fuel-cards/${cardId}/sync`, { method: "POST" });
-            if (res.ok) {
-                showNotice("Fuel card sync completed");
-                await loadFuelCards();
-            } else {
-                showNotice("Fuel card sync failed");
-            }
-        } catch (e) {
-            showNotice("Fuel card sync failed");
-        }
+  async function syncFuelCard(cardId: string) {
+    try {
+      const res = await apiFetch(`/banking/fuel-cards/${cardId}/sync`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        showNotice("Fuel card sync completed");
+        await loadFuelCards();
+      } else {
+        showNotice("Fuel card sync failed");
+      }
+    } catch (e) {
+      showNotice("Fuel card sync failed");
     }
+  }
 
-    async function regenerateUpi(invoiceId: string) {
-        try {
-            const res = await apiFetch(`/banking/upi/accounts/regenerate`, {
-                method: "POST",
-                body: JSON.stringify({ invoice_id: invoiceId }),
-            });
-            if (res.ok) {
-                showNotice("UPI account regenerated");
-                await loadUpiAccounts();
-            } else {
-                showNotice("UPI regeneration failed");
-            }
-        } catch (e) {
-            showNotice("UPI regeneration failed");
-        }
+  async function regenerateUpi(invoiceId: string) {
+    try {
+      const res = await apiFetch(`/banking/upi/accounts/regenerate`, {
+        method: "POST",
+        body: JSON.stringify({ invoice_id: invoiceId }),
+      });
+      if (res.ok) {
+        showNotice("UPI account regenerated");
+        await loadUpiAccounts();
+      } else {
+        showNotice("UPI regeneration failed");
+      }
+    } catch (e) {
+      showNotice("UPI regeneration failed");
     }
+  }
 
     function getStatusBadge(status: string) {
         const variants: Record<string, "default" | "error" | "warning" | "success" | "info" | "pending" | "processing" | "completed" | "failed"> = {

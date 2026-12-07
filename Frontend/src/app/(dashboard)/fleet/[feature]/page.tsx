@@ -4,15 +4,18 @@ import { UiH1, UiMain } from "@/components/product-ui";
 import { AppLink as Link } from "@/components/product-ui";
 import { useParams } from "next/navigation";
 import FleetPage from "../page";
-const fleetFeatures: Record<string, {
+const fleetFeatures: Record<
+  string,
+  {
     title: string;
-}> = {
-    trucks: { title: "Trucks & drivers" },
-    drivers: { title: "Drivers" },
-    "create-trip": { title: "Create a trip" },
-    "trip-reports": { title: "Trip reports" },
-    "driver-salaries": { title: "Driver salary" },
-    trips: { title: "Trip list" },
+  }
+> = {
+  trucks: { title: "Trucks & drivers" },
+  drivers: { title: "Drivers" },
+  "create-trip": { title: "Create a trip" },
+  "trip-reports": { title: "Trip reports" },
+  "driver-salaries": { title: "Driver salary" },
+  trips: { title: "Trip list" },
 };
 export default function FleetFeatureRoute() {
     const { t } = useLanguage();

@@ -38,5 +38,6 @@ export function FleetWorkspaceNav() {
           </Link>;
         })}
       </nav>
-  </div>;
+    </div>
+  );
 }

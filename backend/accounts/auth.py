@@ -38,7 +38,7 @@ class UnifiedLoginSerializer(TokenObtainPairSerializer):
             logger.info("Workspace identity verified", extra={"actor_id": str(self.user.pk)})
         data["account_type"] = "ADMIN" if staff else "WORKSPACE"
         if staff:
-            data["admin_role"] = staff.role
+            data['admin_role'] = staff.role
         return data
 
 

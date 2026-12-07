@@ -11,9 +11,84 @@ from communications.views import WhatsAppWebhook, WhatsAppMessages, WhatsAppDraf
 from phase3.views import TaxCompliance, MonthEndChecklistAPI, GmailIntegrationAPI, GmailOAuthCallback, GmailSync, GoogleSignInStart, GoogleSignInCallback, BankReconciliation, VendorPortalInvitations, VendorPortalAccess, VendorPortalMessages, AIReviewSettings, AIInvoiceReview, APIKeyManagement, ExternalInvoiceAPI, WebhookSubscriptions, WebhookDeliveryRetry
 from admin_console.views import TenantBillingSummary, RazorpayCreateOrder, RazorpayVerifyPayment, RazorpayWebhook
 from payments.views import PayoutInstructionCollection, PayoutInstructionDecision
+from phase3.views import (
+    AIInvoiceReview,
+    AIReviewSettings,
+    APIKeyManagement,
+    BankReconciliation,
+    ExternalInvoiceAPI,
+    GmailIntegrationAPI,
+    GmailOAuthCallback,
+    GmailSync,
+    GoogleSignInCallback,
+    GoogleSignInStart,
+    MonthEndChecklistAPI,
+    TaxCompliance,
+    VendorPortalAccess,
+    VendorPortalInvitations,
+    VendorPortalMessages,
+    WebhookDeliveryRetry,
+    WebhookSubscriptions,
+)
+from procurement.imports import GRNImport, PurchaseOrderImport
+from vendors.views import VendorCollection, VendorDetail
+
+from .phase2 import (
+    CreditDebitNoteCollection,
+    CreditDebitNoteDecision,
+    DuplicateReview,
+    MatchingControls,
+    PaymentRegister,
+    VendorAliasCollection,
+)
+from .phase2_extended import (
+    ApprovalDelegations,
+    ApprovalRules,
+    ApprovalStepHistory,
+    AutoApprovalRules,
+    BulkJobs,
+    CustomFields,
+    EmailIngestionWebhook,
+    EmailLogs,
+    ExceptionSLASettings,
+    FollowUpDetail,
+    FollowUps,
+    GRNServiceAcceptance,
+    IntakeToken,
+    InvoiceCustomValues,
+    NotificationPreferences,
+    Notifications,
+    OverdueExceptions,
+    PendingApprovalQueue,
+    Reports,
+)
+from .views import (
+    AcceptInvitation,
+    AuditRecords,
+    BranchAssignments,
+    Branches,
+    ExceptionAssign,
+    ExceptionList,
+    ExceptionResolve,
+    GRNDetail,
+    GRNPrintView,
+    GRNs,
+    InviteUser,
+    InvoiceViewSet,
+    MatchRun,
+    Me,
+    MyWorkspaces,
+    PODetail,
+    POPrintView,
+    PORevisions,
+    POs,
+    Summary,
+    TenantSettings,
+    UserList,
+)
 
 router = DefaultRouter()
-router.register("invoices", InvoiceViewSet, basename="invoice")
+router.register('invoices', InvoiceViewSet, basename='invoice')
 from phase3.mobile_oauth import MobileOAuthExchange
 
 urlpatterns = [

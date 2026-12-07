@@ -38,7 +38,7 @@ SYSTEM_PROMPT = (
 
 
 class ChatMessageSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=("user", "assistant"))
+    role = serializers.ChoiceField(choices=('user', 'assistant'))
     content = serializers.CharField(max_length=6000)
 
 
@@ -46,16 +46,20 @@ class ChatSerializer(serializers.Serializer):
     messages = ChatMessageSerializer(many=True, min_length=1, max_length=13)
 
     def validate_messages(self, messages):
-        if len(messages) % 2 == 0 or any(message["role"] != ("assistant" if index % 2 else "user") for index, message in enumerate(messages)):
-            raise serializers.ValidationError("Send alternating user and assistant messages ending with a user message.")
-        if sum(len(message["content"]) for message in messages) > 24000:
-            raise serializers.ValidationError("This conversation is too long. Start a new chat to continue.")
+        if len(messages) % 2 == 0 or any(
+            message['role'] != ('assistant' if index % 2 else 'user') for index, message in enumerate(messages)
+        ):
+            raise serializers.ValidationError(
+                'Send alternating user and assistant messages ending with a user message.'
+            )
+        if sum(len(message['content']) for message in messages) > 24000:
+            raise serializers.ValidationError('This conversation is too long. Start a new chat to continue.')
         return messages
 
 
 class ChatThrottle(UserRateThrottle):
-    scope = "assistant_chat"
-    rate = "20/minute"
+    scope = 'assistant_chat'
+    rate = '20/minute'
 
 
 class ChatDecision(serializers.Serializer):
@@ -63,8 +67,8 @@ class ChatDecision(serializers.Serializer):
     lookups = DataLookup(many=True, required=False, min_length=1, max_length=3)
 
     def validate(self, attrs):
-        if ("answer" in attrs) == ("lookups" in attrs):
-            raise serializers.ValidationError("Choose an answer or a workspace lookup.")
+        if ('answer' in attrs) == ('lookups' in attrs):
+            raise serializers.ValidationError('Choose an answer or a workspace lookup.')
         return attrs
 
 
@@ -78,29 +82,44 @@ class AssistantChat(APIView):
         get_selected_branch(request)
         config = AIConfig.from_env()
         if not config.nvidia_api_key:
-            return Response({"error": "NVIDIA is not configured for the chatbot. Contact your administrator."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response(
+                {'error': 'NVIDIA is not configured for the chatbot. Contact your administrator.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}, *serializer.validated_data["messages"]]
+        messages = [{'role': 'system', 'content': SYSTEM_PROMPT}, *serializer.validated_data['messages']]
         try:
             reply = LLMClient(config).complete_nvidia_chat(messages)
             if not isinstance(reply, str) or not reply.strip():
-                raise ValueError("Empty NVIDIA response")
-            decision = ChatDecision(data=json.loads(reply.strip().removeprefix("```json").removesuffix("```")))
+                raise ValueError('Empty NVIDIA response')
+            decision = ChatDecision(data=json.loads(reply.strip().removeprefix('```json').removesuffix('```')))
             if not decision.is_valid():
-                raise ValueError("Invalid NVIDIA chat decision")
+                raise ValueError('Invalid NVIDIA chat decision')
         except HTTPError as failure:
             if failure.code in (401, 403, 404):
-                return Response({"error": "NVIDIA rejected the chatbot credentials or model. Contact your administrator."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+                return Response(
+                    {'error': 'NVIDIA rejected the chatbot credentials or model. Contact your administrator.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
             if failure.code == 429:
-                return Response({"error": "NVIDIA is rate limiting requests. Wait a moment, then retry."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
-            return Response({"error": "NVIDIA could not answer this message. Please retry."}, status=status.HTTP_502_BAD_GATEWAY)
+                return Response(
+                    {'error': 'NVIDIA is rate limiting requests. Wait a moment, then retry.'},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            return Response(
+                {'error': 'NVIDIA could not answer this message. Please retry.'}, status=status.HTTP_502_BAD_GATEWAY
+            )
         except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
-            logger.warning("NVIDIA chat response unavailable")
-            return Response({"error": "NVIDIA could not answer this message. Please retry."}, status=status.HTTP_502_BAD_GATEWAY)
-        if "answer" in decision.validated_data:
-            return Response({"answer": decision.validated_data["answer"]})
+            logger.warning('NVIDIA chat response unavailable')
+            return Response(
+                {'error': 'NVIDIA could not answer this message. Please retry.'}, status=status.HTTP_502_BAD_GATEWAY
+            )
+        if 'answer' in decision.validated_data:
+            return Response({'answer': decision.validated_data['answer']})
 
-        lookups = decision.validated_data["lookups"]
+        lookups = decision.validated_data['lookups']
         sources = lookup_workspace(request, lookups)
-        context = json.dumps({"lookups": lookups}, separators=(",", ":"), ensure_ascii=False)
-        return Response({"answer": "I checked the live workspace. See the results below.", "sources": sources, "context": context})
+        context = json.dumps({'lookups': lookups}, separators=(',', ':'), ensure_ascii=False)
+        return Response(
+            {'answer': 'I checked the live workspace. See the results below.', 'sources': sources, 'context': context}
+        )

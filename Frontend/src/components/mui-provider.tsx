@@ -12,7 +12,8 @@ import { enUS } from "@mui/x-date-pickers/locales";
 import "dayjs/locale/hi";
 import "dayjs/locale/mr";
 
-const pickerText = enUS.components.MuiLocalizationProvider.defaultProps.localeText;
+const pickerText =
+  enUS.components.MuiLocalizationProvider.defaultProps.localeText;
 
 export function MuiProvider({ children }: { children: React.ReactNode }) {
   const { primary_color } = usePartnerBrand();
@@ -22,10 +23,16 @@ export function MuiProvider({ children }: { children: React.ReactNode }) {
     Object.entries(pickerText).filter(([, value]) => typeof value === "string").map(([key, value]) => [key, t(value as string)]),
   ), [language, t]);
 
-  return <ThemeProvider theme={theme}>
-    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={language} localeText={dateText}>
-      <CssBaseline />
-      {children}
-    </LocalizationProvider>
-  </ThemeProvider>;
+  return (
+    <ThemeProvider theme={theme}>
+      <LocalizationProvider
+        dateAdapter={AdapterDayjs}
+        adapterLocale={language}
+        localeText={dateText}
+      >
+        <CssBaseline />
+        {children}
+      </LocalizationProvider>
+    </ThemeProvider>
+  );
 }

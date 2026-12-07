@@ -5,4 +5,4 @@ class Command(BaseCommand):
     help = "Retired reseller command. This application now operates as KriyoConnect only."
 
     def handle(self, *args, **options):
-        raise CommandError("Reseller operations are retired. Existing schema data has been preserved.")
+        raise CommandError('Reseller operations are retired. Existing schema data has been preserved.')

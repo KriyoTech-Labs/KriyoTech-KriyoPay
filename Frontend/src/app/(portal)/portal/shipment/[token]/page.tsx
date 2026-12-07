@@ -1,21 +1,51 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { LanguagePicker } from "@/components/language-picker";
-import { useLanguage, translateLabel, translateStatus } from "@/components/language-provider";
+import {
+  useLanguage,
+  translateLabel,
+  translateStatus,
+} from "@/components/language-provider";
 
 import { partnerHeaders } from "@/lib/partner";
 import { API_URL } from "@/lib/api";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Alert, Box, Button, Chip, Container, Paper, Stack, TextField, Typography } from "@mui/material";
-import { ArrowDown, Check, CircleCheck, CircleDashed, CircleDot, FileText, MapPin, PackageCheck, RefreshCw, ShieldCheck, Truck } from "lucide-react";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Container,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import {
+  ArrowDown,
+  Check,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  FileText,
+  MapPin,
+  PackageCheck,
+  RefreshCw,
+  ShieldCheck,
+  Truck,
+} from "lucide-react";
 
 type Shipment = { order_number: string; customer: string; origin: string; destination: string; status: string; eta: string | null; eta_source: string; pickup_at: string | null; loaded_at: string | null; delivery_at: string | null; redelivery_starts_at?: string | null; redelivery_ends_at?: string | null; pod_pdf_available: boolean; delivery_proof_available: boolean; invoice_available: boolean; issues: { reference: string; status: string; description: string; resolution: string }[] };
 export default function ShipmentPage() {
   const { locale, t } = useLanguage();
-  const dateLabel = (value: string | null) => value
-    ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
-    : t("Not recorded yet");
+  const dateLabel = (value: string | null) =>
+    value
+      ? new Date(value).toLocaleString(locale, {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : t("Not recorded yet");
   const params = useParams<{ token: string }>();
   const token = params?.token;
   const [data, setData] = useState<Shipment | null>(null);
@@ -27,37 +57,142 @@ export default function ShipmentPage() {
   const endpoint = token ? `${API_URL}/fleet/public/shipment/${encodeURIComponent(token)}` : "";
 
   const load = useCallback(async () => {
-    const response = await fetch(endpoint, { cache: "no-store", headers: partnerHeaders(), credentials: "omit", referrerPolicy: "no-referrer" });
+    const response = await fetch(endpoint, {
+      cache: "no-store",
+      headers: partnerHeaders(),
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || result.detail || "Shipment unavailable.");
-    setData(result); setError("");
+    if (!response.ok)
+      throw new Error(result.error || result.detail || "Shipment unavailable.");
+    setData(result);
+    setError("");
   }, [endpoint]);
-  useEffect(() => { void load().catch(cause => setError(cause.message)).finally(() => setLoading(false)); }, [load]);
+  useEffect(() => {
+    void load()
+      .catch((cause) => setError(cause.message))
+      .finally(() => setLoading(false));
+  }, [load]);
 
   async function report(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
     try {
-      const response = await fetch(endpoint, { method: "POST", credentials: "omit", referrerPolicy: "no-referrer", headers: { "Content-Type": "application/json", ...partnerHeaders() }, body: JSON.stringify({ description }) });
-      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Could not report issue.");
-      setDescription(""); await load(); setNotice("Your message was sent to the delivery team.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not report issue."); }
-    finally { setBusy(false); }
+      const response = await fetch(endpoint, {
+        method: "POST",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json", ...partnerHeaders() },
+        body: JSON.stringify({ description }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Could not report issue.");
+      setDescription("");
+      await load();
+      setNotice("Your message was sent to the delivery team.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not report issue.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   async function unsubscribe() {
-    setBusy(true); setError("");
+    setBusy(true);
+    setError("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", ...partnerHeaders() }, referrerPolicy: "no-referrer", body: JSON.stringify({ action: "unsubscribe" }) });
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...partnerHeaders() },
+        referrerPolicy: "no-referrer",
+        body: JSON.stringify({ action: "unsubscribe" }),
+      });
       if (!response.ok) throw new Error("Could not stop notifications.");
       setNotice("Shipment notifications have been stopped for this link.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not stop notifications."); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not stop notifications.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const steps = data ? [{ label: "Picked up", time: data.pickup_at, icon: PackageCheck }, { label: "On the way", time: data.loaded_at, icon: Truck }, { label: "Delivered", time: data.delivery_at, icon: Check }] : [];
-  const currentStep = data?.delivery_at ? 2 : data?.loaded_at ? 1 : data?.pickup_at ? 0 : -1;
+  const steps = data
+    ? [
+        { label: "Picked up", time: data.pickup_at, icon: PackageCheck },
+        { label: "On the way", time: data.loaded_at, icon: Truck },
+        { label: "Delivered", time: data.delivery_at, icon: Check },
+      ]
+    : [];
+  const currentStep = data?.delivery_at
+    ? 2
+    : data?.loaded_at
+      ? 1
+      : data?.pickup_at
+        ? 0
+        : -1;
 
-  if (loading) return <Container maxWidth="md" sx={{ py: { xs: 5, sm: 8 } }}><Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 }, borderRadius: 4, textAlign: "center" }}><Truck size={28} color="#16734A"/><Typography variant="h6" sx={{ mt: 2 }}>{t("Opening shipment tracking")}</Typography><Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>{t("Please wait while we check your private link.")}</Typography></Paper></Container>;
-  if (!data) return <Container maxWidth="md" sx={{ py: { xs: 5, sm: 8 } }}><Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 }, borderRadius: 4, textAlign: "center" }}><ShieldCheck size={28} color="#64748b"/><Typography variant="h5" sx={{ mt: 2, fontWeight: 700 }}>{t("Shipment link unavailable")}</Typography><Typography color="text.secondary" sx={{ mt: 1 }}>{t("This link may have expired or been turned off. Please contact the company that shared it with you.")}</Typography>{error && <Alert severity="info" sx={{ mt: 3, textAlign: "left" }}><ProviderMessage message={error} /></Alert>}<Button startIcon={<RefreshCw size={15}/>} onClick={() => { setLoading(true); void load().catch(cause => setError(cause.message)).finally(() => setLoading(false)); }} sx={{ mt: 2 }}>{t("Try again")}</Button></Paper></Container>;
+  if (loading)
+    return (
+      <Container maxWidth="md" sx={{ py: { xs: 5, sm: 8 } }}>
+        <Paper
+          variant="outlined"
+          sx={{ p: { xs: 3, sm: 5 }, borderRadius: 4, textAlign: "center" }}
+        >
+          <Truck size={28} color="#16734A" />
+          <Typography variant="h6" sx={{ mt: 2 }}>
+            {t("Opening shipment tracking")}
+          </Typography>
+          <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
+            {t("Please wait while we check your private link.")}
+          </Typography>
+        </Paper>
+      </Container>
+    );
+  if (!data)
+    return (
+      <Container maxWidth="md" sx={{ py: { xs: 5, sm: 8 } }}>
+        <Paper
+          variant="outlined"
+          sx={{ p: { xs: 3, sm: 5 }, borderRadius: 4, textAlign: "center" }}
+        >
+          <ShieldCheck size={28} color="#64748b" />
+          <Typography variant="h5" sx={{ mt: 2, fontWeight: 700 }}>
+            {t("Shipment link unavailable")}
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            {t(
+              "This link may have expired or been turned off. Please contact the company that shared it with you.",
+            )}
+          </Typography>
+          {error && (
+            <Alert severity="info" sx={{ mt: 3, textAlign: "left" }}>
+              <ProviderMessage message={error} />
+            </Alert>
+          )}
+          <Button
+            startIcon={<RefreshCw size={15} />}
+            onClick={() => {
+              setLoading(true);
+              void load()
+                .catch((cause) => setError(cause.message))
+                .finally(() => setLoading(false));
+            }}
+            sx={{ mt: 2 }}
+          >
+            {t("Try again")}
+          </Button>
+        </Paper>
+      </Container>
+    );
 
   return <Box component="main" sx={{ minHeight: "100vh", bgcolor: "#f6f8f7", py: { xs: 3, sm: 5 } }}><Container maxWidth="md">
     <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 3 }}><Box sx={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 2, bgcolor: "#e7f4ed", color: "#16734A" }}><Truck size={19}/></Box><Box><Typography variant="subtitle2" sx={{ fontWeight: 800, color: "#145c3d", lineHeight: 1.1 }}>KriyoConnect</Typography><Typography variant="caption" color="text.secondary">{t("Shipment updates")}</Typography></Box><Box sx={{ ml: "auto !important" }}><LanguagePicker /></Box></Stack>

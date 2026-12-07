@@ -11,82 +11,194 @@ import { formatMoney } from "@/lib/finance";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { showNotice } from "@/components/product-dialogs";
 
-type Account = { id:string;name:string;scope:string;kind:string;provider:string;external_reference:string;currency:string;active:boolean };
-type Notice = { row:number;message:string };
-type Batch = { id:string;account_id:string;filename:string;status:string;row_count:number;errors:Notice[];warnings:Notice[];review_note:string };
+type Account = {
+  id: string;
+  name: string;
+  scope: string;
+  kind: string;
+  provider: string;
+  external_reference: string;
+  currency: string;
+  active: boolean;
+};
+type Notice = { row: number; message: string };
+type Batch = {
+  id: string;
+  account_id: string;
+  filename: string;
+  status: string;
+  row_count: number;
+  errors: Notice[];
+  warnings: Notice[];
+  review_note: string;
+};
 type DataRow = Record<string, unknown>;
-type Result = { count:number;results:DataRow[] };
-const currencies=["INR","USD","EUR","GBP","AED","SGD","AUD","CAD"];
-const pretty=(key:string)=>key.replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
-const amountFields=["gross","fees","fee_tax","refunds","adjustments","net","amount"];
-function failure(data:unknown) {
-  if(data&&typeof data==="object") {
-    const body=data as Record<string,unknown>;
-    if(typeof body.error==="string")return body.error;
-    if(typeof body.detail==="string")return body.detail;
-    return Object.entries(body).slice(0,4).map(([key,value])=>pretty(key)+": "+(Array.isArray(value)?value.join(" "):String(value))).join(" · ");
+type Result = { count: number; results: DataRow[] };
+const currencies = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD"];
+const pretty = (key: string) =>
+  key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const amountFields = [
+  "gross",
+  "fees",
+  "fee_tax",
+  "refunds",
+  "adjustments",
+  "net",
+  "amount",
+];
+function failure(data: unknown) {
+  if (data && typeof data === "object") {
+    const body = data as Record<string, unknown>;
+    if (typeof body.error === "string") return body.error;
+    if (typeof body.detail === "string") return body.detail;
+    return Object.entries(body)
+      .slice(0, 4)
+      .map(
+        ([key, value]) =>
+          pretty(key) +
+          ": " +
+          (Array.isArray(value) ? value.join(" ") : String(value)),
+      )
+      .join(" · ");
   }
   return "The request could not be completed.";
 }
-async function json(path:string,init?:RequestInit) {
-  const response=await apiFetch(path,init);
+async function json(path: string, init?: RequestInit) {
+  const response = await apiFetch(path, init);
   let data;
-  try { data=await response.json(); } catch { throw new Error("The service returned an unreadable response. Retry shortly."); }
-  if(!response.ok)throw new Error(failure(data));
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      "The service returned an unreadable response. Retry shortly.",
+    );
+  }
+  if (!response.ok) throw new Error(failure(data));
   return data;
 }
 
-export function SettlementSources({ platform=false }:{platform?:boolean}) {
+export function SettlementSources({
+  platform = false,
+}: {
+  platform?: boolean;
+}) {
   const { t } = useLanguage();
-  const base=platform?"/admin/settlements":"/settlements";
-  const [accounts,setAccounts]=useState<Account[]>([]),[accountId,setAccountId]=useState("");
-  const [tab,setTab]=useState("imports"),[role,setRole]=useState(""),[ready,setReady]=useState(false);
-  const [data,setData]=useState<Result>({count:0,results:[]}),[page,setPage]=useState(0);
-  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const [accountOpen,setAccountOpen]=useState(false),[kind,setKind]=useState("GATEWAY");
-  const [uploadOpen,setUploadOpen]=useState(false),[file,setFile]=useState<File|null>(null);
-  const [batch,setBatch]=useState<Batch|null>(null),[batchRows,setBatchRows]=useState<Result>({count:0,results:[]}),[rowPage,setRowPage]=useState(0);
-  const [decision,setDecision]=useState(""),[note,setNote]=useState(""),[ack,setAck]=useState(false);
-  const [recordType,setRecordType]=useState("BANK_STATEMENT"),[recordId,setRecordId]=useState("");
-  const sequence=useRef(0),writing=useRef(false);
-  const [bootAttempt,setBootAttempt]=useState(0);
-  const selected=accounts.find(item=>item.id===accountId);
-  const canWrite=platform?["SUPER_ADMIN","BILLING_ADMIN"].includes(role):["OWNER","FINANCE"].includes(role);
-  const reloadAccounts=useCallback(async()=>{const result=await json(base+"/accounts");setAccounts(result.accounts);},[base]);
-  useEffect(()=>{
-    let active=true;setError("");
-    Promise.all([json(base+"/accounts"),json(platform?"/admin/auth/me":"/auth/me")]).then(([sources,profile])=>{
-      if(!active)return;setAccounts(sources.accounts);setRole(profile.role);setReady(true);
-    }).catch(e=>{if(active)setError(e.message);});
-    if(!platform) {
-      const query=new URLSearchParams(window.location.search);
-      if(query.get("record_id")){setRecordId(query.get("record_id")||"");setRecordType(query.get("record_type")||"BANK_STATEMENT");setTab("provenance");}
+  const base = platform ? "/admin/settlements" : "/settlements";
+  const [accounts, setAccounts] = useState<Account[]>([]),
+    [accountId, setAccountId] = useState("");
+  const [tab, setTab] = useState("imports"),
+    [role, setRole] = useState(""),
+    [ready, setReady] = useState(false);
+  const [data, setData] = useState<Result>({ count: 0, results: [] }),
+    [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false),
+    [kind, setKind] = useState("GATEWAY");
+  const [uploadOpen, setUploadOpen] = useState(false),
+    [file, setFile] = useState<File | null>(null);
+  const [batch, setBatch] = useState<Batch | null>(null),
+    [batchRows, setBatchRows] = useState<Result>({ count: 0, results: [] }),
+    [rowPage, setRowPage] = useState(0);
+  const [decision, setDecision] = useState(""),
+    [note, setNote] = useState(""),
+    [ack, setAck] = useState(false);
+  const [recordType, setRecordType] = useState("BANK_STATEMENT"),
+    [recordId, setRecordId] = useState("");
+  const sequence = useRef(0),
+    writing = useRef(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
+  const selected = accounts.find((item) => item.id === accountId);
+  const canWrite = platform
+    ? ["SUPER_ADMIN", "BILLING_ADMIN"].includes(role)
+    : ["OWNER", "FINANCE"].includes(role);
+  const reloadAccounts = useCallback(async () => {
+    const result = await json(base + "/accounts");
+    setAccounts(result.accounts);
+  }, [base]);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    Promise.all([
+      json(base + "/accounts"),
+      json(platform ? "/admin/auth/me" : "/auth/me"),
+    ])
+      .then(([sources, profile]) => {
+        if (!active) return;
+        setAccounts(sources.accounts);
+        setRole(profile.role);
+        setReady(true);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    if (!platform) {
+      const query = new URLSearchParams(window.location.search);
+      if (query.get("record_id")) {
+        setRecordId(query.get("record_id") || "");
+        setRecordType(query.get("record_type") || "BANK_STATEMENT");
+        setTab("provenance");
+      }
     }
-    return()=>{active=false;};
-  },[base,platform,bootAttempt]);
-  const refresh=useCallback(async()=>{
-    if(!ready||!["imports","records"].includes(tab))return;
-    const request=++sequence.current;setLoading(true);setError("");
-    try{
-      const result=await json(base+"/"+tab+"?page="+(page+1)+(accountId?"&account_id="+accountId:""));
-      if(request===sequence.current)setData(result);
-    }catch(e){if(request===sequence.current){setData({count:0,results:[]});setError((e as Error).message);}}
-    finally{if(request===sequence.current)setLoading(false);}
-  },[ready,tab,page,accountId,base]);
-  useEffect(()=>{void refresh();},[refresh]);
-  async function run(action:()=>Promise<void>) {
-    if(writing.current)return;
-    writing.current=true;
-    setBusy(true);setError("");
-    try{await action();}catch(e){setError(e instanceof Error?e.message:"Could not complete the request.");}
-    finally{writing.current=false;setBusy(false);}
+    return () => {
+      active = false;
+    };
+  }, [base, platform, bootAttempt]);
+  const refresh = useCallback(async () => {
+    if (!ready || !["imports", "records"].includes(tab)) return;
+    const request = ++sequence.current;
+    setLoading(true);
+    setError("");
+    try {
+      const result = await json(
+        base +
+          "/" +
+          tab +
+          "?page=" +
+          (page + 1) +
+          (accountId ? "&account_id=" + accountId : ""),
+      );
+      if (request === sequence.current) setData(result);
+    } catch (e) {
+      if (request === sequence.current) {
+        setData({ count: 0, results: [] });
+        setError((e as Error).message);
+      }
+    } finally {
+      if (request === sequence.current) setLoading(false);
+    }
+  }, [ready, tab, page, accountId, base]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  async function run(action: () => Promise<void>) {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not complete the request.",
+      );
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
   }
-  async function download(path:string,name:string) {
-    await run(async()=>{
-      const response=await apiFetch(path);
-      if(!response.ok)throw new Error("Source download is unavailable or not permitted.");
-      const url=URL.createObjectURL(await response.blob()),link=document.createElement("a");
-      link.href=url;link.download=name;link.click();URL.revokeObjectURL(url);
+  async function download(path: string, name: string) {
+    await run(async () => {
+      const response = await apiFetch(path);
+      if (!response.ok)
+        throw new Error("Source download is unavailable or not permitted.");
+      const url = URL.createObjectURL(await response.blob()),
+        link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(url);
     });
   }
   async function createAccount(event:FormEvent<HTMLFormElement>) {
@@ -108,36 +220,132 @@ export function SettlementSources({ platform=false }:{platform?:boolean}) {
   }
   async function importFile(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!file||!selected)return;
-    if(file.size>10*1024*1024){setError("Choose a CSV/XLSX report up to 10 MB.");return;}
-    await run(async()=>{
-      const form=new FormData();form.set("account_id",selected.id);form.set("file",file);
-      const result=await json(base+"/imports",{method:"POST",body:form});
-      setUploadOpen(false);setFile(null);
-      const rows=await json(base+"/imports/"+result.id+"?rows=1");setBatch(result);setBatchRows(rows);setRowPage(0);
-      showNotice(result.duplicate_import?"This file is already retained; no new batch was created.":"Report staged. Review it before approving source observations.",result.duplicate_import?"info":"success");
+    const form = new FormData(event.currentTarget);
+    await run(async () => {
+      const result = await json(base + "/accounts", {
+        method: "POST",
+        body: JSON.stringify(Object.fromEntries(form)),
+      });
+      await reloadAccounts();
+      setAccountId(result.id);
+      setPage(0);
+      setAccountOpen(false);
+      showNotice(
+        "Source account created. Live provider sync is disabled.",
+        "success",
+      );
+    });
+  }
+  async function openBatch(value: Batch, requestedPage = 0) {
+    await run(async () => {
+      const [info, rows] = await Promise.all([
+        json(base + "/imports/" + value.id),
+        json(
+          base + "/imports/" + value.id + "?rows=1&page=" + (requestedPage + 1),
+        ),
+      ]);
+      setBatch(info);
+      setBatchRows(rows);
+      setRowPage(requestedPage);
+    });
+  }
+  async function importFile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || !selected) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Choose a CSV/XLSX report up to 10 MB.");
+      return;
+    }
+    await run(async () => {
+      const form = new FormData();
+      form.set("account_id", selected.id);
+      form.set("file", file);
+      const result = await json(base + "/imports", {
+        method: "POST",
+        body: form,
+      });
+      setUploadOpen(false);
+      setFile(null);
+      const rows = await json(base + "/imports/" + result.id + "?rows=1");
+      setBatch(result);
+      setBatchRows(rows);
+      setRowPage(0);
+      showNotice(
+        result.duplicate_import
+          ? "This file is already retained; no new batch was created."
+          : "Report staged. Review it before approving source observations.",
+        result.duplicate_import ? "info" : "success",
+      );
       await refresh();
     });
   }
   async function decide() {
-    if(!batch)return;
-    await run(async()=>{
-      const result=await json(base+"/imports/"+batch.id,{method:"POST",body:JSON.stringify({decision,note,acknowledge_warnings:ack})});
-      setBatch(result);setDecision("");setNote("");setAck(false);await refresh();
-      showNotice(decision==="APPROVED"?"Source observations approved. No bank match or payment was posted.":"Import rejected; original evidence retained.","success");
+    if (!batch) return;
+    await run(async () => {
+      const result = await json(base + "/imports/" + batch.id, {
+        method: "POST",
+        body: JSON.stringify({ decision, note, acknowledge_warnings: ack }),
+      });
+      setBatch(result);
+      setDecision("");
+      setNote("");
+      setAck(false);
+      await refresh();
+      showNotice(
+        decision === "APPROVED"
+          ? "Source observations approved. No bank match or payment was posted."
+          : "Import rejected; original evidence retained.",
+        "success",
+      );
     });
   }
-  async function verifyProvenance(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();const form=new FormData(event.currentTarget),element=event.currentTarget;
-    await run(async()=>{
-      await json(base+"/provenance",{method:"POST",body:JSON.stringify({record_type:recordType,record_id:recordId,account_id:accountId,evidence:form.get("evidence")})});
-      showNotice("Source account and currency verified with an audit entry.","success");element.reset();
+  async function verifyProvenance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget),
+      element = event.currentTarget;
+    await run(async () => {
+      await json(base + "/provenance", {
+        method: "POST",
+        body: JSON.stringify({
+          record_type: recordType,
+          record_id: recordId,
+          account_id: accountId,
+          evidence: form.get("evidence"),
+        }),
+      });
+      showNotice(
+        "Source account and currency verified with an audit entry.",
+        "success",
+      );
+      element.reset();
     });
   }
-  const columns=tab==="records"?["record_type","external_id","currency","gross","fees","fee_tax","refunds","adjustments","net","amount","expected_date","settled_date"]:["filename","status","row_count"];
-  function cell(row:DataRow,key:string) {
-    const value=row[key];if(value===null||value===undefined||value==="")return "—";
-    return amountFields.includes(key)?formatMoney(String(value),String(row.currency||selected?.currency||"")):String(value);
+  const columns =
+    tab === "records"
+      ? [
+          "record_type",
+          "external_id",
+          "currency",
+          "gross",
+          "fees",
+          "fee_tax",
+          "refunds",
+          "adjustments",
+          "net",
+          "amount",
+          "expected_date",
+          "settled_date",
+        ]
+      : ["filename", "status", "row_count"];
+  function cell(row: DataRow, key: string) {
+    const value = row[key];
+    if (value === null || value === undefined || value === "") return "—";
+    return amountFields.includes(key)
+      ? formatMoney(
+          String(value),
+          String(row.currency || selected?.currency || ""),
+        )
+      : String(value);
   }
   return <Box sx={{p:platform?0:{xs:2,md:3},minWidth:0}}>
     <Stack direction={{xs:"column",sm:"row"}} spacing={2} sx={{justifyContent:"space-between",mb:2}}>

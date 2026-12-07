@@ -2,7 +2,25 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { PageSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiModal, UiSelect, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/admin/admin-ui";
+import {
+  UiAlert,
+  UiBox,
+  UiButton,
+  UiForm,
+  UiH1,
+  UiH2,
+  UiInput,
+  UiLabel,
+  UiModal,
+  UiSelect,
+  UiTable,
+  UiTableBody,
+  UiTableHead,
+  UiTableRow,
+  UiTd,
+  UiText,
+  UiTh,
+} from "@/components/admin/admin-ui";
 import { useListPagination } from "@/components/list-pagination";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,27 +29,32 @@ import { minorUnits } from "@/lib/finance";
 import { apiFetch } from "@/lib/api";
 import { AdminDataTable } from "../data-table";
 type Payment = {
-    id: string;
-    tenant_name: string;
-    amount: number;
-    currency: string;
-    status: string;
-    razorpay_payment_id: string;
-    razorpay_order_id: string;
-    payment_method: string;
-    offline_reference: string;
-    paid_at: string | null;
-    created_at: string;
+  id: string;
+  tenant_name: string;
+  amount: number;
+  currency: string;
+  status: string;
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  payment_method: string;
+  offline_reference: string;
+  paid_at: string | null;
+  created_at: string;
 };
 type Company = {
-    id: string;
-    name: string;
+  id: string;
+  name: string;
 };
 type Plan = {
-    id: string;
-    name: string;
+  id: string;
+  name: string;
 };
-const money = (paise: number, currency = "INR") => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(paise / 100);
+const money = (paise: number, currency = "INR") =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(paise / 100);
 export default function PaymentsPage() {
     return <Suspense fallback={<PageSkeleton variant="table" label="Loading admin payments" />}><Payments /></Suspense>;
 }

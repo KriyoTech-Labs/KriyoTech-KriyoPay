@@ -25,15 +25,15 @@ type Company = {
     products?: ProductAccess;
 };
 type Plan = {
-    id: string;
-    name: string;
-    slug: string;
-    trial_days: number;
-    monthly_price: number | null;
-    quarterly_price: number | null;
-    annual_price: number | null;
-    currency: string;
-    is_active: boolean;
+  id: string;
+  name: string;
+  slug: string;
+  trial_days: number;
+  monthly_price: number | null;
+  quarterly_price: number | null;
+  annual_price: number | null;
+  currency: string;
+  is_active: boolean;
 };
 const subscriptionStatuses = [
     ["ONBOARDING", "Onboarding"], ["TRIAL", "Trial"], ["ACTIVE", "Active"], ["PAST_DUE", "Past due"],

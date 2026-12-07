@@ -16,7 +16,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .whatsapp_bot import whatsapp_webhook_handler
 
-logger = logging.getLogger("fleet.whatsapp_views")
+logger = logging.getLogger('fleet.whatsapp_views')
 
 
 def _verify_whatsapp_signature(request) -> bool:
@@ -36,17 +36,17 @@ class WhatsAppWebhookView(View):
 
     def get(self, request):
         """Verify webhook subscription."""
-        mode = request.GET.get("hub.mode")
-        token = request.GET.get("hub.verify_token")
-        challenge = request.GET.get("hub.challenge")
+        mode = request.GET.get('hub.mode')
+        token = request.GET.get('hub.verify_token')
+        challenge = request.GET.get('hub.challenge')
 
         if not all([mode, token, challenge]):
-            return HttpResponse("Missing parameters", status=400)
+            return HttpResponse('Missing parameters', status=400)
 
         result = whatsapp_webhook_handler.verify_webhook(mode, token, challenge)
         if result:
             return HttpResponse(result, status=200)
-        return HttpResponse("Verification failed", status=403)
+        return HttpResponse('Verification failed', status=403)
 
     def post(self, request):
         """Handle incoming messages."""
@@ -58,7 +58,7 @@ class WhatsAppWebhookView(View):
         try:
             payload = json.loads(request.body)
         except json.JSONDecodeError:
-            return JsonResponse({"status": "error", "message": "Invalid JSON"}, status=400)
+            return JsonResponse({'status': 'error', 'message': 'Invalid JSON'}, status=400)
 
         result = whatsapp_webhook_handler.handle_message(payload)
         return JsonResponse(result)
@@ -68,19 +68,20 @@ class WhatsAppWebhookView(View):
 @csrf_exempt
 def whatsapp_webhook(request):
     """Function-based WhatsApp webhook handler."""
-    if request.method == "GET":
-        mode = request.GET.get("hub.mode")
-        token = request.GET.get("hub.verify_token")
-        challenge = request.GET.get("hub.challenge")
+    if request.method == 'GET':
+        mode = request.GET.get('hub.mode')
+        token = request.GET.get('hub.verify_token')
+        challenge = request.GET.get('hub.challenge')
 
         if not all([mode, token, challenge]):
-            return HttpResponse("Missing parameters", status=400)
+            return HttpResponse('Missing parameters', status=400)
 
         from .whatsapp_bot import whatsapp_webhook_handler
+
         result = whatsapp_webhook_handler.verify_webhook(mode, token, challenge)
         if result:
             return HttpResponse(result, status=200)
-        return HttpResponse("Verification failed", status=403)
+        return HttpResponse('Verification failed', status=403)
 
     elif request.method == "POST":
         # Verify HMAC signature
@@ -91,18 +92,20 @@ def whatsapp_webhook(request):
         try:
             payload = json.loads(request.body)
         except json.JSONDecodeError:
-            return JsonResponse({"status": "error", "message": "Invalid JSON"}, status=400)
+            return JsonResponse({'status': 'error', 'message': 'Invalid JSON'}, status=400)
 
         from .whatsapp_bot import whatsapp_webhook_handler
+
         result = whatsapp_webhook_handler.handle_message(payload)
         return JsonResponse(result)
 
-    return HttpResponse("Method not allowed", status=405)
+    return HttpResponse('Method not allowed', status=405)
 
 
 # =============================================================================
 # WhatsApp Template Management
 # =============================================================================
+
 
 class WhatsAppTemplateView(View):
     """Manage WhatsApp message templates."""
@@ -129,12 +132,12 @@ class WhatsAppTemplateView(View):
                 ],
             },
             {
-                "name": "fuel_receipt_received",
-                "language": "en",
-                "components": [
-                    {"type": "header", "format": "TEXT", "text": "Fuel Receipt Received"},
-                    {"type": "body", "text": "Fuel receipt for trip {{1}} uploaded. Amount: {{2}}. Litres: {{3}}."},
-                    {"type": "footer", "text": "Pending finance review."},
+                'name': 'fuel_receipt_received',
+                'language': 'en',
+                'components': [
+                    {'type': 'header', 'format': 'TEXT', 'text': 'Fuel Receipt Received'},
+                    {'type': 'body', 'text': 'Fuel receipt for trip {{1}} uploaded. Amount: {{2}}. Litres: {{3}}.'},
+                    {'type': 'footer', 'text': 'Pending finance review.'},
                 ],
             },
             {
@@ -174,28 +177,29 @@ class WhatsAppTemplateView(View):
                 ],
             },
         ]
-        return JsonResponse({"templates": templates})
+        return JsonResponse({'templates': templates})
 
 
 # =============================================================================
 # Send Notification Helpers
 # =============================================================================
 
+
 def send_whatsapp_notification(phone: str, template_name: str, params: list, tenant=None):
     """Send WhatsApp template notification."""
-    from .whatsapp_bot import WhatsAppConfig, WhatsAppClient
+    from .whatsapp_bot import WhatsAppClient, WhatsAppConfig
 
     config = WhatsAppConfig.from_env()
     if not config:
-        logger.warning("WhatsApp not configured for tenant %s", tenant)
+        logger.warning('WhatsApp not configured for tenant %s', tenant)
         return False
 
     client = WhatsAppClient(config)
-    components = [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}]
+    components = [{'type': 'body', 'parameters': [{'type': 'text', 'text': p} for p in params]}]
     result = client.send_template(phone, template_name, components=components)
 
-    if "error" in result:
-        logger.error("WhatsApp template send failed: %s", result)
+    if 'error' in result:
+        logger.error('WhatsApp template send failed: %s', result)
         return False
 
     return True
@@ -203,16 +207,12 @@ def send_whatsapp_notification(phone: str, template_name: str, params: list, ten
 
 def notify_driver_trip_started(driver_phone: str, trip_number: str, vehicle_reg: str, driver_name: str):
     """Notify driver that trip has started."""
-    return send_whatsapp_notification(
-        driver_phone, "trip_started", [trip_number, vehicle_reg, driver_name]
-    )
+    return send_whatsapp_notification(driver_phone, 'trip_started', [trip_number, vehicle_reg, driver_name])
 
 
 def notify_driver_trip_completed(driver_phone: str, trip_number: str, distance_km: str):
     """Notify driver that trip completed."""
-    return send_whatsapp_notification(
-        driver_phone, "trip_completed", [trip_number, distance_km]
-    )
+    return send_whatsapp_notification(driver_phone, 'trip_completed', [trip_number, distance_km])
 
 
 def notify_finance_fuel_receipt(trip_number: str, amount: str, litres: str):
@@ -223,20 +223,14 @@ def notify_finance_fuel_receipt(trip_number: str, amount: str, litres: str):
 
 def notify_incident(phone: str, incident_type: str, vehicle_reg: str, severity: str):
     """Notify about incident."""
-    return send_whatsapp_notification(
-        phone, "incident_alert", [incident_type, vehicle_reg, severity]
-    )
+    return send_whatsapp_notification(phone, 'incident_alert', [incident_type, vehicle_reg, severity])
 
 
 def notify_payment_received(vendor_phone: str, amount: str, invoice_number: str):
     """Notify vendor of payment received."""
-    return send_whatsapp_notification(
-        vendor_phone, "payment_received", [amount, invoice_number]
-    )
+    return send_whatsapp_notification(vendor_phone, 'payment_received', [amount, invoice_number])
 
 
 def notify_invoice_due(customer_phone: str, invoice_number: str, amount: str, due_date: str):
     """Notify customer of invoice due."""
-    return send_whatsapp_notification(
-        customer_phone, "invoice_due", [invoice_number, amount, due_date]
-    )
+    return send_whatsapp_notification(customer_phone, 'invoice_due', [invoice_number, amount, due_date])

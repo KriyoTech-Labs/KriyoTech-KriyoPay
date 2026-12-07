@@ -5,18 +5,50 @@ import { useLanguage } from "@/components/language-provider";
 
 import { useMemo } from "react";
 import { mapAttribution, mapTileUrl } from "@/lib/map-basemap";
-import { MAP_TILE_SIZE as TILE_SIZE, nearestWorldX, useMapViewport, worldPoint } from "@/lib/use-map-viewport";
+import {
+  MAP_TILE_SIZE as TILE_SIZE,
+  nearestWorldX,
+  useMapViewport,
+  worldPoint,
+} from "@/lib/use-map-viewport";
 import { Minus, Plus } from "lucide-react";
 
-export type MapPoint = { latitude:string;longitude:string;captured_at:string;speed_kmh:string|null;accuracy_m:string|null };
+export type MapPoint = {
+  latitude: string;
+  longitude: string;
+  captured_at: string;
+  speed_kmh: string | null;
+  accuracy_m: string | null;
+};
 
 const GPS_GAP_MS = 2 * 60 * 1000;
 
-export function TripMap({ points, selectedIndex }:{points:MapPoint[];selectedIndex:number}) {
+export function TripMap({
+  points,
+  selectedIndex,
+}: {
+  points: MapPoint[];
+  selectedIndex: number;
+}) {
   const { t } = useLanguage();
   const selected = points[selectedIndex];
-  const { viewport, origin: center, size, zoom, zoomBy, canZoomIn, canZoomOut, isAdjusted, resetView, interactions } = useMapViewport(
-    Number(selected?.latitude ?? 0), Number(selected?.longitude ?? 0), 12, { width: 900, height: 330 }, Boolean(selected),
+  const {
+    viewport,
+    origin: center,
+    size,
+    zoom,
+    zoomBy,
+    canZoomIn,
+    canZoomOut,
+    isAdjusted,
+    resetView,
+    interactions,
+  } = useMapViewport(
+    Number(selected?.latitude ?? 0),
+    Number(selected?.longitude ?? 0),
+    12,
+    { width: 900, height: 330 },
+    Boolean(selected),
   );
   const map = useMemo(() => {
     if (!selected) return null;
@@ -26,38 +58,81 @@ export function TripMap({ points, selectedIndex }:{points:MapPoint[];selectedInd
     const firstX = Math.floor(center.x - size.width / (2 * TILE_SIZE));
     const firstY = Math.floor(center.y - size.height / (2 * TILE_SIZE));
     const tiles = [];
-    for (let row=0;row<rows;row++) for (let column=0;column<columns;column++) {
-      const x = firstX + column;
-      const y = firstY + row;
-      if (y < 0 || y >= scale) continue;
-      const wrappedX = ((x % scale) + scale) % scale;
-      const src=mapTileUrl(zoom, wrappedX, y);
-      tiles.push({key:`${zoom}/${x}/${y}`,src,left:(x-center.x)*TILE_SIZE+size.width/2,top:(y-center.y)*TILE_SIZE+size.height/2});
-    }
-    const screenPoint = (point:MapPoint) => {
-      const world = worldPoint(Number(point.latitude), Number(point.longitude), zoom);
+    for (let row = 0; row < rows; row++)
+      for (let column = 0; column < columns; column++) {
+        const x = firstX + column;
+        const y = firstY + row;
+        if (y < 0 || y >= scale) continue;
+        const wrappedX = ((x % scale) + scale) % scale;
+        const src = mapTileUrl(zoom, wrappedX, y);
+        tiles.push({
+          key: `${zoom}/${x}/${y}`,
+          src,
+          left: (x - center.x) * TILE_SIZE + size.width / 2,
+          top: (y - center.y) * TILE_SIZE + size.height / 2,
+        });
+      }
+    const screenPoint = (point: MapPoint) => {
+      const world = worldPoint(
+        Number(point.latitude),
+        Number(point.longitude),
+        zoom,
+      );
       const x = nearestWorldX(world.x, center.x, scale);
-      return {x:(x-center.x)*TILE_SIZE+size.width/2,y:(world.y-center.y)*TILE_SIZE+size.height/2};
+      return {
+        x: (x - center.x) * TILE_SIZE + size.width / 2,
+        y: (world.y - center.y) * TILE_SIZE + size.height / 2,
+      };
     };
-    const continuousSegments:MapPoint[][]=[];
-    const gaps:{from:MapPoint;to:MapPoint;minutes:number}[]=[];
-    points.forEach((point,index)=>{
-      const previous=points[index-1];
-      if(index===0||new Date(point.captured_at).getTime()-new Date(previous.captured_at).getTime()<=GPS_GAP_MS){
-        if(!continuousSegments.length)continuousSegments.push([]);
-        continuousSegments[continuousSegments.length-1].push(point);
-      }else{
-        gaps.push({from:previous,to:point,minutes:Math.round((new Date(point.captured_at).getTime()-new Date(previous.captured_at).getTime())/60000)});
+    const continuousSegments: MapPoint[][] = [];
+    const gaps: { from: MapPoint; to: MapPoint; minutes: number }[] = [];
+    points.forEach((point, index) => {
+      const previous = points[index - 1];
+      if (
+        index === 0 ||
+        new Date(point.captured_at).getTime() -
+          new Date(previous.captured_at).getTime() <=
+          GPS_GAP_MS
+      ) {
+        if (!continuousSegments.length) continuousSegments.push([]);
+        continuousSegments[continuousSegments.length - 1].push(point);
+      } else {
+        gaps.push({
+          from: previous,
+          to: point,
+          minutes: Math.round(
+            (new Date(point.captured_at).getTime() -
+              new Date(previous.captured_at).getTime()) /
+              60000,
+          ),
+        });
         continuousSegments.push([point]);
       }
     });
-    const paths=continuousSegments.filter(segment=>segment.length>1).map(segment=>segment.map((point,index)=>{
-      const position=screenPoint(point);
-      return `${index?"L":"M"} ${position.x.toFixed(1)} ${position.y.toFixed(1)}`;
-    }).join(" "));
-    const gapSegments=gaps.map(gap=>({from:screenPoint(gap.from),to:screenPoint(gap.to),minutes:gap.minutes}));
-    return {tiles,paths,gapSegments,selectedPosition:screenPoint(selected),startPosition:screenPoint(points[0]),endPosition:screenPoint(points[points.length-1])};
-  },[center,points,selected,size,zoom]);
+    const paths = continuousSegments
+      .filter((segment) => segment.length > 1)
+      .map((segment) =>
+        segment
+          .map((point, index) => {
+            const position = screenPoint(point);
+            return `${index ? "L" : "M"} ${position.x.toFixed(1)} ${position.y.toFixed(1)}`;
+          })
+          .join(" "),
+      );
+    const gapSegments = gaps.map((gap) => ({
+      from: screenPoint(gap.from),
+      to: screenPoint(gap.to),
+      minutes: gap.minutes,
+    }));
+    return {
+      tiles,
+      paths,
+      gapSegments,
+      selectedPosition: screenPoint(selected),
+      startPosition: screenPoint(points[0]),
+      endPosition: screenPoint(points[points.length - 1]),
+    };
+  }, [center, points, selected, size, zoom]);
 
   if (!selected || !map) return null;
   return <div className="relative mt-2 overflow-hidden rounded-lg border border-line bg-[var(--brand-subtle)]">

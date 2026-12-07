@@ -8,7 +8,10 @@ import {
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { languages, useLanguage } from "@/components/language-provider";
-import { downloadOfflineProviderTranslation, offlineProviderTranslationReady } from "@/lib/provider-offline";
+import {
+  downloadOfflineProviderTranslation,
+  offlineProviderTranslationReady,
+} from "@/lib/provider-offline";
 
 const offlineLabels = {
   idle: "Download Hindi and Marathi for offline use (72 MB)",
@@ -21,7 +24,8 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
   const { language, setLanguage, t } = useLanguage();
   const options = Object.keys(languages) as (keyof typeof languages)[];
   const [offlineAvailable, setOfflineAvailable] = useState(false);
-  const [offlineStatus, setOfflineStatus] = useState<keyof typeof offlineLabels>("idle");
+  const [offlineStatus, setOfflineStatus] =
+    useState<keyof typeof offlineLabels>("idle");
 
   useEffect(() => {
     if (typeof caches === "undefined" || !navigator.serviceWorker) return;
@@ -29,13 +33,14 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
     const updateControl = () => setOfflineAvailable(!!serviceWorker.controller);
     updateControl();
     serviceWorker.addEventListener("controllerchange", updateControl);
-    return () => serviceWorker.removeEventListener("controllerchange", updateControl);
+    return () =>
+      serviceWorker.removeEventListener("controllerchange", updateControl);
   }, []);
 
   function refreshOfflineStatus(open: boolean) {
     if (!open || !offlineAvailable || offlineStatus === "downloading") return;
-    void offlineProviderTranslationReady().then(ready => {
-      setOfflineStatus(current => {
+    void offlineProviderTranslationReady().then((ready) => {
+      setOfflineStatus((current) => {
         if (current === "downloading") return current;
         return ready ? "ready" : current === "ready" ? "idle" : current;
       });
@@ -72,7 +77,9 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={offlineStatus === "downloading" || offlineStatus === "ready"}
+              disabled={
+                offlineStatus === "downloading" || offlineStatus === "ready"
+              }
               onSelect={downloadOffline}
             >
               <span aria-live="polite">{t(offlineLabels[offlineStatus])}</span>

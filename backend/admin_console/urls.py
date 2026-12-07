@@ -17,24 +17,31 @@ from .views_configuration import (
     ConfigurationCacheView
 )
 from .views_billing_operations import (
-    ProrationPreviewView,
-    ChangePlanView,
     BillingInvoicePDFView,
-    TallyExportView,
+    ChangePlanView,
     DunningProcessView,
+    ProrationPreviewView,
+    TallyExportView,
     UsageMetricsView,
 )
-from .views_whitelabel import (
-    WhiteLabelCompanyListView,
-    WhiteLabelConfigView,
-    DomainVerificationView,
-    WhiteLabelDomainConfigView,
+from .views_configuration import (
+    ConfigurationCacheView,
+    ConfigurationHistoryView,
+    ConfigurationView,
+    PlanFeaturesView,
+    TenantConfigurationView,
 )
 from .views_partner import (
-    PartnerListCreateView,
     PartnerDetailView,
+    PartnerListCreateView,
     PartnerProvisionView,
     PartnerStatusView,
+)
+from .views_whitelabel import (
+    DomainVerificationView,
+    WhiteLabelCompanyListView,
+    WhiteLabelConfigView,
+    WhiteLabelDomainConfigView,
 )
 
 urlpatterns = [
@@ -75,10 +82,10 @@ urlpatterns = [
     path("companies/<uuid:tenant_id>/lifecycle/change", CompanyLifecycleChange.as_view()),
     path("companies/<uuid:tenant_id>/impersonate", CompanyImpersonate.as_view()),
     # White Label
-    path("whitelabel/companies", WhiteLabelCompanyListView.as_view()),
-    path("whitelabel/<uuid:tenant_id>", WhiteLabelConfigView.as_view()),
-    path("whitelabel/<uuid:tenant_id>/domain", DomainVerificationView.as_view()),
-    path("whitelabel/domain-config", WhiteLabelDomainConfigView.as_view()),
+    path('whitelabel/companies', WhiteLabelCompanyListView.as_view()),
+    path('whitelabel/<uuid:tenant_id>', WhiteLabelConfigView.as_view()),
+    path('whitelabel/<uuid:tenant_id>/domain', DomainVerificationView.as_view()),
+    path('whitelabel/domain-config', WhiteLabelDomainConfigView.as_view()),
     # Partners
     path("partners", PartnerListCreateView.as_view()),
     path("partners/<uuid:partner_id>", PartnerDetailView.as_view()),

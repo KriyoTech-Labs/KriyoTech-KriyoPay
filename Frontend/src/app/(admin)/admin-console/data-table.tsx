@@ -13,16 +13,35 @@ import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import { X } from "lucide-react";
 type RecordData = Record<string, unknown>;
-const providerMessageFields = new Set(["last_error", "error_description", "failure_reason", "last_provider_message", "last_provider_error", "provider_error", "provider_message"]);
+const providerMessageFields = new Set([
+  "last_error",
+  "error_description",
+  "failure_reason",
+  "last_provider_message",
+  "last_provider_error",
+  "provider_error",
+  "provider_message",
+]);
 const pretty = (v: unknown): string => {
   if (v == null || v === "") return "—";
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "number") return v.toLocaleString("en-IN");
-  if (typeof v === "string" && v.includes("T") && !Number.isNaN(Date.parse(v))) return new Date(v).toLocaleString("en-IN");
+  if (typeof v === "string" && v.includes("T") && !Number.isNaN(Date.parse(v)))
+    return new Date(v).toLocaleString("en-IN");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 };
-export function AdminDataTable({ title, description, endpoint, columns }: {title:string;description:string;endpoint:string;columns:string[]}) {
+export function AdminDataTable({
+  title,
+  description,
+  endpoint,
+  columns,
+}: {
+  title: string;
+  description: string;
+  endpoint: string;
+  columns: string[];
+}) {
   const { t } = useLanguage();
   const [rows,setRows]=useState<RecordData[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[query,setQuery]=useState(""),[detail,setDetail]=useState<RecordData|null>(null);
   const load=useCallback(async()=>{
@@ -41,4 +60,3 @@ export function AdminDataTable({ title, description, endpoint, columns }: {title
     <Drawer open={Boolean(detail)} onClose={()=>setDetail(null)} anchor="right" slotProps={{ paper: { role: "dialog", "aria-label": t("Record details"), "aria-modal": true, sx: { width: "min(100vw, 512px)", p: 3 } } }}><header><h2>{t("Record details")}</h2><p>{t(title)}{t(" · Current loaded record")}</p><IconButton aria-label={t("Close")} onClick={()=>setDetail(null)} sx={{ position: "absolute", top: 12, right: 12 }}><X size={18}/></IconButton></header><dl className="mt-6 divide-y">{detail&&Object.entries(detail).map(([key,value])=><div key={key} className="py-3"><dt className="text-xs font-medium capitalize text-muted-foreground">{key.replaceAll("_"," ")}</dt><dd className="mt-1 break-words text-sm">{providerMessageFields.has(key) && typeof value === "string" ? <ProviderMessage message={value} /> : pretty(value)}</dd></div>)}</dl></Drawer>
   </section>;
 }
-

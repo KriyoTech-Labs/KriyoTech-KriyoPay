@@ -6,17 +6,27 @@ from config.branch_scope import scope_to_selected_branch, selected_branch_ids
 from settlements.models import SourceAccount
 from decimal import Decimal
 
+from rest_framework import serializers
+
+from invoices.models import Invoice
+from vendors.models import Vendor
+
+from .models import CreditDebitNote, Payment, PaymentAllocation
+
+
 class PaymentAllocationSerializer(serializers.ModelSerializer):
-    amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"))
+    amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal('0.01'))
+
     class Meta:
         model = PaymentAllocation
         exclude = ["tenant", "payment"]
         read_only_fields = ["branch"]
 
 class PaymentSerializer(serializers.ModelSerializer):
-    vendor_name = serializers.CharField(source="vendor.name", read_only=True, default="")
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True, default='')
     allocations = PaymentAllocationSerializer(many=True, required=True, allow_empty=False)
-    amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"))
+    amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal('0.01'))
+
     class Meta:
         model = Payment
         exclude = ["tenant", "created_by", "cancelled_at"]

@@ -1,4 +1,4 @@
-import withPWA from 'next-pwa';
+import withPWA from "next-pwa";
 import { readFileSync } from "node:fs";
 
 const offlineAssets = JSON.parse(readFileSync(new URL("./src/lib/provider-offline-assets.json", import.meta.url), "utf8"));
@@ -71,12 +71,17 @@ export const pwaOptions = {
   buildExcludes: ["app-build-manifest.json"],
   runtimeCaching: [
     {
-      urlPattern: ({ url, sameOrigin }) => sameOrigin && (
-        url.pathname.startsWith("/api/provider-translation-assets/") ||
-        ((url.pathname === "/provider-translation-runtime.mjs" || url.pathname === "/provider-translation-onnx.mjs") && url.searchParams.has("pack"))
-      ),
+      urlPattern: ({ url, sameOrigin }) =>
+        sameOrigin &&
+        (url.pathname.startsWith("/api/provider-translation-assets/") ||
+          ((url.pathname === "/provider-translation-runtime.mjs" ||
+            url.pathname === "/provider-translation-onnx.mjs") &&
+            url.searchParams.has("pack"))),
       handler: "CacheFirst",
-      options: { cacheName: offlineAssets.cacheName, cacheableResponse: { statuses: [200] } },
+      options: {
+        cacheName: offlineAssets.cacheName,
+        cacheableResponse: { statuses: [200] },
+      },
     },
     {
       urlPattern: ({ url, request }) =>
@@ -87,25 +92,25 @@ export const pwaOptions = {
     },
     {
       urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-      handler: 'CacheFirst',
+      handler: "CacheFirst",
       options: {
-        cacheName: 'google-fonts',
+        cacheName: "google-fonts",
         expiration: { maxEntries: 4, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
     },
     {
       urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-      handler: 'CacheFirst',
+      handler: "CacheFirst",
       options: {
-        cacheName: 'google-fonts-static',
+        cacheName: "google-fonts-static",
         expiration: { maxEntries: 4, maxAgeSeconds: 365 * 24 * 60 * 60 },
       },
     },
     {
       urlPattern: /\.(?:png|jpg|jpeg|svg|webp|ico)$/i,
-      handler: 'CacheFirst',
+      handler: "CacheFirst",
       options: {
-        cacheName: 'images',
+        cacheName: "images",
         expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 60 * 60 },
       },
     },

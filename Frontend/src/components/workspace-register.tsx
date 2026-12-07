@@ -115,7 +115,9 @@ export function WorkspaceRegister({ title, description, registers, children, emb
         }
         if (!controller.signal.aborted) setResult(data);
       })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
+      .catch((failure: Error) => {
+        if (!controller.signal.aborted) setError(failure.message);
+      });
     return () => controller.abort();
   }, [register.endpoint, search, filter, ordering, page, pageSize, revision, record, ready, dates]);
 

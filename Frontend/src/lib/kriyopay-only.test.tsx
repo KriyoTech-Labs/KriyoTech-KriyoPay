@@ -9,7 +9,7 @@ it("ignores retired reseller selection and uses only KriyoConnect storage",()=>{
   window.history.replaceState({},"","/login?partner=retired-reseller");
   expect(partnerKey()).toBe("");
   expect(partnerHeaders()).toEqual({});
-  authStorage.setItem("kriyopay_access","kriyopay-token");
+  authStorage.setItem("kriyopay_access", "kriyopay-token");
   expect(localStorage.getItem("kriyopay_access")).toBe("kriyopay-token");
 });
 it("renders KriyoConnect without depending on reseller branding API",()=>{

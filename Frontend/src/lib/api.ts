@@ -8,7 +8,19 @@ export function setActiveBranchId(branchId: string) {
   else authStorage.removeItem("kriyopay_branch");
   readCacheEpoch += 1;
   recentReads.clear();
-  window.dispatchEvent(new CustomEvent("kriyopay:branch-change", { detail: branchId }));
+  window.dispatchEvent(
+    new CustomEvent("kriyopay:branch-change", { detail: branchId }),
+  );
+}
+export function accessToken() {
+  return typeof window === "undefined"
+    ? ""
+    : authStorage.getItem("kriyopay_access") || "";
+}
+export function refreshToken() {
+  return typeof window === "undefined"
+    ? ""
+    : authStorage.getItem("kriyopay_refresh") || "";
 }
 let memoryAccess = "";
 export const browserSessionKey = "kriyo_browser_session_active";
@@ -132,7 +144,10 @@ export function refreshAccessToken(): Promise<string | null> {
 // Share simultaneous reads and briefly reuse list/dashboard responses while a
 // user moves between pages. Writes invalidate the cache immediately.
 const readsInFlight = new Map<string, Promise<Response>>();
-const recentReads = new Map<string, { expiresAt: number; response: Response }>();
+const recentReads = new Map<
+  string,
+  { expiresAt: number; response: Response }
+>();
 const READ_CACHE_MS = 2000;
 let readCacheEpoch = 0;
 
@@ -140,7 +155,8 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
   if (typeof window === "undefined") return performFetch(path, init);
   const method = (init.method || "GET").toUpperCase();
   // Permission checks must always reflect current Super Admin feature access.
-  const cacheable = method === "GET" && path !== "/auth/me" && Object.keys(init).length === 0;
+  const cacheable =
+    method === "GET" && path !== "/auth/me" && Object.keys(init).length === 0;
   if (!cacheable) {
     if (method !== "GET") {
       readCacheEpoch += 1;
@@ -162,13 +178,20 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
     const requestEpoch = readCacheEpoch;
     pending = performFetch(path, init);
     readsInFlight.set(key, pending);
-    void pending.then(response => {
-      if (!response.ok || requestEpoch !== readCacheEpoch) return;
-      if (recentReads.size >= 128) recentReads.delete(recentReads.keys().next().value as string);
-      recentReads.set(key, { expiresAt: Date.now() + READ_CACHE_MS, response: response.clone() });
-    }).catch(() => {}).finally(() => {
-      if (readsInFlight.get(key) === pending) readsInFlight.delete(key);
-    });
+    void pending
+      .then((response) => {
+        if (!response.ok || requestEpoch !== readCacheEpoch) return;
+        if (recentReads.size >= 128)
+          recentReads.delete(recentReads.keys().next().value as string);
+        recentReads.set(key, {
+          expiresAt: Date.now() + READ_CACHE_MS,
+          response: response.clone(),
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (readsInFlight.get(key) === pending) readsInFlight.delete(key);
+      });
   }
   // Each consumer needs its own body stream for .json()/.blob().
   return (await pending).clone();
@@ -180,11 +203,19 @@ async function performFetch(path: string, init: RequestInit) {
   const requestVersion = sessionVersion;
   const makeHeaders = (token: string) => {
     const headers = new Headers(init.headers);
-    Object.entries(partnerHeaders()).forEach(([key,value]) => headers.set(key,value));
+    Object.entries(partnerHeaders()).forEach(([key, value]) =>
+      headers.set(key, value),
+    );
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (workspace) headers.set("X-Workspace", workspace);
     if (branch) headers.set("X-Branch", branch);
-    if (typeof FormData !== "undefined" && !(init.body instanceof FormData) && init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (
+      typeof FormData !== "undefined" &&
+      !(init.body instanceof FormData) &&
+      init.body &&
+      !headers.has("Content-Type")
+    )
+      headers.set("Content-Type", "application/json");
     return headers;
   };
   try {

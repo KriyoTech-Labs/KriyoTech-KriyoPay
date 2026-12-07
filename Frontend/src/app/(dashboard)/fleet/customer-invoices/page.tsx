@@ -19,23 +19,40 @@ import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } 
 import { canCollect, iconTile, InvoiceRegister, isOverdue, localDate, money, muted, statuses, wide, type BankAccount, type Invoice } from "./invoice-register";
 
 type Order = {
-    id: string; order_number: string; customer: { name: string }; origin: string; destination: string;
-    agreed_amount: string | null; status: string; trip_id: string | null;
+  id: string;
+  order_number: string;
+  customer: { name: string };
+  origin: string;
+  destination: string;
+  agreed_amount: string | null;
+  status: string;
+  trip_id: string | null;
 };
 type Trip = {
-    id: string; trip_number: string; delivery_at: string | null;
-    delivery_proof_name: string | null; delivery_signature_name: string;
+  id: string;
+  trip_number: string;
+  delivery_at: string | null;
+  delivery_proof_name: string | null;
+  delivery_signature_name: string;
 };
 
 const endpoint = "/fleet/customer-invoices";
 const number = new Intl.NumberFormat("en-IN");
 const panel = { minWidth: 0, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 2.5 };
 
-async function postInvoice(path: string, payload: object, fallback: string): Promise<Invoice> {
-    const response = await apiFetch(path, { method: "POST", body: JSON.stringify(payload) });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : fallback);
-    return data;
+async function postInvoice(
+  path: string,
+  payload: object,
+  fallback: string,
+): Promise<Invoice> {
+  const response = await apiFetch(path, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(typeof data?.error === "string" ? data.error : fallback);
+  return data;
 }
 
 export default function TransportCustomerInvoicesPage() {
@@ -72,101 +89,150 @@ export default function TransportCustomerInvoicesPage() {
         }).catch(() => setAccounts([]));
     }, [collectionsEnabled]);
 
-    const refresh = useCallback(async () => {
-        const version = ++refreshVersion.current;
-        try {
-            const responses = await Promise.all([apiFetch("/fleet/orders"), apiFetch("/fleet/trips"), apiFetch(endpoint)]);
-            if (responses.some(response => !response.ok)) throw new Error("Could not load transport billing records.");
-            const [nextOrders, nextTrips, nextInvoices] = await Promise.all(responses.map(response => response.json()));
-            if (version !== refreshVersion.current) return;
-            setOrders(nextOrders);
-            setTrips(nextTrips);
-            setInvoices(nextInvoices);
-            setLoadError("");
-            setLoaded(true);
-        } catch (cause) {
-            if (version !== refreshVersion.current) return;
-            setLoadError(cause instanceof Error ? cause.message : "Could not load transport billing records.");
-            throw cause;
-        }
-    }, []);
-    useEffect(() => { void refresh().catch(() => {}); }, [refresh]);
-
-    function applyInvoice(invoice: Invoice) {
-        // Ignore a poll started before the server accepted the write.
-        refreshVersion.current += 1;
-        setInvoices(current => current.some(item => item.id === invoice.id)
-            ? current.map(item => item.id === invoice.id ? invoice : item)
-            : [invoice, ...current]);
+  const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current;
+    try {
+      const responses = await Promise.all([
+        apiFetch("/fleet/orders"),
+        apiFetch("/fleet/trips"),
+        apiFetch(endpoint),
+      ]);
+      if (responses.some((response) => !response.ok))
+        throw new Error("Could not load transport billing records.");
+      const [nextOrders, nextTrips, nextInvoices] = await Promise.all(
+        responses.map((response) => response.json()),
+      );
+      if (version !== refreshVersion.current) return;
+      setOrders(nextOrders);
+      setTrips(nextTrips);
+      setInvoices(nextInvoices);
+      setLoadError("");
+      setLoaded(true);
+    } catch (cause) {
+      if (version !== refreshVersion.current) return;
+      setLoadError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not load transport billing records.",
+      );
+      throw cause;
     }
+  }, []);
+  useEffect(() => {
+    void refresh().catch(() => {});
+  }, [refresh]);
 
-    async function createInvoice(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (!draftOrder?.trip_id || busy) return;
-        const fields = new FormData(event.currentTarget);
-        const dueDate = fields.get("due_date");
-        setBusy(draftOrder.id);
-        setDraftError("");
-        setNotice("");
-        try {
-            const invoice = await postInvoice(endpoint, {
-                trip_id: draftOrder.trip_id, order_id: draftOrder.id, invoice_number: fields.get("invoice_number"),
-                ...(dueDate ? { due_date: dueDate } : {}),
-            }, "Could not create the customer invoice.");
-            applyInvoice(invoice);
-            setDraftOrder(null);
-            setNotice("Draft customer invoice created. Review the amount, then issue it to begin collection tracking.");
-            await refresh().catch(() => {});
-        } catch (error) {
-            setDraftError(error instanceof Error ? error.message : "Could not create the customer invoice.");
-        } finally {
-            setBusy("");
-        }
-    }
+  function applyInvoice(invoice: Invoice) {
+    // Ignore a poll started before the server accepted the write.
+    refreshVersion.current += 1;
+    setInvoices((current) =>
+      current.some((item) => item.id === invoice.id)
+        ? current.map((item) => (item.id === invoice.id ? invoice : item))
+        : [invoice, ...current],
+    );
+  }
 
-    async function issueInvoice(invoice: Invoice) {
-        if (busy) return;
-        setBusy(invoice.id);
-        setActionError("");
-        setNotice("");
-        try {
-            const issued = await postInvoice(`${endpoint}/${invoice.id}/issue`, {}, "Could not issue the invoice.");
-            applyInvoice(issued);
-            setNotice(`Invoice ${issued.invoice_number} issued for collection tracking.`);
-            await refresh().catch(() => {});
-        } catch (error) {
-            setActionError(error instanceof Error ? error.message : "Could not issue the invoice.");
-        } finally {
-            setBusy("");
-        }
+  async function createInvoice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draftOrder?.trip_id || busy) return;
+    const fields = new FormData(event.currentTarget);
+    const dueDate = fields.get("due_date");
+    setBusy(draftOrder.id);
+    setDraftError("");
+    setNotice("");
+    try {
+      const invoice = await postInvoice(
+        endpoint,
+        {
+          trip_id: draftOrder.trip_id,
+          order_id: draftOrder.id,
+          invoice_number: fields.get("invoice_number"),
+          ...(dueDate ? { due_date: dueDate } : {}),
+        },
+        "Could not create the customer invoice.",
+      );
+      applyInvoice(invoice);
+      setDraftOrder(null);
+      setNotice(
+        "Draft customer invoice created. Review the amount, then issue it to begin collection tracking.",
+      );
+      await refresh().catch(() => {});
+    } catch (error) {
+      setDraftError(
+        error instanceof Error
+          ? error.message
+          : "Could not create the customer invoice.",
+      );
+    } finally {
+      setBusy("");
     }
+  }
 
-    async function recordCollection(event: FormEvent<HTMLFormElement>, invoice: Invoice) {
-        event.preventDefault();
-        if (busy || !canCollect(invoice)) return;
-        const form = event.currentTarget;
-        const data = Object.fromEntries(new FormData(form).entries());
-        if (!data.source_account_id) delete data.source_account_id;
-        const payload = JSON.stringify(data);
-        const previous = collectionIntents.current.get(invoice.id);
-        const key = previous?.payload === payload ? previous.key : crypto.randomUUID();
-        collectionIntents.current.set(invoice.id, { payload, key });
-        setBusy(invoice.id);
-        setCollectionError(null);
-        setNotice("");
-        try {
-            const recorded = await postInvoice(`${endpoint}/${invoice.id}/collections`, { ...data, idempotency_key: key }, "Could not record the collection.");
-            collectionIntents.current.delete(invoice.id);
-            form.reset();
-            applyInvoice(recorded);
-            setNotice("Customer collection recorded.");
-            await refresh().catch(() => {});
-        } catch (error) {
-            setCollectionError({ invoiceId: invoice.id, message: error instanceof Error ? error.message : "Could not record the collection." });
-        } finally {
-            setBusy("");
-        }
+  async function issueInvoice(invoice: Invoice) {
+    if (busy) return;
+    setBusy(invoice.id);
+    setActionError("");
+    setNotice("");
+    try {
+      const issued = await postInvoice(
+        `${endpoint}/${invoice.id}/issue`,
+        {},
+        "Could not issue the invoice.",
+      );
+      applyInvoice(issued);
+      setNotice(
+        `Invoice ${issued.invoice_number} issued for collection tracking.`,
+      );
+      await refresh().catch(() => {});
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not issue the invoice.",
+      );
+    } finally {
+      setBusy("");
     }
+  }
+
+  async function recordCollection(
+    event: FormEvent<HTMLFormElement>,
+    invoice: Invoice,
+  ) {
+    event.preventDefault();
+    if (busy || !canCollect(invoice)) return;
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form).entries());
+    if (!data.source_account_id) delete data.source_account_id;
+    const payload = JSON.stringify(data);
+    const previous = collectionIntents.current.get(invoice.id);
+    const key =
+      previous?.payload === payload ? previous.key : crypto.randomUUID();
+    collectionIntents.current.set(invoice.id, { payload, key });
+    setBusy(invoice.id);
+    setCollectionError(null);
+    setNotice("");
+    try {
+      const recorded = await postInvoice(
+        `${endpoint}/${invoice.id}/collections`,
+        { ...data, idempotency_key: key },
+        "Could not record the collection.",
+      );
+      collectionIntents.current.delete(invoice.id);
+      form.reset();
+      applyInvoice(recorded);
+      setNotice("Customer collection recorded.");
+      await refresh().catch(() => {});
+    } catch (error) {
+      setCollectionError({
+        invoiceId: invoice.id,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not record the collection.",
+      });
+    } finally {
+      setBusy("");
+    }
+  }
 
     const today = localDate();
     const invoicedOrderIds = new Set(invoices.map(invoice => invoice.order.id));
@@ -203,22 +269,215 @@ export default function TransportCustomerInvoicesPage() {
             actions={billingEnabled && <Button component={Link} href="/fleet/ready-to-bill" variant="contained"
                 endIcon={<ArrowRight size={16} aria-hidden />}>{t("Open Ready to Bill")}</Button>} />
 
-        <Box component="dl" aria-label={t("Invoice overview")} sx={{
-            m: 0, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 1.5 },
-            "@container customer-invoices (min-width: 720px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
-        }}>
-            {metrics.map(({ label, value, icon: Icon, tone }) => <Box key={label} sx={{
-                ...panel, display: "flex", alignItems: "center", gap: 1, p: { xs: 1, sm: 1.5 },
-            }}>
-                <Box sx={{ ...iconTile, width: { xs: 28, sm: 36 }, height: { xs: 28, sm: 36 }, ...tone }}><Icon size={17} aria-hidden /></Box>
-                <Box sx={{ minWidth: 0 }}>
-                    <Typography component="dt" sx={{ ...muted, fontWeight: 650 }}>{label}</Typography>
-                    <Typography component="dd" sx={{ m: 0, mt: .25, fontSize: { xs: "1rem", sm: "1.25rem" }, fontWeight: 750, lineHeight: 1.15, overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>
-                        {loaded ? value : "—"}
+      <Box
+        component="dl"
+        aria-label={t("Invoice overview")}
+        sx={{
+          m: 0,
+          display: "grid",
+          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+          gap: { xs: 1, sm: 1.5 },
+          "@container customer-invoices (min-width: 720px)": {
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+          },
+        }}
+      >
+        {metrics.map(({ label, value, icon: Icon, tone }) => (
+          <Box
+            key={label}
+            sx={{
+              ...panel,
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              p: { xs: 1, sm: 1.5 },
+            }}
+          >
+            <Box
+              sx={{
+                ...iconTile,
+                width: { xs: 28, sm: 36 },
+                height: { xs: 28, sm: 36 },
+                ...tone,
+              }}
+            >
+              <Icon size={17} aria-hidden />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography component="dt" sx={{ ...muted, fontWeight: 650 }}>
+                {label}
+              </Typography>
+              <Typography
+                component="dd"
+                sx={{
+                  m: 0,
+                  mt: 0.25,
+                  fontSize: { xs: "1rem", sm: "1.25rem" },
+                  fontWeight: 750,
+                  lineHeight: 1.15,
+                  overflowWrap: "anywhere",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {loaded ? value : "—"}
+              </Typography>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+
+      {loadError && (
+        <Alert severity={loaded ? "warning" : "error"}>
+          <ProviderMessage message={loadError} />
+          {loaded ? t(" Showing the last loaded records.") : ""}
+        </Alert>
+      )}
+      {actionError && (
+        <Alert severity="error" onClose={() => setActionError("")}>
+          <ProviderMessage message={actionError} />
+        </Alert>
+      )}
+      {notice && (
+        <Alert severity="success" onClose={() => setNotice("")}>
+          <ProviderMessage message={notice} />
+        </Alert>
+      )}
+
+      {loaded && (
+        <Box
+          component="details"
+          sx={{
+            ...panel,
+            overflow: "hidden",
+            "&[open] summary .manual-chevron": { transform: "rotate(180deg)" },
+          }}
+        >
+          <Box
+            component="summary"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
+              px: { xs: 1.5, sm: 2 },
+              py: 1,
+              listStyle: "none",
+              cursor: "pointer",
+              "&::-webkit-details-marker": { display: "none" },
+              "&:hover": { bgcolor: "#F4F7F1" },
+              "&:focus-visible": {
+                outline: "2px solid #16734A",
+                outlineOffset: -2,
+              },
+            }}
+          >
+            <Box
+              component="span"
+              sx={{ display: "flex", alignItems: "center", gap: 1 }}
+            >
+              <Box component="span" sx={iconTile}>
+                <FilePlus size={17} aria-hidden />
+              </Box>
+              <Typography
+                component="span"
+                sx={{ fontSize: ".9375rem", fontWeight: 750 }}
+              >
+                {t("Manual invoice entry")}
+              </Typography>
+            </Box>
+            <Box
+              component="span"
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.75,
+                color: "#214735",
+              }}
+            >
+              <Chip
+                component="span"
+                size="small"
+                label={t("{value1} ready", {
+                  value1: String(number.format(readyOrders.length)),
+                })}
+                sx={{ bgcolor: "#E5EFE6", color: "#214735", fontWeight: 700 }}
+              />
+              <ChevronDown className="manual-chevron" size={17} aria-hidden />
+            </Box>
+          </Box>
+          {readyOrdersPage.rows.length ? (
+            <>
+              {readyOrdersPage.rows.map((order) => (
+                <Box
+                  component="article"
+                  key={order.id}
+                  sx={{
+                    display: "grid",
+                    gap: 1,
+                    alignItems: "center",
+                    px: { xs: 1.5, sm: 2 },
+                    py: 1.25,
+                    borderTop: "1px solid",
+                    borderColor: "divider",
+                    "@container customer-invoices (min-width: 720px)": {
+                      gridTemplateColumns:
+                        "minmax(0, 1fr) minmax(120px, .4fr) auto",
+                    },
+                  }}
+                >
+                  <Box sx={{ overflowWrap: "anywhere" }}>
+                    <Typography
+                      component="h3"
+                      sx={{ fontSize: ".9375rem", fontWeight: 750 }}
+                    >
+                      {order.order_number} · {order.customer.name}
                     </Typography>
+                    <Typography sx={muted}>
+                      {order.origin} → {order.destination}
+                      {t(" · Trip ")}
+                      {tripById.get(order.trip_id ?? "")?.trip_number}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={muted}>{t("Agreed amount")}</Typography>
+                    <Typography sx={{ fontSize: ".875rem", fontWeight: 750 }}>
+                      {money(order.agreed_amount ?? "0")}
+                    </Typography>
+                  </Box>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={Boolean(busy)}
+                    aria-haspopup="dialog"
+                    sx={{ justifySelf: "start" }}
+                    onClick={() => {
+                      setDraftError("");
+                      setDraftOrder(order);
+                    }}
+                  >
+                    {t("Create draft invoice")}
+                  </Button>
                 </Box>
-            </Box>)}
+              ))}
+              {readyOrders.length > 10 && readyOrdersPage.controls}
+            </>
+          ) : (
+            <Typography
+              sx={{
+                ...muted,
+                px: 2,
+                py: 1.25,
+                borderTop: "1px solid",
+                borderColor: "divider",
+              }}
+            >
+              {t(
+                "No delivered orders with proof of delivery and an agreed amount are ready to invoice.",
+              )}
+            </Typography>
+          )}
         </Box>
+      )}
 
         {loadError && <Alert severity={loaded ? "warning" : "error"}><ProviderMessage message={loadError} />{loaded ? t(" Showing the last loaded records.") : ""}</Alert>}
         {actionError && <Alert severity="error" onClose={() => setActionError("")}><ProviderMessage message={actionError} /></Alert>}
@@ -313,7 +572,139 @@ export default function TransportCustomerInvoicesPage() {
                 <Button type="submit" form="draft-invoice-form" variant="contained" disableElevation disabled={Boolean(busy)}>
                     {busy ? t("Creating…") : t("Create draft")}
                 </Button>
-            </DialogActions>
-        </Dialog>
-    </Box>;
+              )}
+            </Box>
+          </Box>
+          <LiveData
+            onRefresh={refresh}
+            paused={Boolean(busy || draftOrder)}
+            interval={20000}
+            compact
+          />
+        </Box>
+        {!loaded && !loadError ? (
+          <ContentSkeleton
+            variant="table"
+            rows={5}
+            label={t("Loading customer invoices")}
+          />
+        ) : invoicesPage.rows.length > 0 ? (
+          <>
+            <InvoiceRegister
+              invoices={invoicesPage.rows}
+              accounts={accounts}
+              today={today}
+              busy={busy}
+              collectionError={collectionError}
+              onIssue={issueInvoice}
+              onCollect={recordCollection}
+              onCreditNoteIssued={applyInvoice}
+            />
+            {filteredInvoices.length > 10 && invoicesPage.controls}
+          </>
+        ) : (
+          <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
+            {!loaded ? (
+              <EmptyState
+                kind="error"
+                title={t("Could not load invoices")}
+                actionLabel={t("Retry")}
+                onAction={() => void refresh().catch(() => {})}
+              />
+            ) : hasFilters ? (
+              <EmptyState
+                kind="search"
+                title={t("No matching invoices")}
+                description={t("Try a different invoice, customer, or status.")}
+              />
+            ) : (
+              <EmptyState
+                title={t("No customer invoices yet")}
+                description={t(
+                  "Invoices appear here after they are created from delivered orders.",
+                )}
+              />
+            )}
+          </Box>
+        )}
+      </Box>
+
+      <Dialog
+        open={Boolean(draftOrder)}
+        onClose={() => {
+          if (!busy) setDraftOrder(null);
+        }}
+        fullWidth
+        maxWidth="sm"
+        aria-labelledby="draft-invoice-title"
+      >
+        <DialogTitle
+          id="draft-invoice-title"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.25,
+            bgcolor: "#F4F7F1",
+            color: "#20372B",
+            fontWeight: 750,
+          }}
+        >
+          <Box component="span" sx={iconTile}>
+            <FilePlus size={18} aria-hidden />
+          </Box>
+          {t(" Create draft invoice")}
+        </DialogTitle>
+        <DialogContent dividers>
+          {draftOrder && (
+            <Box
+              component="form"
+              id="draft-invoice-form"
+              key={draftOrder.id}
+              onSubmit={createInvoice}
+              sx={{ display: "grid", gap: 1.5 }}
+            >
+              <Typography sx={muted}>
+                {draftOrder.order_number} · {draftOrder.customer.name} ·{" "}
+                {money(draftOrder.agreed_amount ?? "0")}
+              </Typography>
+              {draftError && (
+                <Alert severity="error">
+                  <ProviderMessage message={draftError} />
+                </Alert>
+              )}
+              <TextField
+                autoFocus
+                size="small"
+                name="invoice_number"
+                label={t("Customer invoice number")}
+                defaultValue={`TR-${draftOrder.order_number}`}
+                slotProps={{ htmlInput: { maxLength: 64 } }}
+              />
+              <TextField
+                size="small"
+                name="due_date"
+                label={t("Payment due date")}
+                type="date"
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 1.5 }}>
+          <Button disabled={Boolean(busy)} onClick={() => setDraftOrder(null)}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="draft-invoice-form"
+            variant="contained"
+            disableElevation
+            disabled={Boolean(busy)}
+          >
+            {busy ? t("Creating…") : t("Create draft")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
 }

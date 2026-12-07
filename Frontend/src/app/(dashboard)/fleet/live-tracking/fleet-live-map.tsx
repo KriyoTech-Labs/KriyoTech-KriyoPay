@@ -6,7 +6,12 @@ import { useLanguage } from "@/components/language-provider";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mapAttribution, mapTileUrl } from "@/lib/map-basemap";
-import { MAP_TILE_SIZE as TILE, nearestWorldX, useMapViewport, worldPoint } from "@/lib/use-map-viewport";
+import {
+  MAP_TILE_SIZE as TILE,
+  nearestWorldX,
+  useMapViewport,
+  worldPoint,
+} from "@/lib/use-map-viewport";
 import { LocateFixed, Maximize, Minimize, Truck } from "lucide-react";
 
 export type FleetMapVehicle = {
@@ -18,24 +23,47 @@ export type FleetMapVehicle = {
 };
 
 function fitZoom(vehicles: FleetMapVehicle[], width: number, height: number) {
-  const points = vehicles.flatMap(vehicle => {
-    const lat = Number(vehicle.latitude), lon = Number(vehicle.longitude);
-    return vehicle.latitude !== null && vehicle.longitude !== null && Number.isFinite(lat) && Number.isFinite(lon)
-      ? [{ lat, lon }] : [];
+  const points = vehicles.flatMap((vehicle) => {
+    const lat = Number(vehicle.latitude),
+      lon = Number(vehicle.longitude);
+    return vehicle.latitude !== null &&
+      vehicle.longitude !== null &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lon)
+      ? [{ lat, lon }]
+      : [];
   });
   if (points.length < 2) return 12;
-  const minLat = Math.min(...points.map(point => point.lat));
-  const maxLat = Math.max(...points.map(point => point.lat));
-  const minLon = Math.min(...points.map(point => point.lon));
-  const maxLon = Math.max(...points.map(point => point.lon));
+  const minLat = Math.min(...points.map((point) => point.lat));
+  const maxLat = Math.max(...points.map((point) => point.lat));
+  const minLon = Math.min(...points.map((point) => point.lon));
+  const maxLon = Math.max(...points.map((point) => point.lon));
   const xRange = Math.max((maxLon - minLon) / 360, 0.0001);
   const north = worldPoint(maxLat, 0, 0).y;
   const south = worldPoint(minLat, 0, 0).y;
   const yRange = Math.max(south - north, 0.0001);
-  return Math.max(3, Math.min(15, Math.floor(Math.min(Math.log2(width / TILE / xRange), Math.log2(height / TILE / yRange)) - 1)));
+  return Math.max(
+    3,
+    Math.min(
+      15,
+      Math.floor(
+        Math.min(
+          Math.log2(width / TILE / xRange),
+          Math.log2(height / TILE / yRange),
+        ) - 1,
+      ),
+    ),
+  );
 }
 
-export function FleetLiveMap({ vehicles, selectedTripId, onSelect, compact = false, fillWindow = false, fitPanel = false }: {
+export function FleetLiveMap({
+  vehicles,
+  selectedTripId,
+  onSelect,
+  compact = false,
+  fillWindow = false,
+  fitPanel = false,
+}: {
   vehicles: FleetMapVehicle[];
   selectedTripId: string | null;
   onSelect: (tripId: string) => void;
@@ -59,7 +87,8 @@ export function FleetLiveMap({ vehicles, selectedTripId, onSelect, compact = fal
       wasFullscreen = active;
     }
     document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+    return () =>
+      document.removeEventListener("fullscreenchange", syncFullscreen);
   }, [fillWindow]);
 
   async function toggleFullscreen() {
@@ -67,28 +96,58 @@ export function FleetLiveMap({ vehicles, selectedTripId, onSelect, compact = fal
     if (!section) return;
     setFullscreenError("");
     try {
-      if (document.fullscreenElement === section) await document.exitFullscreen();
+      if (document.fullscreenElement === section)
+        await document.exitFullscreen();
       else await section.requestFullscreen();
     } catch {
       setFullscreenError("Full screen is unavailable in this browser window.");
     }
   }
-  const plotted = vehicles.flatMap(vehicle => {
-    const latitude = Number(vehicle.latitude), longitude = Number(vehicle.longitude);
-    return vehicle.latitude !== null && vehicle.longitude !== null && Number.isFinite(latitude) && Number.isFinite(longitude)
-      ? [{ vehicle, latitude, longitude }] : [];
+  const plotted = vehicles.flatMap((vehicle) => {
+    const latitude = Number(vehicle.latitude),
+      longitude = Number(vehicle.longitude);
+    return vehicle.latitude !== null &&
+      vehicle.longitude !== null &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude)
+      ? [{ vehicle, latitude, longitude }]
+      : [];
   });
   const center = useMemo(() => {
     if (!plotted.length) return { latitude: 20.5937, longitude: 78.9629 };
     return {
-      latitude: (Math.min(...plotted.map(point => point.latitude)) + Math.max(...plotted.map(point => point.latitude))) / 2,
-      longitude: (Math.min(...plotted.map(point => point.longitude)) + Math.max(...plotted.map(point => point.longitude))) / 2,
+      latitude:
+        (Math.min(...plotted.map((point) => point.latitude)) +
+          Math.max(...plotted.map((point) => point.latitude))) /
+        2,
+      longitude:
+        (Math.min(...plotted.map((point) => point.longitude)) +
+          Math.max(...plotted.map((point) => point.longitude))) /
+        2,
     };
-  // Coordinates are primitive values; updating the list refreshes the projection.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vehicles.map(vehicle => `${vehicle.latitude},${vehicle.longitude}`).join("|")]);
-  const { viewport, origin, size, zoom, zoomBy, canZoomIn, canZoomOut, isAdjusted, resetView, interactions } = useMapViewport(
-    center.latitude, center.longitude, ({ width, height }) => fitZoom(vehicles, width, height), { width: 900, height: 440 },
+    // Coordinates are primitive values; updating the list refreshes the projection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    vehicles
+      .map((vehicle) => `${vehicle.latitude},${vehicle.longitude}`)
+      .join("|"),
+  ]);
+  const {
+    viewport,
+    origin,
+    size,
+    zoom,
+    zoomBy,
+    canZoomIn,
+    canZoomOut,
+    isAdjusted,
+    resetView,
+    interactions,
+  } = useMapViewport(
+    center.latitude,
+    center.longitude,
+    ({ width, height }) => fitZoom(vehicles, width, height),
+    { width: 900, height: 440 },
   );
 
   const map = useMemo(() => {
@@ -98,17 +157,31 @@ export function FleetLiveMap({ vehicles, selectedTripId, onSelect, compact = fal
     const firstY = Math.floor(origin.y - size.height / (2 * TILE));
     const scale = 2 ** zoom;
     const tiles = [];
-    for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-      const x = firstX + column, y = firstY + row;
-      if (y < 0 || y >= scale) continue;
-      const wrappedX = ((x % scale) + scale) % scale;
-      tiles.push({ key: `${zoom}/${x}/${y}`, src: mapTileUrl(zoom, wrappedX, y), left: (x - origin.x) * TILE + size.width / 2, top: (y - origin.y) * TILE + size.height / 2 });
-    }
-    return { tiles, markers: plotted.map(({ vehicle, latitude, longitude }) => {
-      const point = worldPoint(latitude, longitude, zoom);
-      const x = nearestWorldX(point.x, origin.x, scale);
-      return { vehicle, left: (x - origin.x) * TILE + size.width / 2, top: (point.y - origin.y) * TILE + size.height / 2 };
-    }) };
+    for (let row = 0; row < rows; row++)
+      for (let column = 0; column < columns; column++) {
+        const x = firstX + column,
+          y = firstY + row;
+        if (y < 0 || y >= scale) continue;
+        const wrappedX = ((x % scale) + scale) % scale;
+        tiles.push({
+          key: `${zoom}/${x}/${y}`,
+          src: mapTileUrl(zoom, wrappedX, y),
+          left: (x - origin.x) * TILE + size.width / 2,
+          top: (y - origin.y) * TILE + size.height / 2,
+        });
+      }
+    return {
+      tiles,
+      markers: plotted.map(({ vehicle, latitude, longitude }) => {
+        const point = worldPoint(latitude, longitude, zoom);
+        const x = nearestWorldX(point.x, origin.x, scale);
+        return {
+          vehicle,
+          left: (x - origin.x) * TILE + size.width / 2,
+          top: (point.y - origin.y) * TILE + size.height / 2,
+        };
+      }),
+    };
   }, [origin, plotted, size, zoom]);
 
   return <section ref={mapSection} aria-label={t("Fleet location map")} className={`overflow-hidden bg-[var(--brand-surface)] ${fullscreen ? "flex h-full w-full flex-col" : fitPanel ? "fleet-control-map flex flex-col" : "rounded-xl border border-line"}`}>

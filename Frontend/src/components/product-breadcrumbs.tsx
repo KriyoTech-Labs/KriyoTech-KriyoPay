@@ -11,7 +11,19 @@ import { useLanguage } from "@/components/language-provider";
 import { createContext, memo, useContext, useEffect, useMemo } from "react";
 import { canonicalNavigationPath, type NavigationEntry, type WorkspaceNavigation } from "@/lib/workspace-navigation";
 
-const labels: Record<string, string> = { fleet: "Fleet & trips", "work-orders": "Work orders", "ready-to-bill": "Ready to Bill", "admin-console": "Administration", grns: "Goods receipts", "create-trip": "Create a trip", "driver-salaries": "Driver salaries", "customer-invoices": "Customer invoices", "trip-reports": "Trip reports", "email-intake": "Email intake", "ai-review": "Invoice review" };
+const labels: Record<string, string> = {
+  fleet: "Fleet & trips",
+  "work-orders": "Work orders",
+  "ready-to-bill": "Ready to Bill",
+  "admin-console": "Administration",
+  grns: "Goods receipts",
+  "create-trip": "Create a trip",
+  "driver-salaries": "Driver salaries",
+  "customer-invoices": "Customer invoices",
+  "trip-reports": "Trip reports",
+  "email-intake": "Email intake",
+  "ai-review": "Invoice review",
+};
 
 interface ProductBreadcrumbsProps {
   compact?: boolean;
@@ -56,7 +68,8 @@ function ProductBreadcrumbsInner({ workspace, compact = false }: ProductBreadcru
       const href = `/${parts.slice(0, start + index + 1).join("/")}`;
       const name = /^[0-9a-f]{8}-/i.test(part)
         ? "Record details"
-        : labels[part] || part.replaceAll("-", " ").replace(/^./, char => char.toUpperCase());
+        : labels[part] ||
+          part.replaceAll("-", " ").replace(/^./, (char) => char.toUpperCase());
       result.push({ href, name: t(name) });
     });
     return result;
@@ -87,10 +100,21 @@ function ProductBreadcrumbsInner({ workspace, compact = false }: ProductBreadcru
     </Box>
   );
 
-  return <Breadcrumbs aria-label={t("Page location")} sx={{ fontSize: 12, minWidth: 0, fontFamily: "var(--font-sans)" }}>
-    {parentCrumbs}
-    <Typography aria-current="page" color="text.primary" sx={{ fontSize: 12, fontFamily: "var(--font-sans)" }}>{page.name}</Typography>
-  </Breadcrumbs>;
+  return (
+    <Breadcrumbs
+      aria-label={t("Page location")}
+      sx={{ fontSize: 12, minWidth: 0, fontFamily: "var(--font-sans)" }}
+    >
+      {parentCrumbs}
+      <Typography
+        aria-current="page"
+        color="text.primary"
+        sx={{ fontSize: 12, fontFamily: "var(--font-sans)" }}
+      >
+        {page.name}
+      </Typography>
+    </Breadcrumbs>
+  );
 }
 
 const ProductBreadcrumbsMemo = memo(ProductBreadcrumbsInner);

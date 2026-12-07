@@ -1,49 +1,68 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage, translateLabel } from "@/components/language-provider";
-import { Alert, Box, Button, ButtonBase, Chip, InputAdornment, TextField, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Button,
+  ButtonBase,
+  Chip,
+  InputAdornment,
+  TextField,
+  Typography,
+} from "@mui/material";
 import NextLink from "next/link";
 import { UiForm, UiInput, UiSelect } from "@/components/product-ui";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { useListPagination } from "@/components/list-pagination";
 import { LiveData } from "@/components/live-data";
-import { FormEvent, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  FormEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import { canOpenWorkspacePage } from "@/lib/navigation-access";
 import { tripBillingHref, tripRegisterHref, tripTrackingHref } from "@/lib/fleet-workflow-links";
 import { ArrowRight, ChevronDown, ClipboardList, FileCheck2, PackageCheck, Route, Search, Truck } from "lucide-react";
 type Customer = {
-    id: string;
-    name: string;
+  id: string;
+  name: string;
 };
 type Order = {
-    id: string;
-    order_number: string;
-    customer: Customer;
-    origin: string;
-    destination: string;
-    pickup_due_at: string | null;
-    delivery_due_at: string | null;
-    cargo_description: string;
-    load_quantity: string | null;
-    load_unit: string;
-    agreed_amount: string | null;
-    status: string;
-    trip_id: string | null;
+  id: string;
+  order_number: string;
+  customer: Customer;
+  origin: string;
+  destination: string;
+  pickup_due_at: string | null;
+  delivery_due_at: string | null;
+  cargo_description: string;
+  load_quantity: string | null;
+  load_unit: string;
+  agreed_amount: string | null;
+  status: string;
+  trip_id: string | null;
 };
 type Vehicle = {
-    id: string;
-    registration_number: string;
-    status: string;
+  id: string;
+  registration_number: string;
+  status: string;
 };
 type Driver = {
-    id: string;
-    name: string;
-    status: string;
+  id: string;
+  name: string;
+  status: string;
 };
 type Trip = {
+  id: string;
+  trip_number: string;
+  transport_order: {
     id: string;
     trip_number: string;
     transport_order: {
@@ -68,53 +87,89 @@ type Trip = {
     created_at: string;
 };
 type FollowUp = {
-    id: string;
-    trip_id: string | null;
-    category: string;
-    description: string;
-    due_at: string | null;
-    status: string;
+  id: string;
+  trip_id: string | null;
+  category: string;
+  description: string;
+  due_at: string | null;
+  status: string;
 };
 type DispatchVehicleSuggestion = {
-    vehicle_id: string;
-    registration_number: string;
-    vehicle_type: string;
-    capacity: string | null;
-    capacity_unit: string;
-    score: number;
-    score_basis: string;
-    reasons: string[];
-    warnings: string[];
+  vehicle_id: string;
+  registration_number: string;
+  vehicle_type: string;
+  capacity: string | null;
+  capacity_unit: string;
+  score: number;
+  score_basis: string;
+  reasons: string[];
+  warnings: string[];
 };
 type DispatchSuggestions = {
-    vehicles: DispatchVehicleSuggestion[];
-    drivers: { id: string; name: string }[];
-    excluded: Record<string, number>;
-    maintenance_conflicts?: { vehicle_id: string; truck: string; reason: string }[];
-    limitations: string[];
+  vehicles: DispatchVehicleSuggestion[];
+  drivers: { id: string; name: string }[];
+  excluded: Record<string, number>;
+  maintenance_conflicts?: {
+    vehicle_id: string;
+    truck: string;
+    reason: string;
+  }[];
+  limitations: string[];
 };
 const input = "w-full";
 const lanes = [
-    { id: "OPEN", title: "Needs dispatch", hint: "Order has no truck or driver" },
-    { id: "ASSIGNED", title: "Assigned", hint: "Trip created; awaiting pickup check-in" },
-    { id: "PARTIALLY_ASSIGNED", title: "Partly assigned", hint: "Some cargo still needs a truck" },
-    { id: "LOADING", title: "At pickup", hint: "Driver checked in; confirm the load" },
-    { id: "IN_TRANSIT", title: "In transit", hint: "Load confirmed; delivery is pending" },
-    { id: "PARTIALLY_DELIVERED", title: "Partly delivered", hint: "Some cargo is still due for delivery" },
-    { id: "DELIVERED", title: "Delivered", hint: "Check proof of delivery" },
-    { id: "CANCELLED", title: "Cancelled", hint: "Cancelled orders" },
+  { id: "OPEN", title: "Needs dispatch", hint: "Order has no truck or driver" },
+  {
+    id: "ASSIGNED",
+    title: "Assigned",
+    hint: "Trip created; awaiting pickup check-in",
+  },
+  {
+    id: "PARTIALLY_ASSIGNED",
+    title: "Partly assigned",
+    hint: "Some cargo still needs a truck",
+  },
+  {
+    id: "LOADING",
+    title: "At pickup",
+    hint: "Driver checked in; confirm the load",
+  },
+  {
+    id: "IN_TRANSIT",
+    title: "In transit",
+    hint: "Load confirmed; delivery is pending",
+  },
+  {
+    id: "PARTIALLY_DELIVERED",
+    title: "Partly delivered",
+    hint: "Some cargo is still due for delivery",
+  },
+  { id: "DELIVERED", title: "Delivered", hint: "Check proof of delivery" },
+  { id: "CANCELLED", title: "Cancelled", hint: "Cancelled orders" },
 ];
 const activeFollowUp = (item: FollowUp) => ["OPEN", "IN_PROGRESS"].includes(item.status);
 const hasProof = (trip: Trip) => Boolean(trip.pod_available || trip.delivery_proof_name || trip.delivery_signature_name);
 const labelTime = (value: string | null) => value ? new Date(value).toLocaleString() : null;
 const count = new Intl.NumberFormat("en-IN");
-const detailPanel = { minWidth: 0, bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider", borderRadius: 1.5, p: 1.5 };
+const detailPanel = {
+  minWidth: 0,
+  bgcolor: "#FFFFFF",
+  border: "1px solid",
+  borderColor: "divider",
+  borderRadius: 1.5,
+  p: 1.5,
+};
 const orderRow = {
-    display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", columnGap: 1.5, rowGap: .75,
-    alignItems: "center", px: { xs: 1.5, sm: 2 },
-    "@container dispatch-workspace (min-width: 820px)": {
-        gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1fr) minmax(150px, .8fr) minmax(110px, auto)",
-    },
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  columnGap: 1.5,
+  rowGap: 0.75,
+  alignItems: "center",
+  px: { xs: 1.5, sm: 2 },
+  "@container dispatch-workspace (min-width: 820px)": {
+    gridTemplateColumns:
+      "minmax(0, 1.35fr) minmax(0, 1fr) minmax(150px, .8fr) minmax(110px, auto)",
+  },
 };
 export default function FleetDispatchPage() {
     const { t } = useLanguage();
@@ -163,59 +218,60 @@ export default function FleetDispatchPage() {
         const [nextOrders, nextTrips, nextVehicles, nextDrivers, nextFollowUps] = await Promise.all(
             [ordersResponse, tripsResponse, vehiclesResponse, driversResponse, followUpsResponse].map(response => response.json()),
         );
-        setOrders(nextOrders);
-        setTrips(nextTrips);
-        setVehicles(nextVehicles);
-        setDrivers(nextDrivers);
-        setFollowUps(nextFollowUps);
-        setLoaded(true);
-        setLoadError("");
-    }, []);
-    const load = useCallback(async () => {
-        setLoading(true);
-        try { await refresh(); }
-        catch (error) { setLoadError(error instanceof Error ? error.message : "Could not load dispatch data."); }
-        finally { setLoading(false); }
-    }, [refresh]);
-    useEffect(() => { void load(); }, [load]);
-    async function suggestResources(order: Order) {
-        setBusy(`suggest:${order.id}`);
-        setMessage(null);
-        try {
-            const response = await apiFetch(`/fleet/dispatch-recommendations?order_id=${encodeURIComponent(order.id)}`);
-            const result = await response.json().catch(() => null);
-            if (!response.ok)
-                throw new Error(typeof result?.error === "string" ? result.error : "Could not create dispatch suggestions.");
-            setDispatchSuggestions(previous => ({ ...previous, [order.id]: result as DispatchSuggestions }));
-        }
-        catch (error) {
-            setMessage({ text: error instanceof Error ? error.message : "Could not create dispatch suggestions.", severity: "error" });
-        }
-        finally {
-            setBusy("");
-        }
+      setDispatchSuggestions((previous) => ({
+        ...previous,
+        [order.id]: result as DispatchSuggestions,
+      }));
+    } catch (error) {
+      setMessage({
+        text:
+          error instanceof Error
+            ? error.message
+            : "Could not create dispatch suggestions.",
+        severity: "error",
+      });
+    } finally {
+      setBusy("");
     }
-    async function assignOrder(event: FormEvent<HTMLFormElement>, order: Order) {
-        event.preventDefault();
-        setMessage(null);
-        const form = event.currentTarget;
-        const data = Object.fromEntries(new FormData(form).entries());
-        data.transport_order_id = order.id;
-        setBusy(order.id);
-        try {
-            const response = await apiFetch("/fleet/trips", { method: "POST", body: JSON.stringify(data) });
-            const result = await response.json().catch(() => null);
-            if (!response.ok)
-                throw new Error(typeof result?.error === "string" ? result.error : JSON.stringify(result) || "Could not assign this order.");
-            setMessage({ text: `${order.order_number} assigned to the selected truck and driver.`, severity: "success" });
-            await refresh().catch(() => setLoadError("The assignment was saved, but the queue could not refresh."));
-        }
-        catch (error) {
-            setMessage({ text: error instanceof Error ? error.message : "Could not assign this order.", severity: "error" });
-        }
-        finally {
-            setBusy("");
-        }
+  }
+  async function assignOrder(event: FormEvent<HTMLFormElement>, order: Order) {
+    event.preventDefault();
+    setMessage(null);
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form).entries());
+    data.transport_order_id = order.id;
+    setBusy(order.id);
+    try {
+      const response = await apiFetch("/fleet/trips", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok)
+        throw new Error(
+          typeof result?.error === "string"
+            ? result.error
+            : JSON.stringify(result) || "Could not assign this order.",
+        );
+      setMessage({
+        text: `${order.order_number} assigned to the selected truck and driver.`,
+        severity: "success",
+      });
+      await refresh().catch(() =>
+        setLoadError(
+          "The assignment was saved, but the queue could not refresh.",
+        ),
+      );
+    } catch (error) {
+      setMessage({
+        text:
+          error instanceof Error
+            ? error.message
+            : "Could not assign this order.",
+        severity: "error",
+      });
+    } finally {
+      setBusy("");
     }
     async function reportException(event: FormEvent<HTMLFormElement>, trip: Trip) {
         event.preventDefault();
@@ -282,10 +338,10 @@ export default function FleetDispatchPage() {
     const canAssign = access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access?.role || "");
     const filtered = Boolean(search.trim() || statusFilter);
 
-    function clearFilters() {
-        setSearch("");
-        setStatusFilter("");
-    }
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("");
+  }
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
@@ -523,16 +579,584 @@ export default function FleetDispatchPage() {
                                     </Box>}
                                 </Box>
                             </Box>
-                        </Box>;
-                    })}
-                </Box>
-                {pagination.controls}
-            </> : <Box sx={{ textAlign: "center", px: 2, py: { xs: 3, sm: 4 }, borderTop: "1px solid", borderColor: "divider" }}>
-                <Box sx={{ mx: "auto", display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: 1.5, bgcolor: "#E8F1E8", color: "#234A37" }}><ClipboardList size={21} aria-hidden /></Box>
-                <Typography component="h3" sx={{ mt: 1, fontWeight: 700 }}>{!loaded ? t("Dispatch orders unavailable") : filtered ? t("No matching orders") : t("No dispatch orders yet")}</Typography>
-                {loaded && filtered ? <Button size="small" onClick={clearFilters} sx={{ mt: .5 }}>{t("Clear filters")}</Button>
-                  : loaded && <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t("New transport orders will appear here.")}</Typography>}
-            </Box>}
-        </Box>
-    </Box>;
+                          )}
+                        </Box>
+                        <Box
+                          component="span"
+                          sx={{
+                            gridColumn: "1 / -1",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifySelf: "end",
+                            gap: 0.5,
+                            color: "#174C35",
+                            fontSize: ".8125rem",
+                            fontWeight: 700,
+                            "@container dispatch-workspace (min-width: 820px)":
+                              { gridColumn: "auto" },
+                          }}
+                        >
+                          {awaitingAssignment
+                            ? t("Assign resources")
+                            : t("View details")}
+                          <ChevronDown
+                            size={16}
+                            className="transition group-open:rotate-180"
+                            aria-hidden
+                          />
+                        </Box>
+                      </Box>
+                      <Box
+                        sx={{
+                          display: "grid",
+                          gap: 1.5,
+                          borderTop: "1px solid",
+                          borderColor: "divider",
+                          bgcolor: "#F6F8F2",
+                          p: { xs: 1.5, sm: 2 },
+                          ...(awaitingAssignment && {
+                            "@container dispatch-workspace (min-width: 960px)":
+                              {
+                                gridTemplateColumns:
+                                  "minmax(230px, .8fr) minmax(0, 1.6fr)",
+                                alignItems: "start",
+                              },
+                          }),
+                        }}
+                      >
+                        <Box sx={detailPanel}>
+                          <Typography
+                            component="h3"
+                            sx={{ fontWeight: 700, mb: 0.5 }}
+                          >
+                            {t("Order details")}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {[
+                              order.cargo_description,
+                              order.load_quantity &&
+                                (
+                                  order.load_quantity +
+                                  " " +
+                                  order.load_unit
+                                ).trim(),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || t("Cargo details not set")}
+                          </Typography>
+                          {(order.pickup_due_at || order.delivery_due_at) && (
+                            <Box
+                              component="dl"
+                              sx={{
+                                display: "flex",
+                                gap: 2,
+                                flexWrap: "wrap",
+                                m: 0,
+                                mt: 1,
+                              }}
+                            >
+                              {order.pickup_due_at && (
+                                <Box>
+                                  <Typography
+                                    component="dt"
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    {t("Pickup by")}
+                                  </Typography>
+                                  <Typography
+                                    component="dd"
+                                    variant="body2"
+                                    sx={{ m: 0 }}
+                                  >
+                                    {labelTime(order.pickup_due_at)}
+                                  </Typography>
+                                </Box>
+                              )}
+                              {order.delivery_due_at && (
+                                <Box>
+                                  <Typography
+                                    component="dt"
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    {t("Deliver by")}
+                                  </Typography>
+                                  <Typography
+                                    component="dd"
+                                    variant="body2"
+                                    sx={{ m: 0 }}
+                                  >
+                                    {labelTime(order.delivery_due_at)}
+                                  </Typography>
+                                </Box>
+                              )}
+                            </Box>
+                          )}
+                          {trip && (
+                            <>
+                              <Typography
+                                variant="body2"
+                                sx={{ mt: 1, fontWeight: 700 }}
+                              >
+                                {trip.vehicle.registration_number} ·{" "}
+                                {trip.driver.name}
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                              >
+                                {milestone(order, trip)}
+                              </Typography>
+                              {exceptions.length > 0 && (
+                                <Box
+                                  sx={{
+                                    mt: 1,
+                                    p: 1,
+                                    borderRadius: 1,
+                                    bgcolor: "#F8ECD9",
+                                    color: "#794310",
+                                  }}
+                                >
+                                  {exceptions.map((item) => (
+                                    <Typography variant="body2" key={item.id}>
+                                      <strong>{t("Needs attention:")}</strong>{" "}
+                                      {translateLabel(item.description, t)}
+                                    </Typography>
+                                  ))}
+                                </Box>
+                              )}
+                              {trip.delivery_at &&
+                                !trip.delivery_proof_name &&
+                                !trip.delivery_signature_name && (
+                                  <Typography
+                                    variant="body2"
+                                    sx={{
+                                      mt: 0.75,
+                                      color: "#8A372C",
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    {t("Proof of delivery is missing.")}
+                                  </Typography>
+                                )}
+                              {!trip.delivery_at && (
+                                <Button
+                                  size="small"
+                                  onClick={() =>
+                                    setExceptionTrip(
+                                      exceptionTrip === trip.id ? "" : trip.id,
+                                    )
+                                  }
+                                  aria-expanded={exceptionTrip === trip.id}
+                                  sx={{ mt: 0.5 }}
+                                >
+                                  {exceptionTrip === trip.id
+                                    ? t("Close issue form")
+                                    : t("Report a trip issue")}
+                                </Button>
+                              )}
+                              {exceptionTrip === trip.id && (
+                                <UiForm
+                                  onSubmit={(event) =>
+                                    void reportException(event, trip)
+                                  }
+                                  className="mt-2 grid items-start gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_auto]"
+                                >
+                                  <UiSelect
+                                    className={input}
+                                    name="category"
+                                    aria-label="Issue category"
+                                  >
+                                    <option value="DELAY">{t("Delay")}</option>
+                                    <option value="CUSTOMER_UNAVAILABLE">
+                                      {t("Customer unavailable")}
+                                    </option>
+                                    <option value="VEHICLE_ISSUE">
+                                      {t("Vehicle issue")}
+                                    </option>
+                                    <option value="CARGO_ISSUE">
+                                      {t("Cargo issue")}
+                                    </option>
+                                    <option value="ROUTE_ISSUE">
+                                      {t("Route issue")}
+                                    </option>
+                                    <option value="OTHER">
+                                      {t("Other issue")}
+                                    </option>
+                                  </UiSelect>
+                                  <UiInput
+                                    className={input}
+                                    name="description"
+                                    aria-label={t("Issue description")}
+                                    required
+                                    maxLength={240}
+                                    placeholder={t(
+                                      "Briefly describe the issue",
+                                    )}
+                                  />
+                                  <Button
+                                    type="submit"
+                                    variant="contained"
+                                    disabled={busy === "exception:" + trip.id}
+                                  >
+                                    {busy === "exception:" + trip.id
+                                      ? t("Saving…")
+                                      : t("Add to follow-ups")}
+                                  </Button>
+                                </UiForm>
+                              )}
+                            </>
+                          )}
+                          {!trip && assignedTrip && canOpenTrips && (
+                            <Button
+                              component={NextLink}
+                              href="/fleet/trips"
+                              size="small"
+                              endIcon={<ArrowRight size={14} aria-hidden />}
+                              sx={{ mt: 0.5 }}
+                            >
+                              {t("Open trip register")}
+                            </Button>
+                          )}
+                        </Box>
+                        {awaitingAssignment && (
+                          <Box sx={{ display: "grid", gap: 1.25, minWidth: 0 }}>
+                            <Box sx={detailPanel}>
+                              <Box
+                                sx={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  flexWrap: "wrap",
+                                  gap: 0.75,
+                                }}
+                              >
+                                <Box>
+                                  <Typography
+                                    component="h3"
+                                    sx={{ fontWeight: 700 }}
+                                  >
+                                    {t("Resource suggestions")}
+                                  </Typography>
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    {t(
+                                      "Review the suggested resources before assigning.",
+                                    )}
+                                  </Typography>
+                                </Box>
+                                <Button
+                                  type="button"
+                                  size="small"
+                                  variant="outlined"
+                                  onClick={() => void suggestResources(order)}
+                                  disabled={busy === "suggest:" + order.id}
+                                >
+                                  {busy === "suggest:" + order.id
+                                    ? t("Checking availability…")
+                                    : suggestions
+                                      ? t("Refresh suggestions")
+                                      : t("Suggest truck and driver")}
+                                </Button>
+                              </Box>
+                              {suggestions && (
+                                <>
+                                  {suggestions.maintenance_conflicts?.map(
+                                    (conflict) => (
+                                      <Alert
+                                        key={conflict.vehicle_id}
+                                        severity="warning"
+                                        sx={{ mt: 1 }}
+                                      >
+                                        <strong>{conflict.truck}</strong> ·{" "}
+                                        {conflict.reason}
+                                      </Alert>
+                                    ),
+                                  )}
+                                  <Box
+                                    component="ul"
+                                    sx={{
+                                      listStyle: "none",
+                                      m: 0,
+                                      p: 0,
+                                      mt: 1,
+                                    }}
+                                  >
+                                    {suggestions.vehicles
+                                      .slice(0, 5)
+                                      .map((candidate, index) => (
+                                        <Box
+                                          component="li"
+                                          key={candidate.vehicle_id}
+                                          sx={{
+                                            display: "flex",
+                                            flexWrap: "wrap",
+                                            alignItems: "center",
+                                            justifyContent: "space-between",
+                                            gap: 0.75,
+                                            py: 0.75,
+                                            borderTop: "1px solid",
+                                            borderColor: "divider",
+                                          }}
+                                        >
+                                          <Box
+                                            sx={{
+                                              flex: "1 1 180px",
+                                              minWidth: 0,
+                                            }}
+                                          >
+                                            <Typography
+                                              variant="body2"
+                                              sx={{ fontWeight: 700 }}
+                                            >
+                                              {index === 0
+                                                ? t("Best fit · ")
+                                                : ""}
+                                              {candidate.registration_number}{" "}
+                                              <Typography
+                                                component="span"
+                                                variant="caption"
+                                                color="text.secondary"
+                                              >
+                                                {candidate.score}/100
+                                              </Typography>
+                                            </Typography>
+                                            <Typography
+                                              variant="caption"
+                                              color="text.secondary"
+                                            >
+                                              {candidate.reasons.join(" ")}
+                                            </Typography>
+                                            {candidate.warnings.map(
+                                              (warning) => (
+                                                <Typography
+                                                  key={warning}
+                                                  variant="caption"
+                                                  sx={{
+                                                    display: "block",
+                                                    color: "#794310",
+                                                  }}
+                                                >
+                                                  <ProviderMessage
+                                                    message={warning}
+                                                  />
+                                                </Typography>
+                                              ),
+                                            )}
+                                          </Box>
+                                          <Button
+                                            type="button"
+                                            size="small"
+                                            aria-pressed={
+                                              resources?.vehicleId ===
+                                              candidate.vehicle_id
+                                            }
+                                            onClick={() =>
+                                              setSelectedResources(
+                                                (previous) => ({
+                                                  ...previous,
+                                                  [order.id]: {
+                                                    vehicleId:
+                                                      candidate.vehicle_id,
+                                                    driverId:
+                                                      previous[order.id]
+                                                        ?.driverId || "",
+                                                  },
+                                                }),
+                                              )
+                                            }
+                                          >
+                                            {resources?.vehicleId ===
+                                            candidate.vehicle_id
+                                              ? t("Truck selected")
+                                              : t("Use truck")}
+                                          </Button>
+                                        </Box>
+                                      ))}
+                                  </Box>
+                                  {!suggestions.vehicles.length && (
+                                    <Typography
+                                      variant="body2"
+                                      sx={{ mt: 0.75, color: "#794310" }}
+                                    >
+                                      {t(
+                                        "No compatible available truck was found. Review vehicle status, active work, breakdowns, and capacity settings.",
+                                      )}
+                                    </Typography>
+                                  )}
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{ display: "block", mt: 0.5 }}
+                                  >
+                                    {suggestions.drivers.length}
+                                    {t(
+                                      " driver(s) are free of recorded active trips. Shift, leave, and driver-hours checks are not available yet.",
+                                    )}
+                                  </Typography>
+                                  {suggestions.limitations[0] && (
+                                    <Typography
+                                      variant="caption"
+                                      color="text.secondary"
+                                    >
+                                      {suggestions.limitations[0]}
+                                    </Typography>
+                                  )}
+                                </>
+                              )}
+                            </Box>
+                            <Box sx={detailPanel}>
+                              <Typography
+                                component="h3"
+                                sx={{ fontWeight: 700, mb: 1 }}
+                              >
+                                {t("Confirm assignment")}
+                              </Typography>
+                              <UiForm
+                                onSubmit={(event) =>
+                                  void assignOrder(event, order)
+                                }
+                                className="grid items-start gap-2 sm:grid-cols-2"
+                              >
+                                <UiInput
+                                  className={input}
+                                  name="trip_number"
+                                  aria-label={t("Trip number")}
+                                  required
+                                  maxLength={64}
+                                  placeholder={t("Trip number (e.g. TR-204)")}
+                                />
+                                <UiSelect
+                                  className={input}
+                                  name="vehicle_id"
+                                  aria-label="Select truck"
+                                  required
+                                  value={resources?.vehicleId || ""}
+                                  onChange={(event) =>
+                                    setSelectedResources((previous) => ({
+                                      ...previous,
+                                      [order.id]: {
+                                        vehicleId: event.target.value,
+                                        driverId:
+                                          previous[order.id]?.driverId || "",
+                                      },
+                                    }))
+                                  }
+                                >
+                                  <option value="" disabled>
+                                    {t("Select truck")}
+                                  </option>
+                                  {availableTrucks.map((vehicle) => (
+                                    <option key={vehicle.id} value={vehicle.id}>
+                                      {vehicle.registration_number}
+                                    </option>
+                                  ))}
+                                </UiSelect>
+                                <UiSelect
+                                  className={input}
+                                  name="driver_id"
+                                  aria-label="Select driver"
+                                  required
+                                  value={resources?.driverId || ""}
+                                  onChange={(event) =>
+                                    setSelectedResources((previous) => ({
+                                      ...previous,
+                                      [order.id]: {
+                                        vehicleId:
+                                          previous[order.id]?.vehicleId || "",
+                                        driverId: event.target.value,
+                                      },
+                                    }))
+                                  }
+                                >
+                                  <option value="" disabled>
+                                    {t("Select driver")}
+                                  </option>
+                                  {availableDrivers.map((driver) => (
+                                    <option key={driver.id} value={driver.id}>
+                                      {driver.name}
+                                    </option>
+                                  ))}
+                                </UiSelect>
+                                <Button
+                                  type="submit"
+                                  variant="contained"
+                                  disabled={
+                                    busy === order.id ||
+                                    !activeVehicles.length ||
+                                    !activeDrivers.length ||
+                                    !availableTrucks.length ||
+                                    !availableDrivers.length
+                                  }
+                                >
+                                  {busy === order.id
+                                    ? t("Assigning…")
+                                    : t("Create trip and assign")}
+                                </Button>
+                              </UiForm>
+                            </Box>
+                          </Box>
+                        )}
+                      </Box>
+                    </Box>
+                  </Box>
+                );
+              })}
+            </Box>
+            {pagination.controls}
+          </>
+        ) : (
+          <Box
+            sx={{
+              textAlign: "center",
+              px: 2,
+              py: { xs: 3, sm: 4 },
+              borderTop: "1px solid",
+              borderColor: "divider",
+            }}
+          >
+            <Box
+              sx={{
+                mx: "auto",
+                display: "grid",
+                placeItems: "center",
+                width: 44,
+                height: 44,
+                borderRadius: 1.5,
+                bgcolor: "#E8F1E8",
+                color: "#234A37",
+              }}
+            >
+              <ClipboardList size={21} aria-hidden />
+            </Box>
+            <Typography component="h3" sx={{ mt: 1, fontWeight: 700 }}>
+              {!loaded
+                ? t("Dispatch orders unavailable")
+                : filtered
+                  ? t("No matching orders")
+                  : t("No dispatch orders yet")}
+            </Typography>
+            {loaded && filtered ? (
+              <Button size="small" onClick={clearFilters} sx={{ mt: 0.5 }}>
+                {t("Clear filters")}
+              </Button>
+            ) : (
+              loaded && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 0.5 }}
+                >
+                  {t("New transport orders will appear here.")}
+                </Typography>
+              )
+            )}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
 }
