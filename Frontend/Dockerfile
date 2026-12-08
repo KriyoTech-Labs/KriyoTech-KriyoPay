@@ -1,15 +1,13 @@
 # Node.js base image
-FROM node:24-alpine AS build
+FROM node:24-bookworm-slim AS build
 
 # Set environment variables
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
 
-# Install system dependencies
-RUN apk add --no-cache libc6-compat
-
 # Create app user
-RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
+RUN groupadd --system --gid 1001 nodejs \
+    && useradd --system --uid 1001 --gid nodejs nextjs
 
 # Set work directory
 WORKDIR /app
@@ -21,10 +19,8 @@ COPY package*.json ./
 RUN npm ci --include=dev
 
 # Copy application code
-COPY . .
-
-# Change ownership
-RUN chown -R nextjs:nodejs /app
+COPY --chown=nextjs:nodejs . .
+RUN mkdir -p .next && chown nextjs:nodejs .next
 
 # Switch to non-root user
 USER nextjs
@@ -32,13 +28,15 @@ USER nextjs
 # Build the application
 RUN npm run build
 
-FROM node:24-alpine AS runtime
+FROM node:24-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0
-RUN apk add --no-cache libc6-compat \
-    && addgroup -g 1001 -S nodejs \
-    && adduser -S nextjs -u 1001 -G nodejs
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates wget \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 1001 nodejs \
+    && useradd --system --uid 1001 --gid nodejs nextjs
 WORKDIR /app
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
