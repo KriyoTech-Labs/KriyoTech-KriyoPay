@@ -411,7 +411,7 @@ FAILOVER_CHECK_INTERVAL = int(os.getenv('FAILOVER_CHECK_INTERVAL', '30'))
 def _json_formatter():
     return {
         '()': 'pythonjsonlogger.jsonlogger.JsonFormatter',
-        'fmt': '%(asctime)s %(levelname)s %(name)s %(message)s',
+        'fmt': '%(asctime)s %(levelname)s %(name)s %(filename)s:%(lineno)d %(funcName)s %(message)s',
         'datefmt': '%Y-%m-%dT%H:%M:%S',
     }
 
@@ -419,7 +419,7 @@ def _json_formatter():
 def _console_formatter():
     return {
         '()': 'logging.Formatter',
-        'fmt': '%(asctime)s %(levelname)s %(name)s %(message)s',
+        'fmt': '%(asctime)s %(levelname)s [%(name)s] %(filename)s:%(lineno)d | %(message)s',
         'datefmt': '%Y-%m-%d %H:%M:%S',
     }
 

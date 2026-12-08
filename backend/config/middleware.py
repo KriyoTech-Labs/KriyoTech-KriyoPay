@@ -6,7 +6,7 @@ from http import HTTPStatus
 from django.conf import settings
 from django.utils.deprecation import MiddlewareMixin
 
-logger = logging.getLogger('request')
+logger = logging.getLogger(__name__)
 
 
 class WhiteLabelDomainMiddleware(MiddlewareMixin):
@@ -38,8 +38,9 @@ class WhiteLabelDomainMiddleware(MiddlewareMixin):
 
 class RequestLoggingMiddleware(MiddlewareMixin):
     """
-    Middleware to log HTTP requests and responses in structured JSON format.
-    Logs: method, path, status_code, latency_ms, request_id, user_id (if authenticated)
+    Log each completed HTTP request with its outcome and tenant/user context.
+    Structured fields include method, path, status, latency, request ID, user,
+    workspace, branch, and client IP.
     """
 
     def process_request(self, request):
@@ -72,17 +73,31 @@ class RequestLoggingMiddleware(MiddlewareMixin):
             'client_ip': self._get_client_ip(request),
         }
 
+        message = (
+            'Request completed: %s %s | status=%s | duration=%sms | '
+            'user=%s | workspace=%s | branch=%s | request_id=%s'
+        ) % (
+            request.method,
+            request.path,
+            response.status_code,
+            latency_ms,
+            user_id,
+            workspace,
+            branch,
+            request_id,
+        )
+
         if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
             logger.error(
-                'HTTP %s %s %s %sms', request.method, request.path, response.status_code, latency_ms, extra=log_data
+                message, extra=log_data
             )
         elif response.status_code >= HTTPStatus.BAD_REQUEST:
             logger.warning(
-                'HTTP %s %s %s %sms', request.method, request.path, response.status_code, latency_ms, extra=log_data
+                message, extra=log_data
             )
         else:
             logger.info(
-                'HTTP %s %s %s %sms', request.method, request.path, response.status_code, latency_ms, extra=log_data
+                message, extra=log_data
             )
 
         response['X-Request-ID'] = request_id
