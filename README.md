@@ -63,6 +63,10 @@ Obtain a tenant token at `POST /api/v1/auth/login` with email and password. The 
 
 All secrets use environment variables. `.env` is ignored by Git. Local uploads use Django media storage; production should configure S3-compatible private storage. Invoice extraction supports manual entry and NVIDIA Nemotron. To enable automatic extraction when a document invoice arrives, set `EXTRACTION_PROVIDER=nvidia`, `NVIDIA_API_KEY`, and `NVIDIA_MODEL` in `.env`, start Redis, and keep a Celery worker running from `backend` with `python -m celery -A config worker -P solo -l info`. The UI queues extraction after uploads and supported email, Gmail, WhatsApp, and vendor-portal intake; extracted values remain in review for a person to check. If the provider or queue fails, the invoice remains available for manual review or extraction retry.
 
+## Docker production deployment
+
+Use [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md) for the production Docker Compose stack, environment setup, deploy/update commands, first-admin bootstrap, and database backup instructions. The production Compose file keeps PostgreSQL and Redis private and terminates HTTPS with Caddy.
+
 The `Google_Keys/` directory is also ignored by Git. The Gmail connector reads the OAuth client JSON named by `GOOGLE_GMAIL_CLIENT_FILE` on the backend only; its registered redirect URI must exactly match `GOOGLE_GMAIL_REDIRECT_URI`. `/integrations` can sync up to 25 messages matching `newer_than:30d has:attachment`; supported invoice attachments enter normal review and duplicate checks. Gmail access is read-only and the sync does not mark messages read or change labels. The separate `GOOGLE_SIGNIN_CLIENT_FILE` supports existing-account sign-in; its callback must exactly match `GOOGLE_SIGNIN_REDIRECT_URI`. Client secrets remain in the ignored JSON files and are never bundled into the frontend.
 
 ## Product documents

@@ -1,0 +1,14 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	handle_path /static/* {
+		root * /var/www/static
+		file_server
+	}
+	@backend path /api/* /admin/* /media/*
+	reverse_proxy @backend backend:8000
+	reverse_proxy frontend:3000
+}
