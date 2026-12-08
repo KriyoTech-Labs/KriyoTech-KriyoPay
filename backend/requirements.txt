@@ -8,7 +8,7 @@ psycopg[binary]>=3.2,<4.0
 psycopg-pool>=3.2,<4.0
 
 # Redis & Caching
-redis>=5.0,<6.0
+redis>=6.1,<7.0
 django-redis>=5.4,<6.0
 
 # Async & Channels
