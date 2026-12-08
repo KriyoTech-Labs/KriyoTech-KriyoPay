@@ -9,6 +9,7 @@ from .phase2 import DuplicateReview, MatchingControls, VendorAliasCollection, Pa
 from .phase2_extended import IntakeToken, EmailIngestionWebhook, EmailLogs, ApprovalRules, ApprovalDelegations, ApprovalStepHistory, PendingApprovalQueue, AutoApprovalRules, ExceptionSLASettings, GRNServiceAcceptance, OverdueExceptions, FollowUps, FollowUpDetail, CustomFields, InvoiceCustomValues, Notifications, NotificationPreferences, Reports, BulkJobs
 from communications.views import WhatsAppWebhook, WhatsAppMessages, WhatsAppDrafts, WhatsAppDraftSend, WhatsAppDraftReconcile, WhatsAppEndpoints, WhatsAppMessageInvoiceLink, WhatsAppConsents
 from phase3.views import TaxCompliance, MonthEndChecklistAPI, GmailIntegrationAPI, GmailOAuthCallback, GmailSync, GoogleSignInStart, GoogleSignInCallback, BankReconciliation, VendorPortalInvitations, VendorPortalAccess, VendorPortalMessages, AIReviewSettings, AIInvoiceReview, APIKeyManagement, ExternalInvoiceAPI, WebhookSubscriptions, WebhookDeliveryRetry
+from phase3.supplier_statements import SupplierStatements
 from admin_console.views import TenantBillingSummary, RazorpayCreateOrder, RazorpayVerifyPayment, RazorpayWebhook
 from payments.views import PayoutInstructionCollection, PayoutInstructionDecision
 from phase3.views import (
@@ -142,6 +143,7 @@ urlpatterns = [
     path("google/gmail", GmailIntegrationAPI.as_view()), path("google/gmail/oauth/callback", GmailOAuthCallback.as_view()), path("google/gmail/sync", GmailSync.as_view()),
     path("auth/oauth/google/start", GoogleSignInStart.as_view()), path("auth/oauth/google/callback/", GoogleSignInCallback.as_view()),
     path("bank-reconciliation", BankReconciliation.as_view()),
+    path("supplier-statements", SupplierStatements.as_view()),
     path("vendor-portal/invitations", VendorPortalInvitations.as_view()),
     path("vendor-portal/invitations/<uuid:invite_id>", VendorPortalInvitations.as_view()),
     path("vendor-portal/access/<str:token>", VendorPortalAccess.as_view()),

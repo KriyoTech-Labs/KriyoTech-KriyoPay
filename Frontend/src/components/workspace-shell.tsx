@@ -315,7 +315,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             {!profile && <button type="button" onClick={logout} className="mt-4 rounded-md border border-line px-3 py-2 text-sm font-semibold text-forest">{t("Return to sign in")}</button>}
           </UiBox>
         ) : !profile ? <WorkspaceLoading message={t("Opening your workspace…")} fullPage={false} />
-          : ["/payments", "/bank-reconciliation", "/banking", "/reports", "/settlements", "/purchase-orders", "/grns",
+          : ["/payments", "/bank-reconciliation", "/supplier-statements", "/banking", "/reports", "/settlements", "/purchase-orders", "/grns",
               "/fleet/dispatch", "/fleet/trips", "/fleet/live-tracking", "/fleet/ready-to-bill", "/fleet/customer-invoices",
               "/fleet/dispatch-planner", "/fleet", "/fleet/orders", "/fleet/lrs", "/fleet/documents",
               "/fleet/maintenance", "/fleet/maintenance/work-orders"].includes(pathname)

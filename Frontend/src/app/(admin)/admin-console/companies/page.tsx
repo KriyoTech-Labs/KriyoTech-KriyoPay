@@ -2,7 +2,7 @@
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
 import { PageSkeleton } from "@/components/content-skeleton";
-import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSelect, UiSpan, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/admin/admin-ui";
+import { UiAlert, UiBox, UiButton, UiForm, UiH1, UiH2, UiInput, UiLabel, UiSelect, UiSection, UiSpan, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/admin/admin-ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AppLink as Link } from "@/components/admin/admin-ui";
 import { FormEvent, useCallback, useEffect, useState } from "react";
@@ -24,6 +24,8 @@ type Company = {
     subscription_status: string | null;
     owner_invitation: { id: string; email: string; status: string; expires_at: string; error_message: string } | null;
     onboarding_progress?: { completed: number; total: number; percent: number; stalled: boolean; age_days: number };
+    billing_attention?: { trial_ending_soon: boolean; trial_days_remaining: number | null; past_due: boolean; overdue_invoice: boolean; failed_payment: boolean };
+    overdue_follow_up?: { id: string; date: string } | null;
     plan_name?: string | null;
     products?: ProductAccess;
 };
@@ -37,6 +39,12 @@ type Plan = {
   annual_price: number | null;
   currency: string;
   is_active: boolean;
+};
+type SavedCompanyView = {
+  id: string;
+  name: string;
+  filters: Partial<Record<"q" | "product" | "status" | "attention" | "plan" | "created_from" | "created_to", string>>;
+  updated_at: string;
 };
 const subscriptionStatuses = [
     ["ONBOARDING", "Onboarding"], ["TRIAL", "Trial"], ["ACTIVE", "Active"], ["PAST_DUE", "Past due"],
@@ -52,6 +60,7 @@ export default function CompaniesPage() {
     const [query, setQuery] = useState("");
     const [product, setProduct] = useState<ProductSlug | "">("");
     const [subscriptionStatus, setSubscriptionStatus] = useState("");
+    const [billingFollowUp, setBillingFollowUp] = useState("");
     const [filterPlan, setFilterPlan] = useState("");
     const [createdFrom, setCreatedFrom] = useState("");
     const [createdTo, setCreatedTo] = useState("");
@@ -66,6 +75,14 @@ export default function CompaniesPage() {
     const [createdInvitation, setCreatedInvitation] = useState<{ companyId: string; invitationId: string } | null>(null);
     const [resendingInvitation, setResendingInvitation] = useState(false);
     const [resendingCompanyInvitation, setResendingCompanyInvitation] = useState("");
+    const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>([]);
+    const [bulkStatus, setBulkStatus] = useState<"" | "ACTIVE" | "SUSPENDED">("");
+    const [bulkReason, setBulkReason] = useState("");
+    const [bulkBusy, setBulkBusy] = useState(false);
+    const [savedViews, setSavedViews] = useState<SavedCompanyView[]>([]);
+    const [selectedSavedViewId, setSelectedSavedViewId] = useState("");
+    const [savedViewName, setSavedViewName] = useState("");
+    const [savedViewBusy, setSavedViewBusy] = useState(false);
     const [initialLoading, setInitialLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [paymentCompany, setPaymentCompany] = useState<{
@@ -78,6 +95,18 @@ export default function CompaniesPage() {
     const [gatewayConfigured, setGatewayConfigured] = useState(false);
     useEffect(() => { apiFetch("/admin/auth/me").then(async (response) => { if (response.ok)
         setGatewayConfigured((await response.json()).razorpay_configured); }).catch(() => { }); }, []);
+    useEffect(() => {
+        if (!showProducts) return;
+        const controller = new AbortController();
+        apiFetch("/admin/companies/saved-views", { signal: controller.signal }).then(async response => {
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            if (!controller.signal.aborted && Array.isArray(data)) setSavedViews(data);
+        }).catch(() => {
+            if (!controller.signal.aborted) setMessage("Could not load saved company views.");
+        });
+        return () => controller.abort();
+    }, [showProducts]);
     useEffect(()=>{if(new URLSearchParams(window.location.search).get("create")==="1")setShow(true);},[]);
     const selectedPlan = plans.find(plan => plan.id === planId);
     const trialDays = selectedPlan?.trial_days ?? 0;
@@ -88,10 +117,12 @@ export default function CompaniesPage() {
     const filters = new URLSearchParams({ q: query });
     if (showProducts && product) filters.set("product", product);
     if (subscriptionStatus) filters.set("status", subscriptionStatus);
+    if (showProducts && billingFollowUp) filters.set("attention", billingFollowUp);
     if (filterPlan) filters.set("plan", filterPlan);
     if (createdFrom) filters.set("created_from", createdFrom);
     if (createdTo) filters.set("created_to", createdTo);
     const filterQuery = filters.toString();
+    useEffect(() => { setSelectedCompanyIds([]); }, [filterQuery, page, pageSize]);
     useEffect(() => {
         const controller = new AbortController();
         apiFetch("/admin/plans", { signal: controller.signal }).then(async response => {
@@ -146,6 +177,71 @@ export default function CompaniesPage() {
             setMessage(error instanceof Error ? error.message : "Could not export companies.");
         } finally {
             setExporting(false);
+        }
+    }
+    function applySavedView(viewId: string) {
+        const view = savedViews.find(item => item.id === viewId);
+        if (!view) {
+            setSelectedSavedViewId("");
+            return;
+        }
+        const filters = view.filters;
+        setQuery(filters.q || "");
+        setProduct((filters.product || "") as ProductSlug | "");
+        setSubscriptionStatus(filters.status || "");
+        setBillingFollowUp(filters.attention || "");
+        setFilterPlan(filters.plan || "");
+        setCreatedFrom(filters.created_from || "");
+        setCreatedTo(filters.created_to || "");
+        setPage(0);
+        setSelectedCompanyIds([]);
+        setSelectedSavedViewId(view.id);
+        setMessage("");
+    }
+    async function saveCurrentView() {
+        const name = savedViewName.trim();
+        if (!name) {
+            setMessage("Enter a name for this saved view.");
+            return;
+        }
+        setSavedViewBusy(true);
+        setMessage("");
+        try {
+            const filters = {
+                q: query, product, status: subscriptionStatus, attention: billingFollowUp,
+                plan: filterPlan, created_from: createdFrom, created_to: createdTo,
+            };
+            const response = await apiFetch("/admin/companies/saved-views", {
+                method: "POST", body: JSON.stringify({ name, filters }),
+            });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.error || "Could not save company view.");
+            setSavedViews(current => [...current.filter(view => view.id !== body.id && view.name !== body.name), body].sort((a, b) => a.name.localeCompare(b.name)));
+            setSelectedSavedViewId(body.id);
+            setSavedViewName("");
+            setMessage(`Saved company view “${body.name}”.`);
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Could not save company view.");
+        } finally {
+            setSavedViewBusy(false);
+        }
+    }
+    async function deleteSavedView() {
+        const view = savedViews.find(item => item.id === selectedSavedViewId);
+        if (!view || savedViewBusy || !(await requestConfirmation(`Delete saved view “${view.name}”?`))) return;
+        setSavedViewBusy(true);
+        setMessage("");
+        try {
+            const response = await apiFetch(`/admin/companies/saved-views/${view.id}`, { method: "DELETE" });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.error || "Could not delete saved company view.");
+            setSavedViews(current => current.filter(item => item.id !== view.id));
+            setSelectedSavedViewId("");
+            setMessage(`Deleted saved company view “${view.name}”.`);
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Could not delete saved company view.");
+        } finally {
+            setSavedViewBusy(false);
         }
     }
     async function onboard(event: FormEvent<HTMLFormElement>) {
@@ -213,7 +309,37 @@ export default function CompaniesPage() {
             setResendingCompanyInvitation("");
         }
     }
+    async function applyBulkLifecycle() {
+        if (!showProducts || !selectedCompanyIds.length || !bulkStatus || bulkReason.trim().length < 8 || bulkBusy) {
+            if (bulkReason.trim().length < 8) setMessage("Provide a reason of at least 8 characters.");
+            return;
+        }
+        const action = bulkStatus === "SUSPENDED" ? "suspend access for" : "activate";
+        if (!(await requestConfirmation(`${action} ${selectedCompanyIds.length} selected companies? Every changed company will receive an audit entry.`))) return;
+        setBulkBusy(true);
+        setMessage("");
+        try {
+            const response = await apiFetch("/admin/companies/bulk-lifecycle", {
+                method: "POST",
+                body: JSON.stringify({ tenant_ids: selectedCompanyIds, status: bulkStatus, reason: bulkReason.trim() }),
+            });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.error || "Could not update selected companies.");
+            const companyNoun = body.changed_count === 1 ? "company" : "companies";
+            setMessage(`${body.changed_count} ${companyNoun} changed to ${bulkStatus}. ${body.unchanged_count} already had that status.`);
+            setSelectedCompanyIds([]);
+            setBulkReason("");
+            setBulkStatus("");
+            refresh();
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Could not update selected companies.");
+        } finally {
+            setBulkBusy(false);
+        }
+    }
     if (initialLoading) return <PageSkeleton variant="table" label={t("Loading company portfolio")} />;
+    const visibleCompanyIds = results.rows.map(company => company.id);
+    const allVisibleSelected = visibleCompanyIds.length > 0 && visibleCompanyIds.every(id => selectedCompanyIds.includes(id));
     return <UiBox><UiBox className="flex flex-wrap items-end justify-between gap-4"><UiBox><UiText className="text-[10px] font-bold uppercase tracking-[.15em] text-forest">{t("Customer portfolio")}</UiText><UiH1 className="mt-2 text-3xl font-bold">{t("Companies")}</UiH1><UiText className="mt-2 text-sm text-slate-500">{t("Onboard and inspect customer workspaces.")}</UiText></UiBox><UiButton onClick={() => setShow(!show)} className="flex items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white"><Plus size={16}/>{t("Onboard company")}</UiButton></UiBox>
     {message && <UiAlert role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white p-3 text-sm"><ProviderMessage message={message} />{createdInvitation && <UiButton type="button" disabled={resendingInvitation} onClick={() => void resendCreatedInvitation()} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-forest disabled:opacity-50">{t(resendingInvitation ? "Resending…" : "Resend Invitation")}</UiButton>}</UiAlert>}
     {paymentCompany && <AdminCompanyCheckout key={paymentCompany.id} companyId={paymentCompany.id} companyName={paymentCompany.name} onPaid={refresh} autoOpen/>}
@@ -221,44 +347,79 @@ export default function CompaniesPage() {
     <div className="mt-6 flex flex-wrap items-center gap-3">
       <UiBox className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-white px-3">
         <Search size={16} className="text-slate-400" aria-hidden />
-        <UiInput aria-label={t("Search companies")} value={query} onChange={event => { setQuery(event.target.value); setPage(0); }}
+        <UiInput aria-label={t("Search companies")} value={query} onChange={event => { setQuery(event.target.value); setPage(0); setSelectedSavedViewId(""); }}
           placeholder={t("Search company or workspace")} className="h-11 w-full text-sm outline-none" />
       </UiBox>
-      {showProducts && <ProductFilter value={product} onChange={value => { setProduct(value); setPage(0); }} />}
+      {showProducts && <ProductFilter value={product} onChange={value => { setProduct(value); setPage(0); setSelectedSavedViewId(""); }} />}
       {showProducts && <UiButton type="button" disabled={exporting || listLoading || Boolean(listError)} onClick={() => void exportCompanies()}
         className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-forest disabled:opacity-60">
         <Download size={16} aria-hidden />{t(exporting ? "Exporting…" : "Export CSV")}
       </UiButton>}
     </div>
+    {showProducts && <UiSection className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4">
+      <UiLabel className="grid min-w-52 gap-1 text-xs font-semibold">{t("Saved company views")}
+        <UiSelect aria-label={t("Saved company views")} value={selectedSavedViewId} onChange={event => applySavedView(event.target.value)}>
+          <option value="">{t("Choose a saved view")}</option>
+          {savedViews.map(view => <option key={view.id} value={view.id}>{view.name}</option>)}
+        </UiSelect>
+      </UiLabel>
+      <UiLabel className="grid min-w-52 flex-1 gap-1 text-xs font-semibold">{t("Save current filters as")}
+        <UiInput aria-label={t("Saved view name")} maxLength={60} value={savedViewName} onChange={event => setSavedViewName(event.target.value)} placeholder={t("Name this view")} />
+      </UiLabel>
+      <UiButton type="button" disabled={!savedViewName.trim() || savedViewBusy} onClick={() => void saveCurrentView()} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-forest disabled:opacity-50">{t(savedViewBusy ? "Saving…" : "Save view")}</UiButton>
+      <UiButton type="button" disabled={!selectedSavedViewId || savedViewBusy} onClick={() => void deleteSavedView()} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">{t("Delete saved view")}</UiButton>
+    </UiSection>}
+    {showProducts && selectedCompanyIds.length > 0 && <UiSection className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4">
+      <UiText className="mr-auto text-sm font-semibold text-forest">{selectedCompanyIds.length}{t(" companies selected on this page")}</UiText>
+      <UiLabel className="grid gap-1 text-xs font-semibold">{t("Bulk company action")}
+        <UiSelect aria-label={t("Bulk company action")} value={bulkStatus} onChange={event => setBulkStatus(event.target.value as "" | "ACTIVE" | "SUSPENDED")}>
+          <option value="">{t("Choose an action")}</option><option value="SUSPENDED">{t("Suspend access")}</option><option value="ACTIVE">{t("Activate")}</option>
+        </UiSelect>
+      </UiLabel>
+      <UiLabel className="grid min-w-56 flex-1 gap-1 text-xs font-semibold">{t("Reason for audit")}
+        <UiInput aria-label={t("Reason for bulk change")} value={bulkReason} onChange={event => setBulkReason(event.target.value)} minLength={8} placeholder={t("At least 8 characters")} />
+      </UiLabel>
+      <UiButton type="button" disabled={!bulkStatus || bulkReason.trim().length < 8 || bulkBusy} onClick={() => void applyBulkLifecycle()} className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{t(bulkBusy ? "Updating…" : "Apply to selected")}</UiButton>
+    </UiSection>}
     <div className="mt-3 flex flex-wrap items-end gap-3">
       <UiLabel className="grid gap-1 text-xs font-semibold">
         {t("Subscription status")}
-        <UiSelect value={subscriptionStatus} onChange={event => { setSubscriptionStatus(event.target.value); setPage(0); }}>
+        <UiSelect value={subscriptionStatus} onChange={event => { setSubscriptionStatus(event.target.value); setPage(0); setSelectedSavedViewId(""); }}>
           <option value="">{t("All statuses")}</option>
           {subscriptionStatuses.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
         </UiSelect>
       </UiLabel>
+      {showProducts && <UiLabel className="grid gap-1 text-xs font-semibold">
+        {t("Company attention")}
+        <UiSelect value={billingFollowUp} onChange={event => { setBillingFollowUp(event.target.value); setPage(0); setSelectedSavedViewId(""); }}>
+          <option value="">{t("All attention items")}</option>
+          <option value="trial_ending">{t("Trials ending within 7 days")}</option>
+          <option value="overdue_billing">{t("Overdue payments")}</option>
+          <option value="overdue_follow_up">{t("Overdue follow-ups")}</option>
+        </UiSelect>
+      </UiLabel>}
       <UiLabel className="grid gap-1 text-xs font-semibold">
         {t("Subscription plan")}
-        <UiSelect value={filterPlan} onChange={event => { setFilterPlan(event.target.value); setPage(0); }}>
+        <UiSelect value={filterPlan} onChange={event => { setFilterPlan(event.target.value); setPage(0); setSelectedSavedViewId(""); }}>
           <option value="">{t("All plans")}</option>
           {plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
         </UiSelect>
       </UiLabel>
       <UiLabel className="grid gap-1 text-xs font-semibold">
         {t("Created from")}
-        <UiInput type="date" value={createdFrom} onChange={event => { setCreatedFrom(event.target.value); setPage(0); }} className="h-10 rounded-lg border border-line bg-white px-3 text-sm" />
+        <UiInput type="date" aria-label={t("Created from")} value={createdFrom} onChange={event => { setCreatedFrom(event.target.value); setPage(0); setSelectedSavedViewId(""); }} className="h-10 rounded-lg border border-line bg-white px-3 text-sm" />
       </UiLabel>
       <UiLabel className="grid gap-1 text-xs font-semibold">
         {t("Created through")}
-        <UiInput type="date" value={createdTo} onChange={event => { setCreatedTo(event.target.value); setPage(0); }} className="h-10 rounded-lg border border-line bg-white px-3 text-sm" />
+        <UiInput type="date" aria-label={t("Created through")} value={createdTo} onChange={event => { setCreatedTo(event.target.value); setPage(0); setSelectedSavedViewId(""); }} className="h-10 rounded-lg border border-line bg-white px-3 text-sm" />
       </UiLabel>
     </div>
     {showProducts && <UiText className="mt-3 text-xs text-slate-500">{t("Onboarding progress follows the pilot checklist. Incomplete companies are marked stalled after 7 days.")}</UiText>}
     <UiBox className="mt-3 overflow-x-auto rounded-xl border border-line bg-white">
-      <UiTable className="w-full min-w-[1040px] text-left text-sm">
+      <UiTable className="w-full min-w-[1100px] text-left text-sm">
         <UiTableHead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
           <UiTableRow>
+            {showProducts && <UiTh className="px-4 py-3"><UiInput type="checkbox" aria-label={t("Select all companies on this page")} checked={allVisibleSelected} disabled={listLoading || visibleCompanyIds.length === 0 || bulkBusy} onChange={event => setSelectedCompanyIds(event.target.checked ? visibleCompanyIds : [])} /></UiTh>}
             <UiTh className="px-4 py-3">{t("Company")}</UiTh>
             {showProducts && <UiTh className="px-4 py-3">{t("Enabled products")}</UiTh>}
             {showProducts && <UiTh className="px-4 py-3">{t("Owner invitation")}</UiTh>}
@@ -273,6 +434,7 @@ export default function CompaniesPage() {
         <UiTableBody>
           {!listLoading && !listError && results.rows.map(company => (
             <UiTableRow key={company.id} className="border-t border-line">
+              {showProducts && <UiTd className="px-4 py-3"><UiInput type="checkbox" aria-label={t("Select company {value1}", { value1: company.name })} checked={selectedCompanyIds.includes(company.id)} disabled={bulkBusy} onChange={event => setSelectedCompanyIds(current => event.target.checked ? [...current, company.id] : current.filter(id => id !== company.id))} /></UiTd>}
               <UiTd className="px-4 py-3 font-semibold">
                 <Link href={`/admin-console/companies/${company.id}`} className="text-forest hover:underline">{company.name}</Link>
               </UiTd>
@@ -292,6 +454,7 @@ export default function CompaniesPage() {
                     <div className="h-full rounded-full bg-forest" style={{ width: `${company.onboarding_progress.percent}%` }} />
                   </div>
                   {company.onboarding_progress.stalled && <UiSpan className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">{t("Stalled")} · {company.onboarding_progress.age_days}{t("d")}</UiSpan>}
+                {company.overdue_follow_up && <Link href={`/admin-console/companies/${company.id}#company-notes`} className="mt-1 block text-[11px] font-semibold text-rose-700 hover:underline">{t("Follow-up overdue")} · {company.overdue_follow_up.date}</Link>}
                 </UiBox> : <UiSpan className="text-xs text-slate-500">—</UiSpan>}
               </UiTd>}
               <UiTd className="px-4 py-3 text-slate-600">{company.workspace_key}</UiTd>
@@ -300,6 +463,10 @@ export default function CompaniesPage() {
               <UiTd className="px-4 py-3 text-slate-600">{company.plan_name || "—"}</UiTd>
               <UiTd className="px-4 py-3">
                 <UiSpan className="text-xs">{company.subscription_status || t("No subscription")}</UiSpan>
+                {showProducts && company.billing_attention?.trial_ending_soon && <UiSpan className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">{t("Trial ends in")} {company.billing_attention.trial_days_remaining}{t("d")}</UiSpan>}
+                {showProducts && company.billing_attention?.past_due && <UiSpan className="ml-2 inline-block rounded-full bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-800">{t("Past due")}</UiSpan>}
+                {showProducts && company.billing_attention?.overdue_invoice && <UiSpan className="ml-2 inline-block rounded-full bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-800">{t("Overdue invoice")}</UiSpan>}
+                {showProducts && company.billing_attention?.failed_payment && <UiSpan className="ml-2 inline-block rounded-full bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-800">{t("Failed payment")}</UiSpan>}
                 {["ONBOARDING", "TRIAL"].includes(company.subscription_status || "") && (
                   <UiButton disabled={busy} onClick={() => setPaymentCompany({ id: company.id, name: company.name })} className="ml-3 text-xs font-semibold text-forest underline">{t("Collect payment")}</UiButton>
                 )}
@@ -307,7 +474,7 @@ export default function CompaniesPage() {
             </UiTableRow>
           ))}
           {(listLoading || listError || results.rows.length === 0) && <UiTableRow>
-            <UiTd className="px-4 py-8 text-center text-slate-500" colSpan={showProducts ? 9 : 6}>
+            <UiTd className="px-4 py-8 text-center text-slate-500" colSpan={showProducts ? 10 : 6}>
               {listError ? <span role="alert">{t(listError)} <UiButton type="button" onClick={refresh}>{t("Retry")}</UiButton></span>
                 : <span role="status">{t(listLoading ? "Loading companies…" : "No companies match these filters.")}</span>}
             </UiTd>

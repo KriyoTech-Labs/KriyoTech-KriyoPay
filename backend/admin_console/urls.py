@@ -7,9 +7,10 @@ from .system_health_alerts import ReadSystemHealthAlert, SystemHealthAlerts
 from .company_checkout import CompanyCheckout, CompanyCheckoutVerify
 from .views import FeaturePricing
 from .product_access_views import ProductAccessView
-from .staff_views import AdminStaffList, RevokeAdminSessions
+from .staff_views import AdminStaffList, RevokeAdminSessions, AdminStaffUpdate
+from .company_operations import CompanyMemberAccess, CompanyOwnershipTransfer, CompanyMemberRecovery
 from .attention import AdminAttention
-from .views import AdminDashboard, AdminMe, AdminPasswordChange, AuditLogs, BillingInvoices, CompanyDashboard, CompanyDetail, CompanyEntitlements, CompanyImpersonate, CompanyInvitationResend, CompanyLifecycle, CompanyLifecycleChange, CompanyListCreate, APIKeyAuditLog, APIKeyDetail, APIKeyListCreate, APIKeyRotate, AnnouncementDetail, AnnouncementListCreate, AnnouncementReadLog, AnnouncementSend, CouponAuditLog, CouponDetail, CouponListCreate, CouponValidate, FailedLoginList, FailedLoginStats, AdminSessionList, AdminSessionRevoke, GDPRRequestListCreate, GDPRRequestDetail, SecurityAlertListCreate, SecurityAlertDetail, FeatureFlagAuditLog, FeatureFlagDetail, FeatureFlagListCreate, Features, OfflinePaymentRecord, PaymentRefundCreate, Payments, PlanDetail, PlanFeatures, Plans, RazorpayEvents, Refunds, SecurityDashboard, Subscriptions, SuperAdminCreate, Usage, WebhookDeliveryList, WebhookEndpointAuditLog, WebhookEndpointDetail, WebhookEndpointListCreate, WebhookTestSend
+from .views import AdminDashboard, AdminMe, AdminPasswordChange, AuditLogs, BillingInvoices, CompanyBulkLifecycleChange, CompanyDashboard, CompanyDetail, CompanyEntitlements, CompanyImpersonate, CompanyInvitationResend, CompanyLifecycle, CompanyLifecycleChange, CompanyListCreate, CompanySavedViews, SavedCompanyViewDetail, CompanyNotes, CompanyNoteComplete, APIKeyAuditLog, APIKeyDetail, APIKeyListCreate, APIKeyRotate, AnnouncementDetail, AnnouncementListCreate, AnnouncementReadLog, AnnouncementSend, CouponAuditLog, CouponDetail, CouponListCreate, CouponValidate, FailedLoginList, FailedLoginStats, AdminSessionList, AdminSessionRevoke, GDPRRequestListCreate, GDPRRequestDetail, SecurityAlertListCreate, SecurityAlertDetail, FeatureFlagAuditLog, FeatureFlagDetail, FeatureFlagListCreate, Features, OfflinePaymentRecord, PaymentRefundCreate, Payments, PlanDetail, PlanFeatures, Plans, RazorpayEvents, Refunds, SecurityDashboard, Subscriptions, SuperAdminCreate, Usage, WebhookDeliveryList, WebhookEndpointAuditLog, WebhookEndpointDetail, WebhookEndpointListCreate, WebhookTestSend
 from .views_billing_operations import DunningLogsList, DunningPaymentsList, DunningProcessView, DunningRetryPayment, DunningScheduleDetail, DunningScheduleList, DunningScheduleListCreate, DunningStats, DunningSuspendTenant
 from .views_analytics import RevenueOverview, MRRTrend, ChurnAnalysis, ExpansionRevenue, PlanDistribution, TopCompanies, PaymentHealth
 from .views_configuration import (
@@ -60,6 +61,7 @@ urlpatterns = [
     path("staff/super-admins", SuperAdminCreate.as_view()),
     path("staff", AdminStaffList.as_view()),
     path("staff/<int:staff_id>/sessions/revoke", RevokeAdminSessions.as_view()),
+    path("staff/<int:staff_id>", AdminStaffUpdate.as_view()),
     path("dashboard/summary", AdminDashboard.as_view()),
     path("dashboard/attention", AdminAttention.as_view()),
     path("dashboard/companies", CompanyDashboard.as_view()),
@@ -72,7 +74,15 @@ urlpatterns = [
     path("analytics/revenue/top-companies", TopCompanies.as_view()),
     path("analytics/revenue/payment-health", PaymentHealth.as_view()),
     path("companies", CompanyListCreate.as_view()),
+    path("companies/saved-views", CompanySavedViews.as_view()),
+    path("companies/saved-views/<uuid:view_id>", SavedCompanyViewDetail.as_view()),
+    path("companies/bulk-lifecycle", CompanyBulkLifecycleChange.as_view()),
     path("companies/<uuid:tenant_id>", CompanyDetail.as_view()),
+    path("companies/<uuid:tenant_id>/members/<uuid:membership_id>", CompanyMemberAccess.as_view()),
+    path("companies/<uuid:tenant_id>/members/<uuid:membership_id>/recover", CompanyMemberRecovery.as_view()),
+    path("companies/<uuid:tenant_id>/ownership/transfer", CompanyOwnershipTransfer.as_view()),
+    path("companies/<uuid:tenant_id>/notes", CompanyNotes.as_view()),
+    path("companies/<uuid:tenant_id>/notes/<uuid:note_id>/complete", CompanyNoteComplete.as_view()),
     path("companies/<uuid:tenant_id>/invitations/<uuid:invitation_id>/resend", CompanyInvitationResend.as_view()),
     path("companies/<uuid:tenant_id>/checkout", CompanyCheckout.as_view()),
     path("companies/<uuid:tenant_id>/checkout/verify", CompanyCheckoutVerify.as_view()),

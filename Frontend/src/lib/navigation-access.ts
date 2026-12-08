@@ -40,6 +40,7 @@ const features: Record<string, string> = {
   "/payments": "payment_tracking",
   "/settlements": "payment_tracking",
   "/bank-reconciliation": "payment_tracking",
+  "/supplier-statements": "payment_tracking",
   "/purchase-orders": "po_grn_matching",
   "/grns": "po_grn_matching",
   "/financial-notes": "credit_debit_notes",
@@ -83,6 +84,7 @@ const roles: Record<string, string[]> = {
   "/email-intake": ["OWNER", "FINANCE"],
   "/payments": financeReaders,
   "/bank-reconciliation": financeReaders,
+  "/supplier-statements": financeReaders,
   "/reports": financeReaders,
   "/audit": financeReaders,
   "/warehouse": [...financeReaders, "PURCHASE", "STORE"],
@@ -180,7 +182,7 @@ export function availableProductWorkflows(product: IconProduct, access: Navigati
 // Pages backed by the branch-aware entry points in HasTenantMembership.
 const scopedPages = new Set([
   "/", "/account-security", "/invoices", "/crm", "/quotations", "/purchase-orders", "/grns", "/vendors", "/warehouse",
-  "/accounting", "/payments", "/bank-reconciliation", "/reports", "/fleet/orders", "/fleet/lrs",
+  "/accounting", "/payments", "/bank-reconciliation", "/supplier-statements", "/reports", "/fleet/orders", "/fleet/lrs",
   "/fleet/customers", "/fleet/trips", "/fleet/ready-to-bill", "/fleet/customer-invoices",
   "/fleet/fuel-monitoring", chatbotPath,
   "/control-tower", "/control-tower/deliveries", "/fleet/delivery-operations",

@@ -15,7 +15,7 @@ from config.models import WhiteLabelConfig
 
 from .billing import activate_paid_subscription, razorpay_request
 from .invitation_delivery import reveal_token
-from .models import InvitationDelivery, Payment, RazorpayWebhookEvent
+from .models import AdminAuditLog, InvitationDelivery, Payment, RazorpayWebhookEvent
 
 logger = logging.getLogger(__name__)
 
@@ -229,18 +229,28 @@ def process_razorpay_webhook(self, event_id):
             elif event_type == 'payment.failed':
                 if payment:
                     # Late failures must never downgrade a captured or refunded payment.
-                    Payment.objects.filter(
+                    failure_reason = str(
+                        payment_entity.get('error_description')
+                        or payment_entity.get('error_reason')
+                        or 'Payment failed'
+                    )[:500]
+                    changed = Payment.objects.filter(
                         pk=payment.pk,
                         status__in=[Payment.Status.CREATED, Payment.Status.PENDING, Payment.Status.FAILED],
                     ).update(
                         status=Payment.Status.FAILED,
-                        failure_reason=str(
-                            payment_entity.get('error_description')
-                            or payment_entity.get('error_reason')
-                            or 'Payment failed'
-                        )[:500],
+                        failure_reason=failure_reason,
                         raw_webhook_payload=payload,
                     )
+                    if changed:
+                        AdminAuditLog.objects.create(
+                            action='PAYMENT_FAILED',
+                            tenant=payment.tenant,
+                            object_type='Payment',
+                            object_id=str(payment.pk),
+                            reason=failure_reason,
+                            metadata={'order_id': payment.razorpay_order_id, 'event_id': event.event_id},
+                        )
             elif event_type == 'order.paid':
                 if payment:
                     if (

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, CircleAlert, CreditCard, MailWarning } from "lucide-react";
+import { ArrowRight, CalendarClock, CircleAlert, CreditCard, MailWarning, ClipboardCheck, AlarmClock, Receipt } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,9 @@ const categories = {
   payments: { label: "Failed payments", icon: CreditCard, date: "Payment created" },
   trials: { label: "Trials ending in the next 7 days", icon: CalendarClock, date: "Trial ends" },
   invitations: { label: "Failed owner invitations", icon: MailWarning, date: "Last updated" },
+  overdue_invoices: { label: "Overdue billing invoices", icon: Receipt, date: "Due date" },
+  follow_ups: { label: "Overdue company follow-ups", icon: AlarmClock, date: "Follow-up date" },
+  stalled: { label: "Stalled onboarding", icon: ClipboardCheck, date: "Company created" },
 };
 
 type Category = keyof typeof categories;

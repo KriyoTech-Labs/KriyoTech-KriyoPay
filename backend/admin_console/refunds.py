@@ -69,7 +69,8 @@ def reserve(payment_id, actor, amount, reason, key=None):
             tenant=payment.tenant,
             object_type='RefundIntent',
             object_id=str(intent.pk),
-            metadata={'amount_paise': resolved},
+            reason=reason[:500],
+            metadata={'amount_paise': resolved, 'payment_id': str(payment.pk), 'currency': payment.currency},
         )
         return intent
 

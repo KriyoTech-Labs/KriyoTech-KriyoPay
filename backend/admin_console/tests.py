@@ -62,6 +62,54 @@ class AdminConsoleTests(APITestCase):
         with self.assertRaises(CommandError):
             call_command('bootstrap_super_admin', 'second-admin@kriyopay.test', stdout=StringIO())
 
+    def test_super_admin_staff_access_change_is_audited_and_revokes_sessions(self):
+        user = get_user_model().objects.create_user(
+            username='support-access@kriyopay.test', email='support-access@kriyopay.test', password='correct-horse-battery'
+        )
+        target = AdminStaff.objects.create(user=user, role=AdminStaff.Role.SUPPORT)
+        response = self.client.patch(
+            f'/api/v1/admin/staff/{target.pk}',
+            {'role': AdminStaff.Role.BILLING_ADMIN, 'active': True, 'reason': 'Billing duty reassignment'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        target.refresh_from_db()
+        self.assertEqual(target.role, AdminStaff.Role.BILLING_ADMIN)
+        self.assertEqual(target.session_version, 1)
+        self.assertTrue(target.mfa_enforced)
+        event = AdminAuditLog.objects.get(action='ADMIN_STAFF_ACCESS_UPDATED', object_id=str(target.pk))
+        self.assertEqual(event.metadata['before']['role'], AdminStaff.Role.SUPPORT)
+        self.assertEqual(event.metadata['after']['role'], AdminStaff.Role.BILLING_ADMIN)
+
+    def test_company_ownership_transfer_and_member_access_are_audited(self):
+        tenant = Tenant.objects.create(name='Ownership Works', workspace_key='ownership-works')
+        old_user = get_user_model().objects.create_user(
+            username='old-owner@company.test', email='old-owner@company.test', password='correct-horse-battery'
+        )
+        new_user = get_user_model().objects.create_user(
+            username='new-owner@company.test', email='new-owner@company.test', password='correct-horse-battery'
+        )
+        old_owner = Membership.objects.create(tenant=tenant, user=old_user, role=Membership.Role.OWNER)
+        new_member = Membership.objects.create(tenant=tenant, user=new_user, role=Membership.Role.PURCHASE)
+        response = self.client.post(
+            f'/api/v1/admin/companies/{tenant.pk}/ownership/transfer',
+            {'membership_id': str(new_member.pk), 'reason': 'Company requested ownership change'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        old_owner.refresh_from_db()
+        new_member.refresh_from_db()
+        self.assertEqual(old_owner.role, Membership.Role.FINANCE)
+        self.assertEqual(new_member.role, Membership.Role.OWNER)
+        self.assertTrue(AdminAuditLog.objects.filter(action='COMPANY_OWNERSHIP_TRANSFERRED', tenant=tenant).exists())
+        response = self.client.patch(
+            f'/api/v1/admin/companies/{tenant.pk}/members/{new_member.pk}',
+            {'active': False, 'reason': 'Access removed by company owner'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        new_member.refresh_from_db()
+        self.assertFalse(new_member.is_active)
+        self.assertTrue(AdminAuditLog.objects.filter(action='COMPANY_MEMBER_ACCESS_UPDATED', tenant=tenant).exists())
+
     def test_internal_admin_login_rejects_tenant_user_and_accepts_provisioned_staff(self):
         tenant_user = get_user_model().objects.create_user(
             username='tenant@acme.test', email='tenant@acme.test', password='correct-horse-battery'
@@ -200,10 +248,103 @@ class AdminConsoleTests(APITestCase):
         self.assertEqual(listed_company['onboarding_progress'], {
             'completed': 0, 'total': 8, 'percent': 0, 'stalled': False, 'age_days': 0,
         })
+        self.assertEqual(listed_company['billing_attention'], {
+            'trial_ending_soon': False, 'trial_days_remaining': None, 'past_due': False,
+            'overdue_invoice': False, 'failed_payment': False,
+        })
         detail = self.client.get(f'/api/v1/admin/companies/{tenant.id}')
         self.assertEqual(detail.status_code, 200, detail.data)
         self.assertEqual(len(detail.data['pilot_checklist']), 8)
         self.assertFalse(detail.data['pilot_checklist'][0]['done'])
+        self.assertIn('COMPANY_ONBOARDED', [event['title'].upper().replace(' ', '_') for event in detail.data['activity']])
+        self.assertIn('Invitation queued', [event['title'] for event in detail.data['activity']])
+        self.assertIn('Subscription created', [event['title'] for event in detail.data['activity']])
+
+    def test_company_list_filters_trials_ending_soon_and_overdue_billing(self):
+        trial_tenant = Tenant.objects.create(name='Trial Ending', workspace_key='trial-ending')
+        Subscription.objects.create(
+            tenant=trial_tenant, plan=self.plan, status=Subscription.Status.TRIAL,
+            trial_ends_at=timezone.now() + timedelta(days=3),
+        )
+        overdue_tenant = Tenant.objects.create(name='Overdue Billing', workspace_key='overdue-billing')
+        Subscription.objects.create(tenant=overdue_tenant, plan=self.plan, status=Subscription.Status.PAST_DUE)
+        Payment.objects.create(tenant=overdue_tenant, amount=120000, status=Payment.Status.FAILED)
+        ordinary_tenant = Tenant.objects.create(name='Ordinary Billing', workspace_key='ordinary-billing')
+        Subscription.objects.create(tenant=ordinary_tenant, plan=self.plan, status=Subscription.Status.ACTIVE)
+
+        trial_response = self.client.get('/api/v1/admin/companies?attention=trial_ending')
+        overdue_response = self.client.get('/api/v1/admin/companies?attention=overdue_billing')
+
+        self.assertEqual(trial_response.status_code, 200, trial_response.data)
+        self.assertEqual([row['id'] for row in trial_response.data['results']], [str(trial_tenant.id)])
+        self.assertTrue(trial_response.data['results'][0]['billing_attention']['trial_ending_soon'])
+        self.assertEqual(overdue_response.status_code, 200, overdue_response.data)
+        self.assertEqual([row['id'] for row in overdue_response.data['results']], [str(overdue_tenant.id)])
+        self.assertTrue(overdue_response.data['results'][0]['billing_attention']['past_due'])
+        self.assertTrue(overdue_response.data['results'][0]['billing_attention']['failed_payment'])
+
+    def test_super_admin_bulk_lifecycle_change_updates_and_audits_each_company(self):
+        tenants = [
+            Tenant.objects.create(name='Bulk Alpha', workspace_key='bulk-alpha'),
+            Tenant.objects.create(name='Bulk Beta', workspace_key='bulk-beta'),
+        ]
+        subscriptions = [
+            Subscription.objects.create(tenant=tenants[0], plan=self.plan, status=Subscription.Status.TRIAL),
+            Subscription.objects.create(tenant=tenants[1], plan=self.plan, status=Subscription.Status.ACTIVE),
+        ]
+
+        response = self.client.post('/api/v1/admin/companies/bulk-lifecycle', {
+            'tenant_ids': [str(tenant.id) for tenant in tenants],
+            'status': Subscription.Status.SUSPENDED,
+            'reason': 'Pause accounts for scheduled maintenance',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['changed_count'], 2)
+        for subscription in subscriptions:
+            subscription.refresh_from_db()
+            self.assertEqual(subscription.status, Subscription.Status.SUSPENDED)
+        events = AdminAuditLog.objects.filter(
+            tenant__in=tenants, action='COMPANY_LIFECYCLE_CHANGED', metadata__bulk_operation=True,
+        )
+        self.assertEqual(events.count(), 2)
+
+    def test_super_admin_bulk_lifecycle_prevalidates_all_companies_before_changing_any(self):
+        tenant = Tenant.objects.create(name='Has Subscription', workspace_key='has-subscription')
+        subscription = Subscription.objects.create(tenant=tenant, plan=self.plan, status=Subscription.Status.ACTIVE)
+        no_subscription = Tenant.objects.create(name='No Subscription', workspace_key='no-subscription')
+
+        response = self.client.post('/api/v1/admin/companies/bulk-lifecycle', {
+            'tenant_ids': [str(tenant.id), str(no_subscription.id)],
+            'status': Subscription.Status.SUSPENDED,
+            'reason': 'Pause accounts for scheduled maintenance',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 400, response.data)
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.status, Subscription.Status.ACTIVE)
+        self.assertFalse(AdminAuditLog.objects.filter(tenant=tenant, action='COMPANY_LIFECYCLE_CHANGED').exists())
+
+    def test_super_admin_can_save_update_list_and_delete_named_company_views(self):
+        payload = {
+            'name': 'Overdue follow-up',
+            'filters': {'q': 'north', 'attention': 'overdue_billing', 'status': 'PAST_DUE'},
+        }
+        created = self.client.post('/api/v1/admin/companies/saved-views', payload, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        updated = self.client.post('/api/v1/admin/companies/saved-views', {
+            **payload, 'filters': {'attention': 'trial_ending'},
+        }, format='json')
+        self.assertEqual(updated.status_code, 200, updated.data)
+        self.assertEqual(updated.data['id'], created.data['id'])
+        self.assertEqual(self.client.get('/api/v1/admin/companies/saved-views').data[0]['filters'], {'attention': 'trial_ending'})
+        invalid = self.client.post('/api/v1/admin/companies/saved-views', {
+            'name': 'Invalid', 'filters': {'attention': 'anything'},
+        }, format='json')
+        self.assertEqual(invalid.status_code, 400)
+        deleted = self.client.delete(f"/api/v1/admin/companies/saved-views/{created.data['id']}")
+        self.assertEqual(deleted.status_code, 200, deleted.data)
+        self.assertEqual(self.client.get('/api/v1/admin/companies/saved-views').data, [])
 
     def test_zero_day_plan_rejects_trial_and_allows_payment_later(self):
         self.plan.trial_days = 0
@@ -777,6 +918,9 @@ class AdminConsoleTests(APITestCase):
         self.assertEqual(payment.failure_reason, 'Payment declined')
         self.assertEqual(subscription.status, Subscription.Status.TRIAL)
         self.assertFalse(BillingInvoice.objects.filter(tenant=tenant).exists())
+        failure_audit = AdminAuditLog.objects.get(action='PAYMENT_FAILED', object_id=str(payment.pk))
+        self.assertEqual(failure_audit.reason, 'Payment declined')
+        self.assertEqual(failure_audit.metadata['event_id'], event.event_id)
 
     @override_settings(RAZORPAY_WEBHOOK_SECRET='hook-secret')
     def test_webhook_requires_signature_and_is_idempotently_queued(self):

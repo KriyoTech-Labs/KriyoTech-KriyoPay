@@ -1,5 +1,6 @@
 import hashlib
 import csv
+import math
 import secrets
 from datetime import timedelta
 from itertools import islice
@@ -7,7 +8,7 @@ from uuid import UUID
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Sum, Q, Avg, Max, Min, F, Case, When, IntegerField, Value, OuterRef, Subquery
+from django.db.models import Count, Sum, Q, Avg, Max, Min, F, Case, When, IntegerField, Value, OuterRef, Subquery, Exists
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.http import HttpResponse
@@ -53,6 +54,7 @@ from .product_access import companies_product_access, plan_product_settings, res
 from .serializers import AuditSerializer, BillingInvoiceSerializer, FeaturePricingSerializer, FeatureSerializer, PaymentSerializer, PlanSerializer, RefundSerializer, SubscriptionSerializer, TenantSerializer, UsageSerializer
 from .services import entitlements_for
 from .solution_catalog import RETIRED_FEATURE_KEYS
+from .models import SavedCompanyView, CompanyNote
 
 
 def audit(request, action, tenant=None, obj=None, reason='', metadata=None):
@@ -127,6 +129,100 @@ def pilot_onboarding_checklists(tenant_ids):
         ]
         for tenant_id, values in counts.items()
     }
+
+
+def company_activity_timeline(tenant, audit_events, invitations, deliveries, *, include_billing, notes=()):
+    events = []
+
+    def add(event_id, category, title, occurred_at, detail='', actor_email=''):
+        if occurred_at:
+            events.append({
+                'id': str(event_id), 'category': category, 'title': title,
+                'occurred_at': occurred_at, 'detail': detail, 'actor_email': actor_email or '',
+            })
+
+    for event in audit_events:
+        metadata = event.metadata or {}
+        detail = event.reason
+        if event.action == 'COMPANY_ONBOARDED':
+            details = []
+            if metadata.get('plan'):
+                details.append(f"Plan: {metadata['plan']}")
+            if metadata.get('owner_email'):
+                details.append(f"Owner: {metadata['owner_email']}")
+            detail = ' · '.join(details) or detail
+        elif event.action == 'COMPANY_LIFECYCLE_CHANGED':
+            old = metadata.get('from')
+            new = metadata.get('to')
+            detail = f"{old} → {new}" if old and new else detail
+        elif event.action == 'COMPANY_INVITATION_REISSUED':
+            parts = [metadata.get('email', ''), f"Delivery: {metadata['delivery_status']}" if metadata.get('delivery_status') else '']
+            detail = ' · '.join(part for part in parts if part) or detail
+        add(
+            f'audit-{event.pk}', 'ADMIN', event.action.replace('_', ' ').title(), event.created_at,
+            detail, event.actor.email if event.actor else '',
+        )
+
+    if not any(event.action == 'COMPANY_ONBOARDED' for event in audit_events):
+        add(f'company-{tenant.pk}', 'ONBOARDING', 'Company created', tenant.created_at, tenant.workspace_key)
+
+    delivery_titles = {
+        InvitationDelivery.Status.PENDING: 'Invitation queued',
+        InvitationDelivery.Status.PROCESSING: 'Invitation delivery processing',
+        InvitationDelivery.Status.SUBMITTED: 'Invitation submitted to email provider',
+        InvitationDelivery.Status.CONSOLE_ONLY: 'Invitation recorded by console email backend',
+        InvitationDelivery.Status.FAILED: 'Invitation delivery failed',
+        InvitationDelivery.Status.CANCELLED: 'Invitation delivery cancelled',
+    }
+    for invitation in invitations:
+        delivery = deliveries.get(invitation.pk)
+        if delivery:
+            add(f'invitation-queued-{invitation.pk}', 'INVITATION', 'Invitation queued', delivery.created_at, invitation.email)
+            if delivery.status != InvitationDelivery.Status.PENDING or delivery.updated_at > delivery.created_at:
+                add(
+                    f'invitation-delivery-{invitation.pk}', 'INVITATION',
+                    delivery_titles.get(delivery.status, 'Invitation delivery updated'), delivery.updated_at,
+                    invitation.email + (f" · {delivery.error_message}" if delivery.error_message else ''),
+                )
+        if invitation.accepted_at:
+            add(f'invitation-accepted-{invitation.pk}', 'ONBOARDING', 'Owner accepted workspace invitation', invitation.accepted_at, invitation.email)
+
+    if include_billing:
+        subscriptions = Subscription.objects.filter(tenant=tenant).select_related('plan').order_by('-created_at', '-pk')[:20]
+        for subscription in subscriptions:
+            add(
+                f'subscription-{subscription.pk}', 'BILLING', 'Subscription created', subscription.created_at,
+                f"{subscription.plan.name} · {subscription.billing_cycle}",
+            )
+        payments = Payment.objects.filter(tenant=tenant).order_by('-created_at', '-pk')[:30]
+        for payment in payments:
+            details = [f"Current status: {payment.status.replace('_', ' ').title()}"]
+            if payment.payment_method:
+                details.append(payment.payment_method)
+            elif payment.offline_reference:
+                details.append(payment.offline_reference)
+            add(f'payment-{payment.pk}', 'BILLING', 'Payment created', payment.created_at, ' · '.join(details))
+            if payment.paid_at:
+                add(f'payment-confirmed-{payment.pk}', 'BILLING', 'Payment confirmed', payment.paid_at, payment.payment_method)
+        invoices = BillingInvoice.objects.filter(tenant=tenant).order_by('-created_at', '-pk')[:30]
+        for invoice in invoices:
+            detail = f"{invoice.invoice_number} · Current status: {invoice.status.replace('_', ' ').title()}"
+            if invoice.due_date:
+                detail += f" · Due {invoice.due_date.isoformat()}"
+            add(f'billing-invoice-{invoice.pk}', 'BILLING', 'Billing invoice created', invoice.created_at, detail)
+            if invoice.paid_at:
+                add(f'billing-invoice-paid-{invoice.pk}', 'BILLING', 'Billing invoice paid', invoice.paid_at, invoice.invoice_number)
+
+    for note in notes:
+        detail = note.body
+        if note.follow_up_date:
+            detail += f" · Follow-up due {note.follow_up_date.isoformat()}"
+        add(f'company-note-{note.pk}', 'FOLLOW_UP', 'Company note added', note.created_at, detail, note.created_by.email if note.created_by else '')
+        if note.completed_at:
+            add(f'company-note-completed-{note.pk}', 'FOLLOW_UP', 'Follow-up completed', note.completed_at, note.body, note.completed_by.email if note.completed_by else '')
+
+    events.sort(key=lambda item: item['occurred_at'], reverse=True)
+    return events[:50]
 
 
 class AdminMe(APIView):
@@ -493,6 +589,138 @@ class CompanyLifecycleChange(APIView):
         })
 
 
+class CompanyBulkLifecycleChange(APIView):
+    """Apply a guarded activate/suspend operation to a bounded company selection."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+
+    @transaction.atomic
+    def post(self, request):
+        tenant_ids = request.data.get('tenant_ids')
+        status = request.data.get('status')
+        reason = str(request.data.get('reason', '')).strip()
+        if not isinstance(tenant_ids, list) or not tenant_ids or len(tenant_ids) > 100:
+            return Response({'error': 'Select between 1 and 100 companies.'}, status=400)
+        try:
+            tenant_ids = [UUID(str(tenant_id)) for tenant_id in tenant_ids]
+        except (TypeError, ValueError, AttributeError):
+            return Response({'error': 'One or more company IDs are invalid.'}, status=400)
+        if len(set(tenant_ids)) != len(tenant_ids):
+            return Response({'error': 'Company IDs must be unique.'}, status=400)
+        if status not in {Subscription.Status.ACTIVE, Subscription.Status.SUSPENDED}:
+            return Response({'error': 'Bulk changes support Activate or Suspend only.'}, status=400)
+        if len(reason) < 8:
+            return Response({'error': 'Provide a reason of at least 8 characters.'}, status=400)
+
+        tenants = list(Tenant.objects.select_for_update().filter(pk__in=tenant_ids, is_deleted=False))
+        if len(tenants) != len(tenant_ids):
+            return Response({'error': 'One or more selected companies could not be found.'}, status=404)
+        tenant_by_id = {tenant.pk: tenant for tenant in tenants}
+        subscriptions = Subscription.objects.select_for_update().filter(
+            tenant_id__in=tenant_ids
+        ).order_by('-created_at', '-pk')
+        latest_by_tenant = {}
+        for subscription in subscriptions:
+            latest_by_tenant.setdefault(subscription.tenant_id, subscription)
+        missing = [tenant_by_id[tenant_id].name for tenant_id in tenant_ids if tenant_id not in latest_by_tenant]
+        if missing:
+            return Response({'error': 'No subscription exists for: ' + ', '.join(missing)}, status=400)
+        invalid = [
+            tenant_by_id[tenant_id].name
+            for tenant_id in tenant_ids
+            if status == Subscription.Status.ACTIVE
+            and latest_by_tenant[tenant_id].status in {Subscription.Status.CANCELLED, Subscription.Status.CHURNED}
+        ]
+        if invalid:
+            return Response({
+                'error': 'Cancelled or churned companies cannot be reactivated in bulk: ' + ', '.join(invalid),
+            }, status=400)
+
+        changed, unchanged = [], []
+        for tenant_id in tenant_ids:
+            tenant = tenant_by_id[tenant_id]
+            subscription = latest_by_tenant[tenant_id]
+            old_status = subscription.status
+            if old_status == status:
+                unchanged.append({'id': str(tenant.pk), 'name': tenant.name})
+                continue
+            subscription.status = status
+            subscription.save(update_fields=['status', 'updated_at'])
+            audit(
+                request, 'COMPANY_LIFECYCLE_CHANGED', tenant, subscription, reason=reason[:500],
+                metadata={
+                    'from': old_status, 'to': status, 'changed_by_admin': True,
+                    'bulk_operation': True,
+                },
+            )
+            changed.append({'id': str(tenant.pk), 'name': tenant.name, 'from': old_status, 'to': status})
+
+        return Response({
+            'success': True, 'status': status, 'changed': changed, 'unchanged': unchanged,
+            'changed_count': len(changed), 'unchanged_count': len(unchanged),
+        })
+
+
+class CompanySavedViews(APIView):
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+    filter_keys = {'q', 'product', 'status', 'attention', 'plan', 'created_from', 'created_to'}
+
+    def get(self, request):
+        return Response([{
+            'id': str(view.id), 'name': view.name, 'filters': view.filters, 'updated_at': view.updated_at,
+        } for view in SavedCompanyView.objects.filter(staff=request.admin_staff)])
+
+    def post(self, request):
+        name = str(request.data.get('name', '')).strip()
+        filters = request.data.get('filters', {})
+        if not name or len(name) > 60:
+            return Response({'error': 'Enter a saved view name of up to 60 characters.'}, status=400)
+        if not isinstance(filters, dict) or set(filters) - self.filter_keys:
+            return Response({'error': 'Saved view filters are invalid.'}, status=400)
+        clean_filters = {}
+        for key, raw_value in filters.items():
+            if not isinstance(raw_value, str):
+                return Response({'error': f'The {key} filter must be text.'}, status=400)
+            value = raw_value.strip()
+            if not value:
+                continue
+            if key == 'q' and len(value) > 150:
+                return Response({'error': 'Company search must be 150 characters or fewer.'}, status=400)
+            if key == 'product' and value not in KriyoProduct.values:
+                return Response({'error': 'Choose a valid Kriyo product.'}, status=400)
+            if key == 'status' and value not in {*Subscription.Status.values, 'NONE'}:
+                return Response({'error': 'Choose a valid subscription status.'}, status=400)
+            if key == 'attention' and value not in {'trial_ending', 'overdue_billing', 'overdue_follow_up'}:
+                return Response({'error': 'Choose a valid company follow-up filter.'}, status=400)
+            if key == 'plan':
+                try:
+                    UUID(value)
+                except ValueError:
+                    return Response({'error': 'Choose a valid subscription plan.'}, status=400)
+            if key in {'created_from', 'created_to'} and not parse_date(value):
+                return Response({'error': 'Enter created dates in YYYY-MM-DD format.'}, status=400)
+            clean_filters[key] = value
+        view, created = SavedCompanyView.objects.update_or_create(
+            staff=request.admin_staff, name=name, defaults={'filters': clean_filters},
+        )
+        return Response({
+            'id': str(view.id), 'name': view.name, 'filters': view.filters,
+            'updated_at': view.updated_at, 'created': created,
+        }, status=201 if created else 200)
+
+
+class SavedCompanyViewDetail(APIView):
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+
+    def delete(self, request, view_id):
+        deleted, _ = SavedCompanyView.objects.filter(pk=view_id, staff=request.admin_staff).delete()
+        if not deleted:
+            return Response({'error': 'Saved company view not found.'}, status=404)
+        return Response({'deleted': True})
+
+
 class CompanyListCreate(APIView):
     permission_classes = [IsAdminStaff]
     allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
@@ -513,10 +741,19 @@ class CompanyListCreate(APIView):
         owner_invitation = Invitation.objects.filter(
             tenant_id=OuterRef("pk"), role=Membership.Role.OWNER
         ).order_by("-expires_at", "-pk")
+        overdue_invoice = BillingInvoice.objects.filter(
+            tenant_id=OuterRef("pk"), status=BillingInvoice.Status.OVERDUE
+        )
+        failed_payment = Payment.objects.filter(tenant_id=OuterRef("pk"), status=Payment.Status.FAILED)
+        overdue_note = CompanyNote.objects.filter(
+            tenant_id=OuterRef("pk"), completed_at__isnull=True,
+            follow_up_date__lte=timezone.localdate(),
+        ).order_by("follow_up_date", "created_at", "pk")
         queryset = queryset.annotate(
             product_plan_id=Subquery(latest_subscription.values("plan_id")[:1]),
             company_plan_name=Subquery(latest_subscription.values("plan__name")[:1]),
             company_subscription_status=Subquery(latest_subscription.values("status")[:1]),
+            company_trial_ends_at=Subquery(latest_subscription.values("trial_ends_at")[:1]),
             company_owner_email=Subquery(owner.values("user__email")[:1]),
             company_owner_invitation_id=Subquery(owner_invitation.values("pk")[:1]),
             company_owner_invitation_email=Subquery(owner_invitation.values("email")[:1]),
@@ -524,6 +761,10 @@ class CompanyListCreate(APIView):
             company_owner_invitation_accepted_at=Subquery(owner_invitation.values("accepted_at")[:1]),
             company_owner_invitation_delivery_status=Subquery(owner_invitation.values("delivery__status")[:1]),
             company_owner_invitation_error=Subquery(owner_invitation.values("delivery__error_message")[:1]),
+            company_has_overdue_invoice=Exists(overdue_invoice),
+            company_has_failed_payment=Exists(failed_payment),
+            company_overdue_note_id=Subquery(overdue_note.values("id")[:1]),
+            company_overdue_note_date=Subquery(overdue_note.values("follow_up_date")[:1]),
         )
         if product:
             company_setting = CompanyProductAccess.objects.filter(tenant_id=OuterRef("pk"), product=product).values("enabled")[:1]
@@ -538,6 +779,27 @@ class CompanyListCreate(APIView):
             if status_filter not in Subscription.Status.values:
                 return Response({"error": "Choose a valid subscription status."}, status=400)
             queryset = queryset.filter(company_subscription_status=status_filter)
+        attention_filter = request.query_params.get("attention", "")
+        if attention_filter:
+            if not show_products:
+                return Response({"error": "Super Admin access is required to filter billing follow-ups."}, status=403)
+            now = timezone.now()
+            if attention_filter == "trial_ending":
+                queryset = queryset.filter(
+                    company_subscription_status=Subscription.Status.TRIAL,
+                    company_trial_ends_at__gt=now,
+                    company_trial_ends_at__lte=now + timedelta(days=7),
+                )
+            elif attention_filter == "overdue_billing":
+                queryset = queryset.filter(
+                    Q(company_subscription_status__in=[Subscription.Status.PAST_DUE, Subscription.Status.GRACE_PERIOD])
+                    | Q(company_has_overdue_invoice=True)
+                    | Q(company_has_failed_payment=True)
+                )
+            elif attention_filter == "overdue_follow_up":
+                queryset = queryset.filter(company_overdue_note_id__isnull=False)
+            else:
+                return Response({"error": "Choose a valid billing follow-up filter."}, status=400)
         plan = request.query_params.get("plan", "")
         if plan:
             try:
@@ -595,6 +857,22 @@ class CompanyListCreate(APIView):
                     'stalled': stalled,
                     'age_days': age_days,
                 }
+                trial_ends_at = company.company_trial_ends_at
+                trial_ending_soon = bool(
+                    company.company_subscription_status == Subscription.Status.TRIAL
+                    and trial_ends_at and now < trial_ends_at <= now + timedelta(days=7)
+                )
+                result['billing_attention'] = {
+                    'trial_ending_soon': trial_ending_soon,
+                    'trial_days_remaining': max(1, math.ceil((trial_ends_at - now).total_seconds() / 86400)) if trial_ending_soon else None,
+                    'past_due': company.company_subscription_status in {Subscription.Status.PAST_DUE, Subscription.Status.GRACE_PERIOD},
+                    'overdue_invoice': company.company_has_overdue_invoice,
+                    'failed_payment': company.company_has_failed_payment,
+                }
+                result['overdue_follow_up'] = ({
+                    'id': str(company.company_overdue_note_id),
+                    'date': company.company_overdue_note_date,
+                } if company.company_overdue_note_id else None)
         if show_products:
             products = companies_product_access({company.pk: company.product_plan_id for company in companies})
             for company, result in zip(companies, results):
@@ -718,6 +996,59 @@ class CompanyListCreate(APIView):
         )
 
 
+def serialize_company_note(note):
+    return {
+        'id': str(note.id), 'body': note.body,
+        'follow_up_date': note.follow_up_date.isoformat() if note.follow_up_date else None,
+        'created_at': note.created_at,
+        'created_by_email': note.created_by.email if note.created_by else '',
+        'completed_at': note.completed_at,
+        'completed_by_email': note.completed_by.email if note.completed_by else '',
+        'is_overdue': bool(note.follow_up_date and note.follow_up_date <= timezone.localdate() and not note.completed_at),
+    }
+
+
+class CompanyNotes(APIView):
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+
+    def post(self, request, tenant_id):
+        tenant = Tenant.objects.filter(pk=tenant_id, is_deleted=False).first()
+        if not tenant:
+            return Response({'error': 'Company not found.'}, status=404)
+        body = str(request.data.get('body', '')).strip()
+        if not body or len(body) > 2000:
+            return Response({'error': 'Enter a note between 1 and 2000 characters.'}, status=400)
+        raw_date = request.data.get('follow_up_date')
+        follow_up_date = parse_date(str(raw_date)) if raw_date else None
+        if raw_date and not follow_up_date:
+            return Response({'error': 'Enter a valid follow-up date.'}, status=400)
+        note = CompanyNote.objects.create(
+            tenant=tenant, body=body, follow_up_date=follow_up_date, created_by=request.user,
+        )
+        audit(request, 'COMPANY_NOTE_ADDED', tenant, note, metadata={'follow_up_date': follow_up_date.isoformat() if follow_up_date else None})
+        return Response(serialize_company_note(note), status=201)
+
+
+class CompanyNoteComplete(APIView):
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+
+    @transaction.atomic
+    def post(self, request, tenant_id, note_id):
+        note = CompanyNote.objects.select_for_update().select_related('created_by', 'completed_by').filter(
+            tenant_id=tenant_id, tenant__is_deleted=False, pk=note_id,
+        ).first()
+        if not note:
+            return Response({'error': 'Company follow-up not found.'}, status=404)
+        if not note.completed_at:
+            note.completed_at = timezone.now()
+            note.completed_by = request.user
+            note.save(update_fields=['completed_at', 'completed_by'])
+            audit(request, 'COMPANY_FOLLOW_UP_COMPLETED', note.tenant, note)
+        return Response(serialize_company_note(note))
+
+
 class CompanyDetail(APIView):
     permission_classes = [IsAdminStaff]
 
@@ -734,7 +1065,7 @@ class CompanyDetail(APIView):
         pilot_checklist = pilot_onboarding_checklists([tenant.pk])[tenant.pk]
         detail = {"company": TenantSerializer(tenant).data,
             "pilot_checklist": pilot_checklist,
-            "users": [{"email": m.user.email, "name": m.user.get_full_name(), "role": m.role, "active": m.is_active} for m in memberships],
+            "users": [{"id": str(m.pk), "email": m.user.email, "name": m.user.get_full_name(), "role": m.role, "active": m.is_active} for m in memberships],
             "invitations": [{
                 "id": str(invitation.id),
                 "email": invitation.email,
@@ -747,10 +1078,26 @@ class CompanyDetail(APIView):
             "subscriptions": SubscriptionSerializer(Subscription.objects.filter(tenant=tenant).select_related("plan").order_by("-created_at", "-pk"), many=True).data,
             "entitlements": entitlements_for(tenant, include_products=True),
             "usage": UsageSerializer(TenantUsage.objects.filter(tenant=tenant).order_by("-period_start"), many=True).data}
-        if request.admin_staff.role in {AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN, AdminStaff.Role.READ_ONLY}:
-            detail["audit"] = AuditSerializer(AdminAuditLog.objects.filter(tenant=tenant)[:30], many=True).data
-        if request.admin_staff.role in {AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN}:
+        can_view_audit = request.admin_staff.role in {
+            AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN, AdminStaff.Role.READ_ONLY,
+        }
+        audit_events = list(
+            AdminAuditLog.objects.filter(tenant=tenant).select_related('actor').order_by('-created_at', '-pk')[:50]
+        ) if can_view_audit else []
+        if can_view_audit:
+            detail["audit"] = AuditSerializer(audit_events[:30], many=True).data
+        can_view_billing = request.admin_staff.role in {
+            AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN, AdminStaff.Role.BILLING_ADMIN,
+        }
+        if can_view_billing:
             detail["payments"] = PaymentSerializer(Payment.objects.filter(tenant=tenant).order_by("-created_at"), many=True).data
+        notes = []
+        if request.admin_staff.role == AdminStaff.Role.SUPER_ADMIN:
+            notes = list(CompanyNote.objects.filter(tenant=tenant).select_related('created_by', 'completed_by')[:100])
+            detail['notes'] = [serialize_company_note(note) for note in notes]
+        detail['activity'] = company_activity_timeline(
+            tenant, audit_events, invitations, deliveries, include_billing=can_view_billing, notes=notes,
+        )
         return Response(detail)
 
     @transaction.atomic
@@ -2489,510 +2836,38 @@ class AnnouncementSend(APIView):
         return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
 
 
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
-
-
-class AnnouncementSend(APIView):
-    """Send an announcement to its target audience."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    @transaction.atomic
-    def post(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        if not announcement.is_active:
-            return Response({"error": "Announcement is not active."}, status=400)
-
-        # Get target tenants
-        target_tenants = announcement.get_target_tenants()
-        if not target_tenants.exists():
-            return Response({"error": "No target companies found for this audience."}, status=400)
-
-        # TODO: Implement actual notification sending (in-app, email, etc.)
-        # For now, create in-app notifications
-        from .models import Notification
-        created = 0
-        for tenant in target_tenants:
-            for membership in tenant.memberships.filter(is_active=True).select_related("user"):
-                Notification.objects.create(
-                    tenant=tenant,
-                    user=membership.user,
-                    type=Notification.Type.FEATURE_UPDATE,
-                    priority=Notification.Priority.NORMAL,
-                    channel=Notification.Channel.IN_APP,
-                    title=announcement.title,
-                    body=announcement.body,
-                    action_url=announcement.action_url,
-                    action_label=announcement.action_label,
-                    reference_type="announcement",
-                    reference_id=str(announcement.id),
-                )
-                created += 1
-
-        audit(request, "ANNOUNCEMENT_SENT", obj=announcement, reason=f"Sent to {created} recipients across {target_tenants.count()} companies")
-        return Response({"sent_count": created, "message": f"Announcement sent to {created} users."})
-
-
-class AnnouncementReadLog(APIView):
-    """Get read receipts for an announcement."""
-    permission_classes = [IsAdminStaff]
-    allowed_roles = [AdminStaff.Role.SUPER_ADMIN, AdminStaff.Role.ADMIN]
-
-    def get(self, request, announcement_id):
-        announcement = Announcement.objects.filter(pk=announcement_id).first()
-        if not announcement:
-            return Response({"error": "Announcement not found."}, status=404)
-        reads = announcement.reads.select_related("tenant", "user").all()
-        return Response([{
-            "id": str(r.id),
-            "tenant_name": r.tenant.name,
-            "user_email": r.user.email,
-            "read_at": r.read_at,
-        } for r in reads])
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 def admin_record_filter(rows, request):

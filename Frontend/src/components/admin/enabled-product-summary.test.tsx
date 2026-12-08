@@ -66,6 +66,85 @@ it("shows owner invitation health and lets Super Admin reissue an invitation fro
   expect(await screen.findByText("A fresh invitation for owner@example.test is queued for delivery.")).toBeTruthy();
 });
 
+it("filters trial-ending and overdue billing companies and labels their urgency", async () => {
+  vi.mocked(apiFetch).mockImplementation(async path => {
+    if (path === "/admin/plans") return Response.json([]);
+    if (path === "/admin/auth/me") return Response.json({ razorpay_configured: false });
+    if (path.startsWith("/admin/companies?")) {
+      const trialEnding = path.includes("attention=trial_ending");
+      const overdue = path.includes("attention=overdue_billing");
+      const billing_attention = trialEnding
+        ? { trial_ending_soon: true, trial_days_remaining: 3, past_due: false, overdue_invoice: false, failed_payment: false }
+        : { trial_ending_soon: false, trial_days_remaining: null, past_due: true, overdue_invoice: true, failed_payment: true };
+      return Response.json({ page: 1, total: 1, results: [{
+        id: "company-1", name: overdue ? "Overdue Logistics" : "Trial Logistics", workspace_key: "logistics",
+        created_at: "2026-12-05", owner_email: "owner@example.test", subscription_status: overdue ? "PAST_DUE" : "TRIAL",
+        owner_invitation: null, billing_attention,
+      }] });
+    }
+    return Response.json({});
+  });
+  render(<AdminIdentityContext.Provider value={identity}><CompaniesPage /></AdminIdentityContext.Provider>);
+  const followUp = await screen.findByRole("combobox", { name: "Company attention" });
+  fireEvent.change(followUp, { target: { value: "trial_ending" } });
+  expect(await screen.findByText("Trial ends in 3d")).toBeTruthy();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies?q=&attention=trial_ending&page=1&page_size=10", expect.any(Object)));
+  fireEvent.change(followUp, { target: { value: "overdue_billing" } });
+  const row = await screen.findByRole("row", { name: /Overdue Logistics/ });
+  expect(within(row).getByText("Past due")).toBeTruthy();
+  expect(within(row).getByText("Overdue invoice")).toBeTruthy();
+  expect(within(row).getByText("Failed payment")).toBeTruthy();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies?q=&attention=overdue_billing&page=1&page_size=10", expect.any(Object)));
+});
+
+it("bulk suspends selected companies after confirmation and records a reason", async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path === "/admin/plans") return Response.json([]);
+    if (path === "/admin/auth/me") return Response.json({ razorpay_configured: false });
+    if (path === "/admin/companies/bulk-lifecycle" && init?.method === "POST") return Response.json({ changed_count: 2, unchanged_count: 0 });
+    if (path.startsWith("/admin/companies?")) return Response.json({ page: 1, total: 2, results: [
+      { id: "company-1", name: "Alpha Co", workspace_key: "alpha", created_at: "2026-12-05", owner_email: "alpha@example.test", subscription_status: "TRIAL", products: {} },
+      { id: "company-2", name: "Beta Co", workspace_key: "beta", created_at: "2026-12-05", owner_email: "beta@example.test", subscription_status: "ACTIVE", products: {} },
+    ] });
+    return Response.json({});
+  });
+  render(<AdminIdentityContext.Provider value={identity}><CompaniesPage /></AdminIdentityContext.Provider>);
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select all companies on this page" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Bulk company action" }), { target: { value: "SUSPENDED" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Reason for bulk change" }), { target: { value: "Pause for scheduled maintenance" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply to selected" }));
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies/bulk-lifecycle", {
+    method: "POST",
+    body: JSON.stringify({ tenant_ids: ["company-1", "company-2"], status: "SUSPENDED", reason: "Pause for scheduled maintenance" }),
+  }));
+  expect(await screen.findByText("2 companies changed to SUSPENDED. 0 already had that status.")).toBeTruthy();
+});
+
+it("reopens and saves named company filter views", async () => {
+  const savedView = { id: "saved-view-1", name: "Overdue follow-up", filters: { status: "PAST_DUE", attention: "overdue_billing" }, updated_at: "2026-12-08T10:00:00Z" };
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path === "/admin/plans") return Response.json([]);
+    if (path === "/admin/auth/me") return Response.json({ razorpay_configured: false });
+    if (path === "/admin/companies/saved-views" && init?.method === "POST") return Response.json(savedView, { status: 201 });
+    if (path === "/admin/companies/saved-views") return Response.json([savedView]);
+    if (path.startsWith("/admin/companies?")) return Response.json({ page: 1, total: 0, results: [] });
+    return Response.json({});
+  });
+  render(<AdminIdentityContext.Provider value={identity}><CompaniesPage /></AdminIdentityContext.Provider>);
+  const savedViews = await screen.findByRole("combobox", { name: "Saved company views" });
+  fireEvent.change(savedViews, { target: { value: savedView.id } });
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies?q=&status=PAST_DUE&attention=overdue_billing&page=1&page_size=10", expect.any(Object)));
+  fireEvent.change(screen.getByRole("textbox", { name: "Saved view name" }), { target: { value: "Overdue follow-up" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies/saved-views", {
+    method: "POST",
+    body: JSON.stringify({ name: "Overdue follow-up", filters: {
+      q: "", product: "", status: "PAST_DUE", attention: "overdue_billing", plan: "", created_from: "", created_to: "",
+    } }),
+  }));
+  expect(await screen.findByText("Saved company view “Overdue follow-up”.")).toBeTruthy();
+});
+
 it("resends the owner invitation from the company onboarding success message", async () => {
   vi.mocked(apiFetch).mockImplementation(async (path, init) => {
     if (path === "/admin/plans") return Response.json([{

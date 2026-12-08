@@ -114,6 +114,7 @@ const NAV_GROUPS: NavigationGroup[] = [
     { label: "Accounting", href: "/accounting", icon: ScrollText },
     { label: "Banking & Payments", href: "/payments", icon: CreditCard, children: [
       { label: "Bank reconciliation", href: "/bank-reconciliation", icon: ReceiptIndianRupee },
+      { label: "Supplier statements", href: "/supplier-statements", icon: Files },
     ] },
     { label: "Profitability", href: "/fleet/revenue-leakage", icon: ChartNoAxesColumn, children: [
       { label: "Trip profitability", href: "/fleet/trip-reports", icon: ChartNoAxesColumn },

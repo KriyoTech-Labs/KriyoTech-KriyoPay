@@ -60,7 +60,7 @@ class HasTenantMembership(BasePermission):
             or (path.startswith(("/api/v1/warehouse/", "/api/v1/accounting/")) and method in SAFE_METHODS)
             or normalized_path == "/api/v1/warehouse/setup"
             or normalized_path == "/api/v1/warehouse/work" or normalized_path.startswith("/api/v1/warehouse/work/")
-            or normalized_path in {"/api/v1/payments", "/api/v1/bank-reconciliation", "/api/v1/payments/instructions"}
+            or normalized_path in {"/api/v1/payments", "/api/v1/bank-reconciliation", "/api/v1/supplier-statements", "/api/v1/payments/instructions"}
             or (normalized_path.startswith("/api/v1/payments/instructions/") and normalized_path.endswith("/decision"))
             or (normalized_path == "/api/v1/vendors" and method in SAFE_METHODS)
             or (normalized_path.startswith("/api/v1/reports/") and method in SAFE_METHODS)
@@ -124,6 +124,7 @@ class HasTenantMembership(BasePermission):
         elif (
             path.startswith('/api/v1/payments')
             or path.startswith('/api/v1/bank-reconciliation')
+            or path.startswith('/api/v1/supplier-statements')
             or path.startswith('/api/v1/settlements/')
         ):
             allowed = finance | (
@@ -239,7 +240,7 @@ class HasTenantMembership(BasePermission):
                     ("/api/v1/purchase-orders", "po_grn_matching"), ("/api/v1/grns", "po_grn_matching"), ("/api/v1/matching/run", "po_grn_matching"),
                     ("/api/v1/duplicate-checks", "duplicate_detection"),
                     ("/api/v1/approval-rules", "approval_workflow"), ("/api/v1/approvals", "approval_workflow"), ("/api/v1/approval-delegations", "approval_workflow"),
-                    ("/api/v1/auto-approval-rules", "auto_approval"), ("/api/v1/payments", "payment_tracking"), ("/api/v1/settlements/", "payment_tracking"), ("/api/v1/bank-reconciliation", "payment_tracking"),
+                    ("/api/v1/auto-approval-rules", "auto_approval"), ("/api/v1/payments", "payment_tracking"), ("/api/v1/settlements/", "payment_tracking"), ("/api/v1/bank-reconciliation", "payment_tracking"), ("/api/v1/supplier-statements", "payment_tracking"),
                     ("/api/v1/fleet/ai/chat", "ai_copilot"),
                     ("/api/v1/fleet/operating-kpis", "fleet_maintenance"),
                     ("/api/v1/fleet/", "fleet_management"),

@@ -54,11 +54,14 @@ it("summarizes the current subscription and all five product sources, then refle
   vi.mocked(apiFetch).mockResolvedValueOnce(Response.json({
     company: { id: "company-1", name: "Example Logistics", workspace_key: "example" }, subscriptions: [{ plan_name: "Standard", status: "PAST_DUE" }],
     pilot_checklist: [], invitations: [], users: [], usage: [], entitlements: { features: {}, products },
+    activity: [{ id: "activity-1", category: "ONBOARDING", title: "Owner accepted workspace invitation", occurred_at: "2026-12-05T12:00:00Z", detail: "owner@example.test", actor_email: "" }],
   })).mockResolvedValueOnce(Response.json({ ...products, kriyobill: { enabled: false, source: "company" } }));
   render(<AdminIdentityContext.Provider value={identity}><CompanyDetailPage /></AdminIdentityContext.Provider>);
   const summary = within(await screen.findByRole("region", { name: "Company access summary" }));
   expect(summary.getByText("Standard")).toBeTruthy();
   expect(summary.getByText("Past due")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Activity timeline" })).toBeTruthy();
+  expect(screen.getByText("Owner accepted workspace invitation")).toBeTruthy();
   expect(summary.getAllByRole("listitem")).toHaveLength(5);
   const row = (name: string) => within(summary.getByText(name).closest("li")!);
   expect(row("KriyoBill").getByText("Subscription plan")).toBeTruthy();

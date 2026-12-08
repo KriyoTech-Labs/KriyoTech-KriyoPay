@@ -64,6 +64,22 @@ export function AdminStaffList({ revision }: { revision: number }) {
     }
   }
 
+  async function updateAccess(member: Staff, changes: { role?: string; active?: boolean }) {
+    if (busy !== null) return;
+    const reason = window.prompt(t("Enter a reason for this access change (at least 8 characters):"))?.trim() || "";
+    if (reason.length < 8) return;
+    setBusy(member.id); setMessage(""); setActionError("");
+    try {
+      const response = await apiFetch(`/admin/staff/${member.id}`, { method: "PATCH", body: JSON.stringify({ ...changes, reason }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not update admin access.");
+      setMessage(t("Admin access updated for {value1}; affected sessions were revoked.", { value1: member.email }));
+      setRetry(value => value + 1);
+      if (member.is_current) await signOut(true);
+    } catch (error) { setActionError(error instanceof Error ? error.message : t("Could not update admin access.")); }
+    finally { setBusy(null); }
+  }
+
   return (
     <section aria-labelledby="admin-staff-heading" className="mt-6 rounded-xl border border-line bg-white p-5">
       <UiH2 id="admin-staff-heading" className="font-bold">{t("Admin Staff")}</UiH2>
@@ -79,7 +95,7 @@ export function AdminStaffList({ revision }: { revision: number }) {
           <UiTableHead>
             <UiTableRow>
               <UiTh>{t("Staff member")}</UiTh><UiTh>{t("Role")}</UiTh><UiTh>{t("MFA status")}</UiTh>
-              <UiTh>{t("Last admin login")}</UiTh><UiTh>{t("Sessions")}</UiTh>
+              <UiTh>{t("Last admin login")}</UiTh><UiTh>{t("Access and sessions")}</UiTh>
             </UiTableRow>
           </UiTableHead>
           <UiTableBody>
@@ -89,13 +105,21 @@ export function AdminStaffList({ revision }: { revision: number }) {
                 {member.name && <span className="block text-xs text-slate-600">{member.email}</span>}
                 {!member.active && <span className="block text-xs text-slate-600">{t("Inactive")}</span>}
               </UiTd>
-              <UiTd>{t(roleLabels[member.role] ?? member.role)}</UiTd>
+              <UiTd>{t(roleLabels[member.role] ?? member.role)}<span className="mt-1 block text-[10px] text-slate-500">{t("MFA required")}</span></UiTd>
               <UiTd>{t(member.mfa_enabled ? "Enabled" : "Setup required")}</UiTd>
               <UiTd>{member.last_login ? <time dateTime={member.last_login}>{dateTime.format(new Date(member.last_login))}</time> : t("Never")}</UiTd>
-              <UiTd><UiButton type="button" disabled={busy !== null || loadError} onClick={() => void revoke(member)}
+              <UiTd><div className="flex flex-wrap gap-2">
+                <UiButton type="button" disabled={busy !== null || loadError || member.is_current} onClick={() => {
+                  const nextRole = window.prompt(`${t("Enter role")}: ${Object.keys(roleLabels).join(", ")}`, member.role)?.trim().toUpperCase();
+                  if (nextRole && nextRole in roleLabels) void updateAccess(member, { role: nextRole });
+                }} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">{t("Change role")}</UiButton>
+                <UiButton type="button" disabled={busy !== null || loadError || member.is_current} onClick={() => void updateAccess(member, { active: !member.active })} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">
+                  {t(member.active ? "Deactivate" : "Activate")}
+                </UiButton>
+                <UiButton type="button" disabled={busy !== null || loadError} onClick={() => void revoke(member)}
                 aria-label={t("Revoke admin sessions for {value1}", { value1: member.email })} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold">
                 {t(busy === member.id ? "Revoking…" : "Revoke sessions")}
-              </UiButton></UiTd>
+                </UiButton></div></UiTd>
             </UiTableRow>)}
           </UiTableBody>
         </UiTable>

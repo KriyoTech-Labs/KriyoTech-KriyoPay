@@ -17,7 +17,7 @@ from admin_console.billing_operations import (
     ProrationCalculator,
     TallyExporter,
 )
-from admin_console.models import AdminStaff, BillingInvoice, Payment, Plan, Subscription, TenantUsage
+from admin_console.models import AdminAuditLog, AdminStaff, BillingInvoice, Payment, Plan, Subscription, TenantUsage
 from admin_console.permissions import IsAdminStaff
 
 
@@ -75,9 +75,10 @@ class ChangePlanView(APIView):
         new_plan_id = request.data.get('new_plan_id')
         billing_cycle = request.data.get('billing_cycle', 'MONTHLY')
         apply_proration = request.data.get('apply_proration', True)
+        reason = str(request.data.get('reason', '')).strip()
 
-        if not new_plan_id:
-            return Response({'error': 'new_plan_id required'}, status=400)
+        if not new_plan_id or len(reason) < 8:
+            return Response({'error': 'new_plan_id and a reason of at least 8 characters are required'}, status=400)
 
         try:
             with transaction.atomic():
@@ -86,6 +87,8 @@ class ChangePlanView(APIView):
                     return Response({'error': 'No active subscription'}, status=400)
 
                 new_plan = Plan.objects.get(id=new_plan_id, is_active=True, is_public=True)
+                previous_plan = current_subscription.plan
+                previous_cycle = current_subscription.billing_cycle
 
                 proration = ProrationCalculator.calculate_proration(
                     current_plan=current_subscription.plan,
@@ -116,6 +119,22 @@ class ChangePlanView(APIView):
                 current_subscription.billing_cycle = billing_cycle
                 current_subscription.status = Subscription.Status.ACTIVE
                 current_subscription.save(update_fields=['plan', 'billing_cycle', 'status', 'updated_at'])
+
+                AdminAuditLog.objects.create(
+                    actor=request.user,
+                    actor_role='TENANT_' + request.membership.role,
+                    action='SUBSCRIPTION_PLAN_CHANGED',
+                    tenant=tenant,
+                    object_type='Subscription',
+                    object_id=str(current_subscription.pk),
+                    reason=reason[:500],
+                    metadata={
+                        'before': {'plan_id': str(previous_plan.pk), 'plan_name': previous_plan.name, 'billing_cycle': previous_cycle},
+                        'after': {'plan_id': str(new_plan.pk), 'plan_name': new_plan.name, 'billing_cycle': billing_cycle},
+                        'proration': proration,
+                        'payment_required': bool(apply_proration and proration.get('net_amount', 0) > 0),
+                    },
+                )
 
                 # Update tenant settings
                 tenant.settings['current_plan_id'] = str(new_plan.id)

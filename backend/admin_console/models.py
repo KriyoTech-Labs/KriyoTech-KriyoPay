@@ -27,6 +27,38 @@ class AdminStaff(models.Model):
         return f'{self.user.email} ({self.role})'
 
 
+class SavedCompanyView(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    staff = models.ForeignKey(AdminStaff, on_delete=models.CASCADE, related_name='saved_company_views')
+    name = models.CharField(max_length=60)
+    filters = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'created_at']
+        constraints = [models.UniqueConstraint(fields=['staff', 'name'], name='uniq_staff_saved_company_view')]
+
+
+class CompanyNote(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='admin_company_notes')
+    body = models.TextField(max_length=2000)
+    follow_up_date = models.DateField(null=True, blank=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='admin_company_notes'
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='completed_admin_company_notes'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['tenant', 'completed_at', 'follow_up_date'])]
+
+
 class AdminMFAChallenge(models.Model):
     """Single-use password-authenticated credential, never an API session."""
 
@@ -904,19 +936,6 @@ class NotificationTemplate(models.Model):
         }
 
 
-class AnnouncementRead(models.Model):
-    """Track which tenants/users have read an announcement."""
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="reads")
-    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="announcement_reads")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="announcement_reads")
-    read_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-read_at"]
-        constraints = [
-            models.UniqueConstraint(fields=["announcement", "tenant", "user"], name="uniq_announcement_read"),
-        ]
 
 
 class FailedLoginAttempt(models.Model):

@@ -87,6 +87,57 @@ class BankStatement(models.Model):
         super().save(*args, **kwargs)
 
 
+class SupplierStatement(models.Model):
+    """Imported supplier statement source; never changes invoice/payment balances."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name='supplier_statements')
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, related_name='statements')
+    filename = models.CharField(max_length=255)
+    content_hash = models.CharField(max_length=64)
+    imported_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    imported_at = models.DateTimeField(auto_now_add=True)
+    original_file = models.FileField(upload_to='supplier-statements/%Y/%m/', blank=True, storage=FinancialSourceStorage())
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['tenant', 'content_hash'], name='uniq_supplier_statement_hash')]
+        indexes = [models.Index(fields=['tenant', 'vendor', 'imported_at'])]
+
+
+class SupplierStatementLine(models.Model):
+    class Status(models.TextChoices):
+        UNMATCHED = 'UNMATCHED'
+        MATCHED = 'MATCHED'
+        DISPUTED = 'DISPUTED'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE)
+    statement = models.ForeignKey(SupplierStatement, on_delete=models.CASCADE, related_name='lines')
+    line_number = models.PositiveIntegerField()
+    transaction_date = models.DateField()
+    reference = models.CharField(max_length=120, blank=True)
+    description = models.CharField(max_length=255)
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.UNMATCHED, db_index=True)
+    target_type = models.CharField(max_length=16, blank=True)
+    target_id = models.UUIDField(null=True, blank=True)
+    review_note = models.CharField(max_length=500, blank=True)
+    reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['statement', 'line_number'], name='uniq_supplier_statement_line'),
+            models.UniqueConstraint(
+                fields=['tenant', 'target_type', 'target_id'],
+                condition=models.Q(status='MATCHED', target_id__isnull=False),
+                name='uniq_supplier_match_target',
+            ),
+        ]
+        indexes = [models.Index(fields=['tenant', 'status', 'transaction_date'])]
+
+
 class BankTransaction(models.Model):
     class Status(models.TextChoices):
         UNMATCHED = 'UNMATCHED'

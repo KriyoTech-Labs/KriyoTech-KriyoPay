@@ -44,3 +44,40 @@ class RevokeAdminSessions(NoStoreAuth, APIView):
         target.save(update_fields=["session_version"])
         audit(request, "ADMIN_SESSIONS_REVOKED", obj=target, metadata={"target_user_id": str(target.user_id)})
         return Response(status=204)
+
+
+class AdminStaffUpdate(NoStoreAuth, APIView):
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+
+    @transaction.atomic
+    def patch(self, request, staff_id):
+        target = get_object_or_404(AdminStaff.objects.select_for_update().select_related('user'), pk=staff_id)
+        role = request.data.get('role', target.role)
+        active = request.data.get('active', target.is_active and target.user.is_active)
+        reason = str(request.data.get('reason', '')).strip()
+        if role not in AdminStaff.Role.values or type(active) is not bool or len(reason) < 8:
+            return Response({'error': 'Choose a valid role and active state, and provide a reason of at least 8 characters.'}, status=400)
+        if target.pk == request.admin_staff.pk and (role != target.role or not active):
+            return Response({'error': 'You cannot change your own role or deactivate your own account.'}, status=409)
+        if target.role == AdminStaff.Role.SUPER_ADMIN and (role != target.role or not active):
+            remaining = AdminStaff.objects.filter(role=AdminStaff.Role.SUPER_ADMIN, is_active=True, user__is_active=True).exclude(pk=target.pk).count()
+            if remaining == 0:
+                return Response({'error': 'At least one active Super Admin must remain.'}, status=409)
+        before = {'role': target.role, 'active': target.is_active and target.user.is_active}
+        target.role = role
+        target.is_active = active
+        target.mfa_enforced = True
+        if not active or role != before['role']:
+            target.session_version += 1
+        target.save(update_fields=['role', 'is_active', 'mfa_enforced', 'session_version'])
+        account_active_changed = target.user.is_active != active
+        if account_active_changed:
+            target.user.is_active = active
+            target.user.save(update_fields=['is_active'])
+        audit(request, 'ADMIN_STAFF_ACCESS_UPDATED', obj=target, reason=reason[:500], metadata={
+            'before': before, 'after': {'role': role, 'active': active},
+            'account_active_changed': account_active_changed,
+            'sessions_revoked': not active or role != before['role'],
+        })
+        return Response({'id': target.pk, 'role': target.role, 'active': active, 'sessions_revoked': not active or role != before['role']})
