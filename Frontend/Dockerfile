@@ -20,7 +20,8 @@ RUN npm ci --include=dev
 
 # Copy application code
 COPY --chown=nextjs:nodejs . .
-RUN mkdir -p .next && chown nextjs:nodejs .next
+RUN mkdir -p .next .provider-models \
+    && chown nextjs:nodejs .next .provider-models
 
 # Switch to non-root user
 USER nextjs
