@@ -182,6 +182,7 @@ class AdminConsoleTests(APITestCase):
         self.assertFalse(membership.user.has_usable_password())
         invite = Invitation.objects.get(tenant=tenant)
         self.assertEqual(len(invite.token_hash), 64)
+        self.assertEqual(response.data['owner_invitation']['id'], str(invite.id))
         self.assertEqual(response.data['owner_invitation']['status'], InvitationDelivery.Status.PENDING)
         delivery = InvitationDelivery.objects.get(invitation=invite)
         self.assertTrue(delivery.encrypted_token)
@@ -191,6 +192,14 @@ class AdminConsoleTests(APITestCase):
         self.assertLessEqual(subscription.trial_ends_at, timezone.now() + timedelta(days=14))
         self.assertEqual(subscription.current_period_end, subscription.trial_ends_at)
         self.assertTrue(AdminAuditLog.objects.filter(tenant=tenant, action='COMPANY_ONBOARDED').exists())
+        company_list = self.client.get('/api/v1/admin/companies')
+        self.assertEqual(company_list.status_code, 200, company_list.data)
+        listed_company = next(item for item in company_list.data['results'] if item['id'] == str(tenant.id))
+        self.assertEqual(listed_company['owner_invitation']['id'], str(invite.id))
+        self.assertEqual(listed_company['owner_invitation']['status'], InvitationDelivery.Status.PENDING)
+        self.assertEqual(listed_company['onboarding_progress'], {
+            'completed': 0, 'total': 8, 'percent': 0, 'stalled': False, 'age_days': 0,
+        })
         detail = self.client.get(f'/api/v1/admin/companies/{tenant.id}')
         self.assertEqual(detail.status_code, 200, detail.data)
         self.assertEqual(len(detail.data['pilot_checklist']), 8)

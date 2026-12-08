@@ -8,6 +8,7 @@ import { AdminIdentityContext } from "./admin-context";
 
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 vi.mock("@/features/enterprise-analytics/download", () => ({ downloadFile: vi.fn() }));
+vi.mock("@/components/product-dialogs", () => ({ requestConfirmation: vi.fn(async () => true) }));
 
 afterEach(() => {
   cleanup();
@@ -40,6 +41,59 @@ it("shows effective company products and distinguishes a company with no product
   expect(within(row).getByText("KriyoRoute")).toBeTruthy();
   expect(within(row).queryByText("KriyoBill")).toBeNull();
   expect(within(screen.getByRole("row", { name: /Second Logistics/ })).getByText("No products enabled")).toBeTruthy();
+});
+
+it("shows owner invitation health and lets Super Admin reissue an invitation from the company list", async () => {
+  vi.mocked(apiFetch).mockImplementation(async path => {
+    if (path === "/admin/plans") return Response.json([]);
+    if (path === "/admin/auth/me") return Response.json({ razorpay_configured: false });
+    if (path.startsWith("/admin/companies?")) return Response.json({ page: 1, total: 1, results: [{
+      id: "company-1", name: "Example Logistics", workspace_key: "example", created_at: "2026-12-05",
+      owner_email: "owner@example.test", subscription_status: "TRIAL",
+      owner_invitation: { id: "invite-1", email: "owner@example.test", status: "FAILED", expires_at: "2026-12-12", error_message: "" },
+      onboarding_progress: { completed: 2, total: 8, percent: 25, stalled: true, age_days: 10 },
+    }] });
+    if (path === "/admin/companies/company-1/invitations/invite-1/resend") return Response.json({ email: "owner@example.test", status: "PENDING" });
+    return Response.json({});
+  });
+  render(<AdminIdentityContext.Provider value={identity}><CompaniesPage /></AdminIdentityContext.Provider>);
+  const row = await screen.findByRole("row", { name: /Example Logistics/ });
+  expect(within(row).getByText("FAILED")).toBeTruthy();
+  expect(within(row).getByRole("link", { name: "2/8 complete · 25%" }).getAttribute("href")).toBe("/admin-console/companies/company-1#pilot-checklist");
+  expect(within(row).getByText("Stalled · 10d")).toBeTruthy();
+  fireEvent.click(within(row).getByRole("button", { name: "Resend" }));
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies/company-1/invitations/invite-1/resend", { method: "POST" }));
+  expect(await screen.findByText("A fresh invitation for owner@example.test is queued for delivery.")).toBeTruthy();
+});
+
+it("resends the owner invitation from the company onboarding success message", async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path === "/admin/plans") return Response.json([{
+      id: "starter", name: "Starter", slug: "starter", is_active: true, trial_days: 0,
+      monthly_price: null, quarterly_price: null, annual_price: null,
+    }]);
+    if (path === "/admin/auth/me") return Response.json({ razorpay_configured: false });
+    if (path === "/admin/companies" && init?.method === "POST") return Response.json({
+      company: { id: "company-1", name: "Example Logistics" },
+      owner_invitation: { id: "invite-1", email: "owner@example.test", status: "PENDING" },
+    }, { status: 201 });
+    if (path === "/admin/companies/company-1/invitations/invite-1/resend") return Response.json({ email: "owner@example.test", status: "PENDING" });
+    if (path.startsWith("/admin/companies?")) return Response.json({ page: 1, total: 0, results: [] });
+    return Response.json({});
+  });
+  render(<AdminIdentityContext.Provider value={identity}><CompaniesPage /></AdminIdentityContext.Provider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Onboard company" }));
+  await screen.findByRole("heading", { name: "New company onboarding" });
+  const form = document.querySelector("form")!;
+  fireEvent.change(form.querySelector('[name="company_name"]')!, { target: { value: "Example Logistics" } });
+  fireEvent.change(form.querySelector('[name="owner_name"]')!, { target: { value: "Example Owner" } });
+  fireEvent.change(form.querySelector('[name="owner_email"]')!, { target: { value: "owner@example.test" } });
+  fireEvent.change(form.querySelector('[name="plan_id"]')!, { target: { value: "starter" } });
+  fireEvent.submit(form);
+  const resend = await screen.findByRole("button", { name: "Resend Invitation" });
+  fireEvent.click(resend);
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/admin/companies/company-1/invitations/invite-1/resend", { method: "POST" }));
+  expect(await screen.findByText("A fresh invitation for owner@example.test is queued for delivery.")).toBeTruthy();
 });
 
 it("filters both the plan comparison and plan cards by enabled product", async () => {

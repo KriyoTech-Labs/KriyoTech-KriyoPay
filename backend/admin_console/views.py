@@ -68,6 +68,67 @@ def audit(request, action, tenant=None, obj=None, reason='', metadata=None):
     )
 
 
+PILOT_STALLED_AFTER_DAYS = 7
+
+
+def pilot_onboarding_checklists(tenant_ids):
+    """Build the company pilot checklist from grouped counts for one or more tenants."""
+    from exceptions_app.models import InvoiceException
+    from invoices.models import Invoice
+    from procurement.models import GRN, PurchaseOrder
+    from vendors.models import Vendor
+
+    tenant_ids = list(tenant_ids)
+    counts = {tenant_id: {} for tenant_id in tenant_ids}
+
+    def grouped(queryset):
+        return {row['tenant_id']: row['total'] for row in queryset.values('tenant_id').annotate(total=Count('pk'))}
+
+    def assign(key, values):
+        for tenant_id in tenant_ids:
+            counts[tenant_id][key] = values.get(tenant_id, 0)
+
+    accepted_owners = set(Invitation.objects.filter(
+        tenant_id__in=tenant_ids, role=Membership.Role.OWNER, accepted_at__isnull=False
+    ).values_list('tenant_id', flat=True))
+    assign('owner_activated', {tenant_id: 1 for tenant_id in accepted_owners})
+    assign('pilot_team', grouped(Membership.objects.filter(
+        tenant_id__in=tenant_ids, is_active=True, role__in=[Membership.Role.FINANCE, Membership.Role.APPROVER]
+    )))
+    assign('approved_vendors', grouped(Vendor.objects.filter(tenant_id__in=tenant_ids, approved=True)))
+    assign('purchase_orders', grouped(PurchaseOrder.objects.filter(tenant_id__in=tenant_ids)))
+    assign('goods_receipts', grouped(GRN.objects.filter(tenant_id__in=tenant_ids)))
+    invoice_counts = Invoice.objects.filter(tenant_id__in=tenant_ids).values('tenant_id').annotate(
+        reviewable=Count('pk', filter=Q(status__in=[
+            Invoice.Status.REVIEW_REQUIRED, Invoice.Status.MATCHED, Invoice.Status.EXCEPTION,
+            Invoice.Status.APPROVAL_PENDING, Invoice.Status.APPROVED, Invoice.Status.REJECTED,
+            Invoice.Status.PAYMENT_READY, Invoice.Status.EXPORTED,
+        ])),
+        decided=Count('pk', filter=Q(status__in=[Invoice.Status.APPROVED, Invoice.Status.REJECTED])),
+    )
+    by_tenant = {row['tenant_id']: row for row in invoice_counts}
+    assign('invoices', {tenant_id: row['reviewable'] for tenant_id, row in by_tenant.items()})
+    assign('decided_invoices', {tenant_id: row['decided'] for tenant_id, row in by_tenant.items()})
+    assign('exceptions', grouped(InvoiceException.objects.filter(tenant_id__in=tenant_ids)))
+
+    def item(key, label, current, target):
+        return {'key': key, 'label': label, 'done': current >= target, 'current': current, 'target': target}
+
+    return {
+        tenant_id: [
+            item('owner-activated', 'Owner accepted the workspace invitation', values['owner_activated'], 1),
+            item('pilot-team', 'Finance or approver user added', values['pilot_team'], 1),
+            item('approved-vendor', 'At least one vendor approved', values['approved_vendors'], 1),
+            item('purchase-orders', 'Sample purchase orders loaded', values['purchase_orders'], 10),
+            item('goods-receipts', 'Sample goods receipts loaded', values['goods_receipts'], 10),
+            item('invoices', 'Invoices reached review or matching', values['invoices'], 20),
+            item('exceptions', 'Representative exception cases created', values['exceptions'], 6),
+            item('invoice-decision', 'At least one invoice approved or rejected', values['decided_invoices'], 1),
+        ]
+        for tenant_id, values in counts.items()
+    }
+
+
 class AdminMe(APIView):
     permission_classes = [IsAdminStaff]
 
@@ -449,11 +510,20 @@ class CompanyListCreate(APIView):
             return Response({"error": "Choose a valid Kriyo product."}, status=400)
         latest_subscription = Subscription.objects.filter(tenant_id=OuterRef("pk")).order_by("-created_at", "-pk")
         owner = Membership.objects.filter(tenant_id=OuterRef("pk"), role=Membership.Role.OWNER).order_by("pk")
+        owner_invitation = Invitation.objects.filter(
+            tenant_id=OuterRef("pk"), role=Membership.Role.OWNER
+        ).order_by("-expires_at", "-pk")
         queryset = queryset.annotate(
             product_plan_id=Subquery(latest_subscription.values("plan_id")[:1]),
             company_plan_name=Subquery(latest_subscription.values("plan__name")[:1]),
             company_subscription_status=Subquery(latest_subscription.values("status")[:1]),
             company_owner_email=Subquery(owner.values("user__email")[:1]),
+            company_owner_invitation_id=Subquery(owner_invitation.values("pk")[:1]),
+            company_owner_invitation_email=Subquery(owner_invitation.values("email")[:1]),
+            company_owner_invitation_expires_at=Subquery(owner_invitation.values("expires_at")[:1]),
+            company_owner_invitation_accepted_at=Subquery(owner_invitation.values("accepted_at")[:1]),
+            company_owner_invitation_delivery_status=Subquery(owner_invitation.values("delivery__status")[:1]),
+            company_owner_invitation_error=Subquery(owner_invitation.values("delivery__error_message")[:1]),
         )
         if product:
             company_setting = CompanyProductAccess.objects.filter(tenant_id=OuterRef("pk"), product=product).values("enabled")[:1]
@@ -495,8 +565,36 @@ class CompanyListCreate(APIView):
         page = paginator.get_page(request.query_params.get("page", 1)) if paginator.count else None
         companies = list(page.object_list) if page else []
         results = TenantSerializer(companies, many=True).data
+        checklists = pilot_onboarding_checklists(company.pk for company in companies) if show_products and companies else {}
+        now = timezone.now()
         for company, result in zip(companies, results):
             result["plan_name"] = company.company_plan_name
+            invitation_id = company.company_owner_invitation_id
+            if invitation_id:
+                invitation_expires_at = company.company_owner_invitation_expires_at
+                result["owner_invitation"] = {
+                    "id": str(invitation_id),
+                    "email": company.company_owner_invitation_email,
+                    "status": "ACCEPTED" if company.company_owner_invitation_accepted_at else
+                    "EXPIRED" if invitation_expires_at <= timezone.now() else
+                    company.company_owner_invitation_delivery_status or "NOT_TRACKED",
+                    "expires_at": invitation_expires_at,
+                    "error_message": company.company_owner_invitation_error or "",
+                }
+            else:
+                result["owner_invitation"] = None
+            if show_products:
+                checklist = checklists[company.pk]
+                completed = sum(item['done'] for item in checklist)
+                age_days = max(0, (now - company.created_at).days)
+                stalled = completed < len(checklist) and age_days >= PILOT_STALLED_AFTER_DAYS
+                result['onboarding_progress'] = {
+                    'completed': completed,
+                    'total': len(checklist),
+                    'percent': round(completed * 100 / len(checklist)),
+                    'stalled': stalled,
+                    'age_days': age_days,
+                }
         if show_products:
             products = companies_product_access({company.pk: company.product_plan_id for company in companies})
             for company, result in zip(companies, results):
@@ -610,6 +708,7 @@ class CompanyListCreate(APIView):
                 'company': TenantSerializer(tenant).data,
                 'subscription': SubscriptionSerializer(sub).data,
                 'owner_invitation': {
+                    'id': str(invitation.id),
                     'status': invitation_delivery.status,
                     'email': email,
                     'expires_at': invitation.expires_at,
@@ -626,101 +725,13 @@ class CompanyDetail(APIView):
         tenant = Tenant.objects.filter(pk=tenant_id, is_deleted=False).first()
         if not tenant:
             return Response({'error': 'Company not found.'}, status=404)
-        from exceptions_app.models import InvoiceException
-        from invoices.models import Invoice
-        from procurement.models import GRN, PurchaseOrder
-        from vendors.models import Vendor
-
         memberships = Membership.objects.filter(tenant=tenant).select_related('user')
         invitations = list(Invitation.objects.filter(tenant=tenant).order_by('-expires_at')[:20])
         deliveries = {
             delivery.invitation_id: delivery
             for delivery in InvitationDelivery.objects.filter(invitation__in=invitations)
         }
-        accepted_owner_invitation = Invitation.objects.filter(
-            tenant=tenant, role=Membership.Role.OWNER, accepted_at__isnull=False
-        ).exists()
-        active_pilot_users = memberships.filter(
-            is_active=True, role__in=[Membership.Role.FINANCE, Membership.Role.APPROVER]
-        ).count()
-        approved_vendors = Vendor.objects.filter(tenant=tenant, approved=True).count()
-        purchase_orders = PurchaseOrder.objects.filter(tenant=tenant).count()
-        receipts = GRN.objects.filter(tenant=tenant).count()
-        invoices = Invoice.objects.filter(
-            tenant=tenant,
-            status__in=[
-                Invoice.Status.REVIEW_REQUIRED,
-                Invoice.Status.MATCHED,
-                Invoice.Status.EXCEPTION,
-                Invoice.Status.APPROVAL_PENDING,
-                Invoice.Status.APPROVED,
-                Invoice.Status.REJECTED,
-                Invoice.Status.PAYMENT_READY,
-                Invoice.Status.EXPORTED,
-            ],
-        ).count()
-        exception_cases = InvoiceException.objects.filter(tenant=tenant).count()
-        decided_invoices = Invoice.objects.filter(
-            tenant=tenant, status__in=[Invoice.Status.APPROVED, Invoice.Status.REJECTED]
-        ).count()
-        pilot_checklist = [
-            {
-                'key': 'owner-activated',
-                'label': 'Owner accepted the workspace invitation',
-                'done': accepted_owner_invitation,
-                'current': int(accepted_owner_invitation),
-                'target': 1,
-            },
-            {
-                'key': 'pilot-team',
-                'label': 'Finance or approver user added',
-                'done': active_pilot_users > 0,
-                'current': active_pilot_users,
-                'target': 1,
-            },
-            {
-                'key': 'approved-vendor',
-                'label': 'At least one vendor approved',
-                'done': approved_vendors > 0,
-                'current': approved_vendors,
-                'target': 1,
-            },
-            {
-                'key': 'purchase-orders',
-                'label': 'Sample purchase orders loaded',
-                'done': purchase_orders >= 10,
-                'current': purchase_orders,
-                'target': 10,
-            },
-            {
-                'key': 'goods-receipts',
-                'label': 'Sample goods receipts loaded',
-                'done': receipts >= 10,
-                'current': receipts,
-                'target': 10,
-            },
-            {
-                'key': 'invoices',
-                'label': 'Invoices reached review or matching',
-                'done': invoices >= 20,
-                'current': invoices,
-                'target': 20,
-            },
-            {
-                'key': 'exceptions',
-                'label': 'Representative exception cases created',
-                'done': exception_cases >= 6,
-                'current': exception_cases,
-                'target': 6,
-            },
-            {
-                'key': 'invoice-decision',
-                'label': 'At least one invoice approved or rejected',
-                'done': decided_invoices > 0,
-                'current': decided_invoices,
-                'target': 1,
-            },
-        ]
+        pilot_checklist = pilot_onboarding_checklists([tenant.pk])[tenant.pk]
         detail = {"company": TenantSerializer(tenant).data,
             "pilot_checklist": pilot_checklist,
             "users": [{"email": m.user.email, "name": m.user.get_full_name(), "role": m.role, "active": m.is_active} for m in memberships],
