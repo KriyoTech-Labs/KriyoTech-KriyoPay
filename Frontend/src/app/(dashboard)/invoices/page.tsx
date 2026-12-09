@@ -27,6 +27,12 @@ type InvoiceLine = {
     taxable_value: string | number;
     gst_rate: string | number;
     gst_amount: string | number;
+    cgst_rate: string | number;
+    cgst_amount: string | number;
+    sgst_rate: string | number;
+    sgst_amount: string | number;
+    igst_rate: string | number;
+    igst_amount: string | number;
     tds_amount: string | number;
 };
 
@@ -34,6 +40,11 @@ type Invoice = {
     id: string;
     invoice_number: string;
     supplier_name?: string;
+    supplier_gstin?: string;
+    supplier_address?: string;
+    buyer_name?: string;
+    buyer_gstin?: string;
+    buyer_address?: string;
     vendor_name?: string;
     branch_name?: string | null;
     branch_code?: string | null;
@@ -130,6 +141,7 @@ function InvoiceRegister() {
     const [suppliers,setSuppliers]=useState<{id:string;name:string}[]>([]);
     const [branches,setBranches]=useState<InvoiceBranch[]>([]);
     const [editingLines, setEditingLines] = useState<InvoiceLine[]>([]);
+    const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set());
 
     function setEditingField(key: keyof Invoice, value: string) {
         setEditing(prev => prev ? { ...prev, [key]: value } : null);
@@ -277,8 +289,8 @@ function InvoiceRegister() {
         if (!editing) return;
         setBusy(editing.id);
         try {
-            const lines = editingLines.filter(line => line.description.trim()).map(line => ({ ...line, quantity: Number(line.quantity), rate: Number(line.rate), taxable_value: Number(line.taxable_value), gst_rate: Number(line.gst_rate), gst_amount: Number(line.gst_amount), tds_amount: Number(line.tds_amount) }));
-            const response = await apiFetch(`/invoices/${editing.id}/`, { method: "PATCH", body: JSON.stringify({ vendor: editing.vendor || null, supplier_name: editing.supplier_name, invoice_number: editing.invoice_number, invoice_date: editing.invoice_date || null, invoice_total: editing.invoice_total, lines }) });
+            const lines = editingLines.filter(line => line.description.trim()).map(line => ({ ...line, quantity: Number(line.quantity), rate: Number(line.rate), taxable_value: Number(line.taxable_value), gst_rate: Number(line.gst_rate), gst_amount: Number(line.gst_amount), cgst_rate: Number(line.cgst_rate), cgst_amount: Number(line.cgst_amount), sgst_rate: Number(line.sgst_rate), sgst_amount: Number(line.sgst_amount), igst_rate: Number(line.igst_rate), igst_amount: Number(line.igst_amount), tds_amount: Number(line.tds_amount) }));
+            const response = await apiFetch(`/invoices/${editing.id}/`, { method: "PATCH", body: JSON.stringify({ vendor: editing.vendor || null, supplier_name: editing.supplier_name, supplier_gstin: editing.supplier_gstin, supplier_address: editing.supplier_address, buyer_name: editing.buyer_name, buyer_gstin: editing.buyer_gstin, buyer_address: editing.buyer_address, invoice_number: editing.invoice_number, invoice_date: editing.invoice_date || null, invoice_total: editing.invoice_total, lines }) });
             const data = await response.json();
             if (!response.ok) {
                 applyFieldErrors(event.currentTarget, data);
@@ -292,8 +304,58 @@ function InvoiceRegister() {
         } finally { setBusy(""); }
     }
 
+    async function deleteInvoice(invoice: Invoice) {
+        if (!await requestConfirmation(`Delete invoice ${invoice.invoice_number || invoice.id}? This cannot be undone.`)) return;
+        setBusy(invoice.id);
+        setMessage("");
+        try {
+            const response = await apiFetch(`/invoices/${invoice.id}/`, { method: "DELETE" });
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.error?.message || data.detail || "Could not delete invoice.");
+            }
+            setMessage("Invoice deleted.");
+            await load();
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Delete failed.");
+        } finally { setBusy(""); }
+    }
+
+    async function bulkDeleteInvoices() {
+        const ids = Array.from(selectedInvoices);
+        if (ids.length === 0) return;
+        if (!await requestConfirmation(`Delete ${ids.length} selected invoice${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
+        setBusy("bulk-delete");
+        setMessage("");
+        try {
+            let deleted = 0;
+            for (const id of ids) {
+                const response = await apiFetch(`/invoices/${id}/`, { method: "DELETE" });
+                if (response.ok) deleted++;
+            }
+            setSelectedInvoices(new Set());
+            setMessage(`${deleted} invoice${deleted > 1 ? 's' : ''} deleted.`);
+            await load();
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Bulk delete failed.");
+        } finally { setBusy(""); }
+    }
+
     function setLine(index: number, key: keyof InvoiceLine, value: string) { setEditingLines(lines => lines.map((line, i) => i === index ? { ...line, [key]: value } : line)); }
-    function addLine() { setEditingLines(lines => [...lines, { description: "", item_code: "", hsn_sac: "", quantity: 1, uom: "", rate: 0, taxable_value: 0, gst_rate: 0, gst_amount: 0, tds_amount: 0 }]); }
+    function addLine() { setEditingLines(lines => [...lines, { description: "", item_code: "", hsn_sac: "", quantity: 1, uom: "", rate: 0, taxable_value: 0, gst_rate: 0, gst_amount: 0, cgst_rate: 0, cgst_amount: 0, sgst_rate: 0, sgst_amount: 0, igst_rate: 0, igst_amount: 0, tds_amount: 0 }]); }
+    const editingTotals = editingLines.reduce((totals, line) => {
+        const componentTax = Number(line.cgst_amount || 0) + Number(line.sgst_amount || 0) + Number(line.igst_amount || 0);
+        const hasComponentTax = componentTax !== 0;
+        return {
+            taxable: totals.taxable + (Number(line.taxable_value) || 0),
+            tax: totals.tax + (hasComponentTax ? componentTax : Number(line.gst_amount) || 0),
+        };
+    }, { taxable: 0, tax: 0 });
+    const calculatedInvoiceTotal = editingTotals.taxable + editingTotals.tax;
+    const hasMissingTaxBreakdown = editingLines.some(line =>
+        Number(line.gst_amount) > 0 &&
+        Number(line.cgst_amount || 0) + Number(line.sgst_amount || 0) + Number(line.igst_amount || 0) === 0
+    );
 
     function actionsFor(invoice: Invoice) {
         if (["QUEUED","RUNNING","RETRY"].includes(invoice.automation?.status||"")) return [];
@@ -302,10 +364,13 @@ function InvoiceRegister() {
             if (extractionEnabled && invoice.document)
                 actions.push({ label: invoice.status === "EXTRACTION_FAILED" ? "Retry extraction" : "Extract fields", key: "extract", className: "text-blue-700" });
             actions.push({ label: "Review", key: "review" }, { label: "Run match", key: "confirm-extraction", className: "text-forest" });
+            // Delete is allowed for editable invoices that aren't financially locked
+            actions.push({ label: "Delete", key: "delete", className: "text-rose-700" });
         }
         if (invoice.status === "MATCHED" && !invoice.financial_locked_at) {
             actions.push({ label: "Review", key: "review" });
             actions.push({ label: "Submit approval", key: "submit-for-approval", className: "text-forest" });
+            actions.push({ label: "Delete", key: "delete", className: "text-rose-700" });
         }
         if (invoice.status === "APPROVAL_PENDING")
             actions.push({ label: "Approve", key: "approve", className: "text-emerald-700" }, { label: "Reject", key: "reject", className: "text-rose-700" });
@@ -335,6 +400,18 @@ function InvoiceRegister() {
     }));
 
     const columns = [
+        { id: "select", label: "", minWidth: 50, render: (row: any) => (
+            <Checkbox
+                checked={selectedInvoices.has(row.id)}
+                onChange={(e) => {
+                    const next = new Set(selectedInvoices);
+                    if (e.target.checked) next.add(row.id);
+                    else next.delete(row.id);
+                    setSelectedInvoices(next);
+                }}
+                size="small"
+            />
+        )},
         { id: "supplier", label: t("Supplier"), minWidth: 180, render: (row: any) => row.supplier },
         { id: "invoice_number", label: t("Invoice number"), minWidth: 135, render: (row: any) => row.invoice_number || "Not recorded" },
         { id: "status", label: t("Status"), minWidth: 185, render: (row: any) => <InvoiceState row={row} /> },
@@ -354,6 +431,7 @@ function InvoiceRegister() {
                             variant={["review", "approve", "submit-for-approval"].includes(item.key) ? "outlined" : "text"}
                             onClick={() => {
                                 if (item.key === "review") { setEditing(invoice); setEditingLines(invoice.lines || []); }
+                                else if (item.key === "delete") { void deleteInvoice(invoice); }
                                 else void action(invoice, item.key);
                             }}
                         >
@@ -394,6 +472,17 @@ function InvoiceRegister() {
                     </Stack>
                 )}
             </Box>
+
+            {selectedInvoices.size > 0 && (
+                <Box sx={{ mt: 2, p: 2, bgcolor: "warning.light", border: "1px solid", borderColor: "warning.main", borderRadius: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
+                    <Typography variant="body2" color="warning.dark">
+                        {t("{count} invoice{plural} selected", { count: selectedInvoices.size, plural: selectedInvoices.size > 1 ? "s" : "" })}
+                    </Typography>
+                    <Button variant="contained" color="error" size="small" onClick={bulkDeleteInvoices} disabled={busy === "bulk-delete"} startIcon={busy === "bulk-delete" ? <CircularProgress size={14} color="inherit" /> : <FilePlus2 size={14} />} >
+                        {busy === "bulk-delete" ? t("Deleting...") : t("Delete selected")}
+                    </Button>
+                </Box>
+            )}
 
             {message && !editing && <WorkflowFeedback message={message} onRefresh={() => load()}/>}
             <LiveData onRefresh={() => load(true)} interval={30000} paused={Boolean(uploadOpen || editing || busy || loading)}/>
@@ -557,6 +646,21 @@ function InvoiceRegister() {
                                         sx={{ mt: 2, width: "100%" }}
                                     />
                                 </Box>
+                                {([['supplier_gstin', 'Supplier GSTIN'], ['supplier_address', 'Supplier address'], ['buyer_name', 'Buyer name'], ['buyer_gstin', 'Buyer GSTIN'], ['buyer_address', 'Buyer address']] as const).map(([key, label]) => (
+                                    <Box key={key} className="text-xs font-semibold">
+                                        <TextField
+                                            name={key}
+                                            label={t(label)}
+                                            type="text"
+                                            value={editing[key] || ''}
+                                            size="small"
+                                            multiline={key.endsWith('address')}
+                                            minRows={key.endsWith('address') ? 2 : undefined}
+                                            onChange={(event) => setEditingField(key, event.target.value)}
+                                            sx={{ mt: 2, width: '100%' }}
+                                        />
+                                    </Box>
+                                ))}
                                 <Box key="invoice_number" className="text-xs font-semibold">
                                     <TextField
                                         name="invoice_number"
@@ -602,11 +706,33 @@ function InvoiceRegister() {
                                 </Box>
                                 <Button type="button" onClick={addLine} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-forest">{t("Add line")}</Button>
                             </Box>
+                            {hasMissingTaxBreakdown && editing.document && extractionEnabled && (
+                                <Alert
+                                    severity="warning"
+                                    className="mt-3"
+                                    action={(
+                                        <Button
+                                            color="inherit"
+                                            size="small"
+                                            disabled={busy === editing.id}
+                                            onClick={() => {
+                                                const invoice = editing;
+                                                setEditing(null);
+                                                void action(invoice, "extract");
+                                            }}
+                                        >
+                                            {t("Retry extraction")}
+                                        </Button>
+                                    )}
+                                >
+                                    {t("GST component amounts are missing from this extraction. Retry extraction to read the CGST, SGST, or IGST breakdown from the source invoice.")}
+                                </Alert>
+                            )}
                             <Box className="mt-3 space-y-3">
                                 {editingLines.map((line, index) => (
                                     <Box key={index} className="rounded-lg border border-line p-3">
                                         <Box className="grid gap-2 sm:grid-cols-4">
-                                            {([["description", "Description", "text"], ["item_code", "Item code", "text"], ["quantity", "Quantity", "number"], ["uom", "UOM", "text"], ["rate", "Rate", "number"], ["taxable_value", "Taxable value", "number"], ["gst_rate", "GST %", "number"], ["gst_amount", "GST amount", "number"]] as const).map(([key, label, type]) => (
+                                            {([["description", "Description", "text"], ["item_code", "Item code", "text"], ["quantity", "Quantity", "number"], ["uom", "UOM", "text"], ["rate", "Rate", "number"], ["taxable_value", "Taxable value", "number"], ["gst_rate", "GST %", "number"], ["gst_amount", "GST amount", "number"], ["cgst_rate", "CGST %", "number"], ["cgst_amount", "CGST amount", "number"], ["sgst_rate", "SGST %", "number"], ["sgst_amount", "SGST amount", "number"], ["igst_rate", "IGST %", "number"], ["igst_amount", "IGST amount", "number"]] as const).map(([key, label, type]) => (
                                                 <Box key={key} className="text-[10px] font-semibold text-slate-600">
                                                     {label}
                                                     <TextField
@@ -634,6 +760,16 @@ function InvoiceRegister() {
                                         actionLabel={t("Add line item")}
                                     />
                                 )}
+                            </Box>
+                            <Box className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-slate-50 px-4 py-3">
+                                <Box>
+                                    <Typography variant="caption" className="block text-slate-600">{t("Taxable subtotal")}: {money(editingTotals.taxable.toFixed(2))}</Typography>
+                                    <Typography variant="caption" className="block text-slate-600">{t("GST total")}: {money(editingTotals.tax.toFixed(2))}</Typography>
+                                </Box>
+                                <Box className="text-right">
+                                    <Typography variant="caption" className="block text-slate-600">{t("Invoice total")}: {money(editing.invoice_total)}</Typography>
+                                    <Typography variant="subtitle1" className="font-bold text-forest">{t("Calculated total (₹)")}: {money(calculatedInvoiceTotal.toFixed(2))}</Typography>
+                                </Box>
                             </Box>
                             <Box className="mt-6 flex justify-end gap-2">
                                 <Button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-line px-4 py-2 text-xs font-semibold">{t("Cancel")}</Button>

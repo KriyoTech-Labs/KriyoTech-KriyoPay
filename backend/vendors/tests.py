@@ -8,6 +8,7 @@ from django.test import override_settings
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
+from invoices.tasks import _clean_line_data
 from vendors.services import ManualExtractionProvider, NvidiaExtractionProvider, get_extraction_provider
 
 
@@ -33,6 +34,29 @@ class FakeDocumentFile:
         return io.BytesIO(self.data)
 
 
+def test_line_cleaning_keeps_cgst_sgst_and_igst_amounts_numeric():
+    cleaned = _clean_line_data(
+        {
+            'cgst_rate': '9.0%',
+            'cgst_amount': '36.00',
+            'sgst_rate': '9.0%',
+            'sgst_amount': '36.00',
+            'igst_rate': '18%',
+            'igst_amount': '72.00',
+        },
+        {'cgst_rate', 'cgst_amount', 'sgst_rate', 'sgst_amount', 'igst_rate', 'igst_amount'},
+    )
+
+    assert cleaned == {
+        'cgst_rate': '9.0',
+        'cgst_amount': '36.00',
+        'sgst_rate': '9.0',
+        'sgst_amount': '36.00',
+        'igst_rate': '18',
+        'igst_amount': '72.00',
+    }
+
+
 @override_settings(
     EXTRACTION_PROVIDER='nvidia', NVIDIA_API_KEY='unit-test-key', NVIDIA_EXTRACTION_MODEL='nvidia-test-vision-model'
 )
@@ -41,11 +65,29 @@ def test_nvidia_extraction_sends_document_and_returns_review_draft(monkeypatch):
         {
             'fields': {
                 'supplier_name': 'Northwind',
+                'supplier_gstin': '27AAAAA0000A1Z5',
+                'supplier_address': '1 Supplier Road, Pune',
+                'buyer_name': 'Northwind Manufacturing Ltd',
+                'buyer_gstin': '27BBBBB0000B1Z4',
+                'buyer_address': '2 Buyer Road, Pune',
                 'invoice_number': 'NW-42',
                 'invoice_total': '118.00',
                 'made_up_field': 'ignored',
             },
-            'lines': [{'description': 'Consulting', 'taxable_value': '100.00', 'untrusted': 'ignored'}],
+            'lines': [
+                {
+                    'description': 'Nirma',
+                    'hsn_sac': '34029011',
+                    'taxable_value': '400.00',
+                    'gst_rate': '18',
+                    'gst_amount': '72.00',
+                    'cgst_rate': '9',
+                    'cgst_amount': '36.00',
+                    'sgst_rate': '9',
+                    'sgst_amount': '36.00',
+                    'untrusted': 'ignored',
+                }
+            ],
             'confidence': {'supplier_name': 0.91, 'invoice_total': 0.8, 'missing_field': 0.99},
             'warnings': ['Please confirm the supplier details'],
         }
@@ -72,6 +114,14 @@ def test_nvidia_extraction_sends_document_and_returns_review_draft(monkeypatch):
     assert 'integrate.api.nvidia.com/v1/chat/completions' in captured['url']
     assert captured['headers']['Authorization'] == 'Bearer unit-test-key'
     assert captured['payload']['model'] == 'nvidia-test-vision-model'
+    prompt = captured['payload']['messages'][0]['content'][0]['text']
+    assert 'supplier_gstin' in prompt and 'buyer_gstin' in prompt
+    assert 'read the labeled seller/supplier/from and buyer/customer/bill-to sections separately' in prompt
+    assert 'return both component rates and amounts' in prompt
+    assert 'treat their printed per-line rates and amounts as required fields' in prompt
+    assert 'cgst_amount="36"' in prompt and 'sgst_amount="36"' in prompt
+    assert '"Total Amount with Tax" as invoice_total' in prompt
+    assert 'add a warning describing the mismatch' in prompt
     pages = captured['payload']['messages'][0]['content'][1:]
     assert len(pages) == 2
     for page in pages:
@@ -80,9 +130,30 @@ def test_nvidia_extraction_sends_document_and_returns_review_draft(monkeypatch):
         with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
             assert image.format == 'JPEG'
             image.verify()
-    assert output['fields'] == {'supplier_name': 'Northwind', 'invoice_number': 'NW-42', 'invoice_total': '118.00'}
+    assert output['fields'] == {
+        'supplier_name': 'Northwind',
+        'supplier_gstin': '27AAAAA0000A1Z5',
+        'supplier_address': '1 Supplier Road, Pune',
+        'buyer_name': 'Northwind Manufacturing Ltd',
+        'buyer_gstin': '27BBBBB0000B1Z4',
+        'buyer_address': '2 Buyer Road, Pune',
+        'invoice_number': 'NW-42',
+        'invoice_total': '118.00',
+    }
     assert output['confidence'] == {'supplier_name': 0.91, 'invoice_total': 0.8}
-    assert output['lines'] == [{'description': 'Consulting', 'taxable_value': '100.00'}]
+    assert output['lines'] == [
+        {
+            'description': 'Nirma',
+            'hsn_sac': '34029011',
+            'taxable_value': '400.00',
+            'gst_rate': '18',
+            'gst_amount': '72.00',
+            'cgst_rate': '9',
+            'cgst_amount': '36.00',
+            'sgst_rate': '9',
+            'sgst_amount': '36.00',
+        }
+    ]
     assert output['warnings'] == ['Please confirm the supplier details']
     assert get_extraction_provider().__class__ is NvidiaExtractionProvider
 

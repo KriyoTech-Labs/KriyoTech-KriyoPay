@@ -508,6 +508,10 @@ NVIDIA_API_KEY = os.getenv('NVIDIA_API_KEY', '')
 NVIDIA_MODEL = os.getenv('NVIDIA_MODEL', 'nvidia/nemotron-3-ultra-550b-a55b')
 NVIDIA_EXTRACTION_MODEL = os.getenv('NVIDIA_EXTRACTION_MODEL', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning')
 
+# Invoice Automation
+INVOICE_AUTO_MATCH_CONFIDENCE_THRESHOLD = float(os.getenv('INVOICE_AUTO_MATCH_CONFIDENCE_THRESHOLD', '0.90'))
+EXTRACTION_STALE_SECONDS = int(os.getenv('EXTRACTION_STALE_SECONDS', '900'))
+
 # DRF Spectacular
 SPECTACULAR_SETTINGS = {
     "TITLE": "KriyoConnect API",

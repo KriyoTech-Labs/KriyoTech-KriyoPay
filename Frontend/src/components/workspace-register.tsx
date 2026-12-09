@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { apiFetch } from "@/lib/api";
 import { apiError } from "@/lib/finance";
+import { MainCard } from "@/mantis/components/main-card";
 
 export type Register = {
   name: string; endpoint: string;
@@ -166,7 +167,7 @@ export function WorkspaceRegister({ title, description, registers, children, emb
         {t(item.name)}
       </Button>)}
     </div>}
-    <section className="enterprise-panel overflow-hidden" aria-label={t(register.name)}>
+    <MainCard component="section" withContent={false} aria-label={t(register.name)} sx={{ overflow: "hidden" }}>
       <form onSubmit={submitSearch} className="enterprise-toolbar">
         <Input type="search" aria-label={t("Search records")} placeholder={t("Search records")} value={input}
           onChange={event => setInput(event.target.value)} className="w-full sm:max-w-xs" maxLength={200} />
@@ -206,7 +207,7 @@ export function WorkspaceRegister({ title, description, registers, children, emb
             onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(0); }} />
         </>}
       </RegisterState>
-    </section>
+    </MainCard>
     {children}
   </>;
   if (embedded) return <section className="space-y-3" aria-label={t(title)}>

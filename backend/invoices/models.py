@@ -34,6 +34,10 @@ class Invoice(models.Model):
     document = models.ForeignKey(Document, null=True, blank=True, on_delete=models.PROTECT)
     supplier_name = models.CharField(max_length=200, blank=True)
     supplier_gstin = models.CharField(max_length=15, blank=True)
+    supplier_address = models.TextField(blank=True)
+    buyer_name = models.CharField(max_length=200, blank=True)
+    buyer_gstin = models.CharField(max_length=15, blank=True)
+    buyer_address = models.TextField(blank=True)
     invoice_number = models.CharField(max_length=100, blank=True)
     invoice_date = models.DateField(null=True, blank=True)
     due_date = models.DateField(null=True, blank=True)
@@ -117,6 +121,12 @@ class InvoiceLine(models.Model):
     taxable_value = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     gst_rate = models.DecimalField(max_digits=6, decimal_places=3, default=0)
     gst_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    cgst_rate = models.DecimalField(max_digits=6, decimal_places=3, default=0)
+    cgst_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    sgst_rate = models.DecimalField(max_digits=6, decimal_places=3, default=0)
+    sgst_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    igst_rate = models.DecimalField(max_digits=6, decimal_places=3, default=0)
+    igst_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     tds_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
 
     class Meta:

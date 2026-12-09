@@ -31,14 +31,49 @@ def _clean_numeric_value(value):
     return cleaned
 
 
+def _normalize_hsn_sac(value):
+    """Convert HSN/SAC from scientific notation to plain string (e.g., 9.6E+07 -> 96000000)."""
+    if value is None:
+        return None
+    str_val = str(value).strip()
+    if not str_val:
+        return None
+    # Handle scientific notation
+    if 'E' in str_val.upper():
+        try:
+            # Convert to int to remove scientific notation
+            num = float(str_val)
+            if num == int(num):
+                return str(int(num))
+            return str(num)
+        except (ValueError, OverflowError):
+            return str_val
+    return str_val
+
+
 def _clean_line_data(line, allowed_fields):
     """Clean line data before saving to InvoiceLine."""
     cleaned = {}
-    numeric_fields = {'quantity', 'uom', 'rate', 'taxable_value', 'gst_rate', 'gst_amount', 'tds_amount'}
+    numeric_fields = {
+        'quantity',
+        'rate',
+        'taxable_value',
+        'gst_rate',
+        'gst_amount',
+        'cgst_rate',
+        'cgst_amount',
+        'sgst_rate',
+        'sgst_amount',
+        'igst_rate',
+        'igst_amount',
+        'tds_amount',
+    }
     for key, value in line.items():
         if key not in allowed_fields:
             continue
-        if key in numeric_fields:
+        if key == 'hsn_sac':
+            cleaned[key] = _normalize_hsn_sac(value)
+        elif key in numeric_fields:
             cleaned[key] = _clean_numeric_value(value)
         else:
             cleaned[key] = value
@@ -205,7 +240,16 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             ):
                 return {'status': 'STALE_RESULT_IGNORED'}
             fields = output.get('fields', {})
-            for field in ('supplier_name', 'supplier_gstin', 'invoice_number', 'po_number'):
+            for field in (
+                'supplier_name',
+                'supplier_gstin',
+                'supplier_address',
+                'buyer_name',
+                'buyer_gstin',
+                'buyer_address',
+                'invoice_number',
+                'po_number',
+            ):
                 if field in fields:
                     setattr(invoice, field, fields[field] or '')
             for field in ('invoice_date', 'due_date'):
@@ -216,6 +260,41 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                     cleaned_value = _clean_numeric_value(fields[field])
                     setattr(invoice, field, cleaned_value if cleaned_value is not None else 0)
             invoice.save()
+            def _infer_gst_breakdown(line, invoice_gst_total=None, all_line_gst_amounts=None):
+                """Infer CGST/SGST/IGST from combined GST fields for Indian invoices."""
+                cleaned = dict(line)
+                # If we have gst_rate/gst_amount but no cgst/sgst/igst, infer them
+                gst_rate = _clean_numeric_value(line.get('gst_rate'))
+                gst_amount = _clean_numeric_value(line.get('gst_amount'))
+                has_cgst = line.get('cgst_rate') or line.get('cgst_amount')
+                has_sgst = line.get('sgst_rate') or line.get('sgst_amount')
+                has_igst = line.get('igst_rate') or line.get('igst_amount')
+
+                if gst_rate is not None and gst_amount is not None and not (has_cgst or has_sgst or has_igst):
+                    # Use header GST total to determine if line gst_amount is total or per-component
+                    if invoice_gst_total is not None:
+                        header_gst = _clean_numeric_value(invoice_gst_total)
+                        if header_gst is not None and float(gst_amount) > 0:
+                            sum_line_gst = sum(float(_clean_numeric_value(l.get('gst_amount')) or 0) for l in all_line_gst_amounts) if all_line_gst_amounts else float(gst_amount)
+                            ratio = float(header_gst) / sum_line_gst if sum_line_gst > 0 else 0
+
+                            if 0.9 <= ratio <= 1.1:
+                                # Header GST ≈ sum of line GST amounts → line gst_rate is TOTAL rate
+                                # Cannot auto-split without knowing intra/inter state
+                                # Leave cgst/sgst/igst blank for user to fill during review
+                                pass
+                            elif 1.8 <= ratio <= 2.2:
+                                # Header GST ≈ 2x sum of line GST → line gst_amount is PER-COMPONENT
+                                # This means line shows CGST or SGST only, duplicate for both
+                                cleaned['cgst_rate'] = gst_rate
+                                cleaned['cgst_amount'] = gst_amount
+                                cleaned['sgst_rate'] = gst_rate
+                                cleaned['sgst_amount'] = gst_amount
+                                return cleaned
+                    # Default: leave cgst/sgst/igst blank - user will fill during review
+                    # Don't guess the split
+                return cleaned
+
             extracted_lines = output.get('lines', [])
             if extracted_lines:
                 invoice.lines.all().delete()
@@ -229,10 +308,18 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                     'taxable_value',
                     'gst_rate',
                     'gst_amount',
+                    'cgst_rate',
+                    'cgst_amount',
+                    'sgst_rate',
+                    'sgst_amount',
+                    'igst_rate',
+                    'igst_amount',
                     'tds_amount',
                 }
+                invoice_gst_total = output.get('fields', {}).get('gst_total')
                 for line_no, line in enumerate(extracted_lines, 1):
-                    cleaned_line = _clean_line_data(line, allowed_line_fields)
+                    inferred_line = _infer_gst_breakdown(line, invoice_gst_total, extracted_lines)
+                    cleaned_line = _clean_line_data(inferred_line, allowed_line_fields)
                     InvoiceLine.objects.create(
                         tenant=invoice.tenant,
                         invoice=invoice,

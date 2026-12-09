@@ -13,8 +13,8 @@ export function EnterpriseHeading({ title, titleIcon, description, actions, clas
   return <Box component="header" className={className}
     sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: "12px 24px", minWidth: 0 }}>
     <Box sx={{ minWidth: 0 }}>
-      <Typography component="h1" variant="h3"
-        sx={{ display: "flex", alignItems: "center", gap: 1.5, overflowWrap: "anywhere" }}>{titleIcon}{t(title)}</Typography>
+      <Typography component="h1" variant="h4"
+        sx={{ display: "flex", alignItems: "center", gap: 1.5, overflowWrap: "anywhere", fontWeight: 700 }}>{titleIcon}{t(title)}</Typography>
       {description && <Typography color="text.secondary" sx={{ mt: 0.75 }}>{t(description)}</Typography>}
     </Box>
     {actions && <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>{actions}</Stack>}

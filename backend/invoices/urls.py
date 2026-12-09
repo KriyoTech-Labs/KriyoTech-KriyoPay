@@ -109,6 +109,12 @@ urlpatterns = [
         InvoiceViewSet.as_view({"post": "extract"}),
         name="invoice-extract-legacy",
     ),
+    # Accept clients that omit trailing slash on invoice detail (DELETE, PATCH, etc.)
+    path(
+        "invoices/<uuid:pk>",
+        InvoiceViewSet.as_view({"get": "retrieve", "patch": "partial_update", "delete": "destroy"}),
+        name="invoice-detail-legacy",
+    ),
     path("auth/accept-invitation", AcceptInvitation.as_view()), path("users/invite", InviteUser.as_view()),
     path("users", UserList.as_view()), path("users/<uuid:user_id>/role", UserList.as_view()),
     path("dashboard/summary", Summary.as_view()), path("exceptions", ExceptionList.as_view()),
