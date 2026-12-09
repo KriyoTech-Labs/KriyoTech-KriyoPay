@@ -74,7 +74,7 @@ export const pwaOptions = {
   disable: process.env.NODE_ENV === 'development',
   importScripts: ["/clear-legacy-api-cache.js"],
   // The App Router manifest is build metadata and is not served at /_next/app-build-manifest.json.
-  buildExcludes: ["app-build-manifest.json"],
+  buildExcludes: ["app-build-manifest.json", /dynamic-css-manifest\.json$/],
   runtimeCaching: [
     {
       urlPattern: ({ url, sameOrigin }) =>
