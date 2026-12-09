@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fonts are self-hosted via next/font in layout.tsx - no external @import needed */
+/* Use system font stacks so production builds do not need Google Fonts network access. */
 
 * {
   box-sizing: border-box;
@@ -20,11 +20,10 @@ input {
 
 @layer base {
   :root {
-    /* Font variables injected by next/font via layout.tsx className */
-    --font-sans: var(--font-ibm-plex-sans), var(--font-space-grotesk), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-mono: var(--font-jetbrains-mono), var(--font-space-mono), ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    --font-display: var(--font-space-grotesk), var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
-    --font-industrial: var(--font-ibm-plex-sans), var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --font-display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-industrial: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
     --brand-green: #16734A; --brand-cream: #E8DCC4;
     --brand-canvas: #F5F7F5; --brand-surface: #FFFFFF; --brand-subtle: #F0F4F1;
