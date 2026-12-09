@@ -581,3 +581,39 @@ def test_credit_note_cannot_reduce_payable_below_allocated_payment():
     )
     assert response.status_code == HTTPStatus.CONFLICT
     assert invoice_net_payable(invoice) == Decimal('100')
+
+
+@pytest.mark.django_db(transaction=True)
+def test_duplicate_invoice_file_stays_in_exception_review(tmp_path, monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from invoices.models import ExtractionResult
+
+    tenant = Tenant.objects.create(name='Duplicate invoice upload', workspace_key='duplicate-invoice-upload')
+    finance = User.objects.create_user(username='duplicate@upload.test', email='duplicate@upload.test')
+    Membership.objects.create(tenant=tenant, user=finance, role='FINANCE')
+    client = APIClient()
+    client.force_authenticate(user=finance)
+    monkeypatch.setattr('admin_console.services.has_feature', lambda tenant, feature: True)
+    monkeypatch.setattr('invoices.tasks.extract_invoice.delay', lambda *args, **kwargs: None)
+    source = b'%PDF-1.4 duplicate invoice fixture'
+
+    with override_settings(EXTRACTION_PROVIDER='test-provider', MEDIA_ROOT=tmp_path):
+        first = client.post('/api/v1/invoices/', {
+            'file': SimpleUploadedFile('first.pdf', source, content_type='application/pdf'),
+        }, format='multipart', HTTP_X_WORKSPACE=tenant.workspace_key)
+        assert first.status_code == HTTPStatus.CREATED, first.data
+        first_invoice = Invoice.objects.get(pk=first.data['id'])
+        assert first_invoice.status == Invoice.Status.EXTRACTING
+
+        duplicate = client.post('/api/v1/invoices/', {
+            'file': SimpleUploadedFile('duplicate.pdf', source, content_type='application/pdf'),
+        }, format='multipart', HTTP_X_WORKSPACE=tenant.workspace_key)
+        assert duplicate.status_code == HTTPStatus.CREATED, duplicate.data
+        duplicate_invoice = Invoice.objects.get(pk=duplicate.data['id'])
+        assert duplicate_invoice.status == Invoice.Status.EXCEPTION
+        assert duplicate_invoice.exceptions.filter(code='DUPLICATE_INVOICE').exists()
+        check = DuplicateCheck.objects.get(invoice=duplicate_invoice)
+        assert check.candidate_invoice_id == first_invoice.id
+        assert ExtractionResult.objects.filter(invoice=first_invoice).count() == 1
+        assert not ExtractionResult.objects.filter(invoice=duplicate_invoice).exists()

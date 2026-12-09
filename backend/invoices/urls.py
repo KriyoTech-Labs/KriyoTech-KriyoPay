@@ -103,6 +103,12 @@ urlpatterns = [
     path("auth/me", Me.as_view()), path("auth/workspaces", MyWorkspaces.as_view()),
     path("branches", Branches.as_view()), path("branches/<uuid:branch_id>", Branches.as_view()), path("branch-assignments", BranchAssignments.as_view()),
     path("settings", TenantSettings.as_view()),
+    # Accept older clients that omit the trailing slash on extraction POSTs.
+    path(
+        "invoices/<uuid:pk>/extract",
+        InvoiceViewSet.as_view({"post": "extract"}),
+        name="invoice-extract-legacy",
+    ),
     path("auth/accept-invitation", AcceptInvitation.as_view()), path("users/invite", InviteUser.as_view()),
     path("users", UserList.as_view()), path("users/<uuid:user_id>/role", UserList.as_view()),
     path("dashboard/summary", Summary.as_view()), path("exceptions", ExceptionList.as_view()),

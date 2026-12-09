@@ -58,6 +58,8 @@ const nextConfig = {
             // DRF's invoice router requires the root trailing slash. Keep it
             // explicit because Next's catch-all rewrite can normalize it away.
             { source: "/api/v1/invoices/", destination: `${backend}/api/v1/invoices/` },
+            // Preserve trailing slashes on detail actions such as invoice extraction.
+            { source: "/api/v1/invoices/:invoiceId/:action/", destination: `${backend}/api/v1/invoices/:invoiceId/:action/` },
             { source: "/api/v1/:path*", destination: `${backend}/api/v1/:path*` },
           ];
         },

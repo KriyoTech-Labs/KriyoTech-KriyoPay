@@ -1,3 +1,5 @@
+import logging
+import re
 import uuid
 from datetime import timedelta
 
@@ -13,6 +15,36 @@ from audit.models import AuditLog
 from invoices.models import ExtractionResult, Invoice, InvoiceLine
 from notifications.models import Notification, NotificationPreference
 from vendors.services import TransientExtractionError, get_extraction_provider
+
+
+def _clean_numeric_value(value):
+    """Clean extracted numeric strings: remove %, commas, spaces, convert to Decimal-compatible string."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return str(value)
+    # Remove %, commas, currency symbols, spaces
+    cleaned = re.sub(r'[%,₹$\s]', '', str(value))
+    # Handle empty string
+    if cleaned == '':
+        return None
+    return cleaned
+
+
+def _clean_line_data(line, allowed_fields):
+    """Clean line data before saving to InvoiceLine."""
+    cleaned = {}
+    numeric_fields = {'quantity', 'uom', 'rate', 'taxable_value', 'gst_rate', 'gst_amount', 'tds_amount'}
+    for key, value in line.items():
+        if key not in allowed_fields:
+            continue
+        if key in numeric_fields:
+            cleaned[key] = _clean_numeric_value(value)
+        else:
+            cleaned[key] = value
+    return cleaned
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task
@@ -181,7 +213,8 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                     setattr(invoice, field, parse_date(fields[field]) if fields[field] else None)
             for field in ('taxable_total', 'gst_total', 'tds_total', 'invoice_total'):
                 if field in fields:
-                    setattr(invoice, field, fields[field] or 0)
+                    cleaned_value = _clean_numeric_value(fields[field])
+                    setattr(invoice, field, cleaned_value if cleaned_value is not None else 0)
             invoice.save()
             extracted_lines = output.get('lines', [])
             if extracted_lines:
@@ -199,11 +232,12 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                     'tds_amount',
                 }
                 for line_no, line in enumerate(extracted_lines, 1):
+                    cleaned_line = _clean_line_data(line, allowed_line_fields)
                     InvoiceLine.objects.create(
                         tenant=invoice.tenant,
                         invoice=invoice,
                         line_no=line_no,
-                        **{key: value for key, value in line.items() if key in allowed_line_fields},
+                        **{key: value for key, value in cleaned_line.items() if value is not None},
                     )
             if extraction:
                 extraction.provider = settings.EXTRACTION_PROVIDER
@@ -238,6 +272,15 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             )
         return {'status': 'COMPLETED', 'invoice_id': str(invoice.id)}
     except Exception as error:
+        # Keep provider details and invoice contents out of logs while making
+        # otherwise generic extraction failures diagnosable by operators.
+        logger.error(
+            'Invoice extraction failed: invoice_id=%s extraction_id=%s provider=%s error_type=%s',
+            invoice_id,
+            extraction_id or getattr(extraction, 'id', None),
+            settings.EXTRACTION_PROVIDER,
+            type(error).__name__,
+        )
         retry = False
         with transaction.atomic():
             invoice = Invoice.objects.select_for_update().get(id=invoice_id)

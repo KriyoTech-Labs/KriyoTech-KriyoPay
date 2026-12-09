@@ -224,8 +224,12 @@ function InvoiceRegister() {
         try {
             const response = await apiFetch(`/invoices/${invoice.id}/${name}/`, { method, body: method === "POST" ? JSON.stringify({}) : undefined });
             if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error?.message || (typeof data.detail === "string" ? data.detail : Array.isArray(data.detail) ? data.detail.join(" ") : "This action could not be completed."));
+                const contentType = response.headers.get("content-type") || "";
+                if (contentType.includes("json")) {
+                    const data = await response.json();
+                    throw new Error(data.error?.message || (typeof data.detail === "string" ? data.detail : Array.isArray(data.detail) ? data.detail.join(" ") : "This action could not be completed."));
+                }
+                throw new Error(`This action could not be completed (HTTP ${response.status}). The server returned an unexpected response; check the backend log for details.`);
             }
             showNotice(name === "extract" ? "Extraction request accepted. Watch the invoice status for its result." : "Invoice action completed.", "success");
             setMessage(`Invoice ${invoice.invoice_number || "record"}: ${pretty(name.replaceAll("-", "_"))} completed.`);

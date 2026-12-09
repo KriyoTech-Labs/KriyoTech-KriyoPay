@@ -41,8 +41,10 @@ from config.branch_scope import (
 )
 from documents.models import Document
 from exceptions_app.models import InvoiceException
-from tenants.models import Branch, Tenant
-from .models import ExtractionResult, Invoice
+from tenants.models import Branch, Tenant, default_branch_for
+from .models import DuplicateCheck, ExtractionResult, Invoice
+from .extraction import queue_invoice_extraction
+from .policies import ensure_invoice_editable
 from procurement.models import GRN, PurchaseOrder
 from vendors.models import Vendor
 from matching.models import MatchingSetting
@@ -780,7 +782,8 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
                     )
                     invoice.status = Invoice.Status.EXCEPTION
                     invoice.save(update_fields=['status', 'updated_at'])
-                queue_invoice_extraction(invoice, request.user)
+                if not duplicate:
+                    queue_invoice_extraction(invoice, request.user)
             return Response(InvoiceSerializer(invoice, context={'request': request}).data, status=201)
         return super().create(request, *args, **kwargs)
 
