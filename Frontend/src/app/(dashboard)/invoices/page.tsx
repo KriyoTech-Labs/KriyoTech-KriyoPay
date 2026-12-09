@@ -130,6 +130,10 @@ function InvoiceRegister() {
     const [suppliers,setSuppliers]=useState<{id:string;name:string}[]>([]);
     const [branches,setBranches]=useState<InvoiceBranch[]>([]);
     const [editingLines, setEditingLines] = useState<InvoiceLine[]>([]);
+
+    function setEditingField(key: keyof Invoice, value: string) {
+        setEditing(prev => prev ? { ...prev, [key]: value } : null);
+    }
     const [workflowEnabled,setWorkflowEnabled]=useState(false);
     const [extractionEnabled, setExtractionEnabled] = useState(false);
     const [page, setPage] = useState(0);
@@ -271,15 +275,13 @@ function InvoiceRegister() {
     async function saveReview(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!editing) return;
-        const formElement = event.currentTarget;
-        const form = new FormData(formElement);
         setBusy(editing.id);
         try {
             const lines = editingLines.filter(line => line.description.trim()).map(line => ({ ...line, quantity: Number(line.quantity), rate: Number(line.rate), taxable_value: Number(line.taxable_value), gst_rate: Number(line.gst_rate), gst_amount: Number(line.gst_amount), tds_amount: Number(line.tds_amount) }));
-            const response = await apiFetch(`/invoices/${editing.id}/`, { method: "PATCH", body: JSON.stringify({ vendor: form.get("vendor") || null, supplier_name: form.get("supplier_name"), invoice_number: form.get("invoice_number"), invoice_date: form.get("invoice_date") || null, invoice_total: form.get("invoice_total"), lines }) });
+            const response = await apiFetch(`/invoices/${editing.id}/`, { method: "PATCH", body: JSON.stringify({ vendor: editing.vendor || null, supplier_name: editing.supplier_name, invoice_number: editing.invoice_number, invoice_date: editing.invoice_date || null, invoice_total: editing.invoice_total, lines }) });
             const data = await response.json();
             if (!response.ok) {
-                applyFieldErrors(formElement, data);
+                applyFieldErrors(event.currentTarget, data);
                 throw new Error(data.error?.message || data.detail || "Could not save invoice fields.");
             }
             setEditing(null);
@@ -531,8 +533,9 @@ function InvoiceRegister() {
                                     <SelectField
                                         name="vendor"
                                         label={t("Linked supplier")}
-                                        required
+                                        // required
                                         value={editing.vendor||""}
+                                        onChange={(e) => setEditingField("vendor", (e.target as HTMLSelectElement).value)}
                                         size="small"
                                         native
                                         options={[
@@ -542,26 +545,37 @@ function InvoiceRegister() {
                                     />
                                     <Typography variant="caption" className="mt-1 text-xs text-slate-500">{t("Choose the supplier record used for approvals and payment.")}</Typography>
                                 </Box>
-                                {[["supplier_name", "Supplier", editing.supplier_name || editing.vendor_name || ""], ["invoice_number", "Invoice number", editing.invoice_number]].map(([name, label, value]) => (
-                                    <Box key={name} className="text-xs font-semibold">
-                                        <TextField
-                                            name={name}
-                                            label={label}
-                                            type="text"
-                                            value={value}
-                                            required={true}
-                                            size="small"
-                                            sx={{ mt: 2, width: "100%" }}
-                                        />
-                                    </Box>
-                                ))}
+                                <Box key="supplier_name" className="text-xs font-semibold">
+                                    <TextField
+                                        name="supplier_name"
+                                        label={t("Supplier")}
+                                        type="text"
+                                        value={editing.supplier_name || editing.vendor_name || ""}
+                                        required={true}
+                                        size="small"
+                                        onChange={(e) => setEditingField("supplier_name", e.target.value)}
+                                        sx={{ mt: 2, width: "100%" }}
+                                    />
+                                </Box>
+                                <Box key="invoice_number" className="text-xs font-semibold">
+                                    <TextField
+                                        name="invoice_number"
+                                        label={t("Invoice number")}
+                                        type="text"
+                                        value={editing.invoice_number}
+                                        required={true}
+                                        size="small"
+                                        onChange={(e) => setEditingField("invoice_number", e.target.value)}
+                                        sx={{ mt: 2, width: "100%" }}
+                                    />
+                                </Box>
                                 <Box key="invoice_date" className="text-xs font-semibold">
                                     {t("Invoice date")}
                                     <DateField
                                         name="invoice_date"
                                         label={t("Invoice date")}
                                         value={editing.invoice_date || ""}
-                                        onChange={(val) => setLine(0, "invoice_date" as any, val)}
+                                        onChange={(val) => setEditingField("invoice_date", val)}
                                         size="small"
                                         sx={{ mt: 2, width: "100%" }}
                                     />
@@ -576,6 +590,7 @@ function InvoiceRegister() {
                                         value={editing.invoice_total}
                                         required
                                         size="small"
+                                        onChange={(e) => setEditingField("invoice_total", e.target.value)}
                                         sx={{ mt: 2, width: "100%" }}
                                     />
                                 </Box>

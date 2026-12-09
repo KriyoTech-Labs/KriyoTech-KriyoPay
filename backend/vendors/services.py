@@ -149,8 +149,10 @@ class NvidiaExtractionProvider:
             'max_tokens': 4096,
             'temperature': 0.1,
             'stream': False,
-            'response_format': {'type': 'json_object'},
         }
+        # The configured Nemotron Nano Omni endpoint does not support the
+        # response_format structured-output parameter. The prompt requests
+        # JSON and the response is parsed and validated below.
         if settings.NVIDIA_EXTRACTION_MODEL.startswith('nvidia/nemotron-3-'):
             payload['chat_template_kwargs'] = {'enable_thinking': False, 'reasoning_budget': 0}
         url = 'https://integrate.api.nvidia.com/v1/chat/completions'
