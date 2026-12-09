@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -8,7 +9,7 @@ from django.test import override_settings
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
-from invoices.tasks import _clean_line_data
+from invoices.tasks import _calculated_extracted_line_total, _clean_line_data
 from vendors.services import ManualExtractionProvider, NvidiaExtractionProvider, get_extraction_provider
 
 
@@ -55,6 +56,16 @@ def test_line_cleaning_keeps_cgst_sgst_and_igst_amounts_numeric():
         'igst_rate': '18',
         'igst_amount': '72.00',
     }
+
+
+def test_invoice_35_line_total_counts_tax_once():
+    lines = [
+        {'taxable_value': '400.00', 'gst_amount': '72.00', 'cgst_amount': '36.00', 'sgst_amount': '36.00'},
+        {'taxable_value': '990.00', 'gst_amount': '178.20', 'cgst_amount': '89.10', 'sgst_amount': '89.10'},
+        {'taxable_value': '2240.00', 'gst_amount': '403.20', 'cgst_amount': '201.60', 'sgst_amount': '201.60'},
+    ]
+
+    assert _calculated_extracted_line_total(lines) == Decimal('4283.40')
 
 
 @override_settings(

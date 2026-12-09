@@ -352,6 +352,9 @@ function InvoiceRegister() {
         };
     }, { taxable: 0, tax: 0 });
     const calculatedInvoiceTotal = editingTotals.taxable + editingTotals.tax;
+    const invoiceTotalForComparison = Number(editing?.invoice_total) || 0;
+    const invoiceTotalDifference = invoiceTotalForComparison - calculatedInvoiceTotal;
+    const hasInvoiceTotalMismatch = Math.abs(invoiceTotalDifference) > 0.01;
     const hasMissingTaxBreakdown = editingLines.some(line =>
         Number(line.gst_amount) > 0 &&
         Number(line.cgst_amount || 0) + Number(line.sgst_amount || 0) + Number(line.igst_amount || 0) === 0
@@ -771,6 +774,11 @@ function InvoiceRegister() {
                                     <Typography variant="subtitle1" className="font-bold text-forest">{t("Calculated total (₹)")}: {money(calculatedInvoiceTotal.toFixed(2))}</Typography>
                                 </Box>
                             </Box>
+                            {hasInvoiceTotalMismatch && (
+                                <Alert severity="warning" className="mt-2">
+                                    {t("Invoice total")}: {money(invoiceTotalForComparison.toFixed(2))}; {t("calculated from line items")}: {money(calculatedInvoiceTotal.toFixed(2))}. {t("Difference")}: {money(Math.abs(invoiceTotalDifference).toFixed(2))}. {t("Review the source invoice before approval.")}
+                                </Alert>
+                            )}
                             <Box className="mt-6 flex justify-end gap-2">
                                 <Button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-line px-4 py-2 text-xs font-semibold">{t("Cancel")}</Button>
                                 <Button disabled={busy === editing.id} className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2 text-xs font-semibold text-white">

@@ -2,6 +2,7 @@ import logging
 import re
 import uuid
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from celery import shared_task
 from django.conf import settings
@@ -29,6 +30,30 @@ def _clean_numeric_value(value):
     if cleaned == '':
         return None
     return cleaned
+
+
+def _decimal_amount(value):
+    cleaned = _clean_numeric_value(value)
+    if cleaned is None:
+        return None
+    try:
+        return Decimal(cleaned)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+def _calculated_extracted_line_total(lines):
+    """Sum taxable values and GST once, preferring explicit GST components."""
+    total = Decimal('0.00')
+    for line in lines:
+        taxable_value = _decimal_amount(line.get('taxable_value')) or Decimal('0.00')
+        component_tax = sum(
+            (_decimal_amount(line.get(field)) or Decimal('0.00'))
+            for field in ('cgst_amount', 'sgst_amount', 'igst_amount')
+        )
+        tax = component_tax if component_tax else (_decimal_amount(line.get('gst_amount')) or Decimal('0.00'))
+        total += taxable_value + tax
+    return total.quantize(Decimal('0.01'))
 
 
 def _normalize_hsn_sac(value):
@@ -325,6 +350,17 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                         invoice=invoice,
                         line_no=line_no,
                         **{key: value for key, value in cleaned_line.items() if value is not None},
+                    )
+                printed_invoice_total = _decimal_amount(fields.get('invoice_total'))
+                calculated_line_total = _calculated_extracted_line_total(extracted_lines)
+                if printed_invoice_total is not None and abs(printed_invoice_total - calculated_line_total) > Decimal('0.01'):
+                    warnings = output.setdefault('warnings', [])
+                    if not isinstance(warnings, list):
+                        warnings = output['warnings'] = []
+                    warnings.append(
+                        'Printed invoice total '
+                        f'₹{printed_invoice_total:.2f} differs from the calculated line total '
+                        f'₹{calculated_line_total:.2f}; review the source invoice before approval.'
                     )
             if extraction:
                 extraction.provider = settings.EXTRACTION_PROVIDER
