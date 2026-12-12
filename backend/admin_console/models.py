@@ -255,6 +255,70 @@ class TenantUsage(models.Model):
         ]
 
 
+def default_kriyohr_plan_catalog():
+    return [
+        {'code': 'trail', 'name': 'Trail', 'description': 'Free 14-day trial with core HR features', 'max_employees': 5, 'active': True,
+         'monthly_price': 0, 'quarterly_price': 0, 'semi_annual_price': 0, 'annual_price': 0},
+        {'code': 'standard', 'name': 'Standard', 'description': 'Perfect for growing teams with essential HR modules', 'max_employees': 50, 'active': True,
+         'monthly_price': 299900, 'quarterly_price': 809730, 'semi_annual_price': 1529490, 'annual_price': 2879040},
+        {'code': 'growth', 'name': 'Growth', 'description': 'Advanced HR suite for scaling businesses', 'max_employees': 200, 'active': True,
+         'monthly_price': 599900, 'quarterly_price': 1619730, 'semi_annual_price': 3059490, 'annual_price': 5759040},
+        {'code': 'enterprise', 'name': 'Enterprise', 'description': 'Complete HR platform with unlimited scale and premium support', 'max_employees': 9999, 'active': True,
+         'monthly_price': 1299900, 'quarterly_price': 3509730, 'semi_annual_price': 6629490, 'annual_price': 12479040},
+    ]
+
+
+class KriyoHRPrice(models.Model):
+    """Standalone KriyoHR product price, separate from Connect plan prices."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    monthly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text='INR paise per month')
+    quarterly_price = models.PositiveBigIntegerField(null=True, blank=True, help_text='INR paise for 3 months')
+    semi_annual_price = models.PositiveBigIntegerField(null=True, blank=True, help_text='INR paise for 6 months')
+    annual_price = models.PositiveBigIntegerField(null=True, blank=True, help_text='INR paise for 12 months')
+    plan_catalog = models.JSONField(default=default_kriyohr_plan_catalog, blank=True)
+    currency = models.CharField(max_length=3, default='INR')
+    active = models.BooleanField(default=True)
+    revision = models.PositiveIntegerField(default=1)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class KriyoHRSubscription(models.Model):
+    """Independent HR product lifecycle; never used as the Connect base plan."""
+    class Status(models.TextChoices):
+        ONBOARDING = 'ONBOARDING', 'Awaiting payment'
+        TRIAL = 'TRIAL', 'Trial'
+        ACTIVE = 'ACTIVE', 'Active'
+        PAST_DUE = 'PAST_DUE', 'Past due'
+        GRACE_PERIOD = 'GRACE_PERIOD', 'Grace period'
+        SUSPENDED = 'SUSPENDED', 'Suspended'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+        EXPIRED = 'EXPIRED', 'Expired'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='kriyohr_subscriptions')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ONBOARDING)
+    billing_cycle = models.CharField(max_length=12, choices=Subscription.Cycle.choices, default=Subscription.Cycle.MONTHLY)
+    currency = models.CharField(max_length=3, default='INR')
+    price_amount = models.PositiveBigIntegerField(null=True, blank=True, help_text='Price snapshot in paise')
+    price_revision = models.PositiveIntegerField(null=True, blank=True)
+    plan_code = models.SlugField(max_length=30, blank=True)
+    plan_name = models.CharField(max_length=80, blank=True)
+    employee_limit = models.PositiveIntegerField(null=True, blank=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    current_period_end = models.DateTimeField(null=True, blank=True)
+    next_billing_at = models.DateTimeField(null=True, blank=True)
+    trial_ends_at = models.DateTimeField(null=True, blank=True)
+    grace_ends_at = models.DateTimeField(null=True, blank=True)
+    grant_reason = models.CharField(max_length=500, blank=True)
+    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='kriyohr_grants')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['tenant'], name='uniq_kriyohr_subscription_per_tenant')]
+
+
 class Payment(models.Model):
     class Status(models.TextChoices):
         CREATED = 'CREATED', 'Created'
@@ -269,6 +333,13 @@ class Payment(models.Model):
     subscription = models.ForeignKey(
         Subscription, null=True, blank=True, on_delete=models.SET_NULL, related_name='payments'
     )
+    kriyohr_subscription = models.ForeignKey(
+        KriyoHRSubscription, null=True, blank=True, on_delete=models.SET_NULL, related_name='payments'
+    )
+    kriyohr_plan_code = models.SlugField(max_length=30, blank=True)
+    kriyohr_plan_name = models.CharField(max_length=80, blank=True)
+    kriyohr_employee_limit = models.PositiveIntegerField(null=True, blank=True)
+    kriyohr_price_revision = models.PositiveIntegerField(null=True, blank=True)
     razorpay_order_id = models.CharField(max_length=120, blank=True)
     razorpay_payment_id = models.CharField(max_length=120, blank=True)
     razorpay_signature = models.CharField(max_length=128, blank=True)

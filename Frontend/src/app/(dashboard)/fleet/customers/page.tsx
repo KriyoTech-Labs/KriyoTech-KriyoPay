@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
 import { useListPagination } from "@/components/list-pagination";
 import { apiFetch } from "@/lib/api";
+import { DataTable, MainCard } from "@/mantis";
 
 type Customer = {
   id: string;
@@ -184,7 +185,7 @@ function CustomerDirectory() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
     containerType: "inline-size", containerName: "fleet-customers",
   }}>
     <EnterpriseHeading title="Customers" description="Manage contacts, billing details, and dock waiting charges for transport customers." actions={<>
@@ -222,7 +223,7 @@ function CustomerDirectory() {
     {error && <Alert severity={loaded ? "warning" : "error"}><ProviderMessage message={error} />{loaded ? t(" Showing the previously loaded customers.") : ""}</Alert>}
     {notice && <Alert severity="success" onClose={() => setNotice("")}><ProviderMessage message={notice} /></Alert>}
 
-    <Box component="section" aria-labelledby="customer-directory" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
+    <MainCard component="section" withContent={false} aria-labelledby="customer-directory" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
       <Box component="header" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.25, p: { xs: 1.5, sm: 2 } }}>
         <Box>
           <Typography id="customer-directory" component="h2" sx={{ fontSize: "1.0625rem", fontWeight: 750 }}>{t("Customer directory")}</Typography>
@@ -239,26 +240,21 @@ function CustomerDirectory() {
         </Box>
       </Box>
       {loading && !loaded ? <ContentSkeleton variant="table" rows={5} label={t("Loading customer directory")} /> : page.rows.length > 0 ? <>
-        <Box role="table" aria-labelledby="customer-directory" sx={{ borderTop: "1px solid", borderColor: "divider" }}>
-          <Box role="rowgroup" sx={{
-            position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)",
-            [wide]: { position: "static", width: "auto", height: "auto", clipPath: "none" },
-          }}>
-            <Box role="row" sx={{ ...registerRow, py: .9, bgcolor: "#F4F7F1", color: "#53685C", fontSize: ".8125rem", fontWeight: 700 }}>
-              {["Customer", "Contact", "GSTIN", "Waiting charges", "Actions"].map(label => <Box role="columnheader" key={label}>{label}</Box>)}
-            </Box>
-          </Box>
-          <Box role="rowgroup">
-            {page.rows.map(customer => <CustomerRow key={customer.id} customer={customer} busy={loading || busy} onOpen={openDialog} />)}
-          </Box>
-        </Box>
+        <DataTable rows={page.rows} getRowId={customer => customer.id} stickyFirstColumn
+          columns={[
+            { id: "name", label: t("Customer"), minWidth: 180, sortable: true, render: customer => <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{customer.name}</Typography><Chip size="small" label={customer.status === "ACTIVE" ? t("Active") : t("Inactive")} sx={{ mt: .5, bgcolor: customer.status === "ACTIVE" ? "#E2F0E5" : "#EEF0ED", color: customer.status === "ACTIVE" ? "#174C35" : "#48564D", fontWeight: 700 }} /></Box> },
+            { id: "contact", label: t("Contact"), minWidth: 190, render: customer => <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{customer.contact_name && <Typography variant="body2" sx={{ fontWeight: 650 }}>{customer.contact_name}</Typography>}{customer.phone && <Typography variant="caption" component="div">{customer.phone}</Typography>}{customer.email && <Typography variant="caption" component="div">{customer.email}</Typography>}{!customer.contact_name && !customer.phone && !customer.email && <Typography color="text.secondary">{t("No contact details")}</Typography>}</Box> },
+            { id: "gstin", label: "GSTIN", minWidth: 140, sortable: true, render: customer => customer.gstin || "—" },
+            { id: "terms", label: t("Waiting charges"), minWidth: 200, render: customer => { const terms = formattedTerms(customer); return customer.dock_free_minutes == null && customer.detention_rate_per_hour == null ? t("Workspace defaults") : <Box><Typography variant="caption" component="div">{t("Free time · ")}{terms.free}</Typography><Typography variant="caption" component="div">{t("Charge · ")}{terms.rate}</Typography></Box>; } },
+            { id: "actions", label: t("Actions"), minWidth: 210, render: customer => <Box sx={{ display: "flex", flexWrap: "wrap", gap: .5 }}><Button size="small" onClick={() => openDialog("details", customer)} aria-label={t("View details for {value1}", { value1: customer.name })}>{t("View")}</Button><Button size="small" variant="outlined" disabled={busy} onClick={() => openDialog("edit", customer)} aria-label={t("Edit customer {value1}", { value1: customer.name })}>{t("Edit")}</Button></Box> },
+          ]} sx={{ border: 0, borderRadius: 0 }} />
         {filtered.length > 10 && page.controls}
       </> : <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
         {!loaded ? <EmptyState kind="error" title={t("Could not load customers")} actionLabel={t("Retry")} onAction={() => void refresh()} />
           : hasFilters ? <EmptyState kind="search" title={t("No matching customers")} description={t("Try another name, contact, GSTIN, or status.")} />
           : <EmptyState title={t("No customers yet")} description={t("Add a customer to start creating transport orders.")} />}
       </Box>}
-    </Box>
+    </MainCard>
 
     <CustomerDialog view={view} selected={selected} busy={busy} loading={loading} error={dialogError} onSave={save}
       onChangeView={next => { setDialogError(""); setView(next); }} />

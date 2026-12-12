@@ -217,7 +217,7 @@ export default function LogisticsDocumentsPage() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
     containerType: "inline-size", containerName: "logistics-documents",
   }}>
     <EnterpriseHeading title="Logistics Documents" description="Upload and review e-way bills, lorry receipts, and proof of delivery by trip or order." actions={<>

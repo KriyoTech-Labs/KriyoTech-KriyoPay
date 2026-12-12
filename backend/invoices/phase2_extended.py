@@ -1187,6 +1187,8 @@ class Notifications(APIView):
 
     def inbox(self, request):
         rows = Notification.objects.filter(tenant=request.tenant, recipient=request.user)
+        if request.membership.role in {Membership.Role.HR, Membership.Role.EMPLOYEE}:
+            rows = rows.filter(payload__category='hr')
         assigned = get_user_assigned_branches(request)
         if assigned is not None:
             rows = rows.filter(payload__branch_id__in=[str(branch_id) for branch_id in assigned])
@@ -1194,14 +1196,19 @@ class Notifications(APIView):
 
     def get(self, request):
         from admin_console.services import entitlements_for
+        from admin_console.kriyohr_products import subscription_access, workspace_hr_subscription
 
         preview = request.query_params.get("preview") == "1"
         limit = serializers.IntegerField(min_value=1, max_value=200).run_validation(request.query_params.get("limit", 30)) if preview else 200
         features = entitlements_for(request.tenant)["features"]
+        kriyohr_enabled = subscription_access(workspace_hr_subscription(request.tenant))
         results = []
         rows = self.inbox(request).order_by("-created_at", "-id")[:200 + int(preview)]
         for row in rows.iterator(chunk_size=30):
-            payload = visible_notification_payload(row.payload, request.membership.role, features, preview=preview)
+            payload = visible_notification_payload(
+                row.payload, request.membership.role, features, preview=preview,
+                kriyohr_enabled=kriyohr_enabled,
+            )
             if payload is None:
                 continue
             results.append({"id": str(row.id), "status": row.status, "payload": payload, "created_at": row.created_at, "read_at": row.read_at})
@@ -1226,7 +1233,7 @@ class Notifications(APIView):
 
 class NotificationPreferences(APIView):
     permission_classes = [HasTenantMembership]
-    allowed = {'approvals', 'exceptions', 'payments', 'email', 'fleet', 'daily_digest'}
+    allowed = {'approvals', 'exceptions', 'payments', 'email', 'fleet', 'hr', 'daily_digest'}
 
     def get(self, request):
         obj, _ = NotificationPreference.objects.get_or_create(tenant=request.tenant, user=request.user)

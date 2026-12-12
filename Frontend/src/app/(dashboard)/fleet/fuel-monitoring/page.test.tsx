@@ -1,10 +1,9 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@/test/test-utils";
 import { afterEach, expect, test, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import FuelMonitoringPage from "./page";
 
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
-vi.mock("@/components/language-provider", () => ({ useLanguage: () => ({ t: (value: string) => value }) }));
 
 const monitorPath = "/fleet/fuel-monitoring";
 const trucks = [

@@ -77,6 +77,14 @@ const fleetModules:Record<string,string> = {
   "/settlements":"settlement_review",
 };
 const roles: Record<string, string[]> = {
+  "/hr": ["OWNER", "HR"],
+  "/hr/leave": ["OWNER", "HR", "EMPLOYEE"],
+  "/hr/attendance": ["OWNER", "HR", "EMPLOYEE"],
+  "/hr/timesheets": ["OWNER", "HR", "EMPLOYEE"],
+  "/hr/overtime": ["OWNER", "HR", "EMPLOYEE"],
+  "/hr/reimbursements": ["OWNER", "HR", "EMPLOYEE"],
+  "/hr/loans": ["OWNER", "HR", "EMPLOYEE"],
+  "/hr/recruitment": ["OWNER", "HR"],
   "/settlements": financeReaders,
   "/users": ["OWNER"],
   "/branches": ["OWNER"],
@@ -201,6 +209,7 @@ export function canShowNavigation(href: string, access: NavigationAccess | null)
   const featurePath = matchFeatureRoute(path);
   if (path === "/account-security") return true;
   if (access.role === "DRIVER" && path !== "/fleet/driver") return false;
+  if (matchesRoute(path, "/hr") && !isProductEnabled(access, "kriyohr" as ProductSlug)) return false;
   if (rolePath && !roles[rolePath].includes(access.role)) return false;
   const product = iconProducts.find(item => path === `${iconProductsPath}/${item.slug}`);
   if (product && !isProductEnabled(access, product.slug)) return false;

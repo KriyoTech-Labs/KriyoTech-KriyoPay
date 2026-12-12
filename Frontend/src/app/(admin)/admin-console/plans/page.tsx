@@ -5,6 +5,7 @@ import { FeatureCatalogPricing, GroupedFeatureAccess, type CatalogFeature } from
 import { ProductAccessControls } from "@/components/admin/product-access-controls";
 import { EnabledProductSummary } from "@/components/admin/enabled-product-summary";
 import { ProductFilter } from "@/components/admin/product-filter";
+import { KriyoHRPricing } from "@/components/admin/kriyohr-pricing";
 import { useAdminIdentity } from "@/components/admin/admin-context";
 import type { ProductAccess, ProductSlug } from "@/lib/icon-products";
 import { PageSkeleton } from "@/components/content-skeleton";
@@ -153,6 +154,8 @@ export default function PlansPage() {
       </UiBox>
 
       {message && <UiAlert role="status" className="mt-4 border-emerald-200 bg-emerald-50 text-sm text-emerald-900"><ProviderMessage message={message} /></UiAlert>}
+
+      {showProducts && <KriyoHRPricing />}
 
       {/* Plan Comparison Cards */}
       <UiSection className="mt-6" aria-label="Plan comparison">

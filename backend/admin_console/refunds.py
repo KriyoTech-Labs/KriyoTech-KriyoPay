@@ -135,6 +135,9 @@ def observe(entity, payload=None, forced_status=None):
         payment.save(update_fields=['status'])
         if total >= payment.amount and payment.subscription_id:
             Subscription.objects.filter(pk=payment.subscription_id).update(status='PAST_DUE')
+        if total >= payment.amount and payment.kriyohr_subscription_id:
+            from .models import KriyoHRSubscription
+            KriyoHRSubscription.objects.filter(pk=payment.kriyohr_subscription_id).update(status=KriyoHRSubscription.Status.PAST_DUE)
     if created or status == 'PROCESSED':
         AdminAuditLog.objects.create(
             action='RAZORPAY_REFUND_' + status,

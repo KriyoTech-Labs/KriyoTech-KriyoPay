@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GeofenceMapEditor } from "@/app/(dashboard)/fleet/geofences/geofence-map-editor";
 import { MAP_TILE_SIZE, useMapViewport } from "./use-map-viewport";

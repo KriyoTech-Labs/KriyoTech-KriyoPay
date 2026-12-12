@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@/test/test-utils";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
 import ReadyToBillPage from "@/app/(dashboard)/fleet/ready-to-bill/page";
 import { apiFetch } from "@/lib/api";
 
@@ -9,6 +11,27 @@ afterEach(() => {
   vi.clearAllMocks();
   window.history.replaceState(null, "", window.location.pathname);
 });
+
+function renderWithAccess(ui: React.ReactElement) {
+  const access = {
+    role: "OWNER",
+    entitlements: {
+      features: {
+        fleet_management: { enabled: true },
+        fleet_ar_automation: { enabled: true },
+        fleet_customer_billing: { enabled: true },
+      },
+    },
+    workspace_writable: true,
+  };
+  console.log("canOpen /fleet/contracts:", canOpenWorkspacePage("/fleet/contracts", access));
+  console.log("canOpen /fleet/customer-invoices:", canOpenWorkspacePage("/fleet/customer-invoices", access));
+  return render(
+    <WorkspaceAccessContext.Provider value={access}>
+      {ui}
+    </WorkspaceAccessContext.Provider>,
+  );
+}
 
 it("records missing freight and opens the resulting draft for review", async () => {
   let drafted = false;
@@ -62,7 +85,7 @@ it("records missing freight and opens the resulting draft for review", async () 
     });
   });
   window.history.replaceState(null, "", "?billing_search=TRIP-1");
-  render(<ReadyToBillPage />);
+  renderWithAccess(<ReadyToBillPage />);
   expect(
     screen.getByRole("heading", { name: "Ready to Bill", level: 1 }),
   ).toBeTruthy();
@@ -70,7 +93,7 @@ it("records missing freight and opens the resulting draft for review", async () 
     screen
       .getByRole("link", { name: "Contracts & rates" })
       .getAttribute("href"),
-  ).toBe("/fleet/ar-automation#contracts");
+  ).toBe("/fleet/contracts");
   fireEvent.click(
     await screen.findByRole("button", { name: "Record agreed freight" }),
   );
@@ -83,7 +106,7 @@ it("records missing freight and opens the resulting draft for review", async () 
   ).toBe("TRIP-1");
   expect(apiFetch).toHaveBeenCalledWith(
     "/fleet/ready-to-bill?q=TRIP-1&page=1",
-    { cache: "no-store" },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   fireEvent.change(
     screen.getByRole("spinbutton", { name: /Agreed freight amount/ }),

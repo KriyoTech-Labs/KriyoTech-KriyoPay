@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/language-provider";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/mantis/components/StatusBadge";
 import {
   UiBox,
   UiButton,
@@ -27,7 +27,7 @@ import {
   UiSection,
   UiIconButton,
 } from "@/components/product-ui";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -116,6 +116,7 @@ type SafetyEvent = {
 
 export default function DriverScorecardPage() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [activeTab, setActiveTab] = useState("scorecards");
   const [scorecards, setScorecards] = useState<DriverScoreCard[]>([]);
   const [events, setEvents] = useState<SafetyEvent[]>([]);
@@ -170,11 +171,11 @@ export default function DriverScorecardPage() {
         }),
       });
       if (res.ok) {
-        showNotice(t("Scorecard calculated"));
+        notice(t("Scorecard calculated"), "success");
         loadTabData("scorecards");
       }
     } catch (e) {
-      showNotice(t("Calculation failed"));
+      notice(t("Calculation failed"), "error");
     } finally {
       setSaving(false);
     }
@@ -194,11 +195,11 @@ export default function DriverScorecardPage() {
         body: JSON.stringify(body),
       });
       if (res.ok) {
-        showNotice(t("Bonus updated"));
+        notice(t("Bonus updated"), "success");
         loadTabData("bonuses");
       }
     } catch (e) {
-      showNotice(t("Failed to update bonus"));
+      notice(t("Failed to update bonus"), "error");
     } finally {
       setSaving(false);
     }
@@ -215,64 +216,64 @@ export default function DriverScorecardPage() {
   function getRatingBadge(rating: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive" | "secondary"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
       EXCELLENT: "success",
       GOOD: "success",
       AVERAGE: "warning",
-      BELOW_AVERAGE: "destructive",
-      POOR: "destructive",
+      BELOW_AVERAGE: "error",
+      POOR: "error",
     };
     return (
-      <UiBadge variant={variants[rating] || "default"}>{t(rating)}</UiBadge>
+      <StatusBadge label={t(rating)} variant={variants[rating] || "default"} size="small" />
     );
   }
 
   function getSeverityBadge(severity: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
       LOW: "success",
       MEDIUM: "warning",
-      HIGH: "destructive",
-      CRITICAL: "destructive",
+      HIGH: "error",
+      CRITICAL: "error",
     };
     return (
-      <UiBadge variant={variants[severity] || "default"}>{t(severity)}</UiBadge>
+      <StatusBadge label={t(severity)} variant={variants[severity] || "default"} size="small" />
     );
   }
 
   function getEventTypeBadge(type: string) {
     const variants: Record<
       string,
-      "default" | "secondary" | "destructive" | "warning"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
-      HARSH_BRAKING: "destructive",
-      HARSH_ACCELERATION: "destructive",
+      HARSH_BRAKING: "error",
+      HARSH_ACCELERATION: "error",
       OVER_SPEEDING: "warning",
       SHARP_TURN: "warning",
       LANE_DEVIATION: "warning",
-      DISTRACTED_DRIVING: "destructive",
-      FATIGUE_ALERT: "destructive",
+      DISTRACTED_DRIVING: "error",
+      FATIGUE_ALERT: "error",
       SEATBELT_VIOLATION: "warning",
-      PHONE_USAGE: "destructive",
+      PHONE_USAGE: "error",
     };
-    return <UiBadge variant={variants[type] || "default"}>{t(type)}</UiBadge>;
+    return <StatusBadge label={t(type)} variant={variants[type] || "default"} size="small" />;
   }
 
   function getBonusStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive" | "secondary"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
       PENDING: "warning",
       APPROVED: "success",
       PAID: "success",
-      REJECTED: "destructive",
+      REJECTED: "error",
     };
     return (
-      <UiBadge variant={variants[status] || "default"}>{t(status)}</UiBadge>
+      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
     );
   }
 
@@ -347,9 +348,7 @@ export default function DriverScorecardPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <UiBadge variant="destructive" className="ml-1">
-                  {tab.badge}
-                </UiBadge>
+                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
               )}
             </UiTab>
           ))}
@@ -532,14 +531,9 @@ export default function DriverScorecardPage() {
                         </UiTd>
                         <UiTd className="px-4 py-3">
                           {scorecard.bonus_eligible ? (
-                            <UiBadge variant="success" className="text-xs">
-                              {t("Eligible")}{" "}
-                              {formatAmount(scorecard.bonus_amount)}
-                            </UiBadge>
+                            <StatusBadge label={t("Eligible") + " " + formatAmount(scorecard.bonus_amount)} variant="success" size="small" />
                           ) : (
-                            <UiBadge variant="secondary" className="text-xs">
-                              {t("Not Eligible")}
-                            </UiBadge>
+                            <StatusBadge label={t("Not Eligible")} variant="info" size="small" />
                           )}
                         </UiTd>
                         <UiTd className="px-4 py-3 text-sm">
@@ -705,9 +699,7 @@ export default function DriverScorecardPage() {
                           {formatDateTime(event.occurred_at)}
                         </UiTd>
                         <UiTd className="px-4 py-3">
-                          <UiBadge variant="secondary" className="text-xs">
-                            {event.source}
-                          </UiBadge>
+                          <StatusBadge label={event.source} variant="default" size="small" />
                         </UiTd>
                         <UiTd className="px-4 py-3 text-xs">
                           {event.latitude && event.longitude
@@ -812,9 +804,7 @@ export default function DriverScorecardPage() {
                           {bonus.driver.name}
                         </UiTd>
                         <UiTd className="px-4 py-3">
-                          <UiBadge variant="secondary" className="text-xs">
-                            {bonus.bonus_type}
-                          </UiBadge>
+                          <StatusBadge label={bonus.bonus_type} variant="default" size="small" />
                         </UiTd>
                         <UiTd className="px-4 py-3 font-semibold">
                           {formatAmount(bonus.amount)}
@@ -1027,13 +1017,9 @@ export default function DriverScorecardPage() {
                           </UiTd>
                           <UiTd className="px-4 py-3">
                             {driver.bonus_eligible ? (
-                              <UiBadge variant="success" className="text-xs">
-                                {formatAmount(driver.bonus_amount)}
-                              </UiBadge>
+                              <StatusBadge label={formatAmount(driver.bonus_amount)} variant="success" size="small" />
                             ) : (
-                              <UiBadge variant="secondary" className="text-xs">
-                                {t("No")}
-                              </UiBadge>
+                              <StatusBadge label={t("No")} variant="info" size="small" />
                             )}
                           </UiTd>
                         </UiTableRow>
@@ -1100,12 +1086,7 @@ export default function DriverScorecardPage() {
                               {driver.total_trips}
                             </UiTd>
                             <UiTd className="px-4 py-3">
-                              <UiBadge
-                                variant="destructive"
-                                className="text-xs"
-                              >
-                                {t("Review Required")}
-                              </UiBadge>
+                              <StatusBadge label={t("Review Required")} variant="error" size="small" />
                             </UiTd>
                           </UiTableRow>
                         ))}

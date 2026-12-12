@@ -16,7 +16,7 @@ type Member = {
     role: string;
     is_active: boolean;
 };
-const roles = ["OWNER", "FINANCE", "PURCHASE", "STORE", "APPROVER", "AUDITOR", "FLEET", "DRIVER"];
+const roles = ["OWNER", "FINANCE", "PURCHASE", "STORE", "APPROVER", "AUDITOR", "FLEET", "DRIVER", "HR", "EMPLOYEE"];
 export default function UsersPage() {
     const { t } = useLanguage();
     const [rows, setRows] = useState<Member[]>([]);

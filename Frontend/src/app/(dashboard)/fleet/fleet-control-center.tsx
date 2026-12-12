@@ -221,7 +221,7 @@ export function FleetControlCenter({
         gap: { xs: 1.5, sm: 2 },
         px: { xs: 1.5, sm: 2.5, lg: 3 },
         py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
+        bgcolor: "#FFFFFF",
         color: "#20372B",
         containerType: "inline-size",
         containerName: "fleet-control",

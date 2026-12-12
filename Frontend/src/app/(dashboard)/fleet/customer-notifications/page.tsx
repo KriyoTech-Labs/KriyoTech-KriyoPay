@@ -32,6 +32,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { DataTable, MainCard } from "@/mantis";
 import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -275,7 +276,7 @@ export default function CustomerNotifications() {
         gap: { xs: 1.5, sm: 2 },
         px: { xs: 1.5, sm: 2.5, lg: 3 },
         py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
+        bgcolor: "#FFFFFF",
         color: "#20372B",
         containerType: "inline-size",
         containerName: "customer-notifications",
@@ -425,8 +426,9 @@ export default function CustomerNotifications() {
         </Alert>
       )}
 
-      <Box
+      <MainCard
         component="section"
+        withContent={false}
         aria-labelledby="shipment-update-register"
         aria-busy={loading}
         sx={{ ...panel, overflow: "hidden" }}
@@ -519,66 +521,14 @@ export default function CustomerNotifications() {
           />
         ) : page.rows.length ? (
           <>
-            <Box
-              role="table"
-              aria-labelledby="shipment-update-register"
-              sx={{ borderTop: "1px solid", borderColor: "divider" }}
-            >
-              <Box
-                role="rowgroup"
-                sx={{
-                  position: "absolute",
-                  width: "1px",
-                  height: "1px",
-                  overflow: "hidden",
-                  clipPath: "inset(50%)",
-                  [wide]: {
-                    position: "static",
-                    width: "auto",
-                    height: "auto",
-                    clipPath: "none",
-                  },
-                }}
-              >
-                <Box
-                  role="row"
-                  sx={{
-                    ...registerRow,
-                    py: 0.9,
-                    bgcolor: "#F4F7F1",
-                    color: "#53685C",
-                    fontSize: ".8125rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  {[
-                    "Event and shipment",
-                    "Channel",
-                    "Outcome",
-                    "Attempts",
-                    "Last updated",
-                    "Actions",
-                  ].map((label) => (
-                    <Box role="columnheader" key={label}>
-                      {label}
-                    </Box>
-                  ))}
-                </Box>
-              </Box>
-              {page.rows.map((notice) => (
-                <NoticeRow
-                  key={notice.id}
-                  notice={notice}
-                  busy={busy || loading}
-                  onRetry={() => {
-                    setReason("");
-                    setChecked(false);
-                    setRetryError("");
-                    setTarget(notice);
-                  }}
-                />
-              ))}
-            </Box>
+            <DataTable rows={page.rows} getRowId={notice => notice.id} stickyFirstColumn columns={[
+              { id: "event", label: t("Event and shipment"), minWidth: 230, render: notice => <Box><Typography sx={{ fontWeight: 700 }}>{eventLabel(notice.event)}</Typography><Typography variant="caption" color="text.secondary">{[notice.order_number && `Order ${notice.order_number}`, notice.trip_number && `Trip ${notice.trip_number}`].filter(Boolean).join(" · ") || "—"}</Typography></Box> },
+              { id: "channel", label: t("Channel"), minWidth: 120, render: notice => channelLabel(notice.channel) },
+              { id: "outcome", label: t("Outcome"), minWidth: 145, render: notice => { const tone = notice.status === "UNKNOWN" ? { bgcolor: "#F8ECD9", color: "#794310" } : outcomeFor(notice.status); return <Chip size="small" label={labels[notice.status] || labelText(notice.status)} sx={{ bgcolor: tone.bgcolor, color: tone.color, fontWeight: 700 }} />; } },
+              { id: "attempts", label: t("Attempts"), minWidth: 90, align: "right", sortable: true, render: notice => number.format(notice.attempts) },
+              { id: "updated", label: t("Last updated"), minWidth: 180, render: notice => notice.updated_at ? <time dateTime={notice.updated_at}>{timestamp.format(new Date(notice.updated_at))}</time> : "—" },
+              { id: "actions", label: t("Actions"), minWidth: 150, render: notice => (notice.status === "FAILED" || notice.status === "UNKNOWN") ? <Button variant="outlined" size="small" disabled={busy || loading} aria-haspopup="dialog" onClick={() => { setReason(""); setChecked(false); setRetryError(""); setTarget(notice); }}>{t("Review retry")}</Button> : "—" },
+            ]} sx={{ border: 0, borderRadius: 0 }} />
             {filtered.length > 10 && page.controls}
           </>
         ) : (
@@ -606,7 +556,7 @@ export default function CustomerNotifications() {
             )}
           </Box>
         )}
-      </Box>
+      </MainCard>
 
       <Box
         component="details"

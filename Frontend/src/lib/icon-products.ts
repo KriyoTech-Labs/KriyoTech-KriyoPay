@@ -54,7 +54,9 @@ export const iconProducts = [
 
 export type IconProduct = (typeof iconProducts)[number];
 export type ProductSlug = IconProduct["slug"];
-export type ProductAccess = Partial<Record<ProductSlug, { enabled: boolean; source: "default" | "plan" | "company" }>>;
+export type ProductAccess = Partial<Record<ProductSlug, { enabled: boolean; source: "default" | "plan" | "company" }>> & {
+  kriyohr?: { enabled: boolean; source: "product_subscription" };
+};
 
 export function productIconUrl(slug: IconProduct["slug"]) {
   return `/product-icons/${slug}.svg`;

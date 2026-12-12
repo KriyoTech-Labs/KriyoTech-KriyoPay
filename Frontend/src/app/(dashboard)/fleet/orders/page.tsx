@@ -15,6 +15,7 @@ import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { commercialRequest, useCommercialWriteAccess, type QuoteDetail } from "@/features/commercial/workspace";
 import { apiFetch } from "@/lib/api";
 import { apiError, formatMoney } from "@/lib/finance";
+import { MainCard } from "@/mantis";
 import { canShowNavigation } from "@/lib/navigation-access";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -263,7 +264,7 @@ function TransportOrders() {
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
         containerType: "inline-size", containerName: "order-workspace",
     }}>
         <EnterpriseHeading title="Transport orders" description="Create customer bookings and track pickup, delivery, and agreed freight." actions={<>
@@ -306,7 +307,7 @@ function TransportOrders() {
         {quotationError && <Alert severity="warning"><ProviderMessage message={quotationError} /></Alert>}
         {loadError && <Alert severity="warning"><ProviderMessage message={loadError} />{loaded ? t(" Showing the previously loaded orders.") : ""}</Alert>}
 
-        <Box component="section" aria-labelledby="order-register-heading" aria-busy={loading} sx={{
+        <MainCard component="section" withContent={false} aria-labelledby="order-register-heading" aria-busy={loading} sx={{
             minWidth: 0, overflow: "hidden", bgcolor: "#FFFFFF", border: "1px solid", borderColor: "divider",
             borderRadius: 2, boxShadow: "0 2px 6px #20372B08",
         }}>
@@ -427,7 +428,7 @@ function TransportOrders() {
                     <Button size="small" onClick={openCreate} startIcon={<Plus size={15} aria-hidden />} sx={{ mt: .75 }}>{t("Create order")}</Button>
                 </>}
             </Box>}
-        </Box>
+        </MainCard>
 
         <Dialog open={createOpen} onClose={() => { if (!saving) closeCreate(); }} fullWidth maxWidth="md" fullScreen={mobileDialog}
             aria-labelledby="create-order-title"
@@ -443,7 +444,7 @@ function TransportOrders() {
                     </Box>
                     <IconButton type="button" aria-label={t("Close create order")} onClick={closeCreate} disabled={saving} size="small"><X size={19} aria-hidden /></IconButton>
                 </DialogTitle>
-                <DialogContent dividers sx={{ bgcolor: "#FAF9F5", px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
+                <DialogContent dividers sx={{ bgcolor: "#FFFFFF", px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
                     {createError && <Alert severity="error" sx={{ mb: 1.5 }}><ProviderMessage message={createError} /></Alert>}
                     {!canSubmit ? <Alert severity="warning" action={canOpenCustomers &&
                         <Button component={NextLink} href="/fleet/customers" color="inherit" endIcon={<ArrowRight size={14} aria-hidden />}>{t("Open customers")}</Button>

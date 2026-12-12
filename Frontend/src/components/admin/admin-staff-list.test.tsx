@@ -1,10 +1,20 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
-import { requestConfirmation } from "@/components/product-dialogs";
 import { apiFetch, signOut } from "@/lib/api";
 import { AdminStaffList } from "./admin-staff-list";
 
-vi.mock("@/components/product-dialogs", () => ({ requestConfirmation: vi.fn() }));
+const confirmMock = vi.fn();
+const noticeMock = vi.fn();
+const inputMock = vi.fn();
+
+vi.mock("@/components/dialogs", () => ({
+  useDialogs: () => ({
+    confirm: confirmMock,
+    notice: noticeMock,
+    input: inputMock,
+  }),
+  DialogProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), signOut: vi.fn() }));
 
 const staff = [
@@ -21,7 +31,7 @@ afterEach(() => {
 
 it("shows staff roles, MFA status and last admin login, and revokes another admin after confirmation", async () => {
   vi.mocked(apiFetch).mockResolvedValueOnce(Response.json(staff)).mockResolvedValueOnce(new Response(null, { status: 204 }));
-  vi.mocked(requestConfirmation).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  confirmMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   render(<AdminStaffList revision={0} />);
   const support = within(await screen.findByRole("row", { name: /Support Staff/ }));
   expect(support.getByText("Support")).toBeTruthy();
@@ -43,9 +53,9 @@ it("shows staff roles, MFA status and last admin login, and revokes another admi
 
 it("signs out the current admin after revoking their own sessions", async () => {
   vi.mocked(apiFetch).mockResolvedValueOnce(Response.json(staff)).mockResolvedValueOnce(new Response(null, { status: 204 }));
-  vi.mocked(requestConfirmation).mockResolvedValue(true);
+  confirmMock.mockResolvedValue(true);
   render(<AdminStaffList revision={0} />);
   fireEvent.click(await screen.findByRole("button", { name: "Revoke admin sessions for admin@example.test" }));
   await waitFor(() => expect(signOut).toHaveBeenCalledWith(true));
-  expect(requestConfirmation).toHaveBeenCalledWith(expect.stringContaining("signed out on this device"));
+  expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining("signed out on this device"));
 });

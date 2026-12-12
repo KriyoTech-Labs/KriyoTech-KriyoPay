@@ -6,7 +6,7 @@ import { ProductAccessControls } from "@/components/admin/product-access-control
 import { useAdminIdentity } from "@/components/admin/admin-context";
 import { PageSkeleton } from "@/components/content-skeleton";
 import { UiAlert, UiBox, UiButton, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSmall, UiSpan, UiStrong, UiText } from "@/components/admin/admin-ui";
-import { requestConfirmation } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { AppLink as Link } from "@/components/admin/admin-ui";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -96,6 +96,7 @@ type Detail = {
 const states = ["ONBOARDING", "TRIAL", "ACTIVE", "PAST_DUE", "GRACE_PERIOD", "SUSPENDED", "CANCELLED", "CHURNED"];
 export default function CompanyDetailPage() {
     const { t } = useLanguage();
+    const { confirm } = useDialogs();
     const isSuperAdmin = useAdminIdentity()?.role === "SUPER_ADMIN";
     const params = useParams<{
         tenantId: string;
@@ -133,7 +134,7 @@ export default function CompanyDetailPage() {
     async function changeState(status: string) { if (!reason.trim()) {
         setMessage("Enter a reason before changing lifecycle status.");
         return;
-    } if (["SUSPENDED", "CANCELLED", "CHURNED"].includes(status) && !(await requestConfirmation(`Change ${data?.company.name} to ${status.replaceAll("_", " ")}? This restricts company access.`)))
+    } if (["SUSPENDED", "CANCELLED", "CHURNED"].includes(status) && !(await confirm(`Change ${data?.company.name} to ${status.replaceAll("_", " ")}? This restricts company access.`)))
         return; const r = await apiFetch(`/admin/companies/${tenantId}/lifecycle`, { method: "POST", body: JSON.stringify({ status, reason }) }); const body = await r.json(); if (!r.ok) {
         setMessage(body.error || "Lifecycle update failed.");
         return;
@@ -149,7 +150,7 @@ export default function CompanyDetailPage() {
         finally { setFeatureBusy(false); }
     }
     async function resendInvitation(invitationId: string) {
-        if (inviteBusy || !(await requestConfirmation("Create a fresh invitation link? Any previous link for this invitation will stop working.")))
+        if (inviteBusy || !(await confirm("Create a fresh invitation link? Any previous link for this invitation will stop working.")))
             return;
         setInviteBusy(invitationId);
         try {
@@ -200,7 +201,7 @@ export default function CompanyDetailPage() {
     }
     async function transferOwnership(memberId: string) {
         const selected = data?.users.find(member => member.id === memberId);
-        if (!selected || !(await requestConfirmation(`Transfer company ownership to ${selected.email}? Current owners will become Finance members.`))) return;
+        if (!selected || !(await confirm(`Transfer company ownership to ${selected.email}? Current owners will become Finance members.`))) return;
         const adminReason = window.prompt("Enter a reason for the ownership transfer (at least 8 characters):")?.trim() || "";
         if (adminReason.length < 8) return;
         const response = await apiFetch(`/admin/companies/${tenantId}/ownership/transfer`, { method: "POST", body: JSON.stringify({ membership_id: memberId, reason: adminReason }) });
@@ -218,7 +219,7 @@ export default function CompanyDetailPage() {
     async function deleteCompany() { if (deleteName !== data?.company.name || deleteReason.trim().length < 8) {
         setMessage("Type the exact company name and provide a reason of at least 8 characters.");
         return;
-    } if (!(await requestConfirmation(`Delete ${data.company.name}? Member access will be revoked. Accounting and audit data will be retained.`)))
+    } if (!(await confirm(`Delete ${data.company.name}? Member access will be revoked. Accounting and audit data will be retained.`)))
         return; const r = await apiFetch(`/admin/companies/${tenantId}`, { method: "DELETE", body: JSON.stringify({ confirm_name: deleteName, reason: deleteReason }) }); const body = await r.json(); if (!r.ok) {
         setMessage(body.error || "Company deletion failed.");
         return;

@@ -97,6 +97,43 @@ def activate_paid_subscription(payment, event_payload=None):
     payment.save(
         update_fields=['status', 'paid_at', 'raw_webhook_payload', 'razorpay_payment_id', 'razorpay_signature']
     )
+    if payment.kriyohr_subscription_id:
+        from .models import KriyoHRSubscription
+
+        product_sub = KriyoHRSubscription.objects.select_for_update().get(pk=payment.kriyohr_subscription_id)
+        period_date = timezone.localdate(product_sub.current_period_end) if product_sub.current_period_end else None
+        start = period_date if product_sub.status == KriyoHRSubscription.Status.ACTIVE and period_date and period_date >= today else today
+        period_end = add_cycle(start, payment.billing_cycle)
+        product_sub.status = KriyoHRSubscription.Status.ACTIVE
+        product_sub.billing_cycle = payment.billing_cycle
+        product_sub.currency = payment.currency
+        product_sub.price_amount = payment.amount
+        if payment.kriyohr_price_revision is not None:
+            product_sub.price_revision = payment.kriyohr_price_revision
+        product_sub.starts_at = product_sub.starts_at or timezone.now()
+        if payment.kriyohr_plan_code:
+            product_sub.plan_code = payment.kriyohr_plan_code
+            product_sub.plan_name = payment.kriyohr_plan_name
+            product_sub.employee_limit = payment.kriyohr_employee_limit
+        product_sub.current_period_end = timezone.make_aware(datetime.combine(period_end, time.min))
+        product_sub.next_billing_at = product_sub.current_period_end
+        product_sub.trial_ends_at = None
+        product_sub.grace_ends_at = None
+        product_sub.save(update_fields=['status', 'billing_cycle', 'currency', 'price_amount', 'starts_at',
+            'price_revision', 'plan_code', 'plan_name', 'employee_limit',
+            'current_period_end', 'next_billing_at', 'trial_ends_at', 'grace_ends_at', 'updated_at'])
+        BillingInvoice.objects.get_or_create(
+            invoice_number=invoice_number,
+            defaults={'tenant': payment.tenant, 'subscription': None, 'plan_name': payment.kriyohr_plan_name or 'KriyoHR',
+                'billing_period_start': start, 'billing_period_end': period_end, 'base_amount': payment.amount,
+                'total_amount': payment.amount, 'currency': payment.currency,
+                'status': BillingInvoice.Status.PAID, 'paid_at': payment.paid_at},
+        )
+        AdminAuditLog.objects.create(action='KRIYOHR_PAYMENT_CONFIRMED', tenant=payment.tenant,
+            object_type='Payment', object_id=str(payment.id),
+            metadata={'amount_paise': payment.amount, 'cycle': payment.billing_cycle,
+                'product_subscription_id': str(product_sub.pk)})
+        return
     if not payment.subscription_id:
         return
     subscription = Subscription.objects.select_for_update().get(pk=payment.subscription_id)

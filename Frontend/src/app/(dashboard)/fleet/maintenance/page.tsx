@@ -5,7 +5,8 @@ import { useLanguage } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { applyFieldErrors } from "@/components/form-validation";
-import { requestInput } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
+import { useMaintenanceDialog } from "@/hooks/useMaintenanceDialog";
 import { ListPagination } from "@/components/list-pagination";
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
@@ -72,6 +73,8 @@ const formatDate = (value: string) => date.format(new Date(value));
 
 export default function TruckMaintenancePage() {
     const { t } = useLanguage();
+    const dialogs = useDialogs();
+    
     const access = useContext(WorkspaceAccessContext);
     const canWrite = access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET", "PURCHASE"].includes(access?.role || "");
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -225,7 +228,7 @@ export default function TruckMaintenancePage() {
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
         containerType: "inline-size", containerName: "maintenance",
     }}>
         <EnterpriseHeading title="Maintenance" description="Track repairs, service costs, and upcoming maintenance across your fleet." actions={<>
@@ -382,10 +385,7 @@ function MaintenanceRegister({ rows, dueStatus, busy, onReturn }: {
                         {row.notes && <Typography sx={{ ...muted, whiteSpace: "pre-line" }}>{row.notes}</Typography>}
                         {row.has_work_order && canOpenWorkspacePage("/fleet/maintenance/work-orders", access) &&
                             <Link className="text-xs font-semibold text-forest underline" href={`/fleet/maintenance/work-orders?service=${encodeURIComponent(row.id)}`}>{t("Open work order")}</Link>}
-                        {onReturn && isOffRoad(row) && <Button size="small" disabled={busy} onClick={async () => {
-                            const reason = (await requestInput(t("Describe the repair or safety checks completed.")))?.trim();
-                            if (reason) void onReturn(row.id, reason);
-                        }}>{t("Back in service")}</Button>}
+                        {onReturn && isOffRoad(row) && <BackInServiceButton onReturn={onReturn} row={row} busy={busy} t={t} />}
                     </Box>
                     <Box role="cell">
                         <Typography aria-hidden sx={cellLabel}>{t("Service date")}</Typography>
@@ -407,6 +407,19 @@ function MaintenanceRegister({ rows, dueStatus, busy, onReturn }: {
             })}
         </Box>
     </Box>;
+}
+
+function BackInServiceButton({ onReturn, row, busy, t }: {
+    onReturn: (id: string, reason: string) => void;
+    row: Work;
+    busy: boolean;
+    t: (key: string) => string;
+}) {
+    const { input } = useDialogs();
+    return <Button size="small" disabled={busy} onClick={async () => {
+        const reason = (await input(t("Describe the repair or safety checks completed.")))?.trim();
+        if (reason) void onReturn(row.id, reason);
+    }}>{t("Back in service")}</Button>;
 }
 
 function MaintenanceDialog({ open, vehicles, saving, error, onSubmit, onClose }: {

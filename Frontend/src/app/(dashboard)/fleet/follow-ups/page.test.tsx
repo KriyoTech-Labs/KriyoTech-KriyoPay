@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";

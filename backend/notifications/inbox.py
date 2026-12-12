@@ -26,6 +26,13 @@ DESTINATION_ACCESS = {
     "/fleet/reliability": ("fleet_maintenance", FLEET_STAFF - {"AUDITOR"}),
     "/fleet/driver-salaries": ("fleet_driver_finance", FINANCE | {"FLEET"}),
 }
+HR_DESTINATION_ROLES = {
+    "/hr/leave": {"OWNER", "HR", "EMPLOYEE"},
+    "/hr/attendance": {"OWNER", "HR", "EMPLOYEE"},
+    "/hr/overtime": {"OWNER", "HR", "EMPLOYEE"},
+    "/hr/timesheets": {"OWNER", "HR", "EMPLOYEE"},
+    "/hr/reimbursements": {"OWNER", "HR", "EMPLOYEE"},
+}
 DIGEST_ITEMS = {
     "invoice_review": ("Invoice review", "/invoices"),
     "approvals": ("Approvals", "/approvals"),
@@ -36,7 +43,7 @@ DIGEST_ITEMS = {
 }
 
 
-def visible_notification_payload(value, role, features, *, preview):
+def visible_notification_payload(value, role, features, *, preview, kriyohr_enabled=False):
     if not isinstance(value, dict):
         return None
     raw_path = value.get("link") or "/notifications"
@@ -49,6 +56,8 @@ def visible_notification_payload(value, role, features, *, preview):
     path = PATH_ALIASES.get(link.path, link.path)
 
     def allowed(destination):
+        if destination in HR_DESTINATION_ROLES:
+            return kriyohr_enabled and role in HR_DESTINATION_ROLES[destination]
         if destination not in DESTINATION_ACCESS:
             return False
         feature, roles = DESTINATION_ACCESS[destination]

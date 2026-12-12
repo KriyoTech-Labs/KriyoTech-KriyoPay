@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { TripProgress } from "@/components/workflow-progress";
 import { UiArticle, UiBox, UiButton, UiDetails, UiForm, UiH1, UiH2, UiH3, UiHeader, UiInput, UiLabel, UiMain, UiSelect, UiSmall, UiSpan, UiStrong, UiSummary, UiText, UiTextarea } from "@/components/product-ui";
-import { requestInput } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 type Trip = {
@@ -45,6 +45,7 @@ type GpsStatus = { state: "REQUESTING" | "SHARING" | "ERROR" | "OFFLINE"; messag
 const input = "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none focus:border-emerald-700";
 export default function DriverPhonePage() {
     const { t } = useLanguage();
+    const { input: promptInput } = useDialogs();
     const [driverTab, setDriverTab] = useState<DriverTab>("trips");
     const [initialLoading, setInitialLoading] = useState(true);
     const [trips, setTrips] = useState<Trip[]>([]);
@@ -229,7 +230,7 @@ export default function DriverPhonePage() {
         let odometer_end: string | undefined;
         let odometer_start: string | undefined;
         if (name === "start") {
-            const value = (await requestInput("Enter the pickup odometer reading (optional):"));
+            const value = (await promptInput("Enter the pickup odometer reading (optional):"));
             if (value === null)
                 return;
             odometer_start = value.trim() || undefined;

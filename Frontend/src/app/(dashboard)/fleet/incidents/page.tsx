@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/language-provider";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/mantis/components/StatusBadge";
 import {
   UiBox,
   UiButton,
@@ -27,7 +27,7 @@ import {
   UiSection,
   UiIconButton,
 } from "@/components/product-ui";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -95,6 +95,7 @@ type RoadsideVendor = {
 
 export default function IncidentsPage() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [activeTab, setActiveTab] = useState("incidents");
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [vendors, setVendors] = useState<RoadsideVendor[]>([]);
@@ -149,11 +150,11 @@ export default function IncidentsPage() {
         body: JSON.stringify(body),
       });
       if (res.ok) {
-        showNotice(t("Incident updated"));
+        notice(t("Incident updated"), "success");
         loadTabData("incidents");
       }
     } catch (e) {
-      showNotice(t("Failed to update incident"));
+      notice(t("Failed to update incident"), "error");
     } finally {
       setSaving(false);
     }
@@ -169,11 +170,11 @@ export default function IncidentsPage() {
         body: formData,
       });
       if (res.ok) {
-        showNotice(t("Attachment uploaded"));
+        notice(t("Attachment uploaded"), "success");
         loadTabData("incidents");
       }
     } catch (e) {
-      showNotice(t("Upload failed"));
+      notice(t("Upload failed"), "error");
     } finally {
       setSaving(false);
     }
@@ -190,50 +191,50 @@ export default function IncidentsPage() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive" | "secondary"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
       REPORTED: "default",
-      ASSIGNED: "secondary",
+      ASSIGNED: "info",
       EN_ROUTE: "warning",
       ON_SITE: "warning",
       RESOLVED: "success",
       CLOSED: "success",
-      CANCELLED: "destructive",
+      CANCELLED: "error",
     };
     return (
-      <UiBadge variant={variants[status] || "default"}>{t(status)}</UiBadge>
+      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
     );
   }
 
   function getSeverityBadge(severity: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
       LOW: "success",
       MEDIUM: "warning",
-      HIGH: "destructive",
-      CRITICAL: "destructive",
+      HIGH: "error",
+      CRITICAL: "error",
     };
     return (
-      <UiBadge variant={variants[severity] || "default"}>{t(severity)}</UiBadge>
+      <StatusBadge label={t(severity)} variant={variants[severity] || "default"} size="small" />
     );
   }
 
   function getTypeBadge(type: string) {
     const variants: Record<
       string,
-      "default" | "secondary" | "destructive" | "warning"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
-      ACCIDENT: "destructive",
-      BREAKDOWN: "secondary",
+      ACCIDENT: "error",
+      BREAKDOWN: "info",
       FLAT_TYRE: "warning",
       FUEL_EMPTY: "warning",
-      MECHANICAL: "secondary",
-      ELECTRICAL: "secondary",
+      MECHANICAL: "info",
+      ELECTRICAL: "info",
       OTHER: "default",
     };
-    return <UiBadge variant={variants[type] || "default"}>{t(type)}</UiBadge>;
+    return <StatusBadge label={t(type)} variant={variants[type] || "default"} size="small" />;
   }
 
   function formatDate(dateStr: string) {
@@ -288,9 +289,7 @@ export default function IncidentsPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <UiBadge variant="destructive" className="ml-1">
-                  {tab.badge}
-                </UiBadge>
+                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
               )}
             </UiTab>
           ))}
@@ -622,13 +621,7 @@ export default function IncidentsPage() {
                       </UiTd>
                       <UiTd className="px-4 py-3 text-xs">
                         {vendor.services_offered.map((s) => (
-                          <UiBadge
-                            key={s}
-                            variant="secondary"
-                            className="mr-1 text-xs"
-                          >
-                            {s}
-                          </UiBadge>
+                          <span key={s} className="mr-1"><StatusBadge label={s} variant="info" size="small" /></span>
                         ))}
                       </UiTd>
                       <UiTd className="px-4 py-3 text-center">
@@ -648,7 +641,7 @@ export default function IncidentsPage() {
                         {vendor.response_time_sla_minutes} min
                       </UiTd>
                       <UiTd className="px-4 py-3">
-                        <UiBadge variant="success">{t("Active")}</UiBadge>
+                        <StatusBadge label={t("Active")} variant="success" size="small" />
                       </UiTd>
                       <UiTd className="px-4 py-3">
                         <UiIconButton

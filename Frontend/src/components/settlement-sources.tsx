@@ -9,7 +9,7 @@ import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogConten
 import { activeBranchId, apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/finance";
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { MainCard } from "@/mantis/components/main-card";
 
 type Account = { id:string;name:string;scope:string;kind:string;provider:string;external_reference:string;currency:string;active:boolean };
@@ -39,6 +39,7 @@ async function json(path:string,init?:RequestInit) {
 
 export function SettlementSources({ platform=false }:{platform?:boolean}) {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const base=platform?"/admin/settlements":"/settlements";
   const [accounts,setAccounts]=useState<Account[]>([]),[accountId,setAccountId]=useState("");
   const [tab,setTab]=useState("imports"),[role,setRole]=useState(""),[ready,setReady]=useState(false);
@@ -98,7 +99,7 @@ export function SettlementSources({ platform=false }:{platform?:boolean}) {
       const result=await json(base+"/accounts",{method:"POST",body:JSON.stringify({
         ...account, ...(branch_dedicated ? { branch_dedicated: true } : {}),
       })});
-      await reloadAccounts();setAccountId(result.id);setPage(0);setAccountOpen(false);showNotice("Source account created. Live provider sync is disabled.","success");
+      await reloadAccounts();setAccountId(result.id);setPage(0);setAccountOpen(false);notice("Source account created. Live provider sync is disabled.","success");
     });
   }
   async function openBatch(value:Batch,requestedPage=0) {
@@ -116,7 +117,7 @@ export function SettlementSources({ platform=false }:{platform?:boolean}) {
       const result=await json(base+"/imports",{method:"POST",body:form});
       setUploadOpen(false);setFile(null);
       const rows=await json(base+"/imports/"+result.id+"?rows=1");setBatch(result);setBatchRows(rows);setRowPage(0);
-      showNotice(result.duplicate_import?"This file is already retained; no new batch was created.":"Report staged. Review it before approving source observations.",result.duplicate_import?"info":"success");
+      notice(result.duplicate_import?"This file is already retained; no new batch was created.":"Report staged. Review it before approving source observations.",result.duplicate_import?"info":"success");
       await refresh();
     });
   }
@@ -125,14 +126,14 @@ export function SettlementSources({ platform=false }:{platform?:boolean}) {
     await run(async()=>{
       const result=await json(base+"/imports/"+batch.id,{method:"POST",body:JSON.stringify({decision,note,acknowledge_warnings:ack})});
       setBatch(result);setDecision("");setNote("");setAck(false);await refresh();
-      showNotice(decision==="APPROVED"?"Source observations approved. No bank match or payment was posted.":"Import rejected; original evidence retained.","success");
+      notice(decision==="APPROVED"?"Source observations approved. No bank match or payment was posted.":"Import rejected; original evidence retained.","success");
     });
   }
   async function verifyProvenance(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();const form=new FormData(event.currentTarget),element=event.currentTarget;
     await run(async()=>{
       await json(base+"/provenance",{method:"POST",body:JSON.stringify({record_type:recordType,record_id:recordId,account_id:accountId,evidence:form.get("evidence")})});
-      showNotice("Source account and currency verified with an audit entry.","success");element.reset();
+      notice("Source account and currency verified with an audit entry.","success");element.reset();
     });
   }
   const columns=tab==="records"?["record_type","external_id","currency","gross","fees","fee_tax","refunds","adjustments","net","amount","expected_date","settled_date"]:["filename","status","row_count"];

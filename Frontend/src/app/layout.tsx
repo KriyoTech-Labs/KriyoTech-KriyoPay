@@ -5,7 +5,7 @@ import { FormNavigationGuard } from "@/components/form-navigation-guard";
 import { LanguageProvider } from "@/components/language-provider";
 import { MuiProvider } from "@/components/mui-provider";
 import { PartnerBrandProvider } from "@/components/partner-brand";
-import { ProductDialogs } from "@/components/product-dialogs";
+import { DialogProvider } from "@/components/dialogs";
 import { WhiteLabelThemeProvider } from "@/components/WhiteLabelThemeProvider";
 import { WorkspaceLayout } from "@/components/WorkspaceLayout";
 import { IdentityGate } from "@/features/auth/identity-gate";
@@ -30,11 +30,11 @@ export default function RootLayout({
             <AppRouterCacheProvider>
               <PartnerBrandProvider>
                 <MuiProvider>
-                  <ProductDialogs>
+                  <DialogProvider>
                     <FormNavigationGuard>
                       <IdentityGate><WorkspaceLayout>{children}</WorkspaceLayout></IdentityGate>
                     </FormNavigationGuard>
-                  </ProductDialogs>
+                  </DialogProvider>
                 </MuiProvider>
               </PartnerBrandProvider>
             </AppRouterCacheProvider>

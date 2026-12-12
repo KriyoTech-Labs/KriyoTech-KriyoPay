@@ -10,7 +10,7 @@ import {
   UiSpan,
   UiText,
 } from "@/components/product-ui";
-import { requestInput } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 type GRNRow = {
@@ -22,6 +22,7 @@ type GRNRow = {
 };
 export function ServiceAcceptance() {
   const { t } = useLanguage();
+  const { input } = useDialogs();
   const [rows, setRows] = useState<GRNRow[]>([]);
   const [message, setMessage] = useState("");
   const load = useCallback(async () => {
@@ -41,7 +42,7 @@ export function ServiceAcceptance() {
   async function toggle(row: GRNRow) {
     const accepted = !row.service_accepted;
     const reference = accepted
-      ? (await requestInput(`Acceptance reference for ${row.number}`))?.trim()
+      ? (await input(`Acceptance reference for ${row.number}`))?.trim()
       : "";
     if (accepted && !reference) return;
     const r = await apiFetch(`/grns/${row.id}/service-acceptance`, {

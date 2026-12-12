@@ -185,7 +185,7 @@ export default function MaintenanceWorkOrdersPage() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
     containerType: "inline-size", containerName: "work-orders",
   }}>
     <EnterpriseHeading title="Maintenance Work Orders" description="Review kilometre-based service drafts and book workshop time around dispatch." actions={<>

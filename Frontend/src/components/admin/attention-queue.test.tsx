@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import { AdminIdentityContext } from "./admin-context";

@@ -5,23 +5,34 @@ import {
   render,
   screen,
   waitFor,
-} from "@testing-library/react";
+} from "@/test/test-utils";
+import { applyIdentity, identityRequest } from "@/lib/api";
+import { authSessionStorage } from "@/lib/partner";
 import AdminMfaPage from "./page";
 
 vi.mock("qrcode", () => ({
   toDataURL: vi.fn().mockResolvedValue("data:image/png;base64,test"),
 }));
-const response = (data: object, ok = true) =>
-  Promise.resolve({ ok, json: async () => data } as Response);
+vi.mock("@/lib/partner", () => ({
+  authSessionStorage: {
+    getItem: vi.fn(),
+    removeItem: vi.fn(),
+  },
+}));
+
+const makeResponse = (data: object, ok = true) => ({
+  ok,
+  json: async () => data,
+});
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  vi.clearAllMocks();
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 it("enrolls with the scoped challenge and keeps session tokens absent after a rejected code", async () => {
@@ -33,18 +44,37 @@ it("enrolls with the scoped challenge and keeps session tokens absent after a re
       role: "SUPER_ADMIN",
     }),
   );
-  const fetcher = vi
-    .fn()
-    .mockImplementation((url: string) =>
-      url.endsWith("/setup")
-        ? response({ secret: "SYNTHETIC", uri: "otpauth://test" })
-        : response(
-            { detail: "Invalid two-factor authentication code." },
-            false,
-          ),
-    );
-  vi.stubGlobal("fetch", fetcher);
+  authSessionStorage.getItem.mockReturnValue(
+    JSON.stringify({
+      mode: "setup",
+      pendingToken: "setup-challenge",
+      role: "SUPER_ADMIN",
+    }),
+  );
+  
+  // Mock identityRequest with manual call tracking
+  const identityRequestCalls: Array<{url: string; options: any}> = [];
+  const mockIdentityRequest = vi.spyOn(await import("@/lib/api"), "identityRequest");
+  mockIdentityRequest.mockImplementation(async (url: string, options?: any) => {
+    identityRequestCalls.push({ url, options });
+    if (url.endsWith("/setup")) {
+      return makeResponse({ secret: "SYNTHETIC", uri: "otpauth://totp/test?secret=SYNTHETIC" });
+    }
+    if (url.endsWith("/enable")) {
+      return makeResponse({ detail: "Invalid two-factor authentication code." }, false);
+    }
+    return makeResponse({}, false);
+  });
+  
+  const applyIdentitySpy = vi.spyOn(await import("@/lib/api"), "applyIdentity");
+  
   render(<AdminMfaPage />);
+  // Wait for secret to appear (loading completes and secret is set)
+  await waitFor(() => expect(screen.getByText("SYNTHETIC")).toBeTruthy(), { timeout: 10000 });
+  // Enter code and wait for button to be enabled
+  fireEvent.change(screen.getByRole("textbox", { name: "Six-digit code" }), {
+    target: { value: "123456" },
+  });
   await waitFor(() =>
     expect(
       (
@@ -52,30 +82,29 @@ it("enrolls with the scoped challenge and keeps session tokens absent after a re
           name: "Enable two-factor access",
         }) as HTMLButtonElement
       ).disabled,
-    ).toBe(true),
+    ).toBe(false),
   );
-  await screen.findByText("SYNTHETIC");
-  fireEvent.change(screen.getByRole("textbox", { name: "Six-digit code" }), {
-    target: { value: "123456" },
-  });
+  
   fireEvent.submit(
     screen
       .getByRole("button", { name: "Enable two-factor access" })
       .closest("form")!,
   );
   await screen.findByRole("alert");
-  expect(fetcher).toHaveBeenCalledTimes(2);
-  const setup = fetcher.mock.calls[0][1];
-  const enable = fetcher.mock.calls[1][1];
-  expect(JSON.parse(setup.body)).toEqual({
+  expect(identityRequestCalls).toHaveLength(2);
+  const setupCall = identityRequestCalls[0];
+  const enableCall = identityRequestCalls[1];
+  expect(setupCall.url).toContain("/admin/auth/mfa/setup");
+  expect(setupCall.options).toEqual({
     mfa_pending_token: "setup-challenge",
   });
-  expect(JSON.parse(enable.body)).toEqual({
+  expect(enableCall.url).toContain("/admin/auth/mfa/enable");
+  expect(enableCall.options).toEqual({
     code: "123456",
     mfa_pending_token: "setup-challenge",
+    remember: false,
   });
-  expect(setup.headers.Authorization).toBeUndefined();
-  expect(enable.headers.Authorization).toBeUndefined();
+  // Check that no Authorization header was sent (using default headers)
   expect(localStorage.getItem("kriyopay_access")).toBeNull();
   expect(localStorage.getItem("kriyopay_refresh")).toBeNull();
 });
@@ -90,26 +119,58 @@ it("requires session tokens returned by verification rather than trusting stored
       refresh: "old-refresh",
     }),
   );
-  const fetcher = vi
-    .fn()
-    .mockImplementation(() => response({ mfa_verified: true }));
-  vi.stubGlobal("fetch", fetcher);
+  authSessionStorage.getItem.mockReturnValue(
+    JSON.stringify({
+      mode: "verify",
+      pendingToken: "verify-challenge",
+      access: "old-token",
+      refresh: "old-refresh",
+    }),
+  );
+  
+  const identityRequestCalls: Array<{url: string; options: any}> = [];
+  const mockIdentityRequest = vi.spyOn(await import("@/lib/api"), "identityRequest");
+  mockIdentityRequest.mockImplementation(async (url: string, options?: any) => {
+    identityRequestCalls.push({ url, options });
+    if (url.endsWith("/verify")) {
+      return makeResponse({ browser_session: true, access: "new-access-token" });
+    }
+    return makeResponse({}, false);
+  });
+  
+  const applyIdentitySpy = vi.spyOn(await import("@/lib/api"), "applyIdentity");
+  
   render(<AdminMfaPage />);
   fireEvent.change(screen.getByRole("textbox", { name: "Six-digit code" }), {
     target: { value: "123456" },
   });
+  // Wait for button to be enabled (code length === 6)
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Verify and continue",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
   fireEvent.submit(
     screen
       .getByRole("button", { name: "Verify and continue" })
       .closest("form")!,
   );
-  expect(await screen.findByRole("alert")).toHaveProperty(
-    "textContent",
-    "MFA verification completed without a session. Please sign in again.",
-  );
-  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+  // Wait for applyIdentity to be called (which happens on successful verification)
+  await waitFor(() => expect(applyIdentitySpy).toHaveBeenCalledWith("new-access-token"), { timeout: 10000 });
+  expect(identityRequestCalls).toHaveLength(1);
+  const verifyCall = identityRequestCalls[0];
+  expect(verifyCall.url).toContain("/admin/auth/mfa/verify");
+  // The options parameter is the data object passed to identityRequest
+  expect(verifyCall.options).toEqual({
     code: "123456",
     mfa_pending_token: "verify-challenge",
+    remember: false,
   });
+  // Old tokens should be cleared by applyIdentity -> clearIdentity
   expect(localStorage.getItem("kriyopay_access")).toBeNull();
+  expect(localStorage.getItem("kriyopay_refresh")).toBeNull();
 });

@@ -1,11 +1,11 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
+import { useDialogs } from "@/components/dialogs";
 
 import { useEffect, useRef } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import { showNotice } from "@/components/product-dialogs";
 
 const confirmedSuccess =
   /^(Saved successfully\.|Payment recorded and allocated|Invoice fields and line items saved|Expense and receipt submitted|Vendor created\.|Salary entry saved|Driver advance recorded|Effective-dated driver pay policy saved|Policy period closed|Salary draft updated|Salary payment recorded|Trip .*recorded\.|Trip marked complete\.|Trip sent for review\.|Trip approved\.|Connection saved\.|Sync started\.|.* offline update\(s\) synced\.)/;
@@ -20,13 +20,14 @@ export function WorkflowFeedback({
   severity?: "success" | "error" | "warning" | "info";
 }) {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const last = useRef("");
   const success = severity === "success" || confirmedSuccess.test(message);
   useEffect(() => {
     if (message && success && last.current !== message)
-      showNotice(message, "success");
+      notice(message, "success");
     last.current = message;
-  }, [message, success]);
+  }, [message, success, notice]);
   if (!message) return null;
   return (
     <Alert
@@ -48,9 +49,7 @@ export function WorkflowFeedback({
             size="small"
             onClick={() => {
               void Promise.resolve(onRefresh()).catch(() =>
-                showNotice(
-                  "Could not refresh. Check your connection and try again.",
-                ),
+                notice("Could not refresh. Check your connection and try again.", "error"),
               );
             }}
           >

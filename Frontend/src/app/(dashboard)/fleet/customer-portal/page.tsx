@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, ButtonBase, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
 import { CircleCheck, Clock3, Copy, Link2, Link2Off, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { DataTable, MainCard } from "@/mantis";
 import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -137,7 +138,7 @@ export default function ShipmentLinksPage() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
     containerType: "inline-size", containerName: "customer-portal",
   }}>
     <Box component="header" sx={{
@@ -184,7 +185,7 @@ export default function ShipmentLinksPage() {
     {error && <Alert severity={loaded ? "warning" : "error"}><ProviderMessage message={error} />{loaded ? t(" Showing the last loaded links.") : ""}</Alert>}
     {message && dialog !== "share" && <Alert severity="success" onClose={() => setMessage("")}><ProviderMessage message={message} /></Alert>}
 
-    <Box component="section" aria-labelledby="shipment-link-register" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
+    <MainCard component="section" withContent={false} aria-labelledby="shipment-link-register" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
       <Box component="header" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.25, p: { xs: 1.5, sm: 2 } }}>
         <Box>
           <Typography id="shipment-link-register" component="h2" sx={{ fontSize: "1.0625rem", fontWeight: 750 }}>{t("Shipment tracking links")}</Typography>
@@ -202,54 +203,19 @@ export default function ShipmentLinksPage() {
       </Box>
 
       {loading && !loaded ? <ContentSkeleton variant="table" rows={5} label={t("Loading shipment links")} /> : page.rows.length ? <>
-        <Box role="table" aria-labelledby="shipment-link-register" sx={{ borderTop: "1px solid", borderColor: "divider" }}>
-          <Box role="rowgroup" sx={{
-            position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)",
-            [wide]: { position: "static", width: "auto", height: "auto", clipPath: "none" },
-          }}>
-            <Box role="row" sx={{ ...registerRow, py: .9, bgcolor: "#F4F7F1", color: "#53685C", fontSize: ".8125rem", fontWeight: 700 }}>
-              {["Shipment", "Access status", "Expiry", "Actions"].map(label => <Box role="columnheader" key={label}>{label}</Box>)}
-            </Box>
-          </Box>
-          <Box role="rowgroup">
-            {page.rows.map(link => {
-              const status = linkStatus(link, now);
-              const tone = states[status];
-              return <Box role="row" key={link.id} sx={{
-                ...registerRow, py: 1.25, overflowWrap: "anywhere", "& + &": { borderTop: "1px solid", borderColor: "divider" },
-                [wide]: { ...registerRow[wide], py: 1.1, "&:hover": { bgcolor: "#F8FAF6" } },
-              }}>
-                <Box role="rowheader" sx={{ display: "flex", alignItems: "center", gap: 1, gridColumn: "1 / -1", [wide]: { gridColumn: "auto" } }}>
-                  <Box sx={iconTile}><Link2 size={17} aria-hidden /></Box>
-                  <Typography sx={{ fontSize: ".9375rem", fontWeight: 750 }}>{link.trip}</Typography>
-                </Box>
-                <Box role="cell">
-                  <Typography aria-hidden sx={{ ...mobileLabel, mb: .25 }}>{t("Access status")}</Typography>
-                  <Chip size="small" label={status} sx={{ bgcolor: tone.bgcolor, color: tone.color, fontWeight: 700 }} />
-                </Box>
-                <Box role="cell">
-                  <Typography aria-hidden sx={mobileLabel}>{t("Expiry")}</Typography>
-                  {status === "Revoked" ? <Typography sx={muted}>{t("Access turned off")}</Typography>
-                    : <Typography component="time" dateTime={link.expires_at} sx={{ fontSize: ".875rem", fontWeight: 650 }}>{timestamp.format(new Date(link.expires_at))}</Typography>}
-                </Box>
-                <Box role="cell" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: .5, gridColumn: "1 / -1", [wide]: { gridColumn: "auto" } }}>
-                  {status === "Active" && <>
-                    {created?.id === link.id && <Button size="small" aria-haspopup="dialog" onClick={() => openDialog("share")}>{t("View link")}</Button>}
-                    <Button size="small" variant="outlined" color="error" disabled={busy || loading} aria-haspopup="dialog"
-                      onClick={() => { setDialogError(""); setRevokeTarget(link); }}>{t("Revoke access")}</Button>
-                  </>}
-                </Box>
-              </Box>;
-            })}
-          </Box>
-        </Box>
+        <DataTable rows={page.rows} getRowId={link => link.id} stickyFirstColumn columns={[
+          { id: "trip", label: t("Shipment"), minWidth: 190, sortable: true, render: link => <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><Box sx={iconTile}><Link2 size={17} aria-hidden /></Box><Typography sx={{ fontWeight: 700 }}>{link.trip}</Typography></Box> },
+          { id: "status", label: t("Access status"), minWidth: 140, render: link => { const status = linkStatus(link, now); const tone = states[status]; return <Chip size="small" label={status} sx={{ bgcolor: tone.bgcolor, color: tone.color, fontWeight: 700 }} />; } },
+          { id: "expiry", label: t("Expiry"), minWidth: 180, render: link => linkStatus(link, now) === "Revoked" ? t("Access turned off") : <time dateTime={link.expires_at}>{timestamp.format(new Date(link.expires_at))}</time> },
+          { id: "actions", label: t("Actions"), minWidth: 190, render: link => <Box sx={{ display: "flex", flexWrap: "wrap", gap: .5 }}>{linkStatus(link, now) === "Active" && <>{created?.id === link.id && <Button size="small" aria-haspopup="dialog" onClick={() => openDialog("share")}>{t("View link")}</Button>}<Button size="small" variant="outlined" color="error" disabled={busy || loading} aria-haspopup="dialog" onClick={() => { setDialogError(""); setRevokeTarget(link); }}>{t("Revoke")}</Button></>}</Box> },
+        ]} sx={{ border: 0, borderRadius: 0 }} />
         {filtered.length > 10 && page.controls}
       </> : <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
         {!loaded ? <EmptyState kind="error" title={t("Could not load tracking links")} actionLabel={t("Retry")} onAction={() => void load()} />
           : hasFilters ? <EmptyState kind="search" title={t("No matching links")} description={t("Try a different trip number or status.")} />
           : <EmptyState title={t("No tracking links yet")} description={t("Create a tracking link to share a delivery with a customer.")} />}
       </Box>}
-    </Box>
+    </MainCard>
 
     <Dialog open={Boolean(dialog)} onClose={() => { if (!busy) setDialog(null); }} fullWidth maxWidth="sm" aria-labelledby="tracking-dialog-title">
       <DialogTitle id="tracking-dialog-title" sx={dialogTitle}>

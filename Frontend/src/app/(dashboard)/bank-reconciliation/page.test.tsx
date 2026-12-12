@@ -6,7 +6,7 @@ import {
   render,
   screen,
   waitFor,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import ReconciliationPage from "./page";
 import { apiFetch } from "@/lib/api";
 

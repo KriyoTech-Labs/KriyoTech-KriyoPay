@@ -30,6 +30,7 @@ import {
   Ban,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { MainCard } from "@/mantis";
 import { useListPagination } from "@/components/list-pagination";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -247,7 +248,7 @@ export default function BookingHistory() {
         gap: { xs: 1.5, sm: 2 },
         px: { xs: 1.5, sm: 2.5, lg: 3 },
         py: { xs: 1.5, sm: 2.5 },
-        bgcolor: "#FAF9F5",
+        bgcolor: "#FFFFFF",
         color: "#20372B",
         containerType: "inline-size",
         containerName: "booking-history",
@@ -411,8 +412,9 @@ export default function BookingHistory() {
         </Alert>
       )}
 
-      <Box
+      <MainCard
         component="section"
+        withContent={false}
         aria-labelledby="booking-register"
         aria-busy={loading}
         sx={{ ...panel, overflow: "hidden" }}
@@ -565,7 +567,7 @@ export default function BookingHistory() {
             )}
           </Box>
         )}
-      </Box>
+      </MainCard>
 
       <Dialog
         open={Boolean(cancelTarget)}

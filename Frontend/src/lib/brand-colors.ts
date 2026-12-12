@@ -4,7 +4,7 @@ export const brandColors = {
   cream: "#E8DCC4",
   ink: "#1F3D2B",
   muted: "#526458",
-  canvas: "#F5F7F5",
+  canvas: "#FFFFFF",
   surface: "#FFFFFF",
   subtle: "#F0F4F1",
   border: "#DCE5E0",

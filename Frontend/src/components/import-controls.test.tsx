@@ -6,12 +6,16 @@ import {
   render,
   screen,
   waitFor,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { ImportControls } from "./import-controls";
 import { apiFetch } from "@/lib/api";
+import { useDialogs } from "@/components/dialogs";
 
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
-vi.mock("@/components/product-dialogs", () => ({ showNotice: vi.fn() }));
+vi.mock("@/components/dialogs", () => ({
+  useDialogs: () => ({ notice: vi.fn() }),
+  DialogProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 afterEach(() => {
   cleanup();

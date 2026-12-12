@@ -11,7 +11,7 @@
   align-content: start;
   gap: 1rem;
   padding: clamp(0.75rem, 2vw, 1.5rem);
-  background: #faf9f5;
+  background: #FFFFFF;
   color: var(--ink);
   container: return-loads / inline-size;
 }

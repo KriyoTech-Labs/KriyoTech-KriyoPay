@@ -21,8 +21,8 @@ class HasTenantMembership(BasePermission):
         if not membership:
             return False
         request.tenant, request.membership = membership.tenant, membership
+        path = request.path_info
         if membership.role == Membership.Role.DRIVER:
-            path = request.path_info
             driver_allowed = path.startswith('/api/v1/fleet/') or path in {
                 '/api/v1/auth/me',
                 '/api/v1/auth/workspaces',
@@ -30,6 +30,18 @@ class HasTenantMembership(BasePermission):
             }
             if not driver_allowed:
                 raise PermissionDenied('Driver accounts can only access their fleet workspace.')
+        if membership.role in {Membership.Role.HR, Membership.Role.EMPLOYEE}:
+            hr_allowed = path.startswith('/api/v1/hr/') or path.startswith('/api/v1/notifications/') or path in {
+                '/api/v1/auth/me', '/api/v1/auth/workspaces', '/api/v1/auth/logout',
+                '/api/v1/notifications', '/api/v1/notification-preferences',
+            }
+            if not hr_allowed:
+                raise PermissionDenied('People & HR accounts can only access their People & HR workspace routes.')
+            # HR billing is independent from the Connect plan. Identity stays
+            # available so an expired HR user can see the product access state.
+            if hr_allowed:
+                request.subscription = None
+                return True
         role = membership.role
         path = request.path_info
         normalized_path = path.rstrip('/') or '/'

@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@/test/test-utils";
 import { TransactionDetails } from "./transaction-details";
 import { FinancialStatus } from "./financial-ui";
 import { apiFetch } from "@/lib/api";

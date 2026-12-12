@@ -1011,7 +1011,7 @@ export const OverviewVisualDashboard = memo(function OverviewVisualDashboard({
       sx={{
         minWidth: 0,
         minHeight: "calc(100dvh - var(--workspace-navbar-height, 0px))",
-        bgcolor: "#FAF9F5",
+        bgcolor: "#FFFFFF",
         color: "#20372B",
         px: { xs: 1.5, sm: 2.5, lg: 3 },
         py: { xs: 1.5, sm: 2.5 },

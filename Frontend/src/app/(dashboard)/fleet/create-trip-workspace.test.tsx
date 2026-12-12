@@ -4,7 +4,7 @@ import {
   render,
   screen,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { CreateTripWorkspace } from "./create-trip-workspace";
 

@@ -5,7 +5,7 @@ import {
   render,
   screen,
   waitFor,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { apiFetch } from "@/lib/api";
 import FuelExplanationsPage from "./page";
 

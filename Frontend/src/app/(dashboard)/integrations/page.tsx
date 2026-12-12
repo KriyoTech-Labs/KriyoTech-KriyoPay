@@ -17,7 +17,7 @@ import {
   UiStrong,
   UiText,
 } from "@/components/product-ui";
-import { requestConfirmation } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
@@ -69,6 +69,7 @@ type IntegrationData = {
 };
 export default function IntegrationsPage() {
   const { t } = useLanguage();
+  const { confirm } = useDialogs();
   const access = useContext(WorkspaceAccessContext);
   const [keys, setKeys] = useState<APIKey[]>([]);
   const [hooks, setHooks] = useState<Hook[]>([]);
@@ -182,7 +183,7 @@ export default function IntegrationsPage() {
   }
   async function retryDelivery(delivery: Delivery, hook: Hook) {
     if (
-      !(await requestConfirmation(
+      !(await confirm(
         `Have you checked your receiving service? Queue event ${delivery.event_id} for another bounded delivery cycle? The event ID and payload stay the same so your receiver can deduplicate it.`,
       ))
     )

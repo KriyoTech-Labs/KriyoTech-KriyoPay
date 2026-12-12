@@ -11,8 +11,8 @@ import {
   Minus,
   Search,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@mui/material";
+import { TextField } from "@/mantis";
 import { apiFetch } from "@/lib/api";
 
 type DateRange = { from: string; to: string };
@@ -457,40 +457,39 @@ export default function FuelExplanationsPage() {
           setFilters({ from, to });
         }}
       >
-        <label className="text-sm font-medium">
-          {t("From")}
-          <Input
-            type="date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-            required
-            className="mt-1"
-          />
-        </label>
-        <label className="text-sm font-medium">
-          {t("To")}
-          <Input
-            type="date"
-            value={to}
-            min={from || undefined}
-            onChange={(event) => setTo(event.target.value)}
-            required
-            className="mt-1"
-          />
-        </label>
-        <label className="min-w-48 flex-1 text-sm font-medium">
-          {t("Find a truck or route")}
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            maxLength={100}
-            placeholder={t("Registration or location")}
-            className="mt-1"
-          />
-        </label>
-        <Button type="submit" disabled={loading}>
-          <Search size={16} className="mr-2" />
+        <TextField
+          name="from"
+          label={t("From")}
+          type="date"
+          value={from}
+          onChange={(event) => setFrom(event.target.value)}
+          required
+          fullWidth
+          size="small"
+        />
+        <TextField
+          name="to"
+          label={t("To")}
+          type="date"
+          value={to}
+          min={from || undefined}
+          onChange={(event) => setTo(event.target.value)}
+          required
+          fullWidth
+          size="small"
+        />
+        <TextField
+          name="search"
+          label={t("Find a truck or route")}
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          inputProps={{ maxLength: 100 }}
+          placeholder={t("Registration or location")}
+          fullWidth
+          size="small"
+        />
+        <Button type="submit" variant="contained" disabled={loading} startIcon={<Search fontSize={16} />}>
           {t("Compare periods")}
         </Button>
       </form>
@@ -503,8 +502,8 @@ export default function FuelExplanationsPage() {
           <Button
             key={choice.key}
             type="button"
-            size="sm"
-            variant={choice.key === group ? "default" : "outline"}
+            size="small"
+            variant={choice.key === group ? "contained" : "outlined"}
             aria-pressed={choice.key === group}
             onClick={() => {
               setGroup(choice.key);
@@ -537,8 +536,8 @@ export default function FuelExplanationsPage() {
               <ProviderMessage message={error} />
             </p>
             <Button
-              variant="outline"
-              size="sm"
+              variant="outlined"
+              size="small"
               onClick={() => setReload((value) => value + 1)}
             >
               {t("Retry")}
@@ -638,16 +637,16 @@ export default function FuelExplanationsPage() {
                 </p>
                 <div className="flex gap-2">
                   <Button
-                    size="sm"
-                    variant="outline"
+                    size="small"
+                    variant="outlined"
                     disabled={!report.previous}
                     onClick={() => setPage((value) => value - 1)}
                   >
                     {t("Previous")}
                   </Button>
                   <Button
-                    size="sm"
-                    variant="outline"
+                    size="small"
+                    variant="outlined"
                     disabled={!report.next}
                     onClick={() => setPage((value) => value + 1)}
                   >

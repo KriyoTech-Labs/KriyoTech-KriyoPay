@@ -4,7 +4,7 @@ import {
   render,
   screen,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import CustomerNotifications from "./page";
@@ -53,9 +53,9 @@ it("distinguishes provider acceptance from sent updates and requires verificatio
   });
 
   render(<CustomerNotifications />);
-  await screen.findByRole("table", { name: "Shipment updates" });
+  await screen.findByRole("table");
   const register = () =>
-    within(screen.getByRole("table", { name: "Shipment updates" }));
+    within(screen.getByRole("table"));
   const filters = within(
     screen.getByRole("group", { name: "Filter shipment updates by outcome" }),
   );

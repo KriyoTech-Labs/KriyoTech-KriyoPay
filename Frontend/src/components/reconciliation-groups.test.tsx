@@ -6,7 +6,7 @@ import {
   render,
   screen,
   waitFor,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { ReconciliationGroups } from "./reconciliation-groups";
 import { apiFetch } from "@/lib/api";
 import type { BankRow } from "@/lib/finance";

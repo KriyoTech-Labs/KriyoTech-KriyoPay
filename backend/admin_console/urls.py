@@ -7,6 +7,7 @@ from .system_health_alerts import ReadSystemHealthAlert, SystemHealthAlerts
 from .company_checkout import CompanyCheckout, CompanyCheckoutVerify
 from .views import FeaturePricing
 from .product_access_views import ProductAccessView
+from .kriyohr_products import KriyoHRPricingAdmin, KriyoHRTrialGrant
 from .staff_views import AdminStaffList, RevokeAdminSessions, AdminStaffUpdate
 from .company_operations import CompanyMemberAccess, CompanyOwnershipTransfer, CompanyMemberRecovery
 from .attention import AdminAttention
@@ -46,6 +47,8 @@ from .views_whitelabel import (
 )
 
 urlpatterns = [
+    path('products/kriyohr/pricing', KriyoHRPricingAdmin.as_view()),
+    path('companies/<uuid:tenant_id>/products/kriyohr/trial', KriyoHRTrialGrant.as_view()),
     path("operations/system-health", SystemHealth.as_view()),
     path("operations/system-health/incidents", SystemHealthHistory.as_view()),
     path("operations/system-health/alerts", SystemHealthAlerts.as_view()),

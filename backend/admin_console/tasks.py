@@ -195,7 +195,7 @@ def process_razorpay_webhook(self, event_id):
         refund_entity = (entities.get('refund') or {}).get('entity') or {}
         order_id = payment_entity.get('order_id') or order_entity.get('id')
         payment = (
-            Payment.objects.select_related('subscription', 'requested_plan').filter(razorpay_order_id=order_id).first()
+            Payment.objects.select_related('subscription', 'requested_plan', 'kriyohr_subscription').filter(razorpay_order_id=order_id).first()
             if order_id
             else None
         )
@@ -212,7 +212,7 @@ def process_razorpay_webhook(self, event_id):
             if order_id:
                 payment = (
                     Payment.objects.select_for_update(of=('self',))
-                    .select_related('subscription', 'requested_plan')
+                    .select_related('subscription', 'requested_plan', 'kriyohr_subscription')
                     .filter(razorpay_order_id=order_id)
                     .first()
                 )

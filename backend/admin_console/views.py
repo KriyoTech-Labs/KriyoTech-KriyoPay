@@ -3069,10 +3069,10 @@ class TenantBillingSummary(APIView):
                     Plan.objects.filter(is_active=True, is_public=True).order_by('sort_order'), many=True
                 ).data,
                 'billing_invoices': BillingInvoiceSerializer(
-                    BillingInvoice.objects.filter(tenant=request.tenant).order_by('-created_at')[:50], many=True
+                    BillingInvoice.objects.filter(tenant=request.tenant, subscription__isnull=False).order_by('-created_at')[:50], many=True
                 ).data,
                 'payments': PaymentSerializer(
-                    Payment.objects.filter(tenant=request.tenant).order_by('-created_at')[:50], many=True
+                    Payment.objects.filter(tenant=request.tenant, subscription__isnull=False).order_by('-created_at')[:50], many=True
                 ).data,
                 'gateway_configured': gateway_configured(),
             }

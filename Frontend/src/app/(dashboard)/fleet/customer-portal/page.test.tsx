@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import ShipmentLinksPage from "./page";
@@ -114,9 +114,9 @@ it("requires consent for notifications, shares a new link, and removes access wh
   );
 
   const register = within(
-    await screen.findByRole("table", { name: "Shipment tracking links" }),
+    await screen.findByRole("table"),
   );
-  fireEvent.click(register.getByRole("button", { name: "Revoke access" }));
+  fireEvent.click(register.getByRole("button", { name: "Revoke" }));
   const revoke = within(
     screen.getByRole("dialog", { name: "Revoke tracking link?" }),
   );

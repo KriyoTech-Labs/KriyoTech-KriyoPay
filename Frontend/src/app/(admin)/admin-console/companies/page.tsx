@@ -8,7 +8,7 @@ import { AppLink as Link } from "@/components/admin/admin-ui";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Download, Plus, Search } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { requestConfirmation } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { downloadFile } from "@/features/enterprise-analytics/download";
 import { AdminCompanyCheckout } from "@/components/admin-company-checkout";
 import { useAdminIdentity } from "@/components/admin/admin-context";
@@ -54,6 +54,7 @@ const subscriptionStatuses = [
 
 export default function CompaniesPage() {
     const { t } = useLanguage();
+    const { confirm } = useDialogs();
     const showProducts = useAdminIdentity()?.role === "SUPER_ADMIN";
     const [results, setResults] = useState<{ rows: Company[]; page: number; total: number }>({ rows: [], page: 0, total: 0 });
     const [plans, setPlans] = useState<Plan[]>([]);
@@ -228,7 +229,7 @@ export default function CompaniesPage() {
     }
     async function deleteSavedView() {
         const view = savedViews.find(item => item.id === selectedSavedViewId);
-        if (!view || savedViewBusy || !(await requestConfirmation(`Delete saved view “${view.name}”?`))) return;
+        if (!view || savedViewBusy || !(await confirm(`Delete saved view “${view.name}”?`))) return;
         setSavedViewBusy(true);
         setMessage("");
         try {
@@ -294,7 +295,7 @@ export default function CompaniesPage() {
     async function resendCompanyInvitation(company: Company) {
         const invitation = company.owner_invitation;
         if (!invitation || resendingCompanyInvitation || invitation.status === "ACCEPTED" ||
-            !(await requestConfirmation(`Create a fresh invitation link for ${invitation.email}? The current link will stop working.`))) return;
+            !(await confirm(`Create a fresh invitation link for ${invitation.email}? The current link will stop working.`))) return;
         setResendingCompanyInvitation(invitation.id);
         setMessage("");
         try {
@@ -315,7 +316,7 @@ export default function CompaniesPage() {
             return;
         }
         const action = bulkStatus === "SUSPENDED" ? "suspend access for" : "activate";
-        if (!(await requestConfirmation(`${action} ${selectedCompanyIds.length} selected companies? Every changed company will receive an audit entry.`))) return;
+        if (!(await confirm(`${action} ${selectedCompanyIds.length} selected companies? Every changed company will receive an audit entry.`))) return;
         setBulkBusy(true);
         setMessage("");
         try {

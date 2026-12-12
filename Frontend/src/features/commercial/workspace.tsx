@@ -14,6 +14,7 @@ import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import { apiError } from "@/lib/finance";
 import { EnterprisePage, RegisterState } from "@/components/enterprise-page";
+import { MainCard } from "@/mantis/components/main-card";
 
 export const leadStages = {
   NEW: "New",
@@ -198,20 +199,22 @@ export function CommercialSearch({ onSearch, onClear, children }: { onSearch: (v
     event.preventDefault();
     onSearch(query.trim());
   }
-  return <form onSubmit={submit} className="enterprise-toolbar enterprise-panel">
+  return <MainCard component="section" withContent={false} sx={{ overflow: "visible" }}>
+    <form onSubmit={submit} className="enterprise-toolbar">
     <Input type="search" aria-label={t("Search records")} placeholder={t("Search records")} value={query} onChange={event => setQuery(event.target.value)} className="w-full sm:max-w-xs" maxLength={200} />
     <Button type="submit" variant="outline">{t("Search")}</Button>
     {children}
     {(query || onClear) && <Button type="button" variant="ghost" onClick={() => { setQuery(""); onSearch(""); onClear?.(); }}>{t("Clear filters")}</Button>}
-  </form>;
+    </form>
+  </MainCard>;
 }
 
 export function CommercialResults<T>({ data, error, refresh, setPage, filtered, children }: ReturnType<typeof useCommercialList<T>> & { filtered?: boolean; children: (items: T[]) => ReactNode }) {
   const { t, locale } = useLanguage();
   const results = Array.isArray(data?.results) ? data.results : [];
-  if (!data || !results.length) return <div className="enterprise-panel">
+  if (!data || !results.length) return <MainCard component="section" withContent={false}>
     <RegisterState loading={!data && !error} error={error} empty={true} filtered={filtered} onRetry={refresh}>{null}</RegisterState>
-  </div>;
+  </MainCard>;
   return <>
     {children(results)}
     <nav aria-label={t("Register pagination")} className="flex flex-wrap items-center justify-between gap-3 text-sm">

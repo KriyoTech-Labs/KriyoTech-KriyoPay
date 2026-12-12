@@ -1,7 +1,7 @@
 "use client";
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@mui/material";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import {
   UiAlert,
@@ -205,7 +205,7 @@ export default function SettingsPage() {
           aria-label={t("Automatic invoice workflow")}
           checked={workflowEnabled}
           disabled={!canEdit || busy || !workflowLoaded}
-          onCheckedChange={(enabled) => void saveWorkflow(enabled)}
+          onChange={(event) => void saveWorkflow(event.target.checked)}
         />
       </UiBox>
       {loading ? (

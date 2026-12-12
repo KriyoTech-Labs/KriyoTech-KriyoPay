@@ -5,14 +5,33 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
 import MaintenanceWorkOrdersPage from "./page";
 
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 afterEach(cleanup);
+
+function renderWithAccess(ui: React.ReactElement) {
+  return render(
+    <WorkspaceAccessContext.Provider
+      value={{
+        role: "OWNER",
+        entitlements: {
+          features: {
+            fleet_maintenance: { enabled: true },
+          },
+        },
+        workspace_writable: true,
+      }}
+    >
+      {ui}
+    </WorkspaceAccessContext.Provider>,
+  );
+}
 
 it("applies the status and search to the server and saves a draft workshop window", async () => {
   const endpoint = "/fleet/maintenance/work-orders";
@@ -53,7 +72,8 @@ it("applies the status and search to the server and saves a draft workshop windo
     throw new Error(`Unexpected request to ${path}`);
   });
 
-  render(<MaintenanceWorkOrdersPage />);
+  renderWithAccess(<MaintenanceWorkOrdersPage />);
+  // Wait for initial load
   expect(
     await screen.findByRole("heading", { name: order.truck }),
   ).toBeTruthy();
@@ -68,9 +88,10 @@ it("applies the status and search to the server and saves a draft workshop windo
     { target: { value: "oil service" } },
   );
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  // Check that the expected call was made (with signal instead of cache)
   expect(apiFetch).toHaveBeenCalledWith(
     `${endpoint}?page=1&status=DRAFT&q=oil+service`,
-    { cache: "no-store" },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
 
   fireEvent.click(

@@ -16,7 +16,7 @@ import { ArrowRight, Inbox, Mail, RefreshCw } from "lucide-react";
 import { AppLink } from "@/components/product-ui";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { useListPagination } from "@/components/list-pagination";
-import { requestConfirmation } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { LiveData } from "@/components/live-data";
 import { apiFetch } from "@/lib/api";
 
@@ -67,6 +67,7 @@ async function readResponse<T>(
 
 export default function EmailIntakePage() {
   const { t } = useLanguage();
+  const { confirm } = useDialogs();
   const [connection, setConnection] = useState<Connection>();
   const [runs, setRuns] = useState<ImportRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -138,7 +139,7 @@ export default function EmailIntakePage() {
     setNotice("");
     let redirecting = false;
     try {
-      if (action === "disconnect" && !await requestConfirmation("Disconnect this Gmail inbox from the workspace? Previously imported invoices will stay in KriyoConnect.")) return;
+      if (action === "disconnect" && !await confirm("Disconnect this Gmail inbox from the workspace? Previously imported invoices will stay in KriyoConnect.")) return;
       if (action === "connect") {
         const response = await apiFetch("/google/gmail", {
           method: "POST",

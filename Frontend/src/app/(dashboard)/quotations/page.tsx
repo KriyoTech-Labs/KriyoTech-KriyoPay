@@ -5,17 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, Plus } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { StatusBadge, type StatusBadgeProps } from "@/mantis/components/StatusBadge";
+import { Button, Dialog, DialogTitle, DialogContent, DialogActions, Stack, Typography, Box, IconButton, Alert, Table, TableHead, TableBody, TableRow, TableCell } from "@mui/material";
+import { Download as DownloadIcon, Close as CloseIcon } from "@mui/icons-material";
 import { apiFetch } from "@/lib/api";
-import { SelectField } from "@/mantis";
+import { MainCard, SelectField } from "@/mantis";
 import { financialDate, formatMoney } from "@/lib/finance";
 import { QuoteEditor } from "@/features/commercial/quote-editor";
 import {
@@ -43,6 +37,18 @@ const transitions = {
   ],
   EXPIRED: [["CANCELLED", "Cancel quotation"]],
 } satisfies Partial<Record<Quotation["status"], string[][]>>;
+
+function statusToVariant(status: Quotation["status"]): StatusBadgeProps["variant"] {
+  switch (status) {
+    case "ACCEPTED": return "success";
+    case "DECLINED": return "error";
+    case "CANCELLED": return "default";
+    case "EXPIRED": return "warning";
+    case "SENT": return "pending";
+    case "DRAFT":
+    default: return "default";
+  }
+}
 
 function Quotations() {
   const { t } = useLanguage();
@@ -167,58 +173,99 @@ function Quotations() {
 
   const actions = quote ? transitions[quote.status as keyof typeof transitions] ?? [] : [];
   return <CommercialPage title="Quotations" description="Create draft quotations, share the PDF, and record customer decisions." actions={<>
-    <Button variant="outline" asChild><Link href="/crm">{t("CRM sales pipeline")}</Link></Button>
+    <Button variant="outlined" component={Link} href="/crm">{t("CRM sales pipeline")}</Button>
     {canWrite && <Button onClick={() => { setError(""); setNotice(""); setModal("new"); }}><Plus size={16} />{t("New quotation")}</Button>}
   </>}>
     <CommercialSearch onSearch={value => { setSearch(value); setPage(1); }}
       onClear={status ? () => { setStatus(""); setPage(1); } : undefined}>
       <SelectField name="status" label={t("Quotation status")} native value={status} onChange={event => { setStatus((event.target as HTMLSelectElement).value); setPage(1); }} options={[{ value: "", label: t("All statuses") }, ...Object.entries(quoteStatuses).map(([value, label]) => ({ value, label: t(label) }))]} size="small" sx={{ minWidth: 180 }} />
-      {leadId && <Button variant="outline" asChild><Link href="/quotations">{t("Show all quotations")}</Link></Button>}
+      {leadId && <Button variant="outlined" component={Link} href="/quotations">{t("Show all quotations")}</Button>}
     </CommercialSearch>
     {notice && <p role="status" className="text-sm text-forest">{t(notice)}</p>}
-    <CommercialResults {...list} filtered={Boolean(search || status || leadId)}>{items => <div className="enterprise-panel divide-y overflow-hidden">
-      {items.map(item => <article key={item.id} className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+    <CommercialResults {...list} filtered={Boolean(search || status || leadId)}>{items => <MainCard component="section" withContent={false} sx={{ overflow: "hidden" }}>
+      {items.map(item => <article key={item.id} className="grid min-w-0 gap-3 border-b border-line p-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <div className="min-w-0 break-words"><h2 className="font-semibold">{item.title}</h2><p className="text-sm text-muted-foreground">{item.company_name} · {item.branch_name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{item.reference}</p></div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end"><Badge variant="secondary">{t(quoteStatuses[item.status])}</Badge><strong className="break-all text-sm tabular-nums">{formatMoney(item.total)}</strong></div>
-        <Button type="button" size="sm" variant="outline" onClick={() => open(item)} aria-label={`${t("View quotation")} ${item.title}`}>{t("View quotation")}</Button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end"><StatusBadge label={t(quoteStatuses[item.status])} variant={statusToVariant(item.status)} size="small" /><strong className="break-all text-sm tabular-nums">{formatMoney(item.total)}</strong></div>
+        <Button type="button" size="small" variant="outlined" onClick={() => open(item)} aria-label={`${t("View quotation")} ${item.title}`}>{t("View quotation")}</Button>
       </article>)}
-    </div>}</CommercialResults>
-    <Dialog open={modal !== null} onOpenChange={open => { if (!open && !busy) close(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{modal === "new" ? t("New quotation") : modal === "edit" ? t("Edit draft quotation") : quote?.title ?? t("Quotation details")}</DialogTitle>
-          <DialogDescription className="break-all">{quote && modal !== "new" ? quote.reference : t("Prepare a quotation for a lead and save it as a draft.")}</DialogDescription>
-        </DialogHeader>
+    </MainCard>}</CommercialResults>
+    <Dialog open={modal !== null} onClose={() => { if (!busy) close(); }} maxWidth="lg" fullWidth slotProps={{ paper: { sx: { maxHeight: "90dvh", overflow: "auto" } } }}>
+      <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", px: 3, py: 2 }}>
+        <Box>
+          <Typography variant="h6">{modal === "new" ? t("New quotation") : modal === "edit" ? t("Edit draft quotation") : quote?.title ?? t("Quotation details")}</Typography>
+          {quote && modal !== "new" && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{quote.reference}</Typography>}
+          {!quote && modal === "new" && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{t("Prepare a quotation for a lead and save it as a draft.")}</Typography>}
+        </Box>
+        <IconButton onClick={() => { if (!busy) close(); }} size="small" aria-label={t("Close")}><CloseIcon /></IconButton>
+      </DialogTitle>
+      <DialogContent dividers sx={{ px: 3, pb: 2 }}>
         {(modal === "new" || (modal === "edit" && quote)) && <QuoteEditor key={modal === "new" ? "new" : quote?.id} quotation={modal === "edit" ? quote ?? undefined : undefined}
           initialLeadId={leadId} onCancel={modal === "edit" ? () => setModal("detail") : close} onSave={saved} onBusy={setBusy} />}
         {modal === "detail" && <>
-          {error && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{t(error)}</Alert>}
           {quote ? <>
-            <div className="flex flex-wrap items-center gap-3"><Badge variant="secondary">{t(quoteStatuses[quote.status])}</Badge><strong className="text-xl tabular-nums">{formatMoney(quote.total)}</strong></div>
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
-              <div><dt className="text-muted-foreground">{t("Company")}</dt><dd>{quote.company_name}</dd></div>
-              <div><dt className="text-muted-foreground">{t("Valid until")}</dt><dd>{financialDate(quote.valid_until)}</dd></div>
-              {quote.sent_at && <div><dt className="text-muted-foreground">{t("Marked as sent")}</dt><dd>{financialDate(quote.sent_at, true)}</dd></div>}
-              {quote.decided_at && <div><dt className="text-muted-foreground">{t("Decision recorded")}</dt><dd>{financialDate(quote.decided_at, true)}</dd></div>}
-            </dl>
-            <div className="overflow-x-auto rounded-lg border" role="region" tabIndex={0} aria-label={t("Quotation line items")}><table className="w-full text-sm">
-              <thead className="bg-muted"><tr>{["Description", "Quantity", "Unit price", "Amount"].map((label, index) => <th key={label} scope="col" className={`whitespace-nowrap p-2 ${index ? "text-right" : "text-left"}`}>{t(label)}</th>)}</tr></thead>
-              <tbody>{quote.lines.map((line, index) => <tr key={index} className="border-t"><td className="min-w-28 break-words p-2">{line.description}</td><td className="p-2 text-right">{line.quantity}</td><td className="whitespace-nowrap p-2 text-right">{formatMoney(line.unit_price)}</td><td className="whitespace-nowrap p-2 text-right">{formatMoney(line.amount)}</td></tr>)}</tbody>
-            </table></div>
-            {quote.terms && <p className="whitespace-pre-wrap break-words text-sm">{quote.terms}</p>}
-            {pendingStatus ? <div className="space-y-3 rounded-lg border bg-muted p-3">
-              <p className="text-sm">{t(pendingStatus === "SENT" ? "Use this after sharing the quotation with the customer. This action records the sent status." : pendingStatus === "ACCEPTED" ? "Record the customer’s acceptance and move the linked lead to Won?" : "Confirm this change to the quotation status?")}</p>
-              <div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={() => { setPendingStatus(null); setError(""); }}>{t("Back")}</Button><Button disabled={busy} onClick={() => void changeStatus()}>{t("Confirm status change")}</Button></div>
-            </div> : <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={busy} onClick={() => void download()}><Download size={16} />{t("Download PDF")}</Button>
-              {quote.transport_order ? <Button asChild><Link href={`/fleet/orders?order=${quote.transport_order.id}`}>{t("Track transport order")}</Link></Button>
-                : canWrite && quote.status === "ACCEPTED" && <Button asChild><Link href={`/fleet/orders?quotation=${quote.id}`}>{t("Create transport order")}</Link></Button>}
-              {canWrite && quote.state === "DRAFT" && <Button variant="outline" onClick={() => { setError(""); setModal("edit"); }}>{t("Edit draft")}</Button>}
-              {canWrite && actions.map(([value, label]) => <Button key={value} variant="outline" disabled={busy} onClick={() => { setError(""); setPendingStatus(value); }}>{t(label)}</Button>)}
-            </div>}
-          </> : !error && <p role="status" className="text-sm text-muted-foreground">{t("Loading quotation…")}</p>}
+            <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap", alignItems: "center", mb: 3 }}>
+              <StatusBadge label={t(quoteStatuses[quote.status])} variant={statusToVariant(quote.status)} size="small" />
+              <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatMoney(quote.total)}</Typography>
+            </Stack>
+            <Box sx={{ mb: 3 }}>
+              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                <div><dt className="text-muted-foreground">{t("Company")}</dt><dd>{quote.company_name}</dd></div>
+                <div><dt className="text-muted-foreground">{t("Valid until")}</dt><dd>{financialDate(quote.valid_until)}</dd></div>
+                {quote.sent_at && <div><dt className="text-muted-foreground">{t("Marked as sent")}</dt><dd>{financialDate(quote.sent_at, true)}</dd></div>}
+                {quote.decided_at && <div><dt className="text-muted-foreground">{t("Decision recorded")}</dt><dd>{financialDate(quote.decided_at, true)}</dd></div>}
+              </dl>
+            </Box>
+            <Box sx={{ overflowX: "auto", borderRadius: 1, border: "1px solid", borderColor: "divider" }} role="region" tabIndex={0} aria-label={t("Quotation line items")}>
+              <Table sx={{ minWidth: 600 }}>
+                <TableHead>
+                  <TableRow>
+                    {["Description", "Quantity", "Unit price", "Amount"].map((label, index) => (
+                      <TableCell key={label} align={index ? "right" : "left"} sx={{ fontWeight: 600, bgcolor: "action.hover" }}>{t(label)}</TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {quote.lines.map((line, index) => (
+                    <TableRow key={index} sx={{ "&:last-child td": { borderBottom: 0 } }}>
+                      <TableCell>{line.description}</TableCell>
+                      <TableCell align="right">{line.quantity}</TableCell>
+                      <TableCell align="right">{formatMoney(line.unit_price)}</TableCell>
+                      <TableCell align="right">{formatMoney(line.amount)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+            {quote.terms && <Typography variant="body2" sx={{ mt: 3, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{quote.terms}</Typography>}
+            {pendingStatus ? (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {t(pendingStatus === "SENT" ? "Use this after sharing the quotation with the customer. This action records the sent status." : pendingStatus === "ACCEPTED" ? "Record the customer's acceptance and move the linked lead to Won?" : "Confirm this change to the quotation status?")}
+              </Alert>
+            ) : null}
+          </> : !error && <Typography variant="body2" color="text.secondary" role="status">{t("Loading quotation...")}</Typography>}
         </>}
       </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        {pendingStatus && (
+          <>
+            <Button variant="outlined" disabled={busy} onClick={() => { setPendingStatus(null); setError(""); }}>{t("Back")}</Button>
+            <Button variant="contained" disabled={busy} onClick={() => void changeStatus()}>{t("Confirm status change")}</Button>
+          </>
+        )}
+        {!pendingStatus && quote && (
+          <>
+            <Button variant="outlined" disabled={busy} startIcon={<DownloadIcon />} onClick={() => void download()}>{t("Download PDF")}</Button>
+            {quote.transport_order ? (
+              <Button component={Link} href={`/fleet/orders?order=${quote.transport_order.id}`}>{t("Track transport order")}</Button>
+            ) : canWrite && quote.status === "ACCEPTED" && (
+              <Button component={Link} href={`/fleet/orders?quotation=${quote.id}`}>{t("Create transport order")}</Button>
+            )}
+            {canWrite && quote.state === "DRAFT" && <Button variant="outlined" onClick={() => { setError(""); setModal("edit"); }}>{t("Edit draft")}</Button>}
+            {canWrite && actions.map(([value, label]) => <Button key={value} variant="outlined" disabled={busy} onClick={() => { setError(""); setPendingStatus(value); }}>{t(label)}</Button>)}
+          </>
+        )}
+      </DialogActions>
     </Dialog>
   </CommercialPage>;
 }

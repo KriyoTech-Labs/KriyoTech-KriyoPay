@@ -4,7 +4,7 @@ import { useLanguage } from "@/components/language-provider";
 import { applyFieldErrors } from "@/components/form-validation";
 import { PageSkeleton } from "@/components/content-skeleton";
 import { AppLink as Link, UiAlert, UiArticle, UiBox, UiButton, UiForm, UiH1, UiH2, UiH3, UiInput, UiLabel, UiMain, UiSection, UiSelect, UiSpan, UiStrong, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiText, UiTh } from "@/components/product-ui";
-import { requestInput } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { TripPodDialog } from "@/components/trip-pod-dialog";
 import { ListPagination, useListPagination } from "@/components/list-pagination";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
@@ -163,6 +163,7 @@ const localToday = () => { const date = new Date(); return `${date.getFullYear()
 const emptyTripFilters: TripFilters = { search: "", vehicle_id: "", driver_id: "", date_from: "", date_to: "" };
 export default function FleetPage() {
     const { t } = useLanguage();
+    const { input } = useDialogs();
     const [initialLoading, setInitialLoading] = useState(true);
     const pathname = usePathname() || "/fleet";
     const workspaceAccess = useContext(WorkspaceAccessContext);
@@ -431,7 +432,7 @@ export default function FleetPage() {
     }
     async function tripAction(trip: Trip, action: "start" | "load" | "submit" | "approve" | "reject") {
         const needsNote = action === "reject" || (action === "approve" && trip.delivery_exception);
-        const note = needsNote ? await requestInput(action === "reject" ? "What changes are needed for this trip?" : "How was the delivery shortage or damage reviewed?") : "";
+        const note = needsNote ? await input(action === "reject" ? "What changes are needed for this trip?" : "How was the delivery shortage or damage reviewed?") : "";
         if (needsNote && !note?.trim()) return;
         const labels = { start: "Truck arrival recorded.", load: "Goods marked as loaded.", submit: "Trip sent for approval.", approve: "Trip approved.", reject: "Changes requested." };
         try {
@@ -678,7 +679,7 @@ export default function FleetPage() {
                     {canEditTrip && trip.status === "DRAFT" && <UiButton disabled={busy} onClick={() => void tripAction(trip, "start")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">{t("Truck arrived at pickup")}</UiButton>}
                     {canEditTrip && trip.status === "IN_PROGRESS" && (() => {
                         const stop = nextRouteStop(trip);
-                        if (stop) return <UiBox className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-[#FAF9F5] p-3">
+                        if (stop) return <UiBox className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-[#FFFFFF] p-3">
                             <UiText>{t("Stop ")}{stop.sequence} · {stop.kind === "PICKUP" ? t("Pickup") : t("Delivery")} · {stop.address}</UiText>
                             <UiButton type="button" disabled={busy} onClick={() => void updateRouteStop(trip, stop.id, stop.status === "ARRIVED" ? "complete" : "arrive")} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white">
                                 {stop.status === "ARRIVED" ? t("Complete stop") : t("Mark arrival at stop")}
@@ -709,7 +710,7 @@ export default function FleetPage() {
             >
                 {(["DRAFT", "IN_PROGRESS", "COMPLETED", "REJECTED"].includes(trip.status) || trip.revenue_lines.length > 0 || trip.expense_lines.length > 0) &&
                     <UiBox className="grid gap-2 border-t border-line px-3 py-3 sm:px-4">
-                        {(trip.status === "DRAFT" || trip.status === "IN_PROGRESS" || trip.status === "COMPLETED" || trip.status === "REJECTED") && <details className="rounded-lg border border-line bg-[#FAF9F5] p-3"><summary className="cursor-pointer py-2 text-sm font-semibold text-slate-700">{t("Add trip earnings or costs")}</summary><UiText className="mb-3 text-xs text-slate-500">{t("These amounts will be checked before they count in the trip total.")}</UiText><UiBox className="grid gap-3 lg:grid-cols-2">
+                        {(trip.status === "DRAFT" || trip.status === "IN_PROGRESS" || trip.status === "COMPLETED" || trip.status === "REJECTED") && <details className="rounded-lg border border-line bg-[#FFFFFF] p-3"><summary className="cursor-pointer py-2 text-sm font-semibold text-slate-700">{t("Add trip earnings or costs")}</summary><UiText className="mb-3 text-xs text-slate-500">{t("These amounts will be checked before they count in the trip total.")}</UiText><UiBox className="grid gap-3 lg:grid-cols-2">
         <UiForm className="flex flex-wrap gap-2" onSubmit={e => void addLine(e, trip, "revenue")}><UiText className="w-full text-xs text-slate-500">{t("Money earned for this trip.")}</UiText><UiInput className={`${inputClass} min-w-24 flex-1`} name="description" placeholder={t("Earnings reason (e.g. delivery charge)")} required/><UiInput className="w-28 rounded-lg border border-line px-3 py-2 text-sm" name="amount" type="number" min="0.01" step="0.01" placeholder={t("₹ amount")} required/><UiButton disabled={busy} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-50">{t("Add earnings")}</UiButton></UiForm>
         <UiForm className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" onSubmit={e => void addLine(e, trip, "expenses")}><UiText className="text-xs text-slate-500 sm:col-span-2 xl:col-span-4">{t("Money paid for this trip. Add the amount and what it was for.")}</UiText><UiInput className={inputClass} name="description" placeholder={t("What was paid for? (e.g. diesel)")} required/><UiInput className={inputClass} name="amount" type="number" min="0.01" step="0.01" placeholder={t("Amount ₹")} required/><UiSelect className={inputClass} name="category" aria-label="Cost category"><option value="FUEL">{t("Fuel")}</option><option value="TOLL">{t("Toll")}</option><option value="LOADING">{t("Loading")}</option><option value="REPAIR">{t("Repair")}</option><option value="OTHER">{t("Other")}</option></UiSelect><details className="rounded-lg border border-line p-2 sm:col-span-2"><summary className="cursor-pointer text-xs font-semibold text-slate-600">{t("Optional details: budget, fuel, receipt")}</summary><UiBox className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3"><UiInput className={inputClass} name="budgeted_amount" type="number" min="0" step="0.01" placeholder={t("₹ budget (optional)")} aria-label={t("Planned cost budget")}/><UiInput className={inputClass} name="quantity_litres" type="number" min="0.01" step="0.01" placeholder={t("Fuel litres")} aria-label={t("Fuel litres for efficiency monitoring")}/><UiSelect className={inputClass} name="fuel_fill_type" aria-label="Fuel fill type"><option value="UNKNOWN">{t("Fill type not recorded")}</option><option value="FULL">{t("Full tank")}</option><option value="PARTIAL">{t("Partial fill")}</option></UiSelect><UiInput className={inputClass} name="odometer_km" type="number" min="0" step="0.1" placeholder={t("Fill odometer (km)")} aria-label={t("Odometer at fuel fill")}/><UiInput className={inputClass} name="incurred_at" type="date" aria-label={t("Fuel fill date")}/><UiInput className={inputClass} name="payment_reference" placeholder={t("Receipt / transaction ref")} aria-label={t("Fuel transaction reference")}/><UiLabel className="flex items-center text-xs text-slate-500">{t("Receipt")}<UiInput className="ml-2 w-32 text-xs" name="receipt_file" type="file" accept="application/pdf,image/jpeg,image/png,image/heic" aria-label={t("Attach cost receipt")}/></UiLabel></UiBox></details><UiButton disabled={busy} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-50">{t("Add cost")}</UiButton></UiForm>
       </UiBox></details>}

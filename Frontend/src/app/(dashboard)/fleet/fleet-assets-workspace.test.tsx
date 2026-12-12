@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import FleetFeatureRoute from "./[feature]/page";
@@ -13,8 +13,13 @@ import FleetFeatureRoute from "./[feature]/page";
 vi.mock("next/navigation", () => ({
   useParams: () => ({ feature: "trucks" }),
   usePathname: () => "/fleet/trucks",
+  useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
+vi.mock("@/lib/api", () => ({
+  apiFetch: vi.fn(),
+  activeBranchId: () => "test-branch",
+  workspaceKey: () => "test-workspace",
+}));
 
 afterEach(cleanup);
 
@@ -53,6 +58,10 @@ it("registers a vehicle and a driver through their respective Fleet directory vi
       return Response.json(drivers);
     }
     if (path === "/users") return Response.json([]);
+    if (path === "/fleet/dashboard") return Response.json({ active_vehicles: vehicles.length, active_drivers: drivers.length });
+    if (path === "/fleet/alerts") return Response.json({ alerts: [] });
+    if (path === "/fleet/orders") return Response.json({ results: [], count: 0 });
+    if (path === "/auth/me") return Response.json({ role: "OWNER", entitlements: { features: { fleet_management: { enabled: true } } } });
     throw new Error(`Unexpected request to ${path}`);
   });
 
@@ -94,8 +103,14 @@ it("registers a vehicle and a driver through their respective Fleet directory vi
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull(),
   );
+  // Close the success dialog
+  const successDialog = screen.getByRole("dialog", { name: /Success/ });
+  fireEvent.click(within(successDialog).getByRole("button", { name: "OK" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: /Success/ })).toBeNull(),
+  );
   expect(
-    await screen.findByRole("rowheader", { name: "MH01AB6000" }),
+    await screen.findByRole("rowheader", { name: /MH01AB6000/ }),
   ).toBeTruthy();
   const vehiclePost = fetch.mock.calls.find(
     ([path, options]) =>
@@ -131,6 +146,12 @@ it("registers a vehicle and a driver through their respective Fleet directory vi
   fireEvent.click(driverForm.getByRole("button", { name: "Save driver" }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: driverDialogName })).toBeNull(),
+  );
+  // Close the success dialog
+  const driverSuccessDialog = screen.getByRole("dialog", { name: /Success/ });
+  fireEvent.click(within(driverSuccessDialog).getByRole("button", { name: "OK" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: /Success/ })).toBeNull(),
   );
   expect(
     await screen.findByRole("rowheader", { name: "Nisha Patel" }),

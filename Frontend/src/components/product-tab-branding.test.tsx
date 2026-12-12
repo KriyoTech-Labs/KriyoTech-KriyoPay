@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { generateMetadata } from "@/app/(dashboard)/products/[product]/page";
 import IconProductsWorkspace from "@/features/icon-products/workspace";

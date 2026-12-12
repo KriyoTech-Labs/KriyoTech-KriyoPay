@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mui/material";
 import { useLanguage } from "@/components/language-provider";
 import { IdentityAlert } from "@/features/auth/identity-frame";
 import {
@@ -94,7 +94,7 @@ export default function AccountSecurityPage() {
         <h2 className="text-lg font-semibold">{t("Authenticator app")}</h2>
         {security.authenticator ? <>
           <p className="text-sm">{t("Your authenticator app is enabled.")}</p>
-          {security.passkeys.length > 0 && <Button className="w-fit" variant="outline" disabled={disabled} onClick={() => void perform(async () => {
+          {security.passkeys.length > 0 && <Button sx={{ width: "fit-content" }} variant="outlined" disabled={disabled} onClick={() => void perform(async () => {
             if (window.confirm(t("Remove your authenticator app?"))) await accept(await request<VerifiedWorkspace>("totp/remove", {}));
           })}>{t("Remove authenticator")}</Button>}
         </> : setup ? <form className="grid max-w-sm gap-4" onSubmit={verifyTotp}>
@@ -102,7 +102,7 @@ export default function AccountSecurityPage() {
           <VerificationCode disabled={busy} />
           <div className="flex gap-2">
             <Button disabled={busy}>{t("Enable authenticator")}</Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setSetup(undefined)}>{t("Cancel")}</Button>
+            <Button type="button" variant="outlined" disabled={busy} onClick={() => setSetup(undefined)}>{t("Cancel")}</Button>
           </div>
         </form> : <Button className="w-fit" disabled={disabled || (!enrolled && !password)} onClick={() => void perform(async () => {
           setSetup(await request<TotpSetup>("totp/start", { password }));
@@ -113,7 +113,7 @@ export default function AccountSecurityPage() {
         {security.passkeys.length > 0 && <ul className="divide-y">
           {security.passkeys.map(key => <li key={key.id} className="flex items-center justify-between gap-3 py-2">
             <span>{key.label} <small className="text-muted-foreground">{new Date(key.created_at).toLocaleDateString()}</small></span>
-            {(security.authenticator || security.passkeys.length > 1) && <Button variant="outline" disabled={disabled}
+            {(security.authenticator || security.passkeys.length > 1) && <Button variant="outlined" disabled={disabled}
               aria-label={`${t("Remove passkey")} ${key.label}`} onClick={() => void perform(async () => {
                 if (window.confirm(t("Remove this passkey?"))) await accept(await request<VerifiedWorkspace>("passkey/remove", { id: key.id }));
               })}>{t("Remove")}</Button>}
@@ -130,7 +130,7 @@ export default function AccountSecurityPage() {
       {enrolled && <section className={panel}>
         <h2 className="text-lg font-semibold">{t("Recovery codes")}</h2>
         <p className="text-sm">{t("Unused codes")} · {security.recovery_remaining}</p>
-        <Button className="w-fit" variant="outline" disabled={disabled} onClick={() => void perform(async () => {
+        <Button sx={{ width: "fit-content" }} variant="outlined" disabled={disabled} onClick={() => void perform(async () => {
           if (!window.confirm(t("Replace your recovery codes? Every previous code will stop working."))) return;
           setCodes((await request<{ recovery_codes: string[] }>("recovery", {})).recovery_codes);
           setSecurity(await reload());
@@ -140,7 +140,7 @@ export default function AccountSecurityPage() {
         <h2 className="text-lg font-semibold">{t("Workspace MFA policy")}</h2>
         <p className="text-sm">{t(security.required ? "MFA is required for everyone in this workspace." : "MFA is optional for this workspace.")}</p>
         {!enrolled && <p className="text-sm">{t("Enroll a sign-in method before changing this policy.")}</p>}
-        <Button className="w-fit" variant="outline" disabled={disabled || !enrolled} onClick={() => void perform(async () => {
+        <Button sx={{ width: "fit-content" }} variant="outlined" disabled={disabled || !enrolled} onClick={() => void perform(async () => {
           const required = !security.required;
           if (!window.confirm(t(required ? "Require MFA for everyone in this workspace?" : "Make workspace MFA optional?"))) return;
           await request("policy", { required });

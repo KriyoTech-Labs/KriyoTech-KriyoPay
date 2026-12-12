@@ -15,7 +15,7 @@ import { apiFetch } from "@/lib/api";
 import { Download, Upload } from "lucide-react";
 import { ProcessingStatus } from "@/components/processing-status";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 
 type ImportResult = {
   preview: boolean;
@@ -51,6 +51,7 @@ function downloadCorrectionRows(rows: ImportResult["correction_rows"]) {
 
 export function ImportControls({ kind }: { kind: "purchase-orders" | "grns" }) {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [outcome, setOutcome] = useState<"success" | "warning" | "error">(
@@ -82,7 +83,7 @@ export function ImportControls({ kind }: { kind: "purchase-orders" | "grns" }) {
       setResult(data);
       setOutcome(data.rejected_rows ? "warning" : "success");
       if (!preview) {
-        showNotice(
+        notice(
           `${data.accepted_rows} rows imported; ${data.rejected_rows} rejected.`,
           data.rejected_rows ? "warning" : "success",
         );

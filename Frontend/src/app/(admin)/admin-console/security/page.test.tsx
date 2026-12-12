@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@/test/test-utils";
 import AdminSecurityPage from "./page";
 import { apiFetch } from "@/lib/api";
 

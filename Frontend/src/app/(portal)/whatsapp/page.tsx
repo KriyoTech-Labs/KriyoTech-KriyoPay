@@ -21,10 +21,7 @@ import {
   UiText,
   UiTextarea,
 } from "@/components/product-ui";
-import {
-  requestConfirmation,
-  requestInput,
-} from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   Check,
@@ -91,6 +88,7 @@ const purposeLabels: Record<string, string> = {
 };
 export default function WhatsAppPage() {
   const { t } = useLanguage();
+  const { confirm, input } = useDialogs();
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -258,7 +256,7 @@ export default function WhatsAppPage() {
   }
   async function sendDraft(draft: Draft) {
     if (
-      !(await requestConfirmation(
+      !(await confirm(
         `Send this WhatsApp ${purposeLabels[draft.purpose] || "message"} to ${draft.recipient_phone}?`,
       ))
     )
@@ -293,12 +291,12 @@ export default function WhatsAppPage() {
   ) {
     const confirmedOutcome = action === "confirm_sent" ? "sent" : "not sent";
     if (
-      !(await requestConfirmation(
+      !(await confirm(
         `Have you checked Meta WhatsApp Manager and verified that this message was ${confirmedOutcome}? This does not send or retry the message.`,
       ))
     )
       return;
-    const evidenceNote = await requestInput(
+    const evidenceNote = await input(
       action === "confirm_sent"
         ? "Enter the Meta WhatsApp message ID and where you verified delivery."
         : "Describe where you checked and verified that Meta did not accept this message.",
@@ -307,7 +305,7 @@ export default function WhatsAppPage() {
     const providerMessageId =
       action === "confirm_sent"
         ? (
-            await requestInput(
+            await input(
               "Paste the Meta WhatsApp message ID (wamid) for this delivery.",
             )
           )?.trim()

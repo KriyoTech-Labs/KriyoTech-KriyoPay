@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/language-provider";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -65,6 +65,7 @@ type UPIRow = {
 
 export default function BankingDashboard() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [activeTab, setActiveTab] = useState<
     "payouts" | "fastag" | "fuel" | "upi"
   >("payouts");
@@ -171,13 +172,13 @@ export default function BankingDashboard() {
         method: "POST",
       });
       if (res.ok) {
-        showNotice("Payout processed successfully");
+        notice("Payout processed successfully", "success");
         await loadPayouts();
       } else {
-        showNotice("Payout processing failed");
+        notice("Payout processing failed", "error");
       }
     } catch (e) {
-      showNotice("Payout processing failed");
+      notice("Payout processing failed", "error");
     }
   }
 
@@ -187,13 +188,13 @@ export default function BankingDashboard() {
         method: "POST",
       });
       if (res.ok) {
-        showNotice("FASTag sync completed");
+        notice("FASTag sync completed", "success");
         await loadFastagAccounts();
       } else {
-        showNotice("FASTag sync failed");
+        notice("FASTag sync failed", "error");
       }
     } catch (e) {
-      showNotice("FASTag sync failed");
+      notice("FASTag sync failed", "error");
     }
   }
 
@@ -203,13 +204,13 @@ export default function BankingDashboard() {
         method: "POST",
       });
       if (res.ok) {
-        showNotice("Fuel card sync completed");
+        notice("Fuel card sync completed", "success");
         await loadFuelCards();
       } else {
-        showNotice("Fuel card sync failed");
+        notice("Fuel card sync failed", "error");
       }
     } catch (e) {
-      showNotice("Fuel card sync failed");
+      notice("Fuel card sync failed", "error");
     }
   }
 
@@ -220,13 +221,13 @@ export default function BankingDashboard() {
         body: JSON.stringify({ invoice_id: invoiceId }),
       });
       if (res.ok) {
-        showNotice("UPI account regenerated");
+        notice("UPI account regenerated", "success");
         await loadUpiAccounts();
       } else {
-        showNotice("UPI regeneration failed");
+        notice("UPI regeneration failed", "error");
       }
     } catch (e) {
-      showNotice("UPI regeneration failed");
+      notice("UPI regeneration failed", "error");
     }
   }
 

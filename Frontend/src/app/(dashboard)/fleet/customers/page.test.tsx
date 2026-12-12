@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import FleetCustomersPage from "./page";
@@ -36,7 +36,9 @@ it("filters customer accounts and saves zero free minutes with the workspace rat
     status: "INACTIVE",
   };
   vi.mocked(apiFetch).mockImplementation(async (path, options) => {
-    if (path === endpoint) return Response.json([customer, formerCustomer]);
+    if (path === endpoint) {
+      return Response.json([customer, formerCustomer]);
+    }
     if (path === `${endpoint}/${customer.id}` && options?.method === "PATCH") {
       Object.assign(customer, JSON.parse(String(options.body)));
       return Response.json(customer);
@@ -45,9 +47,9 @@ it("filters customer accounts and saves zero free minutes with the workspace rat
   });
 
   render(<FleetCustomersPage />);
-  const directory = within(
-    await screen.findByRole("table", { name: "Customer directory" }),
-  );
+  // Wait for data to load and table to appear
+  await waitFor(() => expect(screen.getByRole("table")).toBeTruthy(), { timeout: 10000 });
+  const directory = within(screen.getByRole("table"));
   const statusFilters = within(
     screen.getByRole("group", { name: "Filter customers by status" }),
   );

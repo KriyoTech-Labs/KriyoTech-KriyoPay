@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { requestConfirmation } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { apiFetch, signOut } from "@/lib/api";
 import { UiButton, UiH2, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiTh } from "./admin-ui";
 
@@ -23,6 +23,7 @@ const roleLabels: Record<string, string> = {
 
 export function AdminStaffList({ revision }: { revision: number }) {
   const { locale, t } = useLanguage();
+  const { confirm } = useDialogs();
   const [staff, setStaff] = useState<Staff[] | null>(null);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState<number | null>(null);
@@ -52,7 +53,7 @@ export function AdminStaffList({ revision }: { revision: number }) {
     try {
       const prompt = member.is_current ? t("Revoke your admin sessions? You will be signed out on this device too.")
         : t("Revoke all admin sessions for {value1}? They will need to sign in again.", { value1: member.email });
-      if (!(await requestConfirmation(prompt))) return;
+      if (!(await confirm(prompt))) return;
       const response = await apiFetch(`/admin/staff/${member.id}/sessions/revoke`, { method: "POST" });
       if (!response.ok) throw new Error();
       if (member.is_current) await signOut(true);

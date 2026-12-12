@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/language-provider";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/mantis/components/StatusBadge";
 import {
   UiBox,
   UiButton,
@@ -27,7 +27,7 @@ import {
   UiSection,
   UiIconButton,
 } from "@/components/product-ui";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -145,6 +145,7 @@ type TyreRotationSchedule = {
 
 export default function TyresPage() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [activeTab, setActiveTab] = useState("tyres");
   const [tyres, setTyres] = useState<Tyre[]>([]);
   const [brands, setBrands] = useState<TyreBrand[]>([]);
@@ -213,11 +214,11 @@ export default function TyresPage() {
         body: JSON.stringify({ name, manufacturer }),
       });
       if (res.ok) {
-        showNotice(t("Brand created"));
+        notice(t("Brand created"), "success");
         loadTabData("brands");
       }
     } catch (e) {
-      showNotice(t("Failed to create brand"));
+      notice(t("Failed to create brand"), "error");
     } finally {
       setSaving(false);
     }
@@ -231,11 +232,11 @@ export default function TyresPage() {
         body: JSON.stringify(data),
       });
       if (res.ok) {
-        showNotice(t("Model created"));
+        notice(t("Model created"), "success");
         loadTabData("models");
       }
     } catch (e) {
-      showNotice(t("Failed to create model"));
+      notice(t("Failed to create model"), "error");
     } finally {
       setSaving(false);
     }
@@ -253,11 +254,11 @@ export default function TyresPage() {
         body: JSON.stringify({ vehicle_id: vehicleId, position }),
       });
       if (res.ok) {
-        showNotice(t("Tyre assigned"));
+        notice(t("Tyre assigned"), "success");
         loadTabData("tyres");
       }
     } catch (e) {
-      showNotice(t("Failed to assign tyre"));
+      notice(t("Failed to assign tyre"), "error");
     } finally {
       setSaving(false);
     }
@@ -271,11 +272,11 @@ export default function TyresPage() {
         body: JSON.stringify(data),
       });
       if (res.ok) {
-        showNotice(t("Rotation recorded"));
+        notice(t("Rotation recorded"), "success");
         loadTabData("rotations");
       }
     } catch (e) {
-      showNotice(t("Failed to record rotation"));
+      notice(t("Failed to record rotation"), "error");
     } finally {
       setSaving(false);
     }
@@ -289,11 +290,11 @@ export default function TyresPage() {
         body: JSON.stringify(data),
       });
       if (res.ok) {
-        showNotice(t("Retread recorded"));
+        notice(t("Retread recorded"), "success");
         loadTabData("retreads");
       }
     } catch (e) {
-      showNotice(t("Failed to record retread"));
+      notice(t("Failed to record retread"), "error");
     } finally {
       setSaving(false);
     }
@@ -307,11 +308,11 @@ export default function TyresPage() {
         body: JSON.stringify(data),
       });
       if (res.ok) {
-        showNotice(t("Schedule created"));
+        notice(t("Schedule created"), "success");
         loadTabData("schedules");
       }
     } catch (e) {
-      showNotice(t("Failed to create schedule"));
+      notice(t("Failed to create schedule"), "error");
     } finally {
       setSaving(false);
     }
@@ -328,17 +329,17 @@ export default function TyresPage() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive" | "secondary"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
       NEW: "default",
       IN_USE: "success",
       RETREADED: "warning",
-      DAMAGED: "destructive",
-      SCRAPPED: "destructive",
-      SPARE: "secondary",
+      DAMAGED: "error",
+      SCRAPPED: "error",
+      SPARE: "info",
     };
     return (
-      <UiBadge variant={variants[status] || "default"}>{t(status)}</UiBadge>
+      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
     );
   }
 
@@ -401,9 +402,7 @@ export default function TyresPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <UiBadge variant="destructive" className="ml-1">
-                  {tab.badge}
-                </UiBadge>
+                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
               )}
             </UiTab>
           ))}
@@ -866,11 +865,7 @@ export default function TyresPage() {
                         {JSON.stringify(schedule.rotation_pattern)}
                       </UiTd>
                       <UiTd className="px-4 py-3">
-                        <UiBadge
-                          variant={schedule.is_active ? "success" : "secondary"}
-                        >
-                          {schedule.is_active ? t("Active") : t("Inactive")}
-                        </UiBadge>
+                        <StatusBadge label={schedule.is_active ? t("Active") : t("Inactive")} variant={schedule.is_active ? "success" : "info"} size="small" />
                       </UiTd>
                     </UiTableRow>
                   ))}
@@ -946,15 +941,7 @@ export default function TyresPage() {
                             {b.total_km.toLocaleString()}
                           </UiTd>
                           <UiTd className="px-4 py-3">
-                            <UiBadge
-                              variant={
-                                b.avg_cost_per_km > 5
-                                  ? "destructive"
-                                  : "success"
-                              }
-                            >
-                              {b.avg_cost_per_km > 5 ? t("Review") : t("OK")}
-                            </UiBadge>
+                            <StatusBadge label={b.avg_cost_per_km > 5 ? t("Review") : t("OK")} variant={b.avg_cost_per_km > 5 ? "error" : "success"} size="small" />
                           </UiTd>
                         </UiTableRow>
                       ))}

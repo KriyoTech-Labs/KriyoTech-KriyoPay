@@ -14,6 +14,7 @@ import { ContentSkeleton } from "@/components/content-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { UiForm, UiSelect } from "@/components/product-ui";
 import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Typography, TextField } from "@mui/material";
+import { MainCard } from "@/mantis";
 
 type Customer = { id: string; name: string };
 type Rate = { id: number; code: string; name: string; unit: string; unit_rate: string };
@@ -188,7 +189,7 @@ export default function ArAutomationPage() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
     containerType: "inline-size", containerName: "ar-automation",
   }}>
     <Box component="header" sx={{
@@ -231,7 +232,7 @@ export default function ArAutomationPage() {
     </Box>
 
     <Box id="ar-section-contracts" hidden={activeSection !== "contracts" || loading}>
-      <Box component="section" id="contracts" aria-labelledby="ar-contracts-heading" sx={{ ...panel, overflow: "hidden" }}>
+      <MainCard component="section" withContent={false} id="contracts" aria-labelledby="ar-contracts-heading" sx={{ ...panel, overflow: "hidden" }}>
         <PanelHeader id="ar-contracts-heading" title={t("Customer contracts")} icon={<FileText size={18} aria-hidden />}
           description={t("Review freight prices, payment terms, and service rates by contract.")}>
           {canManageContracts && <Box sx={{ display: "flex", flexWrap: "wrap", gap: .75 }}>
@@ -245,7 +246,7 @@ export default function ArAutomationPage() {
           : <Box sx={{ borderTop: "1px solid", borderColor: "divider" }}>
             <EmptyState title={t("No customer contracts yet")} description={t("Contracts set the freight rate, payment term, and service rates for a customer.")} />
           </Box>}
-      </Box>
+      </MainCard>
     </Box>
 
     <Box id="ar-section-services" hidden={activeSection !== "services" || loading}>

@@ -1,14 +1,18 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import CompaniesPage from "@/app/(admin)/admin-console/companies/page";
 import PlansPage from "@/app/(admin)/admin-console/plans/page";
 import { apiFetch } from "@/lib/api";
 import { downloadFile } from "@/features/enterprise-analytics/download";
 import { AdminIdentityContext } from "./admin-context";
+import { useDialogs, DialogProvider } from "@/components/dialogs";
 
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 vi.mock("@/features/enterprise-analytics/download", () => ({ downloadFile: vi.fn() }));
-vi.mock("@/components/product-dialogs", () => ({ requestConfirmation: vi.fn(async () => true) }));
+vi.mock("@/components/dialogs", () => ({
+  useDialogs: () => ({ confirm: vi.fn(async () => true) }),
+  DialogProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 afterEach(() => {
   cleanup();

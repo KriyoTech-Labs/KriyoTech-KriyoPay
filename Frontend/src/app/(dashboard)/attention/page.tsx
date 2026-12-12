@@ -253,7 +253,7 @@ export default function AttentionPage() {
 
     return <Box component="main" sx={{
         minWidth: 0, minHeight: "calc(100dvh - var(--workspace-navbar-height, 0px))",
-        bgcolor: "#FAF9F5", color: "#20372B", px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 },
+        bgcolor: "#FFFFFF", color: "#20372B", px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 },
         display: "grid", alignContent: "start", gap: { xs: 1.5, sm: 2 },
     }}>
         <EnterpriseHeading title="Needs attention" description="Review invoice issues, trip billing, approvals, payments, and fleet follow-ups." />

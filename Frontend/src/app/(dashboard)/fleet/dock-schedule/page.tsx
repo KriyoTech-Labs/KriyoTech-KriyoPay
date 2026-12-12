@@ -73,7 +73,7 @@ function DockDialog({ title, description, open, close, saving, submit, submitLab
                 </Box>
                 <IconButton type="button" aria-label={"Close " + title.toLowerCase()} onClick={close} disabled={saving} size="small"><X size={18} aria-hidden /></IconButton>
             </DialogTitle>
-            <DialogContent dividers sx={{ bgcolor: "#FAF9F5", px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
+            <DialogContent dividers sx={{ bgcolor: "#FFFFFF", px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
                 {error && <Alert severity="error" sx={{ mb: 1.25 }}><ProviderMessage message={error} /></Alert>}
                 {children}
             </DialogContent>
@@ -243,7 +243,7 @@ export default function DockSchedulePage() {
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
         containerType: "inline-size", containerName: "dock-workspace",
     }}>
         <EnterpriseHeading title="Dock schedule" description="Book dock windows, check trucks in, and track loading and time on site." actions={<>

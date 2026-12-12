@@ -5,7 +5,7 @@ import {
   fireEvent,
   render,
   screen,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider, useLanguage } from "@/components/language-provider";
 import { ProviderMessage } from "@/components/provider-message";

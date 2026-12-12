@@ -126,6 +126,7 @@ LOCAL_APPS = [
     'settlements',
     'ledger',
     'inventory',
+    'hr',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -230,6 +231,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Storage Configuration
 STORAGE_BACKEND = os.getenv('STORAGE_BACKEND', 'local')
+HR_CLAMD_HOST = os.getenv('HR_CLAMD_HOST', '')
+HR_CLAMD_PORT = int(os.getenv('HR_CLAMD_PORT', '3310'))
+HR_CLAMD_TIMEOUT_SECONDS = int(os.getenv('HR_CLAMD_TIMEOUT_SECONDS', '20'))
 STORAGE_BUCKET_NAME = os.getenv('STORAGE_BUCKET_NAME', '')
 STORAGE_REGION = os.getenv('STORAGE_REGION', 'us-east-1')
 STORAGE_ENDPOINT_URL = os.getenv('STORAGE_ENDPOINT_URL', '')

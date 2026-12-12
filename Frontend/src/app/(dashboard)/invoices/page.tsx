@@ -5,7 +5,7 @@ import { applyFieldErrors } from "@/components/form-validation";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { InvoiceUploadDialog } from "@/components/invoice-upload-dialog";
 import { InvoiceProgress } from "@/components/workflow-progress";
-import { requestConfirmation, showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { LiveData } from "@/components/live-data";
 import { FormEvent, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -128,6 +128,7 @@ export default function InvoiceQueue() {
 
 function InvoiceRegister() {
     const { t } = useLanguage();
+    const { notice, confirm } = useDialogs();
     const params = useSearchParams();
     const access = useContext(WorkspaceAccessContext);
     const createRequested = params?.get("create") === "1";
@@ -223,7 +224,7 @@ function InvoiceRegister() {
             const response = await apiFetch("/invoices/", { method: "POST", body: form });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error?.message || "Upload failed");
-            showNotice(extractionEnabled ? "Invoice uploaded. Extraction is queued." : "Invoice uploaded. Review its fields manually.", "success");
+            notice(extractionEnabled ? "Invoice uploaded. Extraction is queued." : "Invoice uploaded. Review its fields manually.", "success");
             setMessage(extractionEnabled ? "Invoice uploaded. Automatic field extraction has been queued; you can review the result when it finishes." : "Invoice uploaded. Automatic extraction is disabled; review the fields manually.");
             if (page === 0) await load(); else setPage(0);
             return true;
@@ -234,7 +235,7 @@ function InvoiceRegister() {
     }
 
     async function action(invoice: Invoice, name: string, method = "POST") {
-        if (["approve", "reject"].includes(name) && !await requestConfirmation(`Record your ${name === "approve" ? "approval" : "rejection"} for invoice ${invoice.invoice_number || invoice.id}?`)) return;
+        if (["approve", "reject"].includes(name) && !await confirm(`Record your ${name === "approve" ? "approval" : "rejection"} for invoice ${invoice.invoice_number || invoice.id}?`)) return;
         setBusy(invoice.id);
         setMessage("");
         try {
@@ -247,7 +248,7 @@ function InvoiceRegister() {
                 }
                 throw new Error(`This action could not be completed (HTTP ${response.status}). The server returned an unexpected response; check the backend log for details.`);
             }
-            showNotice(name === "extract" ? "Extraction request accepted. Watch the invoice status for its result." : "Invoice action completed.", "success");
+            notice(name === "extract" ? "Extraction request accepted. Watch the invoice status for its result." : "Invoice action completed.", "success");
             setMessage(`Invoice ${invoice.invoice_number || "record"}: ${pretty(name.replaceAll("-", "_"))} completed.`);
             await load();
         } catch (error) {
@@ -305,7 +306,7 @@ function InvoiceRegister() {
     }
 
     async function deleteInvoice(invoice: Invoice) {
-        if (!await requestConfirmation(`Delete invoice ${invoice.invoice_number || invoice.id}? This cannot be undone.`)) return;
+        if (!await confirm(`Delete invoice ${invoice.invoice_number || invoice.id}? This cannot be undone.`)) return;
         setBusy(invoice.id);
         setMessage("");
         try {
@@ -324,7 +325,7 @@ function InvoiceRegister() {
     async function bulkDeleteInvoices() {
         const ids = Array.from(selectedInvoices);
         if (ids.length === 0) return;
-        if (!await requestConfirmation(`Delete ${ids.length} selected invoice${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
+        if (!await confirm(`Delete ${ids.length} selected invoice${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
         setBusy("bulk-delete");
         setMessage("");
         try {

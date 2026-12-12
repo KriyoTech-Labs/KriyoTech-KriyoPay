@@ -50,6 +50,12 @@ def entitlements_for(tenant, *, include_products=False):
     result = {"plan": subscription.plan.name if subscription else None, "features": values}
     if include_products:
         result["products"] = company_product_access(tenant.pk, subscription.plan_id if subscription else None)
+        from .kriyohr_products import subscription_access, workspace_hr_subscription
+
+        result["products"]["kriyohr"] = {
+            "enabled": subscription_access(workspace_hr_subscription(tenant)),
+            "source": "product_subscription",
+        }
     return result
 
 

@@ -168,6 +168,7 @@ urlpatterns = [
     # path("api/v1/integrations/fuel-cards/", include("apps.integrations.fuel_cards.urls")),
     # path("api/v1/integrations/banking/", include("apps.integrations.banking.urls")),
     # Legacy fleet URLs (current)
+    path('api/v1/hr/', include('hr.urls')),
     path("api/v1/fleet/", include("fleet.urls")),
     path("api/v1/warehouse/items", WarehouseItems.as_view()),
     path("api/v1/commercial/", include("commercial.urls")),

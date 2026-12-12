@@ -19,7 +19,7 @@ import {
   UiTableBody,
   UiTd,
 } from "@/components/product-ui";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useState, useRef, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -63,6 +63,7 @@ type CopilotResponse = {
 
 export default function AICopilotPage() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -199,7 +200,7 @@ export default function AICopilotPage() {
 
   function copyToClipboard(text: string) {
     navigator.clipboard.writeText(text);
-    showNotice(t("Copied to clipboard"));
+    notice(t("Copied to clipboard"), "success");
   }
 
   function formatTime(date: Date) {

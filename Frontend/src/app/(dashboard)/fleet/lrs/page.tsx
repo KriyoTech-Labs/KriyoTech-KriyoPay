@@ -12,6 +12,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { apiFetch } from "@/lib/api";
+import { MainCard } from "@/mantis";
 import { apiError, formatMoney } from "@/lib/finance";
 import { tripRegisterHref } from "@/lib/fleet-workflow-links";
 import { canOpenWorkspacePage } from "@/lib/navigation-access";
@@ -221,7 +222,7 @@ export default function LorryReceiptsPage() {
 
   return <Box component="main" sx={{
     minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+    px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
     containerType: "inline-size", containerName: "lr-register",
   }}>
     <EnterpriseHeading title="LR management" description="Issue, review, and print lorry receipts linked to transport orders."
@@ -253,7 +254,7 @@ export default function LorryReceiptsPage() {
     {loadError && <Alert severity="warning"><ProviderMessage message={loadError} />{loaded ? t(" Showing the previously loaded receipts.") : ""}</Alert>}
     {notice && <Alert severity="success" onClose={() => setNotice("")}><ProviderMessage message={notice} /></Alert>}
 
-    <Box component="section" aria-labelledby="lr-register-heading" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
+    <MainCard component="section" withContent={false} aria-labelledby="lr-register-heading" aria-busy={loading} sx={{ ...panel, overflow: "hidden" }}>
       <Box component="header" sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 1.25 }}>
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: .75 }}>
           <Box>
@@ -333,7 +334,7 @@ export default function LorryReceiptsPage() {
         {loaded && (hasFilters ? <Button size="small" onClick={() => { setSearch(""); setQuery(""); setStatusFilter(""); setPage(0); }} sx={{ mt: .5 }}>{t("Show all receipts")}</Button>
           : <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>{t("Issue a receipt from a transport order to get started.")}</Typography>)}
       </Box>}
-    </Box>
+    </MainCard>
 
     <Dialog open={showForm} onClose={() => { if (!busy) setShowForm(false); }} fullWidth maxWidth="md" fullScreen={mobile}
       aria-labelledby="issue-lr-title" slotProps={{ paper: { sx: { borderRadius: { xs: 0, sm: 2.5 } } } }}>
@@ -345,7 +346,7 @@ export default function LorryReceiptsPage() {
           </Box>
           <IconButton type="button" size="small" aria-label={t("Close issue form")} onClick={() => setShowForm(false)} disabled={busy}><X size={18} aria-hidden /></IconButton>
         </DialogTitle>
-        <DialogContent dividers sx={{ bgcolor: "#FAF9F5", px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
+        <DialogContent dividers sx={{ bgcolor: "#FFFFFF", px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}>
           {actionError && <Alert severity="error" sx={{ mb: 1.25 }}><ProviderMessage message={actionError} /></Alert>}
           {!eligibleOrders.length ? <Alert severity="warning">{t("An eligible transport order is required to issue a lorry receipt.")}</Alert> : <Box sx={{ display: "grid", gap: 1.25 }}>
             <Box component="section" sx={formPanel}>

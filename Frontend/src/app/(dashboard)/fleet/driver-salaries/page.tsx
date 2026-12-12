@@ -11,7 +11,7 @@ import { UiArticle, UiBox, UiButton, UiForm, UiH2, UiH3, UiH4, UiInput, UiLabel,
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { WorkspaceAccessContext } from "@/components/workspace-access-context";
 import { StatusBadge, type StatusTone } from "@/components/status-badge";
-import { requestConfirmation, requestInput } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useListPagination } from "@/components/list-pagination";
 import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
@@ -126,6 +126,7 @@ async function fetchList<T>(path: string, signal?: AbortSignal): Promise<T[]> {
 
 export default function DriverSalarySettlementPage() {
     const { t } = useLanguage();
+    const { confirm, input } = useDialogs();
     const pathname = usePathname();
     const advancesRoute = pathname === "/fleet/driver-advances";
     const access = useContext(WorkspaceAccessContext);
@@ -291,7 +292,7 @@ export default function DriverSalarySettlementPage() {
     }
     async function closePolicy(policy: PayPolicy) {
         if (!canManage || busy) return;
-        const end = (await requestInput("Last date this pay rate applies (YYYY-MM-DD)", calendarDate()));
+        const end = (await input("Last date this pay rate applies (YYYY-MM-DD)", calendarDate()));
         if (end === null)
             return;
         setBusy(policy.id);
@@ -345,7 +346,7 @@ export default function DriverSalarySettlementPage() {
         }
     }
     async function transition(record: Salary, action: "submit" | "approve" | "reject") {
-        const note = action === "reject" ? (await requestInput("Why does this salary need correction?")) : "";
+        const note = action === "reject" ? (await input("Why does this salary need correction?")) : "";
         if (action === "reject" && !note?.trim())
             return;
         setBusy(record.id);
@@ -416,23 +417,23 @@ export default function DriverSalarySettlementPage() {
     }
     async function addAdjustment(record: Salary, kind: "DEDUCTION" | "PAYMENT_REVERSAL", payment?: Payment) {
         if (!canManage || busy) return;
-        const amount = (await requestInput(kind === "DEDUCTION" ? "Deduction amount" : `Amount to reverse (maximum ${payment?.amount})`, kind === "PAYMENT_REVERSAL" ? payment?.amount : ""))?.trim();
+        const amount = (await input(kind === "DEDUCTION" ? "Deduction amount" : `Amount to reverse (maximum ${payment?.amount})`, kind === "PAYMENT_REVERSAL" ? payment?.amount : ""))?.trim();
         if (!amount) return;
         if (!/^\d+(\.\d{1,2})?$/.test(amount) || minorUnits(amount) <= 0n) {
             setMessage("Enter a positive amount with up to two decimal places.");
             return;
         }
-        const reason = (await requestInput(kind === "DEDUCTION" ? "Reason for deduction" : "Reason for payment correction"));
+        const reason = (await input(kind === "DEDUCTION" ? "Reason for deduction" : "Reason for payment correction"));
         if (!reason?.trim())
             return;
-        const category = kind === "DEDUCTION" ? (await requestInput("Deduction category (for example: damage, fine, other)")) : "Payment correction";
+        const category = kind === "DEDUCTION" ? (await input("Deduction category (for example: damage, fine, other)")) : "Payment correction";
         if (kind === "DEDUCTION" && !category?.trim())
             return;
         setBusy(record.id);
         setMessage("");
         try {
             let evidenceId: string | undefined;
-            if (await requestConfirmation("Attach a receipt or supporting document?")) {
+            if (await confirm("Attach a receipt or supporting document?")) {
                 const file = await new Promise<File | null>(resolve => {
                     const picker = document.createElement("input");
                     picker.type = "file";
@@ -466,7 +467,7 @@ export default function DriverSalarySettlementPage() {
     }
     async function reviewAdjustment(adjustment: Adjustment, action: "approve" | "reject") {
         if (!canReview || busy || adjustment.submitted_by_current_user) return;
-        const note = action === "reject" ? (await requestInput("Why are you rejecting this adjustment?")) : "";
+        const note = action === "reject" ? (await input("Why are you rejecting this adjustment?")) : "";
         if (action === "reject" && !note?.trim())
             return;
         setBusy(adjustment.id);
@@ -488,9 +489,9 @@ export default function DriverSalarySettlementPage() {
         const today = calendarDate();
         const [year, month] = period.split("-").map(Number);
         const monthEnd = period ? `${period}-${new Date(year, month, 0).getDate()}` : today;
-        const start = (await requestInput("Ledger start date (YYYY-MM-DD)", period ? `${period}-01` : `${today.slice(0, 4)}-01-01`))?.trim();
+        const start = (await input("Ledger start date (YYYY-MM-DD)", period ? `${period}-01` : `${today.slice(0, 4)}-01-01`))?.trim();
         if (!start) return;
-        const end = (await requestInput("Ledger end date (YYYY-MM-DD)", monthEnd))?.trim();
+        const end = (await input("Ledger end date (YYYY-MM-DD)", monthEnd))?.trim();
         if (!end) return;
         setBusy("export");
         setMessage("");
@@ -512,7 +513,7 @@ export default function DriverSalarySettlementPage() {
     }
     async function prepareSettlements() {
         if (!canManage || !isPeriod(period) || busy) return;
-        if (!await requestConfirmation(`Prepare driver salary drafts for ${period}? This does not send payments.`)) return;
+        if (!await confirm(`Prepare driver salary drafts for ${period}? This does not send payments.`)) return;
         setBusy("prepare");
         setMessage("");
         setIssues([]);

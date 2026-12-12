@@ -1,4 +1,4 @@
-import { Activity, Bell, BriefcaseBusiness, ChartNoAxesColumn, Check, CircleAlert, CreditCard, Clock3, FileCheck2, FilePlus2, Files, FolderOpen, Fuel, LayoutDashboard, Mail, MapPin, Plug, ReceiptIndianRupee, MessageCircle, ScrollText, Send, Settings2, ShieldCheck, Sparkles, Tags, Truck, UsersRound, Workflow, Wrench } from "lucide-react";
+import { Activity, Bell, BriefcaseBusiness, CalendarDays, ChartNoAxesColumn, Check, CircleAlert, CreditCard, Clock3, FileCheck2, FilePlus2, Files, FolderOpen, Fuel, LayoutDashboard, Mail, MapPin, Plug, ReceiptIndianRupee, MessageCircle, ScrollText, Send, Settings2, ShieldCheck, Sparkles, Tags, Truck, UsersRound, Workflow, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { iconProducts, iconProductsPath, productIconUrl, productPathAliases, productSectionTitle } from "./icon-products";
 import { canOpenWorkspacePage, chatbotPath, controlTowerSections, filterNavigation, type NavigationAccess } from "./navigation-access";
@@ -127,6 +127,33 @@ const NAV_GROUPS: NavigationGroup[] = [
     { label: "Compliance", href: "/compliance", icon: ShieldCheck },
     { label: "HR & Payroll", href: "/fleet/driver-salaries", icon: UsersRound, children: [
       { label: "Driver pay setup", href: "/fleet/finance-settings", icon: Settings2 },
+    ] },
+    { label: "People & HR", href: "/hr/leave", icon: UsersRound, children: [
+      { label: "HR dashboard", href: "/hr/dashboard", icon: LayoutDashboard },
+      { label: "Attendance", href: "/hr/attendance", icon: Clock3 },
+      { label: "Timesheets", href: "/hr/timesheets", icon: Clock3 },
+      { label: "Overtime requests", href: "/hr/overtime", icon: Clock3 },
+      { label: "Employee payroll", href: "/hr/payroll", icon: BriefcaseBusiness },
+      { label: "Reimbursements", href: "/hr/reimbursements", icon: ReceiptIndianRupee },
+      { label: "Loans & advances", href: "/hr/loans", icon: CreditCard },
+      { label: "Recruitment", href: "/hr/recruitment", icon: BriefcaseBusiness },
+      { label: "Onboarding", href: "/hr/onboarding", icon: BriefcaseBusiness },
+      { label: "Training", href: "/hr/training", icon: BriefcaseBusiness },
+      { label: "Forms", href: "/hr/forms", icon: Workflow },
+      { label: "Employee assets", href: "/hr/assets", icon: FolderOpen },
+      { label: "Performance reviews", href: "/hr/performance", icon: BriefcaseBusiness },
+      { label: "Goals & KPIs", href: "/hr/goals", icon: BriefcaseBusiness },
+      { label: "Certifications", href: "/hr/certifications", icon: BriefcaseBusiness },
+      { label: "Surveys", href: "/hr/surveys", icon: BriefcaseBusiness },
+      { label: "Employee documents", href: "/hr/documents", icon: FileCheck2 },
+      { label: "Announcements", href: "/hr/announcements", icon: BriefcaseBusiness },
+      { label: "HR helpdesk", href: "/hr/helpdesk", icon: BriefcaseBusiness },
+      { label: "Gate passes", href: "/hr/gate-passes", icon: BriefcaseBusiness },
+      { label: "Grievances", href: "/hr/grievances", icon: BriefcaseBusiness },
+      { label: "Leave & approvals", href: "/hr/leave", icon: CalendarDays },
+      { label: "Holiday calendar", href: "/hr/holidays", icon: CalendarDays },
+      { label: "Employee directory", href: "/hr/employees", icon: UsersRound },
+      { label: "Departments & designations", href: "/hr/organization", icon: BriefcaseBusiness },
     ] },
   ] },
   { title: "Intelligence & Analytics", items: [

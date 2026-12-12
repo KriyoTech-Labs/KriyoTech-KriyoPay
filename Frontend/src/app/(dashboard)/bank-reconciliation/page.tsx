@@ -39,7 +39,7 @@ import { EmptyState } from "@/components/empty-state";
 import { UiForm } from "@/components/product-ui";
 import { useGridPreferences } from "@/components/grid-preferences";
 import { GridDensityControl } from "@/components/grid-density-control";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { MainCard, TextField, SelectField, DateField, SearchInput, EmptyState as MantisEmptyState, LoadingSkeleton, StatusBadge, DataTable } from "@/mantis";
 
 type Action = { action:"match"|"reconcile"|"unmatch"; candidate?:MatchCandidate; manual?:{target_type:MatchCandidate["target_type"];target_id:string} };
@@ -66,6 +66,7 @@ const validId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function BankReconciliationPage() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [workspaceWide, setWorkspaceWide] = useState(false);
   const [canManageSources, setCanManageSources] = useState(false);
   const [rows,setRows]=useState<BankRow[]>([]),[counts,setCounts]=useState<Record<string,number>|null>(null);
@@ -166,7 +167,7 @@ export default function BankReconciliationPage() {
       const response=await apiFetch("/bank-reconciliation",{method:"PATCH",body:JSON.stringify({transaction_id:bankId,action:intent.action,...target,reason,request_key:requestKey,expected_revision:selected.revision})});
       const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Could not complete this action. Refresh before retrying."));
       setRows(current=>current.map(row=>row.id===bankId?{...row,status:data.status,payment_id:data.payment_id||null,transport_collection_id:data.target_type==="CUSTOMER_COLLECTION"?data.target_id:null,driver_salary_payment_id:data.target_type==="DRIVER_SALARY_PAYMENT"?data.target_id:null}:row));setReview(null);setCandidate(null);setSuggestions(current=>{const next={...current};delete next[bankId];return next;});
-      showNotice(intent.action==="match"?"Match recorded. Review and confirm reconciliation next.":intent.action==="reconcile"?"Reconciliation confirmed.":"Match cleared. The bank row needs matching again.","success");
+      notice(intent.action==="match"?"Match recorded. Review and confirm reconciliation next.":intent.action==="reconcile"?"Reconciliation confirmed.":"Match cleared. The bank row needs matching again.","success");
       setHistoryVersion(value=>value+1);await load();
     }catch(e){setMutationError(financialErrorMessage(e,"Could not complete this action."));}finally{writing.current=false;setBusy(false);}
   }
@@ -176,15 +177,15 @@ export default function BankReconciliationPage() {
     if(!/\.(csv|xlsx)$/i.test(file.name)||file.size>10*1024*1024){setImportError("Choose a CSV or XLSX statement up to 10 MB.");return;}
     if(Object.values(columns).some(value=>!value.trim())){setImportError("Enter a column header for each field in Statement column mapping.");return;}
     writing.current=true;setBusy(true);setImportError("");
-    try{const form=new FormData();form.set("file",file);form.set("account_id",sourceAccountId);Object.entries(columns).forEach(([key,value])=>form.set(`${key}_column`,value.trim()));const response=await apiFetch("/bank-reconciliation",{method:"POST",body:form});const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Statement import failed."));showNotice(data.duplicate_import?"This statement was already imported. No new rows were added.":`${data.imported_rows} statement rows imported. Review them before matching.`,data.duplicate_import?"info":"success");setFile(null);setImportOpen(false);await load();}
+    try{const form=new FormData();form.set("file",file);form.set("account_id",sourceAccountId);Object.entries(columns).forEach(([key,value])=>form.set(`${key}_column`,value.trim()));const response=await apiFetch("/bank-reconciliation",{method:"POST",body:form});const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Statement import failed."));notice(data.duplicate_import?"This statement was already imported. No new rows were added.":`${data.imported_rows} statement rows imported. Review them before matching.`,data.duplicate_import?"info":"success");setFile(null);setImportOpen(false);await load();}
     catch(e){setImportError(financialErrorMessage(e,"Import failed. Please retry with the same statement."));}finally{writing.current=false;setBusy(false);}
   }
   async function generateTestFeed(){
     if (!workspaceWide) return;
     if(writing.current||busy)return;
     writing.current=true;setBusy(true);setError("");
-    try{const response=await apiFetch("/bank-reconciliation",{method:"POST",body:JSON.stringify({action:"generate_test_feed"})});const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Could not generate test bank feed."));showNotice(data.message||`${data.imported_rows} simulated bank rows added.`,data.duplicate_import?"info":"success");await load();}
-    catch(e){showNotice(financialErrorMessage(e,"Could not generate test bank feed."),"error");}
+    try{const response=await apiFetch("/bank-reconciliation",{method:"POST",body:JSON.stringify({action:"generate_test_feed"})});const data=await response.json();if(!response.ok)throw new Error(apiError(data,"Could not generate test bank feed."));notice(data.message||`${data.imported_rows} simulated bank rows added.`,data.duplicate_import?"info":"success");await load();}
+    catch(e){notice(financialErrorMessage(e,"Could not generate test bank feed."),"error");}
     finally{writing.current=false;setBusy(false);}
   }
   const gridColumns=useMemo<GridColDef<BankRow>[]>(()=>[

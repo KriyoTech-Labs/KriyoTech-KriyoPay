@@ -25,8 +25,8 @@ import {
   UiHeader,
   UiSection,
 } from "@/components/product-ui";
-import { Badge as UiBadge } from "@/components/ui/badge";
-import { showNotice } from "@/components/product-dialogs";
+import { StatusBadge } from "@/mantis/components/StatusBadge";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -103,6 +103,7 @@ type DriverLicenseRow = {
 
 export default function ComplianceDashboard() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [activeTab, setActiveTab] = useState<
     "eway" | "einvoice" | "gstr2b" | "vehicle" | "driver"
   >("eway");
@@ -235,15 +236,16 @@ export default function ComplianceDashboard() {
       });
       if (res.ok) {
         const data = await res.json();
-        showNotice(
+        notice(
           data.status === "ok"
             ? "Vehicle verification complete"
             : "Verification failed",
+          data.status === "ok" ? "success" : "error",
         );
         await loadVehicles();
       }
     } catch (e) {
-      showNotice("Verification failed");
+      notice("Verification failed", "error");
     }
   }
 
@@ -255,33 +257,34 @@ export default function ComplianceDashboard() {
       });
       if (res.ok) {
         const data = await res.json();
-        showNotice(
+        notice(
           data.status === "ok"
             ? "Driver verification complete"
             : "Verification failed",
+          data.status === "ok" ? "success" : "error",
         );
         await loadDrivers();
       }
     } catch (e) {
-      showNotice("Verification failed");
+      notice("Verification failed", "error");
     }
   }
 
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "destructive" | "secondary" | "outline"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
-      VALID: "default",
-      EXPIRING: "secondary",
-      EXPIRED: "destructive",
-      GENERATED: "default",
-      CANCELLED: "destructive",
-      PENDING: "secondary",
-      "N/A": "outline",
+      VALID: "success",
+      EXPIRING: "warning",
+      EXPIRED: "error",
+      GENERATED: "success",
+      CANCELLED: "error",
+      PENDING: "pending",
+      "N/A": "default",
     };
     return (
-      <UiBadge variant={variants[status] || "default"}>{t(status)}</UiBadge>
+      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
     );
   }
 
@@ -369,9 +372,7 @@ export default function ComplianceDashboard() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {tab.badge > 0 && (
-                <UiBadge variant="destructive" className="ml-1">
-                  {tab.badge}
-                </UiBadge>
+                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
               )}
             </UiTab>
           ))}
@@ -843,13 +844,9 @@ export default function ComplianceDashboard() {
                         </UiTd>
                         <UiTd className="px-4 py-3">
                           {row.issues.length > 0 ? (
-                            <UiBadge variant="destructive" className="text-xs">
-                              {row.issues.length} issue(s)
-                            </UiBadge>
+                            <StatusBadge label={`${row.issues.length} issue(s)`} variant="error" size="small" />
                           ) : (
-                            <UiBadge variant="default" className="text-xs">
-                              {t("OK")}
-                            </UiBadge>
+                            <StatusBadge label={t("OK")} variant="success" size="small" />
                           )}
                         </UiTd>
                         <UiTd className="px-4 py-3">

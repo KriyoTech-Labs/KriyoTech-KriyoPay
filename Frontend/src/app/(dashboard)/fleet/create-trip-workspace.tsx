@@ -84,7 +84,7 @@ export function CreateTripWorkspace({ vehicles, drivers, orders, loading, saving
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
         containerType: "inline-size", containerName: "create-trip",
     }}>
         <EnterpriseHeading title="Create a trip" description="Assign a truck and driver, then review the route before creating a draft."
@@ -154,7 +154,7 @@ export function CreateTripWorkspace({ vehicles, drivers, orders, loading, saving
                         </Box>
                         <Box sx={{ p: 1.75, display: "grid", gap: 1.5 }}>
                             <Box component="dl" sx={{
-                                m: 0, display: "grid", gap: 1.25, bgcolor: "#FAF9F5", p: 1.25,
+                                m: 0, display: "grid", gap: 1.25, bgcolor: "#FFFFFF", p: 1.25,
                                 borderRadius: 1.5, border: "1px solid #E4EBE0",
                             }}>
                                 {[

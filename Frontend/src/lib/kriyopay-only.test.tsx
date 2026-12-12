@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@/test/test-utils";
 import { partnerHeaders, partnerKey, authStorage } from "./partner";
 import { ProductName, PartnerBrandProvider } from "@/components/partner-brand";
 

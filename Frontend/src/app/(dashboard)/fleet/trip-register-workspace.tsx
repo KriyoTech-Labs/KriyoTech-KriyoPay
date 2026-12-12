@@ -80,7 +80,7 @@ export function TripRegisterWorkspace({
 
     return <Box component="main" sx={{
         minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: { xs: 1.5, sm: 2 },
-        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FAF9F5", color: "#20372B",
+        px: { xs: 1.5, sm: 2.5, lg: 3 }, py: { xs: 1.5, sm: 2.5 }, bgcolor: "#FFFFFF", color: "#20372B",
         containerType: "inline-size", containerName: "trip-register",
     }}>
         <EnterpriseHeading title="Trip register" description="Track trip progress, record proof of delivery, and review earnings and costs."
@@ -202,7 +202,7 @@ export function TripRegisterCard({ trip, nextStep, actions, children }: {
                 {trip.ends_at && <Typography variant="caption" color="text.secondary">{t("Delivery finished ")}{new Date(trip.ends_at).toLocaleString()}{trip.odometer_end ? " · Ending odometer " + trip.odometer_end : ""}</Typography>}
                 {trip.review_note && <Alert severity="warning">{t("Manager’s note: ")}{trip.review_note}</Alert>}
             </Box>
-            <Box component="section" aria-label={t("Trip financial summary")} sx={{ minWidth: 0, border: "1px solid", borderColor: "divider", borderRadius: 1.5, bgcolor: "#FAF9F5", p: 1.25 }}>
+            <Box component="section" aria-label={t("Trip financial summary")} sx={{ minWidth: 0, border: "1px solid", borderColor: "divider", borderRadius: 1.5, bgcolor: "#FFFFFF", p: 1.25 }}>
                 <Typography variant="body2" sx={{ display: "flex", alignItems: "center", gap: .625, fontWeight: 750, color: "#234A37", mb: .75 }}><Wallet size={16} aria-hidden />{t(" Approved amounts")}</Typography>
                 <Box component="dl" sx={{ m: 0, display: "grid", gap: .5 }}>
                     {[{ label: "Earned", value: trip.revenue_total }, { label: "Spent", value: trip.expense_total }].map(({ label, value }) => <Box key={label} sx={{ display: "flex", justifyContent: "space-between", gap: .75 }}>

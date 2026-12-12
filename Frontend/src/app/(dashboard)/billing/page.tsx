@@ -61,6 +61,13 @@ type Billing = {
   gateway_configured: boolean;
 };
 
+type KriyoHRAccess = {
+  enabled: boolean;
+  subscription: { status: string; billing_cycle: string; current_period_end: string | null; trial_ends_at: string | null } | null;
+  price: { active: boolean; currency: string; monthly_price: number | null; quarterly_price: number | null; semi_annual_price: number | null; annual_price: number | null } | null;
+  gateway_configured: boolean;
+};
+
 const money = (paise: number | null, currency = "INR") => paise == null ? "Custom" : new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(paise / 100);
 
 export default function BillingPage() {
@@ -71,6 +78,9 @@ export default function BillingPage() {
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
     const [initialLoading, setInitialLoading] = useState(true);
+    const [hrAccess, setHrAccess] = useState<KriyoHRAccess | null>(null);
+    const [hrCycle, setHrCycle] = useState("MONTHLY");
+    const [hrBusy, setHrBusy] = useState(false);
 
     // Billing cycle options with savings
     const billingCycles = [
@@ -93,6 +103,14 @@ export default function BillingPage() {
     useEffect(() => {
         void load().catch(error => setMessage(error instanceof Error ? error.message : "Could not load billing.")).finally(() => setInitialLoading(false));
     }, [load]);
+
+    const loadHrAccess = useCallback(async () => {
+        const response = await apiFetch("/hr/access");
+        if (!response.ok) throw new Error("Could not load KriyoHR product status.");
+        setHrAccess(await response.json());
+    }, []);
+
+    useEffect(() => { void loadHrAccess().catch(() => setHrAccess(null)); }, [loadHrAccess]);
 
     useEffect(() => {
         const script = document.createElement("script");
@@ -146,6 +164,37 @@ export default function BillingPage() {
         catch (e) {
             setMessage(e instanceof Error ? e.message : "Unable to start checkout.");
             setBusy(false);
+        }
+    }
+
+    async function checkoutHr() {
+        setHrBusy(true);
+        setMessage("");
+        try {
+            const orderResponse = await apiFetch("/hr/billing/create-order", { method: "POST", body: JSON.stringify({ billing_cycle: hrCycle }) });
+            const order = await orderResponse.json();
+            if (!orderResponse.ok) throw new Error(order.error || "Could not create KriyoHR payment order.");
+            if (!window.Razorpay) throw new Error("Razorpay Checkout did not load. Retry after checking your network.");
+            const widget = new window.Razorpay({
+                key: order.key_id, amount: order.amount, currency: order.currency, name: "KriyoConnect",
+                description: `KriyoHR · ${hrCycle.toLowerCase()}`, order_id: order.order_id,
+                theme: { color: "#16734A" }, modal: { ondismiss: () => setHrBusy(false) },
+                handler: async result => {
+                    try {
+                        const verify = await apiFetch("/hr/billing/verify-payment", { method: "POST", body: JSON.stringify(result) });
+                        const confirmation = await verify.json();
+                        if (!verify.ok) throw new Error(confirmation.error || "KriyoHR payment is pending verification.");
+                        setMessage("KriyoHR payment verified. People & HR is now active.");
+                        await loadHrAccess();
+                    } catch (error) {
+                        setMessage(error instanceof Error ? error.message : "KriyoHR payment verification is pending.");
+                    } finally { setHrBusy(false); }
+                },
+            });
+            widget.open();
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to start KriyoHR checkout.");
+            setHrBusy(false);
         }
     }
 
@@ -321,6 +370,21 @@ export default function BillingPage() {
                     </Box>
                 </>
             )}
+            {hrAccess && <MainCard variant="outlined" className="mt-5 p-5">
+                <Box className="flex flex-wrap items-start justify-between gap-4">
+                    <Box>
+                        <Typography variant="h6" className="font-bold">{t("KriyoHR · People & HR")}</Typography>
+                        <Typography variant="caption" className="mt-1 block text-slate-500">{t("A standalone KriyoConnect product subscription. Your KriyoConnect plan and driver payroll are billed separately.")}</Typography>
+                        <Typography variant="body2" className="mt-2">{hrAccess.subscription ? `${t(hrAccess.subscription.status)} · ${t(hrAccess.subscription.billing_cycle)}` : t("Not subscribed")}</Typography>
+                    </Box>
+                    {hrAccess.enabled ? <Button component="a" href="/hr/employees" variant="contained">{t("Open employee directory")}</Button> : <Box className="flex flex-wrap items-end gap-3">
+                        <SelectField name="kriyohr_billing_cycle" label={t("KriyoHR billing cycle")} value={hrCycle} onChange={e => setHrCycle((e.target as HTMLSelectElement).value)} native sx={{ minWidth: 190 }} options={billingCycles.map(c => ({ value: c.value, label: c.label }))}/>
+                        <Typography variant="body2" className="pb-2 font-semibold">{money(hrAccess.price?.[hrCycle === "MONTHLY" ? "monthly_price" : hrCycle === "QUARTERLY" ? "quarterly_price" : hrCycle === "SEMI_ANNUAL" ? "semi_annual_price" : "annual_price"] ?? null, hrAccess.price?.currency)}</Typography>
+                        <Button variant="contained" disabled={!hrAccess.price?.active || !hrAccess.gateway_configured || !hrAccess.price?.[hrCycle === "MONTHLY" ? "monthly_price" : hrCycle === "QUARTERLY" ? "quarterly_price" : hrCycle === "SEMI_ANNUAL" ? "semi_annual_price" : "annual_price"] || hrBusy} onClick={() => void checkoutHr()}>{hrBusy ? t("Waiting for verification…") : t("Subscribe to KriyoHR")}</Button>
+                    </Box>}
+                </Box>
+                {!hrAccess.price?.active && <Typography variant="caption" className="mt-3 block text-amber-800">{t("KriyoHR pricing is not yet configured by Super Admin.")}</Typography>}
+            </MainCard>}
         </Box>
     );
 }

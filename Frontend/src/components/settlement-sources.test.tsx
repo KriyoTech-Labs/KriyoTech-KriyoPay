@@ -6,12 +6,16 @@ import {
   render,
   screen,
   within,
-} from "@testing-library/react";
+} from "@/test/test-utils";
 import { SettlementSources } from "./settlement-sources";
 import { apiFetch } from "@/lib/api";
+import { useDialogs } from "@/components/dialogs";
 
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
-vi.mock("@/components/product-dialogs", () => ({ showNotice: vi.fn() }));
+vi.mock("@/components/dialogs", () => ({
+  useDialogs: () => ({ notice: vi.fn() }),
+  DialogProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 const batch = {
   id: "batch-1",
   account_id: "account-1",

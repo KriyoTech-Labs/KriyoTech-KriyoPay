@@ -11,7 +11,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import { CheckCircle2, Clock3, CircleAlert, Link2, Copy, CircleX, RotateCcw } from "lucide-react";
 import { financialDate, formatMoney, reconciliationLabels } from "@/lib/finance";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { EnterpriseHeading } from "@/components/enterprise-page";
 import { paymentStatusColors } from "@/lib/brand-colors";
 
@@ -38,7 +38,11 @@ export function FinancialStatus({ status }: { status:string }) {
   return <Chip size="small" icon={<Icon size={14} aria-hidden/>} label={label ? t(label) : translateStatus(status.toLowerCase(), t)}
     sx={{...paymentStatusColors[info.tone],maxWidth:"100%",height:"auto",minHeight:26,"& .MuiChip-icon":{color:"inherit"},"& .MuiChip-label":{whiteSpace:"normal",py:0.4}}}/>;
 }
-export function CopyReference({ value, label="Reference" }: { value?:string|null;label?:string }) { const { t } = useLanguage(); return <Stack direction="row" spacing={0.5} sx={{alignItems:"center",minWidth:0}}><Typography component="span" variant="body2" sx={{fontFamily:"monospace",overflowWrap:"anywhere",minWidth:0}}>{value||t("Not provided")}</Typography>{value&&<Tooltip title={t("Copy {value1}", { value1: String(label) })}><IconButton size="small" aria-label={t("Copy {value1}", { value1: String(label) })} onClick={async()=>{try{await navigator.clipboard.writeText(value);showNotice(`${label} copied.`,"success");}catch{showNotice("Could not copy. Select the reference and copy it manually.");}}}><Copy size={14}/></IconButton></Tooltip>}</Stack>; }
+export function CopyReference({ value, label="Reference" }: { value?:string|null;label?:string }) {
+  const { t } = useLanguage();
+  const { notice } = useDialogs();
+  return <Stack direction="row" spacing={0.5} sx={{alignItems:"center",minWidth:0}}><Typography component="span" variant="body2" sx={{fontFamily:"monospace",overflowWrap:"anywhere",minWidth:0}}>{value||t("Not provided")}</Typography>{value&&<Tooltip title={t("Copy {value1}", { value1: String(label) })}><IconButton size="small" aria-label={t("Copy {value1}", { value1: String(label) })} onClick={async()=>{try{await navigator.clipboard.writeText(value);notice(`${label} copied.`,"success");}catch{notice("Could not copy. Select the reference and copy it manually.","error");}}}><Copy size={14}/></IconButton></Tooltip>}</Stack>;
+}
 export function DetailGroup({ title, fields }: { title:string;fields:Record<string,ReactNode> }) { const { t } = useLanguage(); return <Box component="section" sx={{py:2,borderTop:"1px solid",borderColor:"divider"}}><Typography component="h3" variant="subtitle2" sx={{mb:2}}>{t(title)}</Typography><Box component="dl" sx={{m:0,display:"grid",gap:1.5,gridTemplateColumns:{xs:"1fr",sm:"minmax(100px,0.8fr) minmax(0,1.2fr)"}}}>{Object.entries(fields).map(([key,value])=><React.Fragment key={key}><Typography component="dt" variant="caption" color="text.secondary">{t(key)}</Typography><Box component="dd" sx={{m:0,overflowWrap:"anywhere",fontSize:13}}>{value??t("Not provided")}</Box></React.Fragment>)}</Box></Box>; }
 export { financialDate };
 

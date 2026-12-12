@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/language-provider";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/mantis/components/StatusBadge";
 import {
   UiBox,
   UiButton,
@@ -27,7 +27,7 @@ import {
   UiSection,
   UiIconButton,
 } from "@/components/product-ui";
-import { showNotice } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import {
@@ -135,6 +135,7 @@ type StockAlert = {
 
 export default function WorkshopPage() {
   const { t } = useLanguage();
+  const { notice } = useDialogs();
   const [activeTab, setActiveTab] = useState("stock");
   const [stock, setStock] = useState<WorkshopStock[]>([]);
   const [parts, setParts] = useState<SparePart[]>([]);
@@ -202,11 +203,11 @@ export default function WorkshopPage() {
         body: JSON.stringify({ action }),
       });
       if (res.ok) {
-        showNotice(t("Alert updated"));
+        notice(t("Alert updated"), "success");
         loadTabData("alerts");
       }
     } catch (e) {
-      showNotice(t("Failed to update alert"));
+      notice(t("Failed to update alert"), "error");
     } finally {
       setSaving(false);
     }
@@ -223,10 +224,10 @@ export default function WorkshopPage() {
         a.download = `inventory_${new Date().toISOString().split("T")[0]}.csv`;
         a.click();
         URL.revokeObjectURL(url);
-        showNotice(t("Inventory exported"));
+        notice(t("Inventory exported"), "success");
       }
     } catch (e) {
-      showNotice(t("Export failed"));
+      notice(t("Export failed"), "error");
     }
   }
 
@@ -241,27 +242,27 @@ export default function WorkshopPage() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "destructive" | "secondary"
+      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
     > = {
-      OPEN: "destructive",
+      OPEN: "error",
       ACKNOWLEDGED: "warning",
       RESOLVED: "success",
       AUTO_RESOLVED: "success",
-      BELOW_MIN: "destructive",
+      BELOW_MIN: "error",
       BELOW_REORDER: "warning",
-      CRITICAL_PART: "destructive",
-      OUT_OF_STOCK: "destructive",
+      CRITICAL_PART: "error",
+      OUT_OF_STOCK: "error",
       RECEIPT: "success",
-      ISSUE: "secondary",
+      ISSUE: "info",
       RETURN: "success",
       ADJUSTMENT_IN: "default",
       ADJUSTMENT_OUT: "warning",
       TRANSFER_IN: "default",
-      TRANSFER_OUT: "secondary",
+      TRANSFER_OUT: "info",
       PHYSICAL_COUNT: "default",
     };
     return (
-      <UiBadge variant={variants[status] || "default"}>{t(status)}</UiBadge>
+      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
     );
   }
 
@@ -319,9 +320,7 @@ export default function WorkshopPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <UiBadge variant="destructive" className="ml-1">
-                  {tab.badge}
-                </UiBadge>
+                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
               )}
             </UiTab>
           ))}
@@ -494,17 +493,11 @@ export default function WorkshopPage() {
                         </UiTd>
                         <UiTd className="px-4 py-3">
                           {item.is_below_min ? (
-                            <UiBadge variant="destructive" className="text-xs">
-                              {t("Below Min")}
-                            </UiBadge>
+                            <StatusBadge label={t("Below Min")} variant="error" size="small" />
                           ) : item.is_below_reorder ? (
-                            <UiBadge variant="warning" className="text-xs">
-                              {t("Below Reorder")}
-                            </UiBadge>
+                            <StatusBadge label={t("Below Reorder")} variant="warning" size="small" />
                           ) : (
-                            <UiBadge variant="success" className="text-xs">
-                              {t("OK")}
-                            </UiBadge>
+                            <StatusBadge label={t("OK")} variant="success" size="small" />
                           )}
                         </UiTd>
                         <UiTd className="px-4 py-3">
@@ -585,21 +578,13 @@ export default function WorkshopPage() {
                       </UiTd>
                       <UiTd className="px-4 py-3">
                         {part.is_critical ? (
-                          <UiBadge variant="destructive" className="text-xs">
-                            {t("Critical")}
-                          </UiBadge>
+                          <StatusBadge label={t("Critical")} variant="error" size="small" />
                         ) : (
-                          <UiBadge variant="default" className="text-xs">
-                            {t("Normal")}
-                          </UiBadge>
+                          <StatusBadge label={t("Normal")} variant="default" size="small" />
                         )}
                       </UiTd>
                       <UiTd className="px-4 py-3">
-                        <UiBadge
-                          variant={part.is_active ? "success" : "secondary"}
-                        >
-                          {part.is_active ? t("Active") : t("Inactive")}
-                        </UiBadge>
+                        <StatusBadge label={part.is_active ? t("Active") : t("Inactive")} variant={part.is_active ? "success" : "info"} size="small" />
                       </UiTd>
                     </UiTableRow>
                   ))}
@@ -843,9 +828,7 @@ export default function WorkshopPage() {
                           {getStatusBadge(m.movement_type)}
                         </UiTd>
                         <UiTd className="px-4 py-3">
-                          <UiBadge variant="secondary" className="text-xs">
-                            {m.source_type}
-                          </UiBadge>
+                          <StatusBadge label={m.source_type} variant="default" size="small" />
                         </UiTd>
                         <UiTd className="px-4 py-3 font-mono text-xs">
                           {m.source_reference || "-"}

@@ -2,7 +2,7 @@
 
 import { ProviderMessage } from "@/components/provider-message";
 import { useLanguage } from "@/components/language-provider";
-import { requestConfirmation } from "@/components/product-dialogs";
+import { useDialogs } from "@/components/dialogs";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { ContentSkeleton, PageSkeleton } from "@/components/content-skeleton";
 import { ArrowRight, Search, Wallet } from "lucide-react";
@@ -12,7 +12,7 @@ import dayjs from "dayjs";
 import { useState, useEffect, useRef, useCallback, FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Autocomplete, FormControl, InputLabel, Select, MenuItem, Box, Typography, TextField as MuiTextField } from "@mui/material";
-import { DataTable, MainCard, StatusBadge, TextField, SelectField, DateField, SearchInput, ConfirmDialog, AlertDialog, EmptyState } from "@/mantis";
+import { DataTable, MainCard, StatusBadge, TextField, SelectField, DateField, SearchInput, ConfirmDialog, EmptyState } from "@/mantis";
 import { LiveData } from "@/components/live-data";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -55,6 +55,7 @@ async function loadPaymentQueue(fresh: boolean): Promise<Invoice[]> {
 
 export default function PaymentsPage() {
     const { t } = useLanguage();
+    const { confirm, notice } = useDialogs();
     const [initialLoading, setInitialLoading] = useState(true);
     const [canRecord, setCanRecord] = useState(false);
     const [canReviewPayout, setCanReviewPayout] = useState(false);
@@ -84,9 +85,6 @@ export default function PaymentsPage() {
     const [supplierReason, setSupplierReason] = useState("");
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [confirmAction, setConfirmAction] = useState<() => Promise<void>>();
-    const [alertOpen, setAlertOpen] = useState(false);
-    const [alertMessage, setAlertMessage] = useState("");
-    const [alertSeverity, setAlertSeverity] = useState<"success" | "error" | "warning" | "info">("info");
 
     const selectedInvoice = invoices.find(row => row.id === invoiceId);
     const invoiceBankAccounts = bankAccounts.filter(account => !account.branch_dedicated || account.branch_id === selectedInvoice?.branch);
@@ -116,7 +114,7 @@ export default function PaymentsPage() {
         setBusy(true);
         setDialogError("");
         try {
-            if (!await requestConfirmation("Link this supplier and return the invoice for matching and approval?")) return;
+            if (!await confirm("Link this supplier and return the invoice for matching and approval?")) return;
             const response = await apiFetch(`/invoices/${selectedInvoice.id}/resolve-missing-supplier/`, { method: "POST", body: JSON.stringify({ vendor: supplierId, reason: supplierReason.trim() }) });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error?.message || data.detail || "Could not correct the supplier.");
@@ -162,7 +160,7 @@ export default function PaymentsPage() {
         setBusy(true);
         setDialogError("");
         try {
-            if (!await requestConfirmation(`Record a payment of ${currency.format(Number(amount))} for ${invoiceNumber(invoice)}?`)) return;
+            if (!await confirm(`Record a payment of ${currency.format(Number(amount))} for ${invoiceNumber(invoice)}?`)) return;
             const response = await apiFetch(`/invoices/${invoice.id}/payment`, {
                 method: "POST",
                 body: JSON.stringify({ amount: Number(amount), paid_at: paidAt, reference: reference, mode, source_account: sourceAccount || undefined }),
@@ -171,7 +169,7 @@ export default function PaymentsPage() {
             if (!response.ok) throw new Error(data.error?.message || data.detail || "Could not record payment.");
             setInvoiceId("");
             await load();
-            showAlert(t("Payment recorded."), "success");
+            notice(t("Payment recorded."), "success");
         } catch (error) {
             setDialogError(error instanceof Error ? error.message : "Could not record payment.");
         } finally {
@@ -185,7 +183,7 @@ export default function PaymentsPage() {
         if (!canRecord || busy || !payoutInvoiceId || !payoutAmount) return;
         setBusy(true);
         try {
-            if (!await requestConfirmation(`Request payout approval for ${currency.format(Number(payoutAmount))}?`)) return;
+            if (!await confirm(`Request payout approval for ${currency.format(Number(payoutAmount))}?`)) return;
             const response = await apiFetch("/payments/instructions", {
                 method: "POST",
                 body: JSON.stringify({ invoice_id: payoutInvoiceId, amount: Number(payoutAmount) }),
@@ -195,9 +193,9 @@ export default function PaymentsPage() {
             setPayoutInvoiceId("");
             setPayoutAmount("");
             await load();
-            showAlert(t("Payout requested for approval."), "success");
+            notice(t("Payout requested for approval."), "success");
         } catch (error) {
-            showAlert(error instanceof Error ? error.message : "Could not request payout.", "error");
+            notice(error instanceof Error ? error.message : "Could not request payout.", "error");
         } finally {
             setBusy(false);
         }
@@ -208,14 +206,14 @@ export default function PaymentsPage() {
         setBusy(true);
         try {
             const action = decision === "APPROVE" ? "approve" : "reject";
-            if (!await requestConfirmation(`${decision} this payout request?`)) return;
+            if (!await confirm(`${decision} this payout request?`)) return;
             const response = await apiFetch(`/payments/instructions/${row.id}/${action}`, { method: "POST" });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error?.message || data.detail || `Could not ${decision.toLowerCase()} payout.`);
             await load();
-            showAlert(t(`Payout ${decision.toLowerCase()}d.`), "success");
+            notice(t(`Payout ${decision.toLowerCase()}d.`), "success");
         } catch (error) {
-            showAlert(error instanceof Error ? error.message : `Could not ${decision.toLowerCase()} payout.`, "error");
+            notice(error instanceof Error ? error.message : `Could not ${decision.toLowerCase()} payout.`, "error");
         } finally {
             setBusy(false);
         }
@@ -268,12 +266,6 @@ export default function PaymentsPage() {
     const showConfirm = (action: () => Promise<void>, title: string, message: string, variant: "danger" | "warning" | "primary" = "primary") => {
         setConfirmAction(() => action);
         setConfirmOpen(true);
-    };
-
-    const showAlert = (message: string, severity: "success" | "error" | "warning" | "info" = "info") => {
-        setAlertMessage(message);
-        setAlertSeverity(severity);
-        setAlertOpen(true);
     };
 
     return (
@@ -458,14 +450,6 @@ export default function PaymentsPage() {
                 variant="primary"
             />
 
-            {/* Alert Dialog */}
-            <AlertDialog
-                open={alertOpen}
-                onClose={() => setAlertOpen(false)}
-                title={t("Notification")}
-                message={alertMessage}
-                severity={alertSeverity}
-            />
         </>
     );
 }

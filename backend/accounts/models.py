@@ -23,6 +23,8 @@ class Membership(models.Model):
         APPROVER = 'APPROVER'
         AUDITOR = 'AUDITOR'
         DRIVER = 'DRIVER'
+        HR = 'HR'
+        EMPLOYEE = 'EMPLOYEE'
         FLEET = 'FLEET'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
