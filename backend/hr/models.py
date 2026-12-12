@@ -21,6 +21,11 @@ def hr_reimbursement_receipt_upload_path(instance, filename):
     return f"{instance.tenant_id}/reimbursements/{instance.claim_id}/{uuid.uuid4().hex}{suffix}"
 
 
+def hr_tax_declaration_upload_path(instance, filename):
+    suffix = PurePath(filename).suffix.lower()[:12]
+    return f"{instance.tenant_id}/tax-declarations/{instance.employee_id}/{instance.pk}/{uuid.uuid4().hex}{suffix}"
+
+
 class HRDepartment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_departments')
@@ -55,6 +60,10 @@ class HRLeaveType(models.Model):
     is_paid = models.BooleanField(default=True)
     annual_allowance_days = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
         help_text='Optional annual paid leave allowance. Null means balances are not configured.')
+    monthly_accrual_days = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
+        help_text='Optional leave days accrued per completed month. Null keeps this leave type on manual annual grants.')
+    carry_forward_limit_days = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
+        help_text='Optional maximum unused days carried into the next leave year. Null disables carry-forward.')
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -64,6 +73,8 @@ class HRLeaveType(models.Model):
         constraints = [
             models.UniqueConstraint(Lower('name'), 'tenant', name='uniq_hr_leave_type_tenant_ci'),
             models.CheckConstraint(condition=models.Q(annual_allowance_days__isnull=True) | models.Q(annual_allowance_days__gte=0), name='hr_leave_allowance_nonnegative'),
+            models.CheckConstraint(condition=models.Q(monthly_accrual_days__isnull=True) | models.Q(monthly_accrual_days__gte=0), name='hr_leave_accrual_nonnegative'),
+            models.CheckConstraint(condition=models.Q(carry_forward_limit_days__isnull=True) | models.Q(carry_forward_limit_days__gte=0), name='hr_leave_carry_forward_nonnegative'),
         ]
 
 
@@ -696,6 +707,40 @@ class HREmployeeAsset(models.Model):
         ordering = ['-created_at']
         constraints = [models.UniqueConstraint(fields=['tenant', 'asset_tag'], name='uniq_hr_asset_tag_per_tenant')]
         indexes = [models.Index(fields=['tenant', 'status', 'created_at'])]
+
+
+class HRTaxDeclaration(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        SUBMITTED = 'SUBMITTED', 'Submitted'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_tax_declarations')
+    employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='tax_declarations')
+    financial_year = models.PositiveSmallIntegerField()
+    category = models.CharField(max_length=120)
+    declared_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    approved_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    proof_file = models.FileField(storage=hr_private_storage, upload_to=hr_tax_declaration_upload_path, max_length=300, null=True, blank=True)
+    proof_original_filename = models.CharField(max_length=255, blank=True)
+    proof_media_type = models.CharField(max_length=100, blank=True)
+    proof_checksum_sha256 = models.CharField(max_length=64, blank=True)
+    proof_size_bytes = models.PositiveIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    review_note = models.CharField(max_length=1000, blank=True)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_tax_declarations_reviewed')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(declared_amount__gt=0), name='hr_tax_decl_amount_positive'),
+            models.CheckConstraint(condition=models.Q(approved_amount__isnull=True) | models.Q(approved_amount__gte=0), name='hr_tax_approved_amount_nonnegative'),
+        ]
+        indexes = [models.Index(fields=['tenant', 'financial_year', 'status']), models.Index(fields=['tenant', 'employee', 'financial_year'])]
 
 
 class HREmployeeTraining(models.Model):

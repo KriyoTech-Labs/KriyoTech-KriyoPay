@@ -6,6 +6,7 @@ from django.utils import timezone
 from datetime import date, timedelta
 from calendar import monthrange
 from decimal import Decimal, ROUND_HALF_UP
+from pathlib import PurePath
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from secrets import token_hex
@@ -19,7 +20,7 @@ from admin_console.models import KriyoHRPrice
 
 from .hr_permissions import KriyoHRBillingMembership, KriyoHREntitlement, KriyoHRLeaveAccess
 from .notifications import notify_hr_employee, notify_hr_reviewers
-from .models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCompOffRequest, HRDepartment, HRDesignation, HREmployee, HREmployeeAsset, HREmployeeDocument, HREmployeeGatePass, HREmployeeGrievance, HREmployeeShiftAssignment, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveBalance, HRLeaveRequest, HRLeaveType, HRLoanApplication, HROnboardingPlan, HRPerformanceAppraisal, HRReimbursementClaim, HRReimbursementReceipt, HRSalaryComponent, HRShift, HROvertimeRequest, HRTimesheet, HRTrainingCourse, HRCertification, HRSurvey, HRSurveyQuestion, HRSurveyResponse, HRSurveyAnswer, HRPayrollRun, HRPayrollStatement
+from .models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCompOffRequest, HRDepartment, HRDesignation, HREmployee, HREmployeeAsset, HREmployeeDocument, HREmployeeGatePass, HREmployeeGrievance, HREmployeeShiftAssignment, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveBalance, HRLeaveRequest, HRLeaveType, HRLoanApplication, HROnboardingPlan, HRPerformanceAppraisal, HRReimbursementClaim, HRReimbursementReceipt, HRSalaryComponent, HRShift, HROvertimeRequest, HRTimesheet, HRTrainingCourse, HRCertification, HRSurvey, HRSurveyQuestion, HRSurveyResponse, HRSurveyAnswer, HRPayrollRun, HRPayrollStatement, HRTaxDeclaration
 from .receipt_scanning import InfectedReceipt, ReceiptScannerUnavailable, scan_receipt
 from .serializers import (
     HRAttendanceCorrectionCreateSerializer, HRAttendanceCorrectionSerializer, HRAttendanceSerializer,
@@ -37,6 +38,7 @@ from .serializers import (
     HRJobApplicationSerializer, HRJobApplicationStatusSerializer, HRJobPostingSerializer,
     HRResumeParseSerializer, HRResumeParseResultSerializer,
     HRJobOfferCreateSerializer, HRJobOfferSerializer, HRJobOfferUpdateSerializer,
+    HRTaxDeclarationCreateSerializer, HRTaxDeclarationUpdateSerializer, HRTaxDeclarationReviewSerializer, HRTaxDeclarationProofUploadSerializer, HRTaxDeclarationSerializer,
     HRReimbursementClaimCreateSerializer, HRReimbursementClaimSerializer,
     HRReimbursementReceiptSerializer, HRReimbursementReceiptUploadSerializer,
     HREmployeeShiftAssignmentCreateSerializer, HREmployeeShiftAssignmentSerializer,
@@ -158,6 +160,161 @@ class HREmployeeAssetDetail(APIView):
         audit_hr_dimension(request, 'HR_EMPLOYEE_ASSET_UPDATED', record, 'HREmployeeAsset', safe_fields)
         record = HREmployeeAsset.objects.select_related('employee').get(pk=record.pk)
         return Response(HREmployeeAssetSerializer(record).data)
+
+
+class HRTaxDeclarationCollection(APIView):
+    permission_classes = [KriyoHRLeaveAccess]
+
+    def get(self, request):
+        rows = HRTaxDeclaration.objects.filter(tenant=request.tenant).select_related('employee', 'reviewer')
+        if not getattr(request, 'hr_leave_admin', False):
+            rows = rows.filter(employee=request.hr_employee)
+        financial_year = request.query_params.get('financial_year')
+        if financial_year:
+            try:
+                year_value = int(financial_year)
+            except ValueError:
+                return Response({'error': 'Financial year must be a number.'}, status=400)
+            if not 2000 <= year_value <= 2200:
+                return Response({'error': 'Financial year must be between 2000 and 2200.'}, status=400)
+            rows = rows.filter(financial_year=year_value)
+        audit_hr_dimension(request, 'HR_TAX_DECLARATIONS_VIEWED', request.tenant, 'HRTaxDeclaration')
+        return Response({
+            'results': HRTaxDeclarationSerializer(rows[:200], many=True, context={'request': request}).data,
+            'can_create': bool(getattr(request, 'hr_employee', None)),
+        })
+
+    @transaction.atomic
+    def post(self, request):
+        employee = getattr(request, 'hr_employee', None)
+        if not employee:
+            return Response({'error': 'Link your Connect identity to an active HR employee profile before creating a declaration.'}, status=409)
+        serializer = HRTaxDeclarationCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        record = serializer.save(tenant=request.tenant, employee=employee)
+        audit_hr_dimension(request, 'HR_TAX_DECLARATION_CREATED', record, 'HRTaxDeclaration', ('declaration_created',))
+        return Response(HRTaxDeclarationSerializer(record, context={'request': request}).data, status=201)
+
+
+class HRTaxDeclarationDetail(APIView):
+    permission_classes = [KriyoHRLeaveAccess]
+
+    @transaction.atomic
+    def put(self, request, declaration_id):
+        record = get_object_or_404(HRTaxDeclaration.objects.select_for_update().select_related('employee'), tenant=request.tenant, pk=declaration_id)
+        if not request.hr_employee or record.employee_id != request.hr_employee.pk:
+            return Response({'error': 'Only the employee who owns this declaration can edit it.'}, status=403)
+        if record.status not in {HRTaxDeclaration.Status.DRAFT, HRTaxDeclaration.Status.REJECTED}:
+            return Response({'error': 'Only draft or rejected declarations can be edited.'}, status=409)
+        serializer = HRTaxDeclarationUpdateSerializer(record, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        record = serializer.save(status=HRTaxDeclaration.Status.DRAFT, approved_amount=None, reviewer=None, review_note='')
+        audit_hr_dimension(request, 'HR_TAX_DECLARATION_UPDATED', record, 'HRTaxDeclaration', ('declaration_updated',))
+        return Response(HRTaxDeclarationSerializer(record, context={'request': request}).data)
+
+
+class HRTaxDeclarationSubmit(APIView):
+    permission_classes = [KriyoHRLeaveAccess]
+
+    @transaction.atomic
+    def post(self, request, declaration_id):
+        record = get_object_or_404(HRTaxDeclaration.objects.select_for_update().select_related('employee'), tenant=request.tenant, pk=declaration_id)
+        if not request.hr_employee or record.employee_id != request.hr_employee.pk:
+            return Response({'error': 'Only the employee who owns this declaration can submit it.'}, status=403)
+        if record.status != HRTaxDeclaration.Status.DRAFT:
+            return Response({'error': 'Only draft declarations can be submitted.'}, status=409)
+        record.status = HRTaxDeclaration.Status.SUBMITTED
+        record.save(update_fields=['status', 'updated_at'])
+        audit_hr_dimension(request, 'HR_TAX_DECLARATION_SUBMITTED', record, 'HRTaxDeclaration', ('status',))
+        notify_hr_reviewers(request.tenant, record.employee, 'Tax declaration needs review', 'An employee submitted a tax declaration for review.', '/hr/tax-declarations')
+        return Response(HRTaxDeclarationSerializer(record, context={'request': request}).data)
+
+
+class HRTaxDeclarationReview(APIView):
+    permission_classes = [KriyoHRLeaveAccess]
+
+    @transaction.atomic
+    def post(self, request, declaration_id):
+        if not getattr(request, 'hr_leave_admin', False):
+            return Response({'error': 'HR manager permission is required.'}, status=403)
+        record = get_object_or_404(HRTaxDeclaration.objects.select_for_update().select_related('employee'), tenant=request.tenant, pk=declaration_id)
+        if record.employee.user_id == request.user.pk:
+            return Response({'error': 'Another HR reviewer must review your declaration.'}, status=403)
+        if record.status != HRTaxDeclaration.Status.SUBMITTED:
+            return Response({'error': 'Only submitted declarations can be reviewed.'}, status=409)
+        serializer = HRTaxDeclarationReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        amount = values.get('approved_amount', record.declared_amount)
+        if values['approve'] and not record.proof_file:
+            return Response({'error': 'A clean supporting proof file is required before approval.'}, status=409)
+        if amount > record.declared_amount:
+            return Response({'error': 'Approved amount cannot exceed the declared amount.'}, status=422)
+        record.status = HRTaxDeclaration.Status.APPROVED if values['approve'] else HRTaxDeclaration.Status.REJECTED
+        record.approved_amount = amount if values['approve'] else Decimal('0.00')
+        record.review_note = values['note']
+        record.reviewer = request.user
+        record.save(update_fields=['status', 'approved_amount', 'review_note', 'reviewer', 'updated_at'])
+        audit_hr_dimension(request, 'HR_TAX_DECLARATION_REVIEWED', record, 'HRTaxDeclaration', ('status',))
+        notify_hr_employee(record.employee, 'Tax declaration reviewed', 'Your tax declaration review is complete.', '/hr/tax-declarations')
+        return Response(HRTaxDeclarationSerializer(record, context={'request': request}).data)
+
+
+class HRTaxDeclarationProof(APIView):
+    permission_classes = [KriyoHRLeaveAccess]
+
+    @transaction.atomic
+    def post(self, request, declaration_id):
+        record = get_object_or_404(HRTaxDeclaration.objects.select_for_update().select_related('employee'), tenant=request.tenant, pk=declaration_id)
+        if not request.hr_employee or record.employee_id != request.hr_employee.pk:
+            return Response({'error': 'Only the employee who owns this declaration can upload proof.'}, status=403)
+        if record.status not in {HRTaxDeclaration.Status.DRAFT, HRTaxDeclaration.Status.REJECTED}:
+            return Response({'error': 'Proof can be uploaded only while the declaration is a draft or rejected.'}, status=409)
+        serializer = HRTaxDeclarationProofUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        upload = serializer.validated_data['file']
+        try:
+            scan_receipt(upload)
+        except ReceiptScannerUnavailable:
+            return Response({'error': 'Secure proof scanning is temporarily unavailable. Try again later.'}, status=503)
+        except InfectedReceipt:
+            audit_hr_dimension(request, 'HR_TAX_PROOF_REJECTED', record, 'HRTaxDeclaration', ('proof_rejected',))
+            return Response({'error': 'This proof file could not be accepted.'}, status=400)
+        digest = hashlib.sha256()
+        for chunk in upload.chunks():
+            digest.update(chunk)
+        upload.seek(0)
+        old_file = record.proof_file.name if record.proof_file else None
+        filename = (upload.name or 'proof').replace('\\', '/').split('/')[-1]
+        filename = ''.join(char for char in filename if char.isprintable() and char not in '\r\n')[:255] or 'proof'
+        record.proof_file.save(filename, upload, save=False)
+        record.proof_original_filename = filename
+        record.proof_media_type = upload.content_type
+        record.proof_checksum_sha256 = digest.hexdigest()
+        record.proof_size_bytes = upload.size
+        record.save(update_fields=['proof_file', 'proof_original_filename', 'proof_media_type', 'proof_checksum_sha256', 'proof_size_bytes', 'updated_at'])
+        if old_file:
+            from .storage import hr_private_storage
+            hr_private_storage.delete(old_file)
+        audit_hr_dimension(request, 'HR_TAX_PROOF_UPLOADED', record, 'HRTaxDeclaration', ('proof_uploaded',))
+        return Response({'has_proof': True}, status=201)
+
+
+class HRTaxDeclarationProofDownload(APIView):
+    permission_classes = [KriyoHRLeaveAccess]
+
+    def get(self, request, declaration_id):
+        record = get_object_or_404(HRTaxDeclaration.objects.select_related('employee'), tenant=request.tenant, pk=declaration_id)
+        if not getattr(request, 'hr_leave_admin', False) and (not request.hr_employee or record.employee_id != request.hr_employee.pk):
+            return Response({'error': 'You cannot access this declaration proof.'}, status=403)
+        if not record.proof_file:
+            return Response({'error': 'No proof file is available.'}, status=404)
+        audit_hr_dimension(request, 'HR_TAX_PROOF_DOWNLOADED', record, 'HRTaxDeclaration', ('proof_downloaded',))
+        filename = PurePath(record.proof_original_filename).name or 'tax-declaration-proof'
+        response = FileResponse(record.proof_file.open('rb'), as_attachment=True, filename=filename, content_type='application/octet-stream')
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
 
 class HRTrainingEnrollmentCollection(APIView):

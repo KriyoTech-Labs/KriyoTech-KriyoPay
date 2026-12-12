@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 import json
+from pathlib import PurePath
 
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
@@ -8,7 +9,7 @@ from django.utils import timezone
 
 from accounts.models import Membership
 
-from .models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCompOffRequest, HRDepartment, HRDesignation, HREmployee, HREmployeeAsset, HREmployeeDocument, HREmployeeGatePass, HREmployeeGrievance, HREmployeeShiftAssignment, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveBalance, HRLeaveRequest, HRLeaveType, HRLoanApplication, HROnboardingPlan, HRPayrollRun, HRPayrollStatement, HRPerformanceAppraisal, HRReimbursementClaim, HRReimbursementReceipt, HRSalaryComponent, HRShift, HROvertimeRequest, HRTimesheet, HRTrainingCourse, HRCertification, HRSurvey, HRSurveyQuestion, HRSurveyResponse
+from .models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCompOffRequest, HRDepartment, HRDesignation, HREmployee, HREmployeeAsset, HREmployeeDocument, HREmployeeGatePass, HREmployeeGrievance, HREmployeeShiftAssignment, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveBalance, HRLeaveRequest, HRLeaveType, HRLoanApplication, HROnboardingPlan, HRPayrollRun, HRPayrollStatement, HRPerformanceAppraisal, HRReimbursementClaim, HRReimbursementReceipt, HRSalaryComponent, HRShift, HROvertimeRequest, HRTimesheet, HRTrainingCourse, HRCertification, HRSurvey, HRSurveyQuestion, HRSurveyResponse, HRTaxDeclaration
 
 
 class HRJobPostingSerializer(serializers.ModelSerializer):
@@ -473,7 +474,7 @@ class HRDesignationSerializer(serializers.ModelSerializer):
 class HRLeaveTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = HRLeaveType
-        fields = ['id', 'name', 'description', 'is_paid', 'annual_allowance_days', 'is_active', 'created_at', 'updated_at']
+        fields = ['id', 'name', 'description', 'is_paid', 'annual_allowance_days', 'monthly_accrual_days', 'carry_forward_limit_days', 'is_active', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def validate_name(self, value):
@@ -495,8 +496,14 @@ class HRLeaveTypeSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         is_paid = attrs.get('is_paid', getattr(self.instance, 'is_paid', True))
         allowance = attrs.get('annual_allowance_days', getattr(self.instance, 'annual_allowance_days', None))
-        if not is_paid and allowance is not None:
-            raise serializers.ValidationError({'annual_allowance_days': 'Only paid leave can have a paid leave allowance.'})
+        monthly_accrual = attrs.get('monthly_accrual_days', getattr(self.instance, 'monthly_accrual_days', None))
+        carry_limit = attrs.get('carry_forward_limit_days', getattr(self.instance, 'carry_forward_limit_days', None))
+        if not is_paid and any(value is not None for value in (allowance, monthly_accrual, carry_limit)):
+            raise serializers.ValidationError('Only paid leave can have an allowance, accrual, or carry-forward policy.')
+        if monthly_accrual is not None and allowance is not None:
+            raise serializers.ValidationError({'annual_allowance_days': 'Choose an annual allowance or monthly accrual policy, not both.'})
+        if carry_limit is not None and monthly_accrual is None:
+            raise serializers.ValidationError({'carry_forward_limit_days': 'Configure monthly accrual before setting a carry-forward limit.'})
         return attrs
 
 
@@ -1033,6 +1040,83 @@ class HREmployeeAssetSerializer(serializers.ModelSerializer):
 
     def get_employee_name(self, obj):
         return f'{obj.employee.first_name} {obj.employee.last_name}'.strip() if obj.employee_id else None
+
+
+class HRTaxDeclarationCreateSerializer(serializers.ModelSerializer):
+    declared_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
+
+    class Meta:
+        model = HRTaxDeclaration
+        fields = ['financial_year', 'category', 'declared_amount']
+
+    def validate_financial_year(self, value):
+        if not 2000 <= value <= 2200:
+            raise serializers.ValidationError('Financial year must be between 2000 and 2200.')
+        return value
+
+    def validate_category(self, value):
+        value = value.strip()
+        if len(value) < 2:
+            raise serializers.ValidationError('Enter a declaration category.')
+        return value
+
+
+class HRTaxDeclarationUpdateSerializer(HRTaxDeclarationCreateSerializer):
+    pass
+
+
+class HRTaxDeclarationReviewSerializer(serializers.Serializer):
+    approve = serializers.BooleanField()
+    approved_amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False)
+    note = serializers.CharField(min_length=2, max_length=1000, trim_whitespace=True)
+
+
+class HRTaxDeclarationProofUploadSerializer(serializers.Serializer):
+    file = serializers.FileField(max_length=255)
+
+    def validate_file(self, upload):
+        if upload.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError('Proof files must be 10 MB or smaller.')
+        allowed = {
+            '.pdf': {'application/pdf'},
+            '.png': {'image/png'},
+            '.jpg': {'image/jpeg'},
+            '.jpeg': {'image/jpeg'},
+            '.webp': {'image/webp'},
+            '.txt': {'text/plain'},
+        }
+        suffix = PurePath(upload.name or '').suffix.lower()
+        if suffix not in allowed or upload.content_type not in allowed[suffix]:
+            raise serializers.ValidationError('Use a PDF, JPG, PNG, WEBP, or TXT proof file.')
+        return upload
+
+
+class HRTaxDeclarationSerializer(serializers.ModelSerializer):
+    employee_id = serializers.UUIDField(read_only=True)
+    employee_name = serializers.SerializerMethodField()
+    has_proof = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_review = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HRTaxDeclaration
+        fields = ['id', 'employee_id', 'employee_name', 'financial_year', 'category', 'declared_amount', 'approved_amount', 'has_proof', 'status', 'review_note', 'can_edit', 'can_review', 'created_at', 'updated_at']
+        read_only_fields = fields
+
+    def get_employee_name(self, obj):
+        return f'{obj.employee.first_name} {obj.employee.last_name}'.strip()
+
+    def get_has_proof(self, obj):
+        return bool(obj.proof_file)
+
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        employee = getattr(request, 'hr_employee', None) if request else None
+        return bool(employee and obj.employee_id == employee.pk and obj.status in {HRTaxDeclaration.Status.DRAFT, HRTaxDeclaration.Status.REJECTED})
+
+    def get_can_review(self, obj):
+        request = self.context.get('request')
+        return bool(request and getattr(request, 'hr_leave_admin', False) and obj.status == HRTaxDeclaration.Status.SUBMITTED and obj.employee.user_id != request.user.pk)
 
     def validate_schema_json(self, value):
         try:

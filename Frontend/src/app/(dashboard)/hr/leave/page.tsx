@@ -7,7 +7,7 @@ import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { apiFetch } from "@/lib/api";
 
-type LeaveType = { id: string; name: string; description: string; is_paid: boolean; annual_allowance_days: string | null; is_active: boolean };
+type LeaveType = { id: string; name: string; description: string; is_paid: boolean; annual_allowance_days: string | null; monthly_accrual_days: string | null; carry_forward_limit_days: string | null; is_active: boolean };
 type LeaveBalance = { id: string; employee: string; employee_name: string; leave_type_name: string; is_paid: boolean; year: number; granted_days: string; used_days: string; available_days: string };
 type Employee = { id: string; full_name: string; employee_code: string; status: string };
 type LeaveRequest = { id: string; employee_id: string; employee_name: string; leave_type_id: string; leave_type_name: string; start_date: string; end_date: string; reason: string; status: string; can_decide: boolean; can_cancel: boolean };
@@ -82,6 +82,8 @@ export default function HRLeavePage() {
       const response = await apiFetch("/hr/leave/types", { method: "POST", body: JSON.stringify({
         name: values.get("name"), description: values.get("description"), is_paid: values.get("is_paid") === "on",
         annual_allowance_days: values.get("annual_allowance_days") || null,
+        monthly_accrual_days: values.get("monthly_accrual_days") || null,
+        carry_forward_limit_days: values.get("carry_forward_limit_days") || null,
       }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.detail || body.error || JSON.stringify(body));
@@ -172,12 +174,14 @@ export default function HRLeavePage() {
           <h2 className="text-base font-bold">{t("Leave types")}</h2>
           <form onSubmit={event => void createType(event)} className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <input name="name" required maxLength={80} aria-label={t("Leave type name")} placeholder={t("Leave type name")} className={field}/>
-            <input name="annual_allowance_days" type="number" min="0" step="0.5" aria-label={t("Annual paid leave allowance (optional)")} placeholder={t("Annual paid leave allowance (optional)")} className={`${field} sm:col-span-2`}/>
+            <input name="annual_allowance_days" type="number" min="0" step="0.5" aria-label={t("Annual paid leave allowance (optional; choose instead of accrual)")} placeholder={t("Annual paid leave allowance (optional)")} className={`${field} sm:col-span-2`}/>
+            <input name="monthly_accrual_days" type="number" min="0" step="0.01" aria-label={t("Days accrued per completed month (optional)")} placeholder={t("Days accrued per completed month (optional)")} className={`${field} sm:col-span-2`}/>
+            <input name="carry_forward_limit_days" type="number" min="0" step="0.01" aria-label={t("Carry-forward cap (requires monthly accrual)")} placeholder={t("Carry-forward cap (requires monthly accrual)")} className={`${field} sm:col-span-2`}/>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="is_paid" defaultChecked/>{t("Paid leave")}</label>
             <input name="description" maxLength={255} aria-label={t("Description")} placeholder={t("Description (optional)")} className={`${field} sm:col-span-2`}/>
             <button disabled={busy} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-forest sm:col-span-2">{t("Add leave type")}</button>
           </form>
-          <ul className="mt-3 divide-y divide-line">{types.map(type => <li key={type.id} className="flex items-center justify-between gap-2 py-2 text-sm"><span>{type.name} <span className="text-xs text-slate-500">· {t(type.is_paid ? "Paid" : "Unpaid")}{type.is_active ? "" : ` · ${t("Inactive")}`}</span></span><button disabled={busy} type="button" onClick={() => void toggleType(type)} className="text-xs font-semibold text-forest">{t(type.is_active ? "Deactivate" : "Reactivate")}</button></li>)}</ul>
+          <ul className="mt-3 divide-y divide-line">{types.map(type => <li key={type.id} className="flex items-center justify-between gap-2 py-2 text-sm"><span>{type.name} <span className="text-xs text-slate-500">· {t(type.is_paid ? "Paid" : "Unpaid")}{type.annual_allowance_days ? ` · ${type.annual_allowance_days} ${t("days/year")}` : ""}{type.monthly_accrual_days ? ` · ${type.monthly_accrual_days} ${t("days/month accrual")}` : ""}{type.carry_forward_limit_days ? ` · ${t("carry cap")} ${type.carry_forward_limit_days}` : ""}{type.is_active ? "" : ` · ${t("Inactive")}`}</span></span><button disabled={busy} type="button" onClick={() => void toggleType(type)} className="text-xs font-semibold text-forest">{t(type.is_active ? "Deactivate" : "Reactivate")}</button></li>)}</ul>
         </section>}
       </div>
       <section className="mt-4 rounded-xl border border-line bg-white p-4 shadow-card">
@@ -216,6 +220,6 @@ export default function HRLeavePage() {
         </article>)}</div> : <p className="p-8 text-center text-sm text-slate-500">{t("No leave requests yet.")}</p>}
       </section>
     </>}
-    <p className="mt-4 text-xs text-slate-500">{t("Leave requests use full date periods. HR or workspace owners manage annual grants; approvals deduct paid days. Automatic accrual schedules, carry-forward rules, holidays, and half-day calculations are not configured.")}</p>
+    <p className="mt-4 text-xs text-slate-500">{t("Leave requests use full date periods. HR or workspace owners manage annual grants; approvals deduct paid days. Monthly accrual and carry-forward settings are policy metadata only: automatic grant processing, eligibility/proration, holidays, and half-day calculations are not configured.")}</p>
   </main>;
 }

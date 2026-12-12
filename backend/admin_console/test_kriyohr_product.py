@@ -2,11 +2,12 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import Membership, User
-from hr.models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCertification, HRDepartment, HREmployee, HREmployeeAsset, HREmployeeGatePass, HREmployeeGrievance, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveRequest, HRLeaveType, HROnboardingPlan, HROvertimeRequest, HRPerformanceAppraisal, HRSalaryComponent, HRTimesheet, HRTrainingCourse, HRSurvey, HRSurveyAnswer, HRPayrollRun, HRPayrollStatement
+from hr.models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCertification, HRDepartment, HREmployee, HREmployeeAsset, HREmployeeGatePass, HREmployeeGrievance, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveRequest, HRLeaveType, HROnboardingPlan, HROvertimeRequest, HRPerformanceAppraisal, HRSalaryComponent, HRTimesheet, HRTrainingCourse, HRSurvey, HRSurveyAnswer, HRPayrollRun, HRPayrollStatement, HRTaxDeclaration
 from tenants.models import Tenant
 from fleet.models import DriverSalaryRecord
 
@@ -181,6 +182,18 @@ def test_employee_leave_is_tenant_scoped_audited_and_manager_approved(kriyohr_wo
         'name': 'Annual leave', 'description': 'Planned time away', 'is_paid': True, 'annual_allowance_days': '3.00',
     }, format='json')
     assert leave_type_response.status_code == 201, leave_type_response.data
+    invalid_policy = hr.post('/api/v1/hr/leave/types', {
+        'name': 'Conflicting leave', 'is_paid': True, 'annual_allowance_days': '12.00',
+        'monthly_accrual_days': '1.00', 'carry_forward_limit_days': '5.00',
+    }, format='json')
+    assert invalid_policy.status_code == 400
+    accrual_policy = hr.post('/api/v1/hr/leave/types', {
+        'name': 'Accrued leave', 'is_paid': True, 'monthly_accrual_days': '1.25',
+        'carry_forward_limit_days': '8.00',
+    }, format='json')
+    assert accrual_policy.status_code == 201, accrual_policy.data
+    assert accrual_policy.data['monthly_accrual_days'] == '1.25'
+    assert accrual_policy.data['carry_forward_limit_days'] == '8.00'
     newly_created_employee = hr.post('/api/v1/hr/employees', {
         'first_name': 'Initial', 'last_name': 'Grant', 'status': 'ACTIVE',
     }, format='json')
@@ -967,6 +980,85 @@ def test_hr_assets_are_tenant_scoped_and_assignments_are_private_and_audited(kri
     audit = AuditLog.objects.get(tenant=tenant, action='HR_EMPLOYEE_ASSET_CREATED', object_id=created.data['id'])
     assert secret_serial not in str(audit.metadata)
     assert 'Return with charger' not in str(audit.metadata)
+
+
+def test_tax_declarations_are_private_reviewed_and_proof_upload_fails_closed(kriyohr_workspace, tmp_path):
+    from unittest.mock import patch
+    from django.core.files.storage import FileSystemStorage
+    from hr.receipt_scanning import ReceiptScannerUnavailable
+
+    admin, _, hr, tenant, _ = kriyohr_workspace
+    admin.post(f'/api/v1/admin/companies/{tenant.pk}/products/kriyohr/trial', {
+        'trial_days': 14, 'reason': 'Tax declaration workflow verification',
+    }, format='json')
+    employee_user = User.objects.create_user(username='tax-employee', email='tax-employee@example.test')
+    Membership.objects.create(user=employee_user, tenant=tenant, role=Membership.Role.EMPLOYEE)
+    employee = HREmployee.objects.create(tenant=tenant, user=employee_user, first_name='Tax', last_name='Employee')
+    employee_client = APIClient()
+    employee_client.force_authenticate(user=employee_user)
+    employee_client.credentials(HTTP_X_WORKSPACE=tenant.workspace_key)
+
+    created = employee_client.post('/api/v1/hr/tax-declarations', {
+        'financial_year': 2026, 'category': 'Housing investment', 'declared_amount': '1000.00',
+    }, format='json')
+    assert created.status_code == 201, created.data
+    assert created.data['status'] == HRTaxDeclaration.Status.DRAFT and not created.data['has_proof']
+    assert employee_client.post('/api/v1/hr/tax-declarations', {
+        'financial_year': 2026, 'category': 'Invalid amount', 'declared_amount': '-1.00',
+    }, format='json').status_code == 400
+
+    own_rows = employee_client.get('/api/v1/hr/tax-declarations?financial_year=2026')
+    assert own_rows.status_code == 200 and own_rows.data['can_create']
+    assert [row['id'] for row in own_rows.data['results']] == [created.data['id']]
+    hr_rows = hr.get('/api/v1/hr/tax-declarations?financial_year=2026')
+    assert hr_rows.status_code == 200 and len(hr_rows.data['results']) == 1
+    assert hr_rows.data['results'][0]['declared_amount'] == '1000.00'
+
+    upload = SimpleUploadedFile('proof.pdf', b'private proof contents', content_type='application/pdf')
+    with patch('hr.storage.HRPrivateStorage._backend', return_value=FileSystemStorage(location=tmp_path)), patch('hr.views.scan_receipt', side_effect=ReceiptScannerUnavailable):
+        unavailable = employee_client.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/proof", {'file': upload}, format='multipart')
+    assert unavailable.status_code == 503
+    assert not HRTaxDeclaration.objects.get(pk=created.data['id']).proof_file
+
+    submitted = employee_client.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/submit", format='json')
+    assert submitted.status_code == 200 and submitted.data['status'] == HRTaxDeclaration.Status.SUBMITTED
+    approval_without_proof = hr.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/review", {
+        'approve': True, 'approved_amount': '900.00', 'note': 'Proof is required',
+    }, format='json')
+    assert approval_without_proof.status_code == 409
+    rejected = hr.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/review", {
+        'approve': False, 'note': 'Please attach the supporting proof.',
+    }, format='json')
+    assert rejected.status_code == 200 and rejected.data['status'] == HRTaxDeclaration.Status.REJECTED
+    edited = employee_client.put(f"/api/v1/hr/tax-declarations/{created.data['id']}", {
+        'financial_year': 2026, 'category': 'Housing investment', 'declared_amount': '1000.00',
+    }, format='json')
+    assert edited.status_code == 200 and edited.data['status'] == HRTaxDeclaration.Status.DRAFT
+
+    upload = SimpleUploadedFile('proof.pdf', b'private proof contents', content_type='application/pdf')
+    with patch('hr.storage.HRPrivateStorage._backend', return_value=FileSystemStorage(location=tmp_path)), patch('hr.views.scan_receipt', return_value=True):
+        accepted_upload = employee_client.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/proof", {'file': upload}, format='multipart')
+        assert accepted_upload.status_code == 201 and accepted_upload.data['has_proof'] is True
+        downloaded = hr.get(f"/api/v1/hr/tax-declarations/{created.data['id']}/proof/download")
+        assert downloaded.status_code == 200 and b''.join(downloaded.streaming_content) == b'private proof contents'
+        downloaded_owner = employee_client.get(f"/api/v1/hr/tax-declarations/{created.data['id']}/proof/download")
+        assert downloaded_owner.status_code == 200
+
+    submitted_with_proof = employee_client.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/submit", format='json')
+    assert submitted_with_proof.status_code == 200 and submitted_with_proof.data['has_proof']
+
+    approved = hr.post(f"/api/v1/hr/tax-declarations/{created.data['id']}/review", {
+        'approve': True, 'approved_amount': '900.00', 'note': 'Amount and proof reviewed',
+    }, format='json')
+    assert approved.status_code == 200 and approved.data['status'] == HRTaxDeclaration.Status.APPROVED
+    assert approved.data['approved_amount'] == '900.00'
+    assert HRTaxDeclaration.objects.filter(tenant=tenant).count() == 1
+
+    from audit.models import AuditLog
+    audit = AuditLog.objects.get(tenant=tenant, action='HR_TAX_DECLARATION_CREATED', object_id=created.data['id'])
+    assert '1000.00' not in str(audit.metadata) and 'Housing investment' not in str(audit.metadata)
+    proof_audit = AuditLog.objects.get(tenant=tenant, action='HR_TAX_PROOF_UPLOADED', object_id=created.data['id'])
+    assert 'proof.pdf' not in str(proof_audit.metadata) and 'private proof contents' not in str(proof_audit.metadata)
 
 
 def test_reimbursement_claims_are_private_approved_without_payment_and_audited(kriyohr_workspace):

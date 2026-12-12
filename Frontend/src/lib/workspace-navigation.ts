@@ -141,6 +141,7 @@ const NAV_GROUPS: NavigationGroup[] = [
       { label: "Training", href: "/hr/training", icon: BriefcaseBusiness },
       { label: "Forms", href: "/hr/forms", icon: Workflow },
       { label: "Employee assets", href: "/hr/assets", icon: FolderOpen },
+      { label: "Tax declarations", href: "/hr/tax-declarations", icon: ReceiptIndianRupee },
       { label: "Performance reviews", href: "/hr/performance", icon: BriefcaseBusiness },
       { label: "Goals & KPIs", href: "/hr/goals", icon: BriefcaseBusiness },
       { label: "Certifications", href: "/hr/certifications", icon: BriefcaseBusiness },
