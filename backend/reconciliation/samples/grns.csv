@@ -1,0 +1,3 @@
+number,vendor,purchase_order,received_at,line_no,item_code,description,quantity_received,uom
+GRN-SAMPLE-1,Sample Components Pvt Ltd,PO-SAMPLE-1,2026-12-03,1,BRG-01,Bearing 6205,10,EA
+GRN-SAMPLE-1,Sample Components Pvt Ltd,PO-SAMPLE-1,2026-12-03,2,SEAL-01,Oil seal,20,EA

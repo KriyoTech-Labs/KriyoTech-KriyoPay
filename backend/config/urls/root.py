@@ -199,6 +199,8 @@ urlpatterns = [
     path("api/v1/fleet/predictive/", include("fleet_predictive.urls")),
     path("api/v1/fleet/market-truck/", include("fleet_market_truck.urls")),
     
+    # Intelligent reconciliation engine (additive, tenant scoped)
+    path('api/v1/reconciliation/', include('reconciliation.urls')),
     # Legacy API v1
     path('api/v1/admin/', include('admin_console.urls')),
     path('api/v1/admin/settlements/', include(platform_patterns)),

@@ -43,6 +43,7 @@ const features: Record<string, string> = {
   "/supplier-statements": "payment_tracking",
   "/purchase-orders": "po_grn_matching",
   "/grns": "po_grn_matching",
+  "/reconciliation": "po_grn_matching",
   "/financial-notes": "credit_debit_notes",
   "/reports": "advanced_reports",
   "/ai-review": "ai_extraction",
@@ -102,6 +103,7 @@ const roles: Record<string, string[]> = {
   "/ai-copilot": ["OWNER", "FINANCE", "FLEET", "PURCHASE"],
   "/purchase-orders": [...financeReaders, "PURCHASE"],
   "/grns": [...financeReaders, "PURCHASE", "STORE"],
+  "/reconciliation": [...financeReaders, "PURCHASE", "APPROVER", "STORE"],
   "/fleet/driver": ["DRIVER"],
   "/fleet/create-trip": ["OWNER", "FINANCE", "FLEET", "PURCHASE"],
   "/fleet/driver-salaries": [...financeReaders, "FLEET"],
@@ -190,7 +192,7 @@ export function availableProductWorkflows(product: IconProduct, access: Navigati
 // Pages backed by the branch-aware entry points in HasTenantMembership.
 const scopedPages = new Set([
   "/", "/account-security", "/invoices", "/crm", "/quotations", "/purchase-orders", "/grns", "/vendors", "/warehouse",
-  "/accounting", "/payments", "/bank-reconciliation", "/supplier-statements", "/reports", "/fleet/orders", "/fleet/lrs",
+  "/accounting", "/payments", "/bank-reconciliation", "/supplier-statements", "/reconciliation", "/reports", "/fleet/orders", "/fleet/lrs",
   "/fleet/customers", "/fleet/trips", "/fleet/ready-to-bill", "/fleet/customer-invoices",
   "/fleet/fuel-monitoring", chatbotPath,
   "/control-tower", "/control-tower/deliveries", "/fleet/delivery-operations",

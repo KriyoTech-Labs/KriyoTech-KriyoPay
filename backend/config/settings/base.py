@@ -96,6 +96,7 @@ LOCAL_APPS = [
     'documents',
     'invoices',
     'matching',
+    'reconciliation',
     'exceptions_app',
     'approvals',
     'exports_app',

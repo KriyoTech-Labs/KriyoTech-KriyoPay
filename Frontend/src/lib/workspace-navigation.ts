@@ -110,6 +110,14 @@ const NAV_GROUPS: NavigationGroup[] = [
     { label: "Expenses & Advances", href: "/fleet/driver-advances", icon: ReceiptIndianRupee, children: [
       { label: "Freight reconciliation", href: "/fleet/freight-reconciliation", icon: Files },
     ] },
+    { label: "Reconciliation Engine", href: "/reconciliation", icon: Workflow, keywords: "invoice PO GRN payment matching exceptions spend leakage", children: [
+      { label: "Reconciliation overview", href: "/reconciliation/overview", icon: LayoutDashboard },
+      { label: "Reconciliation sessions", href: "/reconciliation/sessions", icon: Files },
+      { label: "Match review", href: "/reconciliation/matches", icon: FileCheck2 },
+      { label: "Spend leakage", href: "/reconciliation/leakage", icon: CircleAlert },
+      { label: "Analytics & reports", href: "/reconciliation/analytics", icon: ChartNoAxesColumn },
+      { label: "Engine settings", href: "/reconciliation/settings", icon: Settings2 },
+    ] },
     { label: "Settlements", href: "/settlements", icon: ReceiptIndianRupee },
     { label: "Accounting", href: "/accounting", icon: ScrollText },
     { label: "Banking & Payments", href: "/payments", icon: CreditCard, children: [

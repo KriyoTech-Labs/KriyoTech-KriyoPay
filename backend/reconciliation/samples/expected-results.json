@@ -1,0 +1,17 @@
+{
+  "notes": [
+    "INV-SAMPLE-1 should produce outcome MATCHED and decision PENDING after a session run.",
+    "INV-SAMPLE-2 should produce an RATE_VARIANCE exception and outcome EXCEPTION.",
+    "INV-SAMPLE-3 should generate a POTENTIAL duplicate signal for human review; it is not labelled fraud.",
+    "No record should move to APPROVED from the reconciliation engine alone."
+  ],
+  "quality_policy": {
+    "require_quality_acceptance": true,
+    "high_confidence_min": "0.9500",
+    "medium_confidence_min": "0.8000"
+  },
+  "expected_signals": [
+    {"invoice": "INV-SAMPLE-2", "code": "PRICE_VARIANCE", "classification": "CONFIRMED"},
+    {"invoice": "INV-SAMPLE-3", "code": "POTENTIAL_DUPLICATE", "classification": "POTENTIAL"}
+  ]
+}

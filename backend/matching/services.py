@@ -201,17 +201,65 @@ def run_matching(invoice: Invoice, actor=None):
                 details['service_acceptance'] = {'required': True, 'accepted': False}
             for line in invoice.lines.all():
                 candidates = list(po.lines.all())
+                line_match_method = 'ITEM_CODE' if line.item_code else 'DESCRIPTION_EXACT'
+                line_match_similarity = Decimal('1.0000')
+                exact_candidates = []
                 if line.item_code:
                     candidates = [
                         p for p in candidates if p.item_code.strip().casefold() == line.item_code.strip().casefold()
                     ]
                 else:
-                    candidates = [
+                    exact_candidates = [
                         p for p in candidates if p.description.strip().casefold() == line.description.strip().casefold()
                     ]
+                    if exact_candidates:
+                        candidates = exact_candidates
+                    else:
+                        # Descriptions often vary in punctuation, abbreviations, and word order.
+                        # Use fuzzy matching only as a safe candidate selector: deterministic
+                        # quantity, price, receipt, and tax checks below remain authoritative.
+                        def normalize_description(value):
+                            return ' '.join(re.findall(r'[a-z0-9]+', (value or '').casefold()))
+
+                        invoice_description = normalize_description(line.description)
+                        ranked = sorted(
+                            (
+                                (
+                                    SequenceMatcher(
+                                        None, invoice_description, normalize_description(po_line.description)
+                                    ).ratio(),
+                                    po_line,
+                                )
+                                for po_line in candidates
+                            ),
+                            key=lambda item: item[0],
+                            reverse=True,
+                        )
+                        # Require a strong score and separation from the runner-up. Ties and
+                        # borderline candidates remain human decisions, never guessed matches.
+                        if (
+                            invoice_description
+                            and ranked
+                            and ranked[0][0] >= 0.90
+                            and (len(ranked) == 1 or ranked[0][0] - ranked[1][0] >= 0.08)
+                        ):
+                            candidates = [ranked[0][1]]
+                            line_match_similarity = Decimal(str(round(ranked[0][0], 4)))
+                            line_match_method = 'DESCRIPTION_FUZZY'
+                        else:
+                            candidates = []
+                            details['lines'].append(
+                                {
+                                    'line_id': str(line.id),
+                                    'reason': 'PO line is missing or ambiguous',
+                                    'candidate_similarity': round(ranked[0][0], 4) if ranked else None,
+                                    'candidate_count': len(ranked),
+                                }
+                            )
                 if len(candidates) != 1:
                     codes.append('MANUAL_REVIEW')
-                    details['lines'].append({'line_id': str(line.id), 'reason': 'PO line is missing or ambiguous'})
+                    if line.item_code or exact_candidates:
+                        details['lines'].append({'line_id': str(line.id), 'reason': 'PO line is missing or ambiguous'})
                     continue
                 po_line = candidates[0]
                 received = sum(
@@ -263,6 +311,8 @@ def run_matching(invoice: Invoice, actor=None):
                     {
                         'line_id': str(line.id),
                         'po_line_id': str(po_line.id),
+                        'match_method': line_match_method,
+                        'description_similarity': str(line_match_similarity),
                         'received_quantity': str(received),
                         'rate_variance': str(variance),
                         'exceptions': line_codes,

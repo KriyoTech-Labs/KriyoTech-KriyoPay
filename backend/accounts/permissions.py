@@ -69,6 +69,7 @@ class HasTenantMembership(BasePermission):
             or (normalized_path == "/api/v1/fleet/my-trips" and method in SAFE_METHODS)
             or path.startswith("/api/v1/purchase-orders")
             or path.startswith("/api/v1/grns")
+            or path.startswith("/api/v1/reconciliation/")
             or (path.startswith(("/api/v1/warehouse/", "/api/v1/accounting/")) and method in SAFE_METHODS)
             or normalized_path == "/api/v1/warehouse/setup"
             or normalized_path == "/api/v1/warehouse/work" or normalized_path.startswith("/api/v1/warehouse/work/")
@@ -147,6 +148,11 @@ class HasTenantMembership(BasePermission):
             if path.rstrip('/') == '/api/v1/payments/instructions' and method in SAFE_METHODS:
                 allowed = approvers | {Membership.Role.AUDITOR}
             elif path.startswith('/api/v1/payments/instructions/') and path.rstrip('/').endswith('/decision'):
+                allowed = approvers
+        elif path.startswith('/api/v1/reconciliation/'):
+            reconciliation_action = path.rstrip('/').rsplit('/', 1)[-1]
+            allowed = invoice_readers if method in SAFE_METHODS else finance
+            if reconciliation_action in {'approve', 'reject', 'decision'} or path.rstrip('/').endswith('/decision'):
                 allowed = approvers
         elif path.startswith('/api/v1/reports/') or path.startswith('/api/v1/audit-logs'):
             allowed = finance | {Membership.Role.AUDITOR} if method in SAFE_METHODS else finance
@@ -250,6 +256,7 @@ class HasTenantMembership(BasePermission):
                     ("/api/v1/commercial/", "fleet_orders"),
                     ("/api/v1/ai-review/", "ai_extraction"),
                     ("/api/v1/purchase-orders", "po_grn_matching"), ("/api/v1/grns", "po_grn_matching"), ("/api/v1/matching/run", "po_grn_matching"),
+                    ("/api/v1/reconciliation/", "po_grn_matching"),
                     ("/api/v1/duplicate-checks", "duplicate_detection"),
                     ("/api/v1/approval-rules", "approval_workflow"), ("/api/v1/approvals", "approval_workflow"), ("/api/v1/approval-delegations", "approval_workflow"),
                     ("/api/v1/auto-approval-rules", "auto_approval"), ("/api/v1/payments", "payment_tracking"), ("/api/v1/settlements/", "payment_tracking"), ("/api/v1/bank-reconciliation", "payment_tracking"), ("/api/v1/supplier-statements", "payment_tracking"),

@@ -26,3 +26,4 @@ staticfiles/
 .dev-runtime/
 tmp/
 tmp/mantis-baseline-362ebd8/Frontend/test-results/enterprise-analytics-appli-9b2ea-nks-preferences-and-exports-chromium/attachments/dashboard-appearance-8f8966c59ba2240c1d1d00f7f2be181d0ce15346.png
+backend/.pytest-tmp-tax/test_tax_declarations_are_priv0/85f2daf4-0996-4ba2-89c6-b9aa4852d4c4/tax-declarations/ddb90be6-da98-4a79-a77d-ea758a147ff4/ce64fbb0-ef7e-4fef-93d9-54bf8cc1972d/81ff04e7e3474ddf9925734136019f5b.pdf

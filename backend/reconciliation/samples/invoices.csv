@@ -1,0 +1,6 @@
+invoice_number,vendor,invoice_date,po_number,line_no,item_code,description,quantity,rate,gst_rate,note
+INV-SAMPLE-1,Sample Components Pvt Ltd,2026-12-05,PO-SAMPLE-1,1,BRG-01,Bearing 6205,10,500,18,Clean three-way match
+INV-SAMPLE-1,Sample Components Pvt Ltd,2026-12-05,PO-SAMPLE-1,2,SEAL-01,Oil seal,20,120,18,Clean three-way match
+INV-SAMPLE-2,Sample Components Pvt Ltd,2026-12-06,PO-SAMPLE-1,1,BRG-01,Bearing 6205,10,550,18,Rate variance
+INV-SAMPLE-2,Sample Components Pvt Ltd,2026-12-06,PO-SAMPLE-1,2,SEAL-01,Oil seal,20,120,18,Rate variance
+INV-SAMPLE-3,Sample Components Pvt Ltd,2026-12-06,PO-SAMPLE-1,1,BRG-01,Bearing 6205,10,500,18,Potential duplicate of INV-SAMPLE-1

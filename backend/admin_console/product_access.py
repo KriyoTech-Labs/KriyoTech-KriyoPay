@@ -43,7 +43,7 @@ PRODUCT_API_RULES = (
     (r"/fleet/billing/credit-notes(?:/.*)?", {KriyoProduct.BILL, KriyoProduct.COLLECT}, {KriyoProduct.BILL}),
     (r"/fleet/(?:ar/contracts|billing/billing-contracts|billing/service-rates)(?:/.*)?", {KriyoProduct.VERIFY, KriyoProduct.COLLECT}, {KriyoProduct.VERIFY}),
     (r"/fleet/ar/(?:billing-readiness|trips/[^/]+/services)", {KriyoProduct.BILL, KriyoProduct.COLLECT}, {KriyoProduct.BILL, KriyoProduct.COLLECT}),
-    (r"/(?:invoices|purchase-orders|grns|matching/run)(?:/.*)?", {KriyoProduct.VERIFY}, {KriyoProduct.VERIFY}),
+    (r"/(?:invoices|purchase-orders|grns|matching/run|reconciliation)(?:/.*)?", {KriyoProduct.VERIFY}, {KriyoProduct.VERIFY}),
     (r"/fleet/trips/report", {KriyoProduct.ROUTE, KriyoProduct.BUDGET}, {KriyoProduct.ROUTE, KriyoProduct.BUDGET}),
     (r"/fleet/(?:profitability(?:/aggregate)?|(?:billing/)?cost-centers|(?:billing/)?trips/[^/]+/profitability(?:/[^/]+)?)",
      {KriyoProduct.ROUTE}, {KriyoProduct.ROUTE}),
