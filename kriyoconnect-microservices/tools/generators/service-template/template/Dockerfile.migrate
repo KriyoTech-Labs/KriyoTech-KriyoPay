@@ -1,0 +1,25 @@
+# =============================================================================
+# ${service_name} - Migration Dockerfile
+# =============================================================================
+
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+COPY pyproject.toml .
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -e "."
+
+# Copy migration files
+COPY alembic.ini .
+COPY migrations/ ./migrations/
+COPY src/ ./src/
+
+# Run migrations
+CMD ["alembic", "upgrade", "head"]

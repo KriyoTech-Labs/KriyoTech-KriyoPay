@@ -10,7 +10,6 @@ from django.contrib import admin
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import include, path
 from django.views.decorators.http import require_GET
-from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
@@ -25,7 +24,6 @@ from config.onboarding import (
     SelectPlanView,
 )
 from config.whitelabel_views import TenantThemeView
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 import logging
 import json
 
@@ -87,11 +85,7 @@ urlpatterns = [
     path("api/v1/health/ready", readiness_check, name="readiness_check"),
     path("api/v1/health/full", health_check, name="health_check"),
     # Prometheus metrics
-    path('metrics/', include('django_prometheus.urls')),
-    # OpenAPI Schema & Docs
-    path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('api/v1/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('api/v1/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    # OpenAPI Schema & Docs - Removed
     # White Label
     path('api/v1/whitelabel/theme', TenantThemeView.as_view(), name='whitelabel_theme'),
     # Self-serve onboarding
@@ -110,6 +104,7 @@ urlpatterns = [
     path('api/v1/admin/settlements/', include(platform_patterns)),
     path('api/v1/settlements/', include('settlements.urls')),
     path('api/v1/', include('invoices.urls')),
+    path('api/v1/contracts/', include('contracts.urls')),
     path('api/v1/fleet/', include('fleet.urls')),
     path('api/v1/fleet/trips/', include('fleet_trips.urls')),
     path('api/v1/fleet/vehicles/', include('fleet_vehicles.urls')),

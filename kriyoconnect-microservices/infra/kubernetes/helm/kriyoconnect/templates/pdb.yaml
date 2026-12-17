@@ -1,0 +1,22 @@
+{{- /*
+  PodDisruptionBudget template for high availability
+*/ -}}
+{{- $serviceName := .Chart.Name -}}
+{{- $service := index .Values $serviceName -}}
+{{- if not $service.enabled -}}
+{{- else -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $serviceName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kriyoconnect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $serviceName }}
+spec:
+  minAvailable: {{ $service.pdb.minAvailable | default "50%" }}
+  selector:
+    matchLabels:
+      {{- include "kriyoconnect.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: {{ $serviceName }}
+{{- end }}

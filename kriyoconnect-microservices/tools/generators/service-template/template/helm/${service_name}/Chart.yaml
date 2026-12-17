@@ -1,0 +1,16 @@
+apiVersion: v2
+name: ${service_name}
+description: ${service_class} Service - ${service_description}
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://kriyoconnect.com
+sources:
+  - https://github.com/kriyotech/kriyoconnect
+maintainers:
+  - name: KriyoTech Platform Team
+    email: platform@kriyotech.com
+keywords:
+  - ${service_domain}
+  - microservice
+  - kubernetes

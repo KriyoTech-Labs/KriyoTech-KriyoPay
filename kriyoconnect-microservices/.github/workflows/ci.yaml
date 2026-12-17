@@ -1,0 +1,456 @@
+# =============================================================================
+# KriyoConnect - Continuous Integration Workflow
+# =============================================================================
+# Runs on every push and PR to main branch
+# =============================================================================
+
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ["v*"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "20"
+
+jobs:
+  # =============================================================================
+  # Code Quality Checks
+  # =============================================================================
+  lint-and-format:
+    name: Lint & Format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      - name: Install Ruff
+        run: pip install ruff
+
+      - name: Check Python formatting
+        run: ruff format --check .
+
+      - name: Check Python linting
+        run: ruff check .
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: frontend/web-app/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend/web-app
+        run: npm ci
+
+      - name: Check frontend formatting
+        working-directory: frontend/web-app
+        run: npm run format:check
+
+      - name: Check frontend linting
+        working-directory: frontend/web-app
+        run: npm run lint
+
+      - name: Check TypeScript
+        working-directory: frontend/web-app
+        run: npm run typecheck
+
+  # =============================================================================
+  # Security Scanning
+  # =============================================================================
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH"
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: "trivy-results.sarif"
+
+      - name: Run Bandit security linter
+        run: |
+          pip install bandit
+          bandit -r . -f json -o bandit-results.json || true
+
+      - name: Check for secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: main
+          head: HEAD
+
+  # =============================================================================
+  # Dependency Review
+  # =============================================================================
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v4
+        with:
+          config-file: ".github/dependency-review-config.yml"
+          fail-on-severity: high
+
+  # =============================================================================
+  # Backend Tests
+  # =============================================================================
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kriyo
+          POSTGRES_PASSWORD: kriyo_test
+          POSTGRES_MULTIPLE_DATABASES: identity,tenant,ap_automation,procurement,payments,ledger,fleet_core,trip_dispatch,driver,tracking,marketplace,ai_ml,communications,compliance
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: [6379:6379]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      kafka:
+        image: confluentinc/cp-kafka:7.5.0
+        env:
+          KAFKA_BROKER_ID: 1
+          KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+        ports: [9092:9092]
+        options: >-
+          --health-cmd "kafka-broker-api-versions --bootstrap-server localhost:9092"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 5
+      zookeeper:
+        image: confluentinc/cp-zookeeper:7.5.0
+        env:
+          ZOOKEEPER_CLIENT_PORT: 2181
+    strategy:
+      matrix:
+        service:
+          - identity-service
+          - tenant-service
+          - ap-automation-service
+          - procurement-service
+          - payments-service
+          - ledger-service
+          - fleet-core-service
+          - trip-dispatch-service
+          - driver-service
+          - tracking-service
+          - marketplace-service
+          - ai-ml-service
+          - communications-service
+          - compliance-service
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      - name: Install dependencies
+        working-directory: services/${{ matrix.service }}
+        run: |
+          pip install -e ".[dev,test]"
+          pip install pytest pytest-asyncio pytest-cov pytest-mock httpx faker factory-boy
+
+      - name: Run unit tests
+        working-directory: services/${{ matrix.service }}
+        env:
+          DATABASE_URL: postgresql://kriyo:kriyo_test@localhost:5432/${{ matrix.service }}
+          REDIS_URL: redis://localhost:6379/0
+          KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+          JWT_SECRET_KEY: test-secret-key
+          LOG_LEVEL: DEBUG
+        run: |
+          pytest tests/unit -v --tb=short --cov=src --cov-report=xml
+
+      - name: Run integration tests
+        working-directory: services/${{ matrix.service }}
+        env:
+          DATABASE_URL: postgresql://kriyo:kriyo_test@localhost:5432/${{ matrix.service }}
+          REDIS_URL: redis://localhost:6379/0
+          KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+          JWT_SECRET_KEY: test-secret-key
+          LOG_LEVEL: DEBUG
+        run: |
+          pytest tests/integration -v --tb=short
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: services/${{ matrix.service }}/coverage.xml
+          flags: ${{ matrix.service }}
+          name: ${{ matrix.service }}-coverage
+
+  # =============================================================================
+  # Contract Tests
+  # =============================================================================
+  contract-tests:
+    name: Contract Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - identity-service
+          - tenant-service
+          - ap-automation-service
+          - fleet-core-service
+          - trip-dispatch-service
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Pact
+        run: |
+          pip install pact-python
+
+      - name: Run contract tests
+        working-directory: services/${{ matrix.service }}
+        env:
+          PACT_BROKER_URL: ${{ secrets.PACT_BROKER_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+        run: |
+          pytest tests/contract -v --tb=short
+
+      - name: Publish contracts
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: pact-foundation/pact-action@v2
+        with:
+          pact-broker-url: ${{ secrets.PACT_BROKER_URL }}
+          pact-broker-token: ${{ secrets.PACT_BROKER_TOKEN }}
+          pact-files: services/${{ matrix.service }}/pacts/*.json
+          consumer-version: ${{ github.sha }}
+
+  # =============================================================================
+  # Frontend Tests
+  # =============================================================================
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: frontend/web-app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend/web-app
+        run: npm ci
+
+      - name: Run unit tests
+        working-directory: frontend/web-app
+        run: npm run test:unit -- --coverage
+
+      - name: Run E2E tests
+        working-directory: frontend/web-app
+        run: npm run test:e2e
+
+      - name: Upload frontend coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: frontend/web-app/coverage/lcov.info
+          flags: frontend
+          name: frontend-coverage
+
+  # =============================================================================
+  # Build & Push Images
+  # =============================================================================
+  build-and-push:
+    name: Build & Push Docker Images
+    runs-on: ubuntu-latest
+    needs: [lint-and-format, security-scan, backend-tests, frontend-tests]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    strategy:
+      matrix:
+        service:
+          - identity-service
+          - tenant-service
+          - ap-automation-service
+          - ap-automation-worker
+          - procurement-service
+          - payments-service
+          - payments-worker
+          - ledger-service
+          - fleet-core-service
+          - trip-dispatch-service
+          - trip-dispatch-worker
+          - driver-service
+          - driver-worker
+          - tracking-service
+          - tracking-websocket
+          - marketplace-service
+          - ai-ml-service
+          - ai-ml-worker
+          - communications-service
+          - communications-worker
+          - compliance-service
+          - compliance-worker
+          - web-app
+          - admin-console
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.service }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          target: production
+
+      - name: Build and push worker image
+        if: contains(matrix.service, '-worker')
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile.worker
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          target: production
+
+  # =============================================================================
+  # Build Frontend
+  # =============================================================================
+  build-frontend:
+    name: Build Frontend Images
+    runs-on: ubuntu-latest
+    needs: [lint-and-format, security-scan, frontend-tests]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    strategy:
+      matrix:
+        app:
+          - web-app
+          - admin-console
+          - driver-app
+          - vendor-portal
+          - customer-portal
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.app }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: frontend/${{ matrix.app }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          target: production

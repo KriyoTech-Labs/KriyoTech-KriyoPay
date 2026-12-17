@@ -1,0 +1,216 @@
+# =============================================================================
+# KriyoConnect - Development Environment Overrides
+# =============================================================================
+
+global:
+  environment: "development"
+  domain: "dev.kriyoconnect.com"
+  imageRegistry: "ghcr.io/kriyotech"
+  imagePullSecrets:
+    - name: ghcr-secret
+  namespace: "kriyo-dev"
+  defaultResources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+  serviceMesh:
+    enabled: false
+  monitoring:
+    enabled: true
+    prometheus:
+      scrapeInterval: "15s"
+  logging:
+    level: "debug"
+    format: "console"
+  tracing:
+    enabled: true
+    samplingRate: 1.0
+    otlpEndpoint: "http://tempo.kriyo-observability.svc.cluster.local:4317"
+  database:
+    host: "postgres.kriyo-infra.svc.cluster.local"
+    port: 5432
+    sslMode: "disable"
+  redis:
+    host: "redis.kriyo-infra.svc.cluster.local"
+    port: 6379
+  kafka:
+    bootstrapServers: "kafka.kriyo-infra.svc.cluster.local:9092"
+
+# Scale down all services for dev
+identity-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: false
+  ingress:
+    hosts:
+      - host: auth.dev.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+
+tenant-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: false
+
+ap-automation-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  autoscaling:
+    enabled: false
+
+ap-automation-worker:
+  replicaCount: 1
+
+procurement-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+payments-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+payments-worker:
+  replicaCount: 1
+
+ledger-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+fleet-core-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+trip-dispatch-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+trip-dispatch-worker:
+  replicaCount: 1
+
+driver-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+driver-worker:
+  replicaCount: 1
+
+tracking-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+tracking-websocket:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+marketplace-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+ai-ml-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+  gpu:
+    enabled: false
+
+ai-ml-worker:
+  replicaCount: 1
+  gpu:
+    enabled: false
+
+communications-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+communications-worker:
+  replicaCount: 1
+
+compliance-service:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+compliance-worker:
+  replicaCount: 1
+
+web-app:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+  ingress:
+    hosts:
+      - host: app.dev.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+
+admin-console:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+  ingress:
+    hosts:
+      - host: admin.dev.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+
+kong:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"

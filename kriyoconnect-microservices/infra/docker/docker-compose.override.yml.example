@@ -1,0 +1,92 @@
+# =============================================================================
+# KriyoConnect - Docker Compose Override (Example)
+# =============================================================================
+# Copy this file to docker-compose.override.yml and customize for local development
+# =============================================================================
+
+version: '3.9'
+
+services:
+  # Override for local development with hot reload
+  identity-service:
+    build:
+      context: ../../services/identity-service
+      dockerfile: Dockerfile
+      target: development
+    volumes:
+      - ../../services/identity-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    environment:
+      - LOG_LEVEL=DEBUG
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+    command: uvicorn identity_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  tenant-service:
+    build:
+      context: ../../services/tenant-service
+      dockerfile: Dockerfile
+      target: development
+    volumes:
+      - ../../services/tenant-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    environment:
+      - LOG_LEVEL=DEBUG
+    command: uvicorn tenant_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Add more service overrides as needed
+  # ap-automation-service:
+  #   build:
+  #     context: ../../services/ap-automation-service
+  #     dockerfile: Dockerfile
+  #     target: development
+  #   volumes:
+  #     - ../../services/ap-automation-service/src:/app/src:ro
+  #     - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+  #     - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+  #     - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+  #   command: uvicorn ap_automation.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Frontend with hot reload
+  web-app:
+    build:
+      context: ../../frontend/web-app
+      dockerfile: Dockerfile
+      target: development
+    volumes:
+      - ../../frontend/web-app:/app:ro
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    command: npm run dev
+
+  admin-console:
+    build:
+      context: ../../frontend/admin-console
+      dockerfile: Dockerfile
+      target: development
+    volumes:
+      - ../../frontend/admin-console:/app:ro
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+
+# Uncomment to enable additional services for local development
+# services:
+#   postgres:
+#     ports:
+#       - "5432:5432"
+#   redis:
+#     ports:
+#       - "6379:6379"
+#   kafka:
+#     ports:
+#       - "9092:9092"
+#   minio:
+#     ports:
+#       - "9000:9000"
+#       - "9001:9001"

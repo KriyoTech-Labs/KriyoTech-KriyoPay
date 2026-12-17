@@ -1,0 +1,39 @@
+{{- /*
+  Service template for KriyoConnect microservices
+*/ -}}
+{{- $serviceName := .Chart.Name -}}
+{{- $service := index .Values $serviceName -}}
+{{- if not $service.enabled -}}
+{{- else -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $serviceName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kriyoconnect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $serviceName }}
+  annotations:
+    {{- if .Values.global.serviceMesh.enabled }}
+    service.mesh.istio.io/canary: "false"
+    {{- end }}
+spec:
+  type: {{ $service.service.type | default "ClusterIP" }}
+  ports:
+    {{- if $service.service.ports }}
+    {{- range $port := $service.service.ports }}
+    - name: {{ $port.name }}
+      port: {{ $port.port }}
+      targetPort: {{ $port.targetPort | default $port.port }}
+      protocol: {{ $port.protocol | default "TCP" }}
+    {{- end }}
+    {{- else }}
+    - name: http
+      port: {{ $service.service.port | default 8000 }}
+      targetPort: {{ $service.service.port | default 8000 }}
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "kriyoconnect.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $serviceName }}
+{{- end }}

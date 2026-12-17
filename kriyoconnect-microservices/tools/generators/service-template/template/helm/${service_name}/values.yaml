@@ -1,0 +1,52 @@
+# =============================================================================
+# ${service_class} Service - Helm Values
+# =============================================================================
+
+replicaCount: 3
+
+image:
+  repository: ${service_name}
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: ${service_port}
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: ${service_name}.kriyoconnect.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: ${service_name}-tls
+      hosts:
+        - ${service_name}.kriyoconnect.com
+
+resources:
+  limits:
+    cpu: "1000m"
+    memory: "1Gi"
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+config:
+  logLevel: "info"
+
+secrets: {}
+
+pdb:
+  minAvailable: "50%"

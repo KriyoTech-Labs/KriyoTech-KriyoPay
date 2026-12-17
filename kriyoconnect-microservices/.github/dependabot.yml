@@ -1,0 +1,200 @@
+# =============================================================================
+# KriyoConnect - Dependabot Configuration
+# =============================================================================
+# Alternative to Renovate for automated dependency updates
+# =============================================================================
+
+version: 2
+updates:
+  # Python dependencies
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "python"
+    reviewers:
+      - "platform-team"
+    assignees:
+      - "platform-team"
+    commit-message:
+      prefix: "deps(pip)"
+      prefix-development: "deps(pip,dev)"
+    open-pull-requests-limit: 10
+    groups:
+      python-dev:
+        patterns:
+          - "pytest*"
+          - "ruff*"
+          - "mypy*"
+          - "pre-commit*"
+        update-types:
+          - "minor"
+          - "patch"
+      python-prod:
+        patterns:
+          - "fastapi"
+          - "sqlalchemy"
+          - "pydantic*"
+          - "redis"
+          - "aiokafka"
+          - "httpx"
+        update-types:
+          - "minor"
+          - "patch"
+      python-major:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
+
+  # Node.js dependencies (frontend)
+  - package-ecosystem: "npm"
+    directory: "/frontend/web-app"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "10:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "frontend"
+    reviewers:
+      - "frontend-team"
+    assignees:
+      - "frontend-team"
+    commit-message:
+      prefix: "deps(npm)"
+      prefix-development: "deps(npm,dev)"
+    open-pull-requests-limit: 10
+    groups:
+      react-deps:
+        patterns:
+          - "react*"
+          - "@mui*"
+          - "@radix-ui*"
+        update-types:
+          - "minor"
+          - "patch"
+      next-deps:
+        patterns:
+          - "next*"
+        update-types:
+          - "minor"
+          - "patch"
+      typescript-deps:
+        patterns:
+          - "typescript*"
+          - "@types*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Admin console frontend
+  - package-ecosystem: "npm"
+    directory: "/frontend/admin-console"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "10:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "frontend"
+    reviewers:
+      - "frontend-team"
+    open-pull-requests-limit: 10
+
+  # Driver app frontend
+  - package-ecosystem: "npm"
+    directory: "/frontend/driver-app"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "10:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "frontend"
+    reviewers:
+      - "frontend-team"
+    open-pull-requests-limit: 10
+
+  # Docker base images
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "docker"
+    reviewers:
+      - "platform-team"
+    commit-message:
+      prefix: "deps(docker)"
+    open-pull-requests-limit: 5
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    reviewers:
+      - "platform-team"
+    commit-message:
+      prefix: "deps(gha)"
+    open-pull-requests-limit: 10
+    groups:
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Helm charts
+  - package-ecosystem: "helmv3"
+    directory: "/infra/kubernetes/helm"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "helm"
+    reviewers:
+      - "platform-team"
+    commit-message:
+      prefix: "deps(helm)"
+    open-pull-requests-limit: 5
+
+  # Terraform providers
+  - package-ecosystem: "terraform"
+    directory: "/infra/terraform"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    labels:
+      - "dependencies"
+      - "terraform"
+    reviewers:
+      - "platform-team"
+    commit-message:
+      prefix: "deps(tf)"
+    open-pull-requests-limit: 5

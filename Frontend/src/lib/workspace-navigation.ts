@@ -1,4 +1,4 @@
-import { Activity, Bell, BriefcaseBusiness, CalendarDays, ChartNoAxesColumn, Check, CircleAlert, CreditCard, Clock3, FileCheck2, FilePlus2, Files, FolderOpen, Fuel, LayoutDashboard, Mail, MapPin, Plug, ReceiptIndianRupee, MessageCircle, ScrollText, Send, Settings2, ShieldCheck, Sparkles, Tags, Truck, UsersRound, Workflow, Wrench } from "lucide-react";
+import { Activity, Bell, BriefcaseBusiness, CalendarDays, ChartNoAxesColumn, Check, CircleAlert, CreditCard, Clock3, FileCheck2, FilePlus2, FileText, Files, FolderOpen, Fuel, LayoutDashboard, Mail, MapPin, Plug, ReceiptIndianRupee, MessageCircle, ScrollText, Send, Settings2, ShieldCheck, Sparkles, Tags, Truck, UsersRound, Workflow, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { iconProducts, iconProductsPath, productIconUrl, productPathAliases, productSectionTitle } from "./icon-products";
 import { canOpenWorkspacePage, chatbotPath, controlTowerSections, filterNavigation, type NavigationAccess } from "./navigation-access";
@@ -106,6 +106,11 @@ const NAV_GROUPS: NavigationGroup[] = [
       { label: "Invoice exceptions", href: "/exceptions", icon: CircleAlert, count: "exceptions", alert: true },
       { label: "Follow-up drafts", href: "/follow-ups", icon: Send },
       { label: "Financial notes", href: "/financial-notes", icon: ScrollText, keywords: "credit debit notes" },
+      { label: "Accounts Payable", href: "/ap", icon: Workflow, keywords: "ap automation invoice processing gl coding duplicate detection", children: [
+        { label: "Invoice Inbox", href: "/ap/invoices/inbox", icon: Files },
+        { label: "Processing Workspace", href: "/ap/invoices/pending", icon: FileText },
+        { label: "Analytics", href: "/ap/analytics", icon: ChartNoAxesColumn },
+      ]},
     ] },
     { label: "Expenses & Advances", href: "/fleet/driver-advances", icon: ReceiptIndianRupee, children: [
       { label: "Freight reconciliation", href: "/fleet/freight-reconciliation", icon: Files },

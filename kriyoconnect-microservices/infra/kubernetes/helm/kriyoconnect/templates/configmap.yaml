@@ -1,0 +1,27 @@
+{{- /*
+  ConfigMap template for service configuration
+*/ -}}
+{{- $serviceName := .Chart.Name -}}
+{{- $service := index .Values $serviceName -}}
+{{- if not $service.enabled -}}
+{{- else if not $service.config -}}
+{{- else -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $serviceName }}-config
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kriyoconnect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $serviceName }}
+data:
+  {{- range $key, $value := $service.config }}
+  {{ $key | upper | replace "." "_" }}: {{ $value | quote }}
+  {{- end }}
+  # Global config
+  ENVIRONMENT: {{ .Values.global.environment | quote }}
+  LOG_LEVEL: {{ .Values.global.logging.level | quote }}
+  LOG_FORMAT: {{ .Values.global.logging.format | quote }}
+  OTLP_ENDPOINT: {{ .Values.global.tracing.otlpEndpoint | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.global.kafka.bootstrapServers | quote }}
+{{- end }}

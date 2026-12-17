@@ -1,0 +1,386 @@
+_format_version: "3.0"
+_transform: true
+
+# =============================================================================
+# KriyoConnect API Gateway Configuration
+# =============================================================================
+# This file defines all routes, services, and plugins for the Kong API Gateway.
+# Services are configured to route to internal Kubernetes services.
+# =============================================================================
+
+_info:
+  description: "KriyoConnect API Gateway - Routes all external traffic to microservices"
+  version: "1.0.0"
+
+# =============================================================================
+# Global Plugins
+# =============================================================================
+
+plugins:
+  # Rate limiting applied globally
+  - name: rate-limiting
+    config:
+      minute: 1000
+      hour: 10000
+      policy: local
+      fault_tolerant: true
+      hide_client_headers: false
+
+  # JWT authentication for all routes
+  - name: jwt
+    config:
+      key_claim_name: iss
+      claims_to_verify:
+        - exp
+      maximum_expiration: 0
+
+  # CORS for web clients
+  - name: cors
+    config:
+      origins:
+        - "https://app.kriyoconnect.com"
+        - "https://admin.kriyoconnect.com"
+        - "https://driver.kriyoconnect.com"
+        - "https://vendor.kriyoconnect.com"
+        - "http://localhost:3000"
+        - "http://localhost:3002"
+      methods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+      headers:
+        - Accept
+        - Authorization
+        - Content-Type
+        - X-Workspace
+        - X-Branch
+        - X-Correlation-ID
+      exposed_headers:
+        - X-RateLimit-Limit
+        - X-RateLimit-Remaining
+        - X-RateLimit-Reset
+        - X-Correlation-ID
+      credentials: true
+      max_age: 3600
+
+  # Request transformation
+  - name: request-transformer
+    config:
+      add:
+        headers:
+          - "X-Gateway:Kong"
+          - "X-Request-ID:$(request.id)"
+
+  # Security headers
+  - name: response-transformer
+    config:
+      add:
+        headers:
+          - "X-Content-Type-Options:nosniff"
+          - "X-Frame-Options:DENY"
+          - "X-XSS-Protection:1; mode=block"
+          - "Referrer-Policy:strict-origin-when-cross-origin"
+
+# =============================================================================
+# Services & Routes
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # Platform Services
+  # ---------------------------------------------------------------------------
+
+  - name: identity-service
+    url: http://identity-service.kriyo-platform.svc.cluster.local:8000
+    routes:
+      - name: identity-routes
+        paths:
+          - /api/v1/auth
+          - /api/v1/users
+          - /api/v1/roles
+          - /api/v1/mfa
+          - /api/v1/invitations
+          - /api/v1/workspaces
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 200
+          policy: local
+
+  - name: tenant-service
+    url: http://tenant-service.kriyo-platform.svc.cluster.local:8000
+    routes:
+      - name: tenant-routes
+        paths:
+          - /api/v1/tenants
+          - /api/v1/branches
+          - /api/v1/plans
+          - /api/v1/features
+          - /api/v1/subscriptions
+          - /api/v1/onboarding
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 200
+
+  # ---------------------------------------------------------------------------
+  # Finance Services
+  # ---------------------------------------------------------------------------
+
+  - name: ap-automation-service
+    url: http://ap-automation-service.kriyo-finance.svc.cluster.local:8000
+    routes:
+      - name: ap-automation-routes
+        paths:
+          - /api/v1/ap
+          - /api/v1/invoices
+          - /api/v1/extractions
+          - /api/v1/matching
+          - /api/v1/exceptions
+          - /api/v1/approvals
+          - /api/v1/payouts
+          - /api/v1/reconciliation
+          - /api/v1/exports
+          - /api/v1/duplicates
+          - /api/v1/documents
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 500
+
+  - name: procurement-service
+    url: http://procurement-service.kriyo-finance.svc.cluster.local:8000
+    routes:
+      - name: procurement-routes
+        paths:
+          - /api/v1/procurement
+          - /api/v1/purchase-orders
+          - /api/v1/grns
+          - /api/v1/vendors
+          - /api/v1/vendor-portal
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 300
+
+  - name: payments-service
+    url: http://payments-service.kriyo-finance.svc.cluster.local:8000
+    routes:
+      - name: payments-routes
+        paths:
+          - /api/v1/payments
+          - /api/v1/payouts
+          - /api/v1/bank-statements
+          - /api/v1/virtual-accounts
+          - /api/v1/razorpay
+          - /api/v1/settlements
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 300
+
+  - name: ledger-service
+    url: http://ledger-service.kriyo-finance.svc.cluster.local:8000
+    routes:
+      - name: ledger-routes
+        paths:
+          - /api/v1/ledger
+          - /api/v1/accounts
+          - /api/v1/journal-entries
+          - /api/v1/mappings
+          - /api/v1/budgets
+          - /api/v1/reports
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 200
+
+  # ---------------------------------------------------------------------------
+  # Fleet Services
+  # ---------------------------------------------------------------------------
+
+  - name: fleet-core-service
+    url: http://fleet-core-service.kriyo-fleet.svc.cluster.local:8000
+    routes:
+      - name: fleet-core-routes
+        paths:
+          - /api/v1/fleet/vehicles
+          - /api/v1/fleet/documents
+          - /api/v1/fleet/gps-devices
+          - /api/v1/fleet/fuel-cards
+          - /api/v1/fleet/maintenance
+          - /api/v1/fleet/workshops
+          - /api/v1/fleet/tyres
+          - /api/v1/fleet/inventory
+          - /api/v1/fleet/incidents
+          - /api/v1/fleet/insurance
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 500
+
+  - name: trip-dispatch-service
+    url: http://trip-dispatch-service.kriyo-fleet.svc.cluster.local:8000
+    routes:
+      - name: trip-dispatch-routes
+        paths:
+          - /api/v1/fleet/orders
+          - /api/v1/fleet/lrs
+          - /api/v1/fleet/trips
+          - /api/v1/fleet/dispatch
+          - /api/v1/fleet/docks
+          - /api/v1/fleet/return-loads
+          - /api/v1/fleet/customers
+          - /api/v1/fleet/shipments
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 500
+
+  - name: driver-service
+    url: http://driver-service.kriyo-fleet.svc.cluster.local:8000
+    routes:
+      - name: driver-routes
+        paths:
+          - /api/v1/fleet/drivers
+          - /api/v1/fleet/payroll
+          - /api/v1/fleet/advances
+          - /api/v1/fleet/scorecards
+          - /api/v1/fleet/safety
+          - /api/v1/fleet/roster
+          - /api/v1/fleet/bonuses
+          - /api/v1/fleet/mobile
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 300
+
+  - name: tracking-service
+    url: http://tracking-service.kriyo-fleet.svc.cluster.local:8000
+    routes:
+      - name: tracking-routes
+        paths:
+          - /api/v1/fleet/tracking
+          - /api/v1/fleet/locations
+          - /api/v1/fleet/geofences
+          - /api/v1/fleet/routes
+          - /api/v1/fleet/etas
+          - /api/v1/fleet/alerts
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 1000
+
+  - name: marketplace-service
+    url: http://marketplace-service.kriyo-fleet.svc.cluster.local:8000
+    routes:
+      - name: marketplace-routes
+        paths:
+          - /api/v1/marketplace
+          - /api/v1/loads
+          - /api/v1/trucks
+          - /api/v1/bids
+          - /api/v1/matches
+          - /api/v1/escrow
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 200
+
+  # ---------------------------------------------------------------------------
+  # Intelligence Services
+  # ---------------------------------------------------------------------------
+
+  - name: ai-ml-service
+    url: http://ai-ml-service.kriyo-intelligence.svc.cluster.local:8000
+    routes:
+      - name: ai-ml-routes
+        paths:
+          - /api/v1/ai
+          - /api/v1/extraction
+          - /api/v1/anomaly
+          - /api/v1/copilot
+          - /api/v1/routing
+          - /api/v1/pricing
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 200
+
+  - name: communications-service
+    url: http://communications-service.kriyo-intelligence.svc.cluster.local:8000
+    routes:
+      - name: communications-routes
+        paths:
+          - /api/v1/communications
+          - /api/v1/templates
+          - /api/v1/messages
+          - /api/v1/notifications
+          - /api/v1/whatsapp
+          - /api/v1/email
+          - /api/v1/sms
+          - /api/v1/webhooks
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 500
+
+  - name: compliance-service
+    url: http://compliance-service.kriyo-intelligence.svc.cluster.local:8000
+    routes:
+      - name: compliance-routes
+        paths:
+          - /api/v1/compliance
+          - /api/v1/ewaybills
+          - /api/v1/einvoices
+          - /api/v1/gstr
+          - /api/v1/vahan
+          - /api/v1/sarathi
+          - /api/v1/tds-gst
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 200
+
+# =============================================================================
+# Consumers (for internal service-to-service communication)
+# =============================================================================
+
+consumers:
+  - username: kriyo-internal
+    custom_id: internal-service
+    tags:
+      - internal
+      - service-mesh
+
+  - username: kriyo-webhook
+    custom_id: webhook-receiver
+    tags:
+      - webhook
+      - external
+
+# =============================================================================
+# Vault/Secrets References (for production)
+# =============================================================================
+
+# vault:
+#   prefix: kong
+#   auth_method: kubernetes
+#   role: kong

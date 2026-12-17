@@ -1,0 +1,54 @@
+# =============================================================================
+# KriyoConnect - Dependency Review Configuration
+# =============================================================================
+
+# Fail on high severity vulnerabilities
+fail-on-severity: high
+
+# Allow specific licenses
+allow-licenses:
+  - MIT
+  - Apache-2.0
+  - BSD-3-Clause
+  - BSD-2-Clause
+  - ISC
+  - Python-2.0
+  - MPL-2.0
+
+# Deny specific licenses
+deny-licenses:
+  - GPL-3.0
+  - AGPL-3.0
+  - LGPL-3.0
+
+# Allow specific scopes
+allow-scopes:
+  - production
+  - development
+
+# Deny scopes
+deny-scopes: []
+
+# Allow specific packages with known vulnerabilities (with justification)
+allow-vulnerabilities:
+  # Example: allow specific CVE with justification
+  # - CVE-2023-XXXX: "False positive, fixed in upstream but not released"
+
+# Configuration for specific ecosystems
+ecosystems:
+  pypi:
+    # Ignore certain vulnerability databases
+    ignore-vulnerability-databases: []
+    # Minimum version requirements for packages
+    minimum-versions:
+      python: "3.12"
+      pydantic: "2.5.0"
+      fastapi: "0.100.0"
+      sqlalchemy: "2.0.0"
+      uvicorn: "0.23.0"
+  npm:
+    minimum-versions:
+      node: "20.0.0"
+      react: "18.2.0"
+      next: "14.0.0"
+      typescript: "5.3.0"

@@ -1,0 +1,211 @@
+# =============================================================================
+# KriyoConnect - Continuous Deployment Workflow
+# =============================================================================
+# Deploys to staging on main branch, production on version tags
+# =============================================================================
+
+name: CD Pipeline
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+      version:
+        description: "Version to deploy (for production)"
+        required: false
+        type: string
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # =============================================================================
+  # Deploy to Staging
+  # =============================================================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.event.inputs.environment == 'staging'
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ secrets.EKS_CLUSTER_NAME }} --region ${{ secrets.AWS_REGION }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "3.13.0"
+
+      - name: Add Helm repositories
+        run: |
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm repo update
+
+      - name: Deploy to staging
+        run: |
+          kubectl config set-context --current --namespace=kriyo-staging
+          
+          # Deploy platform services first
+          helm upgrade --install kriyoconnect-platform ./infra/kubernetes/helm/kriyoconnect \
+            --namespace kriyo-staging \
+            --create-namespace \
+            -f ./infra/kubernetes/helm/kriyoconnect/values-dev.yaml \
+            --set global.environment=staging \
+            --wait --timeout 10m
+
+      - name: Run smoke tests
+        run: |
+          # Wait for services to be ready
+          sleep 60
+          
+          # Run health checks
+          kubectl exec -n kriyo-staging deploy/identity-service -- curl -f http://localhost:8000/health/live
+          kubectl exec -n kriyo-staging deploy/tenant-service -- curl -f http://localhost:8000/health/live
+          kubectl exec -n kriyo-staging deploy/ap-automation-service -- curl -f http://localhost:8000/health/live
+
+      - name: Notify deployment
+        if: always()
+        run: |
+          curl -X POST ${{ secrets.SLACK_WEBHOOK_URL }} \
+            -H 'Content-Type: application/json' \
+            -d '{"text": "Staging deployment ${{ job.status }} for ${{ github.sha }}"}}'
+
+  # =============================================================================
+  # Deploy to Production
+  # =============================================================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.environment == 'production'
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ secrets.EKS_PROD_CLUSTER_NAME }} --region ${{ secrets.AWS_REGION }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "3.13.0"
+
+      - name: Add Helm repositories
+        run: |
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm repo update
+
+      - name: Deploy to production (canary)
+        run: |
+          kubectl config set-context --current --namespace=kriyo-prod
+          
+          # Deploy with canary strategy using Argo Rollouts or Flagger
+          # For now, standard rolling update with increased replicas
+          helm upgrade --install kriyoconnect-prod ./infra/kubernetes/helm/kriyoconnect \
+            --namespace kriyo-prod \
+            --create-namespace \
+            -f ./infra/kubernetes/helm/kriyoconnect/values-prod.yaml \
+            --set global.environment=production \
+            --wait --timeout 15m
+
+      - name: Run production smoke tests
+        run: |
+          sleep 120
+          
+          # Comprehensive health checks
+          SERVICES=("identity-service" "tenant-service" "ap-automation-service" "fleet-core-service" "trip-dispatch-service" "driver-service" "tracking-service")
+          for service in "${SERVICES[@]}"; do
+            kubectl exec -n kriyo-prod deploy/$service -- curl -f http://localhost:8000/health/ready || exit 1
+          done
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: Release ${{ github.ref }}
+          body: |
+            ## KriyoConnect Release ${{ github.ref }}
+            
+            ### Changes
+            - See commit history for details
+            
+            ### Deployment
+            - Deployed to production on ${{ github.event.repository.pushed_at }}
+            - Images: ghcr.io/${{ github.repository }}/*:${{ github.ref }}
+
+      - name: Notify production deployment
+        if: always()
+        run: |
+          curl -X POST ${{ secrets.SLACK_WEBHOOK_URL }} \
+            -H 'Content-Type: application/json' \
+            -d '{"text": "Production deployment ${{ job.status }} for ${{ github.ref }}"}}
+
+  # =============================================================================
+  # Rollback (manual trigger)
+  # =============================================================================
+  rollback:
+    name: Rollback Deployment
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment != ''
+    environment: ${{ github.event.inputs.environment }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ secrets.EKS_CLUSTER_NAME }} --region ${{ secrets.AWS_REGION }}
+          kubectl config set-context --current --namespace=kriyo-${{ github.event.inputs.environment }}
+
+      - name: Rollback
+        run: |
+          # Rollback to previous revision
+          helm rollback kriyoconnect-${{ github.event.inputs.environment }} --namespace kriyo-${{ github.event.inputs.environment }}
+
+      - name: Verify rollback
+        run: |
+          sleep 30
+          kubectl exec -n kriyo-${{ github.event.inputs.environment }} deploy/identity-service -- curl -f http://localhost:8000/health/live

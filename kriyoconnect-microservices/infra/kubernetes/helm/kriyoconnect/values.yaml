@@ -1,0 +1,585 @@
+# =============================================================================
+# KriyoConnect Platform - Default Values
+# =============================================================================
+# This file contains default configuration for all services.
+# Environment-specific overrides are in values-dev.yaml, values-prod.yaml
+# =============================================================================
+
+global:
+  # Platform-wide settings
+  platformName: "kriyoconnect"
+  environment: "production"
+  domain: "kriyoconnect.com"
+
+  # Image registry
+  imageRegistry: "ghcr.io/kriyotech"
+  imagePullSecrets:
+    - name: ghcr-secret
+
+  # Kubernetes namespace
+  namespace: "kriyo"
+
+  # Resource defaults
+  defaultResources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+
+  # Service mesh
+  serviceMesh:
+    enabled: true
+    mtls: strict
+
+  # Monitoring
+  monitoring:
+    enabled: true
+    prometheus:
+      scrapeInterval: "30s"
+    grafana:
+      enabled: true
+
+  # Logging
+  logging:
+    level: "info"
+    format: "json"
+
+  # Tracing
+  tracing:
+    enabled: true
+    samplingRate: 0.1
+    otlpEndpoint: "http://tempo.kriyo-observability.svc.cluster.local:4317"
+
+  # Database
+  database:
+    host: "postgres.kriyo-infra.svc.cluster.local"
+    port: 5432
+    sslMode: "require"
+
+  # Redis
+  redis:
+    host: "redis.kriyo-infra.svc.cluster.local"
+    port: 6379
+
+  # Kafka
+  kafka:
+    bootstrapServers: "kafka.kriyo-infra.svc.cluster.local:9092"
+
+  # MinIO
+  minio:
+    host: "minio.kriyo-infra.svc.cluster.local"
+    port: 9000
+
+# =============================================================================
+# Platform Services
+# =============================================================================
+
+identity-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: identity-service
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: auth.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: identity-service-tls
+        hosts:
+          - auth.kriyoconnect.com
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  config:
+    logLevel: "info"
+    jwtAlgorithm: "RS256"
+    accessTokenExpireMinutes: 30
+    refreshTokenExpireDays: 7
+  secrets:
+    jwtPrivateKey: ""
+    jwtPublicKey: ""
+
+tenant-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: tenant-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - host: tenant.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+  config:
+    logLevel: "info"
+  secrets:
+    razorpayKeyId: ""
+    razorpayKeySecret: ""
+    razorpayWebhookSecret: ""
+
+# =============================================================================
+# Finance Services
+# =============================================================================
+
+ap-automation-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: ap-automation-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  ingress:
+    enabled: true
+    hosts:
+      - host: finance.kriyoconnect.com
+        paths:
+          - path: /api/v1/ap
+            pathType: Prefix
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+  config:
+    logLevel: "info"
+  secrets:
+    nemotronApiKey: ""
+    geminiApiKey: ""
+    openaiApiKey: ""
+
+ap-automation-worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ap-automation-service
+    tag: "latest"
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+
+procurement-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: procurement-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+payments-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: payments-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    razorpayKeyId: ""
+    razorpayKeySecret: ""
+    razorpayWebhookSecret: ""
+
+payments-worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: payments-service
+    tag: "latest"
+
+ledger-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: ledger-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    tallyConnectionString: ""
+    dynamicsEndpoint: ""
+    erpnextEndpoint: ""
+    zohoEndpoint: ""
+
+# =============================================================================
+# Fleet Services
+# =============================================================================
+
+fleet-core-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: fleet-core-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    traccarUrl: ""
+    fastagApiKey: ""
+    fuelCardApiKey: ""
+
+trip-dispatch-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: trip-dispatch-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1500m"
+      memory: "2Gi"
+  secrets:
+    mapsApiKey: ""
+    geofenceApiKey: ""
+
+trip-dispatch-worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: trip-dispatch-service
+    tag: "latest"
+
+driver-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: driver-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    whatsappApiUrl: ""
+
+driver-worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: driver-service
+    tag: "latest"
+
+tracking-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: tracking-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    ports:
+      - name: http
+        port: 8000
+      - name: websocket
+        port: 8001
+  resources:
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  secrets:
+    traccarUrl: ""
+    mapsApiKey: ""
+
+tracking-websocket:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: tracking-service
+    tag: "latest"
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+marketplace-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: marketplace-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    escrowProvider: ""
+
+# =============================================================================
+# Intelligence Services
+# =============================================================================
+
+ai-ml-service:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ai-ml-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "4000m"
+      memory: "8Gi"
+    requests:
+      cpu: "1000m"
+      memory: "2Gi"
+  # GPU support for ML workloads
+  gpu:
+    enabled: true
+    type: "nvidia.com/gpu"
+    count: 1
+  secrets:
+    nemotronApiKey: ""
+    geminiApiKey: ""
+    openaiApiKey: ""
+    anthropicApiKey: ""
+
+ai-ml-worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ai-ml-service
+    tag: "latest"
+  resources:
+    limits:
+      cpu: "4000m"
+      memory: "8Gi"
+  gpu:
+    enabled: true
+    type: "nvidia.com/gpu"
+    count: 1
+
+communications-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: communications-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    whatsappApiUrl: ""
+    whatsappVerifyToken: ""
+    whatsappAppSecret: ""
+    emailSmtpHost: ""
+    emailSmtpPort: "587"
+    emailSmtpUser: ""
+    emailSmtpPassword: ""
+    smsProviderApiKey: ""
+
+communications-worker:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: communications-service
+    tag: "latest"
+
+compliance-service:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: compliance-service
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  secrets:
+    nicGspApiKey: ""
+    irpApiKey: ""
+    gstnApiKey: ""
+    vahanApiKey: ""
+    sarathiApiKey: ""
+
+compliance-worker:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: compliance-service
+    tag: "latest"
+
+# =============================================================================
+# Frontend Applications
+# =============================================================================
+
+web-app:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: web-app
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 3000
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: app.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: web-app-tls
+        hosts:
+          - app.kriyoconnect.com
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+admin-console:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: admin-console
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 3000
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    hosts:
+      - host: admin.kriyoconnect.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: admin-console-tls
+        hosts:
+          - admin.kriyoconnect.com
+  resources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+# =============================================================================
+# API Gateway (Kong)
+# =============================================================================
+
+kong:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: kong
+    tag: "3.4"
+  service:
+    type: LoadBalancer
+    ports:
+      - name: proxy
+        port: 80
+        targetPort: 8000
+      - name: proxy-ssl
+        port: 443
+        targetPort: 8443
+  ingress:
+    enabled: false  # Kong is the ingress
+  resources:
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  config:
+    logLevel: "info"
+  secrets:
+    # Kong doesn't need app secrets
+    pass:
+
+# =============================================================================
+# Infrastructure (managed separately, but referenced here)
+# =============================================================================
+
+postgresql:
+  enabled: false  # Managed by Cloud SQL / RDS
+
+redis:
+  enabled: false  # Managed by ElastiCache / Memorystore
+
+kafka:
+  enabled: false  # Managed by MSK / Confluent Cloud
+
+minio:
+  enabled: false  # Managed by S3 / GCS

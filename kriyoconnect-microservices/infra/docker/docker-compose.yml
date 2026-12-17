@@ -1,0 +1,1190 @@
+version: '3.9'
+
+# =============================================================================
+# KriyoConnect Microservices - Local Development Docker Compose
+# =============================================================================
+# Usage:
+#   docker compose -f infra/docker/docker-compose.yml up -d
+#   docker compose -f infra/docker/docker-compose.yml -f infra/docker/docker-compose.override.yml up -d
+# =============================================================================
+
+services:
+  # ===========================================================================
+  # INFRASTRUCTURE SERVICES
+  # ===========================================================================
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: kriyo-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kriyo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kriyo_dev_password}
+      POSTGRES_MULTIPLE_DATABASES: identity,tenant,ap_automation,procurement,payments,ledger,fleet_core,trip_dispatch,driver,tracking,marketplace,ai_ml,communications,compliance,audit,config
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-multi-db.sh:/docker-entrypoint-initdb.d/init-multi-db.sh:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kriyo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kriyo-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  redis:
+    image: redis:7-alpine
+    container_name: kriyo-redis
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kriyo-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kriyo-kafka
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    depends_on:
+      - zookeeper
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - kriyo-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 3G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: kriyo-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_logs:/var/lib/zookeeper/log
+    networks:
+      - kriyo-network
+
+  minio:
+    image: minio/minio:latest
+    container_name: kriyo-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - kriyo-network
+
+  # ===========================================================================
+  # OBSERVABILITY STACK
+  # ===========================================================================
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: kriyo-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+      - '--web.enable-admin-api'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    networks:
+      - kriyo-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: kriyo-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_INSTALL_PLUGINS: grafana-piechart-panel
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./observability/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    networks:
+      - kriyo-network
+
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: kriyo-loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./observability/loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - kriyo-network
+
+  promtail:
+    image: grafana/promtail:2.9.0
+    container_name: kriyo-promtail
+    volumes:
+      - ./observability/loki/promtail-config.yaml:/etc/promtail/config.yml:ro
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on:
+      - loki
+    networks:
+      - kriyo-network
+
+  tempo:
+    image: grafana/tempo:2.4.0
+    container_name: kriyo-tempo
+    command:
+      - '-config.file=/etc/tempo.yaml'
+    ports:
+      - "3200:3200"   # Tempo
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "9411:9411"   # Zipkin
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/tmp/tempo
+    networks:
+      - kriyo-network
+
+  alertmanager:
+    image: prom/alertmanager:v0.26.0
+    container_name: kriyo-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - kriyo-network
+
+  # ===========================================================================
+  # KAFKA UI
+  # ===========================================================================
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kriyo-kafka-ui
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    ports:
+      - "8080:8080"
+    depends_on:
+      - kafka
+      - zookeeper
+    networks:
+      - kriyo-network
+
+  # ===========================================================================
+  # API GATEWAY (KONG)
+  # ===========================================================================
+
+  kong:
+    image: kong:3.4
+    container_name: kriyo-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_LOG_LEVEL: info
+      KONG_PLUGINS: "request-transformer,response-transformer,rate-limiting,jwt,cors,ip-restriction,bot-detection,request-size-limiting"
+    ports:
+      - "8000:8000"   # Proxy
+      - "8443:8443"   # Proxy SSL
+      - "8001:8001"   # Admin API
+      - "8444:8444"   # Admin API SSL
+    volumes:
+      - ./platform/api-gateway/kong/kong.yml:/kong/kong.yml:ro
+      - ./platform/api-gateway/kong/plugins:/kong/plugins:ro
+      - ./platform/api-gateway/kong/routes:/kong/routes:ro
+    depends_on:
+      - identity-service
+      - tenant-service
+    networks:
+      - kriyo-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  # ===========================================================================
+  # PLATFORM SERVICES
+  # ===========================================================================
+
+  identity-service:
+    build:
+      context: ../../services/identity-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-identity-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/identity
+      - REDIS_URL=redis://redis:6379/0
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-dev-secret-key-change-in-production}
+      - JWT_ALGORITHM=RS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - REFRESH_TOKEN_EXPIRE_DAYS=7
+      - MFA_ISSUER=KriyoConnect
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8001:8000"
+    volumes:
+      - ../../services/identity-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - kriyo-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    command: uvicorn identity_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  tenant-service:
+    build:
+      context: ../../services/tenant-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-tenant-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/tenant
+      - REDIS_URL=redis://redis:6379/1
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8002:8000"
+    volumes:
+      - ../../services/tenant-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn tenant_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ===========================================================================
+  # FINANCE SERVICES
+  # ===========================================================================
+
+  ap-automation-service:
+    build:
+      context: ../../services/ap-automation-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-ap-automation-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/ap_automation
+      - REDIS_URL=redis://redis:6379/2
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - AI_PROVIDER_NEMOTRON_API_KEY=${NEMOTRON_API_KEY}
+      - AI_PROVIDER_GEMINI_API_KEY=${GEMINI_API_KEY}
+      - AI_PROVIDER_OPENAI_API_KEY=${OPENAI_API_KEY}
+      - TALLY_EXPORT_PATH=/exports/tally
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8003:8000"
+    volumes:
+      - ../../services/ap-automation-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+      - ap_exports:/exports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn ap_automation.main:app --host 0.0.0.0 --port 8000 --reload
+
+  ap-automation-worker:
+    build:
+      context: ../../services/ap-automation-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-ap-automation-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/ap_automation
+      - REDIS_URL=redis://redis:6379/2
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - AI_PROVIDER_NEMOTRON_API_KEY=${NEMOTRON_API_KEY}
+      - AI_PROVIDER_GEMINI_API_KEY=${GEMINI_API_KEY}
+      - AI_PROVIDER_OPENAI_API_KEY=${OPENAI_API_KEY}
+      - CELERY_BROKER_URL=redis://redis:6379/3
+      - CELERY_RESULT_BACKEND=redis://redis:6379/4
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/ap-automation-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - kafka
+      - ap-automation-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 2
+    command: celery -A ap_automation.tasks.celery_app worker --loglevel=info --concurrency=4
+
+  procurement-service:
+    build:
+      context: ../../services/procurement-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-procurement-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/procurement
+      - REDIS_URL=redis://redis:6379/5
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - AP_SERVICE_URL=http://ap-automation-service:8000
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8004:8000"
+    volumes:
+      - ../../services/procurement-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn procurement_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  payments-service:
+    build:
+      context: ../../services/payments-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-payments-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/payments
+      - REDIS_URL=redis://redis:6379/6
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}
+      - BANK_API_ENDPOINT=${BANK_API_ENDPOINT}
+      - UPI_PROVIDER_ENDPOINT=${UPI_PROVIDER_ENDPOINT}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8005:8000"
+    volumes:
+      - ../../services/payments-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn payments_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  payments-worker:
+    build:
+      context: ../../services/payments-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-payments-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/payments
+      - REDIS_URL=redis://redis:6379/6
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CELERY_BROKER_URL=redis://redis:6379/7
+      - CELERY_RESULT_BACKEND=redis://redis:6379/8
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/payments-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - payments-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 2
+    command: celery -A payments_service.tasks.celery_app worker --loglevel=info --concurrency=4
+
+  ledger-service:
+    build:
+      context: ../../services/ledger-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-ledger-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/ledger
+      - REDIS_URL=redis://redis:6379/9
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - AP_SERVICE_URL=http://ap-automation-service:8000
+      - PAYMENTS_SERVICE_URL=http://payments-service:8000
+      - TALLY_CONNECTION_STRING=${TALLY_CONNECTION_STRING}
+      - DYNAMICS_ENDPOINT=${DYNAMICS_ENDPOINT}
+      - ERP_NEXT_ENDPOINT=${ERP_NEXT_ENDPOINT}
+      - ZOHO_ENDPOINT=${ZOHO_ENDPOINT}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8006:8000"
+    volumes:
+      - ../../services/ledger-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn ledger_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ===========================================================================
+  # FLEET SERVICES
+  # ===========================================================================
+
+  fleet-core-service:
+    build:
+      context: ../../services/fleet-core-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-fleet-core-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/fleet_core
+      - REDIS_URL=redis://redis:6379/10
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - TRACCAR_URL=${TRACCAR_URL}
+      - FASTAG_API_KEY=${FASTAG_API_KEY}
+      - FUEL_CARD_API_KEY=${FUEL_CARD_API_KEY}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8007:8000"
+    volumes:
+      - ../../services/fleet-core-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn fleet_core.main:app --host 0.0.0.0 --port 8000 --reload
+
+  trip-dispatch-service:
+    build:
+      context: ../../services/trip-dispatch-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-trip-dispatch-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/trip_dispatch
+      - REDIS_URL=redis://redis:6379/11
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - FLEET_CORE_URL=http://fleet-core-service:8000
+      - DRIVER_SERVICE_URL=http://driver-service:8000
+      - MAPS_API_KEY=${MAPS_API_KEY}
+      - GEOFENCE_API_KEY=${GEOFENCE_API_KEY}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8008:8000"
+    volumes:
+      - ../../services/trip-dispatch-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+      fleet-core-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn trip_dispatch.main:app --host 0.0.0.0 --port 8000 --reload
+
+  trip-dispatch-worker:
+    build:
+      context: ../../services/trip-dispatch-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-trip-dispatch-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/trip_dispatch
+      - REDIS_URL=redis://redis:6379/11
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CELERY_BROKER_URL=redis://redis:6379/12
+      - CELERY_RESULT_BACKEND=redis://redis:6379/13
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/trip-dispatch-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - trip-dispatch-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 2
+    command: celery -A trip_dispatch.tasks.celery_app worker --loglevel=info --concurrency=4
+
+  driver-service:
+    build:
+      context: ../../services/driver-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-driver-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/driver
+      - REDIS_URL=redis://redis:6379/14
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - FLEET_CORE_URL=http://fleet-core-service:8000
+      - TRIP_DISPATCH_URL=http://trip-dispatch-service:8000
+      - WHATSAPP_API_URL=${WHATSAPP_API_URL}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8009:8000"
+    volumes:
+      - ../../services/driver-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn driver_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  driver-worker:
+    build:
+      context: ../../services/driver-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-driver-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/driver
+      - REDIS_URL=redis://redis:6379/14
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CELERY_BROKER_URL=redis://redis:6379/15
+      - CELERY_RESULT_BACKEND=redis://redis:6379/16
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/driver-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - driver-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 2
+    command: celery -A driver_service.tasks.celery_app worker --loglevel=info --concurrency=4
+
+  tracking-service:
+    build:
+      context: ../../services/tracking-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-tracking-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/tracking
+      - REDIS_URL=redis://redis:6379/17
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - FLEET_CORE_URL=http://fleet-core-service:8000
+      - TRIP_DISPATCH_URL=http://trip-dispatch-service:8000
+      - GPS_PROVIDER_TRACCAR_URL=${TRACCAR_URL}
+      - MAPS_API_KEY=${MAPS_API_KEY}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8010:8000"
+      - "8011:8001"  # WebSocket port
+    volumes:
+      - ../../services/tracking-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn tracking_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  tracking-websocket:
+    build:
+      context: ../../services/tracking-service
+      dockerfile: Dockerfile.websocket
+    container_name: kriyo-tracking-websocket
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/tracking
+      - REDIS_URL=redis://redis:6379/17
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/tracking-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - tracking-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 3
+    command: uvicorn tracking_service.websocket_main:app --host 0.0.0.0 --port 8001 --workers 4
+
+  marketplace-service:
+    build:
+      context: ../../services/marketplace-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-marketplace-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/marketplace
+      - REDIS_URL=redis://redis:6379/18
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - FLEET_CORE_URL=http://fleet-core-service:8000
+      - TRIP_DISPATCH_URL=http://trip-dispatch-service:8000
+      - PAYMENTS_SERVICE_URL=http://payments-service:8000
+      - ESCROW_PROVIDER=${ESCROW_PROVIDER}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8012:8000"
+    volumes:
+      - ../../services/marketplace-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn marketplace_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ===========================================================================
+  # INTELLIGENCE SERVICES
+  # ===========================================================================
+
+  ai-ml-service:
+    build:
+      context: ../../services/ai-ml-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-ai-ml-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/ai_ml
+      - REDIS_URL=redis://redis:6379/19
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - NEMOTRON_API_KEY=${NEMOTRON_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - VECTOR_DB_URL=${VECTOR_DB_URL}
+      - MODEL_REGISTRY_PATH=/models
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8013:8000"
+    volumes:
+      - ../../services/ai-ml-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+      - ai_models:/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn ai_ml_service.main:app --host 0.0.0.0 --port 8000 --reload
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  ai-ml-worker:
+    build:
+      context: ../../services/ai-ml-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-ai-ml-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/ai_ml
+      - REDIS_URL=redis://redis:6379/19
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CELERY_BROKER_URL=redis://redis:6379/20
+      - CELERY_RESULT_BACKEND=redis://redis:6379/21
+      - NEMOTRON_API_KEY=${NEMOTRON_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/ai-ml-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+      - ai_models:/models
+    depends_on:
+      - redis
+      - ai-ml-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 2
+    command: celery -A ai_ml_service.tasks.celery_app worker --loglevel=info --concurrency=2
+
+  communications-service:
+    build:
+      context: ../../services/communications-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-communications-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/communications
+      - REDIS_URL=redis://redis:6379/22
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - WHATSAPP_API_URL=${WHATSAPP_API_URL}
+      - WHATSAPP_VERIFY_TOKEN=${WHATSAPP_VERIFY_TOKEN}
+      - WHATSAPP_APP_SECRET=${WHATSAPP_APP_SECRET}
+      - EMAIL_SMTP_HOST=${EMAIL_SMTP_HOST}
+      - EMAIL_SMTP_PORT=${EMAIL_SMTP_PORT}
+      - EMAIL_SMTP_USER=${EMAIL_SMTP_USER}
+      - EMAIL_SMTP_PASSWORD=${EMAIL_SMTP_PASSWORD}
+      - SMS_PROVIDER_API_KEY=${SMS_PROVIDER_API_KEY}
+      - PUSH_NOTIFICATION_KEY=${PUSH_NOTIFICATION_KEY}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8014:8000"
+    volumes:
+      - ../../services/communications-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn communications_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  communications-worker:
+    build:
+      context: ../../services/communications-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-communications-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/communications
+      - REDIS_URL=redis://redis:6379/22
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CELERY_BROKER_URL=redis://redis:6379/23
+      - CELERY_RESULT_BACKEND=redis://redis:6379/24
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/communications-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - communications-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 3
+    command: celery -A communications_service.tasks.celery_app worker --loglevel=info --concurrency=8
+
+  compliance-service:
+    build:
+      context: ../../services/compliance-service
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-compliance-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/compliance
+      - REDIS_URL=redis://redis:6379/25
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - IDENTITY_SERVICE_URL=http://identity-service:8000
+      - TENANT_SERVICE_URL=http://tenant-service:8000
+      - NIC_GSP_API_KEY=${NIC_GSP_API_KEY}
+      - IRP_API_KEY=${IRP_API_KEY}
+      - GSTN_API_KEY=${GSTN_API_KEY}
+      - VAHAN_API_KEY=${VAHAN_API_KEY}
+      - SARATHI_API_KEY=${SARATHI_API_KEY}
+      - LOG_LEVEL=DEBUG
+      - OTLP_ENDPOINT=http://tempo:4317
+    ports:
+      - "8015:8000"
+    volumes:
+      - ../../services/compliance-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+      tenant-service:
+        condition: service_started
+    networks:
+      - kriyo-network
+    command: uvicorn compliance_service.main:app --host 0.0.0.0 --port 8000 --reload
+
+  compliance-worker:
+    build:
+      context: ../../services/compliance-service
+      dockerfile: Dockerfile.worker
+    container_name: kriyo-compliance-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-kriyo}:${POSTGRES_PASSWORD:-kriyo_dev_password}@postgres:5432/compliance
+      - REDIS_URL=redis://redis:6379/25
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CELERY_BROKER_URL=redis://redis:6379/26
+      - CELERY_RESULT_BACKEND=redis://redis:6379/27
+      - LOG_LEVEL=INFO
+      - OTLP_ENDPOINT=http://tempo:4317
+    volumes:
+      - ../../services/compliance-service/src:/app/src:ro
+      - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
+      - ../../platform/shared-kernel/kriyo-events:/app/kriyo-events:ro
+      - ../../platform/shared-kernel/kriyo-clients:/app/kriyo-clients:ro
+    depends_on:
+      - redis
+      - compliance-service
+    networks:
+      - kriyo-network
+    deploy:
+      replicas: 2
+    command: celery -A compliance_service.tasks.celery_app worker --loglevel=info --concurrency=4
+
+  # ===========================================================================
+  # FRONTEND APPLICATIONS
+  # ===========================================================================
+
+  web-app:
+    build:
+      context: ../../frontend/web-app
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-web-app
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_IDENTITY_URL=http://localhost:8000/api/v1/identity
+      - NEXT_PUBLIC_TENANT_URL=http://localhost:8000/api/v1/tenants
+      - NEXT_PUBLIC_FINANCE_URL=http://localhost:8000/api/v1/finance
+      - NEXT_PUBLIC_FLEET_URL=http://localhost:8000/api/v1/fleet
+      - NEXT_PUBLIC_AI_URL=http://localhost:8000/api/v1/ai
+      - NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws
+    ports:
+      - "3000:3000"
+    volumes:
+      - ../../frontend/web-app:/app:ro
+      - /app/node_modules
+      - /app/.next
+    networks:
+      - kriyo-network
+    command: npm run dev
+
+  admin-console:
+    build:
+      context: ../../frontend/admin-console
+      dockerfile: Dockerfile
+      target: development
+    container_name: kriyo-admin-console
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_ADMIN_API_URL=http://localhost:8000/api/v1/admin
+    ports:
+      - "3002:3000"
+    volumes:
+      - ../../frontend/admin-console:/app:ro
+      - /app/node_modules
+      - /app/.next
+    networks:
+      - kriyo-network
+    command: npm run dev
+
+# ===========================================================================
+# NETWORKS
+# ===========================================================================
+
+networks:
+  kriyo-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+# ===========================================================================
+# VOLUMES
+# ===========================================================================
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  zookeeper_data:
+  zookeeper_logs:
+  minio_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  tempo_data:
+  alertmanager_data:
+  ap_exports:
+  ai_models:

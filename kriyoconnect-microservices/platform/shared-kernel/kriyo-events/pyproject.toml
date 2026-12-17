@@ -1,0 +1,28 @@
+[project]
+name = "kriyo-events"
+version = "0.1.0"
+description = "Domain event definitions for KriyoConnect microservices"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.5.0",
+    "kriyo-shared @ file://../kriyo-shared",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["kriyo_events*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

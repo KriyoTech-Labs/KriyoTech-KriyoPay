@@ -2,6 +2,16 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from business_analytics.views import AnalyticsOverview
 from .workspace_search import WorkspaceSearch
+from .ml_api import (
+    MLInvoiceSuggestions,
+    DuplicateInvoiceStatus,
+    MLInvoiceFeedback,
+    PendingFeedbackList,
+    ValidFeedbackList,
+    CheckRetrainStatus,
+    CashFlowForecast,
+    VendorOutstanding,
+)
 from .views import InvoiceViewSet, Me, MyWorkspaces, Branches, BranchAssignments, TenantSettings, Summary, ExceptionList, ExceptionResolve, ExceptionAssign, MatchRun, POs, PODetail, POPrintView, PORevisions, GRNs, GRNDetail, GRNPrintView, AuditRecords, InviteUser, AcceptInvitation, UserList
 from vendors.views import VendorCollection, VendorDetail
 from procurement.imports import PurchaseOrderImport, GRNImport
@@ -165,6 +175,14 @@ urlpatterns = [
     path("webhooks/deliveries/<uuid:delivery_id>/retry", WebhookDeliveryRetry.as_view()),
     path("ai-review/settings", AIReviewSettings.as_view()),
     path("ai-review/suggestions", AIInvoiceReview.as_view()),
+    path("invoices/<uuid:invoice_id>/ml-suggestions", MLInvoiceSuggestions.as_view(), name="invoice-ml-suggestions"),
+    path("invoices/<uuid:invoice_id>/duplicate-status", DuplicateInvoiceStatus.as_view(), name="invoice-duplicate-status"),
+    path("invoices/<uuid:invoice_id>/feedback", MLInvoiceFeedback.as_view(), name="invoice-feedback"),
+    path("invoices/feedback/pending", PendingFeedbackList.as_view(), name="pending-feedback"),
+    path("invoices/feedback/valid", ValidFeedbackList.as_view(), name="valid-feedback"),
+    path("invoices/feedback/retrain-status", CheckRetrainStatus.as_view(), name="retrain-status"),
+    path("cash-flow/forecast", CashFlowForecast.as_view(), name="cash-flow-forecast"),
+    path("cash-flow/vendor-outstanding/<uuid:vendor_id>", VendorOutstanding.as_view(), name="vendor-outstanding"),
     path("api-keys", APIKeyManagement.as_view()), path("api-keys/<uuid:key_id>", APIKeyManagement.as_view()),
     path("external/invoices", ExternalInvoiceAPI.as_view()),
     path("webhooks", WebhookSubscriptions.as_view()), path("webhooks/<uuid:endpoint_id>", WebhookSubscriptions.as_view()),

@@ -1,0 +1,34 @@
+{{- /*
+  ServiceMonitor template for Prometheus scraping
+*/ -}}
+{{- $serviceName := .Chart.Name -}}
+{{- $service := index .Values $serviceName -}}
+{{- if not $service.enabled -}}
+{{- else if not .Values.global.monitoring.enabled -}}
+{{- else -}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $serviceName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kriyoconnect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $serviceName }}
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      {{- include "kriyoconnect.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: {{ $serviceName }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.global.monitoring.prometheus.scrapeInterval | default "30s" }}
+      scrapeTimeout: 10s
+      scheme: http
+      tlsConfig:
+        insecureSkipVerify: true
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.global.namespace }}
+{{- end }}

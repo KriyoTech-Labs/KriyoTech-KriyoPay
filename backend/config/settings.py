@@ -25,6 +25,9 @@ DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
 ALLOWED_HOSTS = os.getenv(
     'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,app.kriyopay.com,api.kriyopay.com,kriyopay.com'
 ).split(',')
+# ML Feedback Loop Configuration
+MIN_FEEDBACK_FOR_RETRAIN = 20  # Minimum approved feedback items before model retraining
+
 INSTALLED_APPS = [
     'partners',
     'django.contrib.admin',
@@ -38,7 +41,6 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
     'django_filters',
-    'drf_spectacular',
     'storages',
     'channels',
     'django_prometheus',
@@ -321,7 +323,6 @@ REST_FRAMEWORK = {
         "gps_webhook": os.getenv("API_THROTTLE_GPS_WEBHOOK_RATE", "5000/hour"),
         "email_ingestion_webhook": os.getenv("API_THROTTLE_EMAIL_INGESTION_WEBHOOK_RATE", "500/hour"),
     },
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 SIMPLE_JWT = {
     'TOKEN_REFRESH_SERIALIZER': 'partners.authentication.KriyoPayTokenRefreshSerializer',
@@ -558,32 +559,7 @@ REST_FRAMEWORK.setdefault('DEFAULT_THROTTLE_RATES', {}).update(
     }
 )
 
-# DRF Spectacular (OpenAPI) Settings
-SPECTACULAR_SETTINGS = {
-    "TITLE": "KriyoConnect API",
-    "DESCRIPTION": "KriyoConnect Business Operations API v1",
-    "VERSION": "1.0.0",
-    "SERVE_INCLUDE_SCHEMA": False,
-    "SCHEMA_PATH_PREFIX": "/api/v1",
-    "COMPONENT_SPLIT_REQUEST": True,
-    "SORT_OPERATIONS": False,
-    "TAGS": [
-        {"name": "Authentication", "description": "Login, token refresh, password reset"},
-        {"name": "Invoices", "description": "Invoice management, exceptions, matching, approvals"},
-        {"name": "Vendors", "description": "Vendor management, POs, GRNs"},
-        {"name": "Payments", "description": "Payment register, payouts, Razorpay integration"},
-        {"name": "Fleet", "description": "Vehicle tracking, trips, maintenance, dispatch"},
-        {"name": "Admin Console", "description": "Plans, subscriptions, billing, companies"},
-        {"name": "Onboarding", "description": "Self-serve workspace creation and plan selection"},
-        {"name": "Billing Operations", "description": "Proration, invoices, Tally export, dunning"},
-        {"name": "Webhooks", "description": "Webhook subscriptions and delivery management"},
-        {"name": "Integrations", "description": "Gmail, ERP, WhatsApp, vendor portal"},
-        {"name": "Health", "description": "Health checks and system status"},
-        {"name": "White Label", "description": "White label configuration and domain management"},
-    ],
-    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
-    'POSTPROCESSING_HOOKS': ['drf_spectacular.hooks.postprocess_schema_enums'],
-}
+# DRF Spectacular (OpenAPI) - Removed
 
 # White Label Settings
 KRIYOPAY_CORE_DOMAINS = [

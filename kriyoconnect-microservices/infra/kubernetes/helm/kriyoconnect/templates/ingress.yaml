@@ -1,0 +1,53 @@
+{{- /*
+  Ingress template for KriyoConnect microservices
+*/ -}}
+{{- $serviceName := .Chart.Name -}}
+{{- $service := index .Values $serviceName -}}
+{{- if not $service.enabled -}}
+{{- else if not $service.ingress.enabled -}}
+{{- else -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $serviceName }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "kriyoconnect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: {{ $serviceName }}
+  annotations:
+    {{- range $key, $value := $service.ingress.annotations }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+    {{- if .Values.global.serviceMesh.enabled }}
+    kubernetes.io/ingress.class: {{ $service.ingress.className | default "istio" }}
+    {{- else }}
+    kubernetes.io/ingress.class: {{ $service.ingress.className | default "nginx" }}
+    {{- end }}
+spec:
+  ingressClassName: {{ $service.ingress.className | default "nginx" }}
+  {{- if $service.ingress.tls }}
+  tls:
+    {{- range $tls := $service.ingress.tls }}
+    - hosts:
+        {{- range $host := $tls.hosts }}
+        - {{ $host }}
+        {{- end }}
+      secretName: {{ $tls.secretName }}
+    {{- end }}
+  {{- end }}
+  rules:
+    {{- range $rule := $service.ingress.hosts }}
+    - host: {{ $rule.host }}
+      http:
+        paths:
+          {{- range $path := $rule.paths }}
+          - path: {{ $path.path }}
+            pathType: {{ $path.pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ $serviceName }}
+                port:
+                  number: {{ $path.port.number | default $.Values.global.defaultServicePort | default 8000 }}
+          {{- end }}
+    {{- end }}
+{{- end }}

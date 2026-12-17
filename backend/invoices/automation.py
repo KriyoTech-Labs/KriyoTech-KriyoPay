@@ -2,7 +2,7 @@
 
 import logging
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from uuid import uuid4
 
 from django.conf import settings
@@ -15,6 +15,7 @@ from admin_console.services import has_feature
 from audit.models import AuditLog
 from invoices.models import Invoice
 from notifications.models import Notification
+from invoices.gl_coding import predict_gl_code, predict_cost_center, detect_duplicate
 
 logger = logging.getLogger(__name__)
 EDITABLE = {Invoice.Status.REVIEW_REQUIRED, Invoice.Status.EXCEPTION, Invoice.Status.MATCHED}
@@ -147,7 +148,9 @@ def advance_workflow(invoice_id, run_id):
         )
     ):
         return _state(
-            invoice, 'NEEDS_ATTENTION', 'Company billing or access must be restored before automatic processing.'
+            invoice,
+            'NEEDS_ATTENTION',
+            'Company billing or access must be restored before automatic processing.',
         )
     if not all(has_feature(tenant, key) for key in ['invoice_upload', 'po_grn_matching', 'approval_workflow']):
         return _state(
@@ -245,6 +248,7 @@ def advance_workflow(invoice_id, run_id):
 
     from approvals.workflow import submit_for_approval
     from matching.services import run_matching
+    from invoices.gl_coding import predict_gl_code, predict_cost_center, detect_duplicate
 
     # Separate savepoint: a business exception rolls back partial approval writes only.
     run_matching(invoice)
@@ -266,6 +270,99 @@ def advance_workflow(invoice_id, run_id):
             recheck_after=(timezone.now() + timedelta(minutes=5)).isoformat(),
             notification_roles=sorted(roles),
         )
+
+    # ── GL Coding & Cost Center Prediction ───────────────────────────────
+    gl_prediction = predict_gl_code(invoice)
+    cc_prediction = predict_cost_center(invoice)
+
+    # Store GL coding results in automation state
+    if gl_prediction['gl_code']:
+        invoice.automation['suggested_gl_account'] = gl_prediction['gl_code']
+        invoice.automation['gl_account_confidence'] = gl_prediction['confidence']
+        invoice.automation['gl_account_explanation'] = gl_prediction['explanation']
+        invoice.automation['gl_account_alternatives'] = gl_prediction.get('alternatives', [])
+    if cc_prediction['cost_center']:
+        invoice.automation['suggested_cost_center'] = cc_prediction['cost_center']
+        invoice.automation['cost_center_confidence'] = cc_prediction['confidence']
+        invoice.automation['cost_center_explanation'] = cc_prediction.get('explanation', '')
+
+    invoice.save(update_fields=['automation', 'updated_at'])
+
+    # ── Duplicate Detection ─────────────────────────────────────────────
+    dup_result = detect_duplicate(invoice)
+
+    # Store duplicate detection results in automation state
+    invoice.automation['duplicate_check'] = {
+        'is_duplicate': dup_result['is_duplicate'],
+        'duplicate_type': dup_result['duplicate_type'],
+        'confidence': dup_result['confidence'],
+        'candidate': dup_result.get('candidate'),
+        'reasons': dup_result.get('reasons', []),
+    }
+
+    # If exact invoice number duplicate detected pending review, pause workflow
+    if dup_result['is_duplicate'] and dup_result['duplicate_type'] == 'EXACT_INVOICE_NUMBER_PENDING':
+        invoice.automation['status'] = 'DUPLICATE_PENDING_REVIEW'
+        invoice.save(update_fields=['automation', 'updated_at'])
+        # Create audit log for duplicate review
+        from audit.models import AuditLog
+        from accounts.models import Membership
+        from django.db import transaction as db_transaction
+
+        notification_roles = ['OWNER', 'FINANCE']
+        members = Membership.objects.filter(
+            tenant=invoice.tenant, is_active=True, user__is_active=True, role__in=notification_roles
+        ).select_related('user')
+        for member in members:
+            payload = {
+                'title': 'Duplicate invoice detected',
+                'body': f'Invoice {invoice.invoice_number} may be a duplicate of invoice {dup_result["candidate"]}. Review required.',
+                'link': '/exceptions',
+                'invoice_id': str(invoice.pk),
+                'category': 'invoices',
+            }
+            Notification.objects.get_or_create(
+                tenant=invoice.tenant,
+                recipient=member.user,
+                channel='IN_APP',
+                payload=payload,
+                defaults={'status': 'UNREAD'},
+            )
+        return _state(
+            invoice,
+            'DUPLICATE_PENDING_REVIEW',
+            'Duplicate invoice detected. Review required before proceeding.',
+            notification_roles=sorted(notification_roles),
+        )
+
+    # If near-duplicate, log warning but continue
+    if dup_result['is_duplicate'] and dup_result['duplicate_type'] == 'NEAR_DUPLICATE':
+        # Log the duplicate detection
+        from audit.models import AuditLog
+        AuditLog.objects.create(
+            tenant=invoice.tenant,
+            action='DUPLICATE_DETECTED',
+            object_type='Invoice',
+            object_id=str(invoice.pk),
+            metadata={
+                'duplicate_type': dup_result['duplicate_type'],
+                'confidence': dup_result['confidence'],
+                'candidate_invoice': dup_result.get('candidate'),
+                'reasons': dup_result.get('reasons', []),
+            },
+        )
+        # Add warning to automation state
+        if 'warnings' not in invoice.automation:
+            invoice.automation['warnings'] = []
+        invoice.automation['warnings'].append(
+            {
+                'type': 'near_duplicate',
+                'message': f'Near-duplicate detected (confidence {dup_result["confidence"]:.2f}): {", ".join(dup_result.get("reasons", []))}',
+                'candidate_invoice': dup_result.get('candidate'),
+            }
+        )
+        invoice.save(update_fields=['automation', 'updated_at'])
+
     try:
         with transaction.atomic():
             result = submit_for_approval(invoice)
