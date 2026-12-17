@@ -8,6 +8,13 @@ export type ReconciliationOverview = {
     vendor_discrepancies: Array<{ vendor: string; count: number }>;
     duplicate_trends: Array<{ kind: string; count: number }>;
     spend_leakage: Array<{ code: string; count: number; amount: string }>;
+    potential_duplicates?: Array<{
+      id: string;
+      invoice_number: string;
+      vendor_name: string;
+      dupe_type: string;
+      confidence?: number | null;
+    }>;
   };
 };
 

@@ -22,11 +22,10 @@ export function GLCodeSuggestionRow({ glCode, glName, confidence, alternatives, 
       />
       <Typography variant="body2">{glName}</Typography>
       <StatusBadge
-        tone={confidence >= 0.8 ? "success" : confidence >= 0.6 ? "warning" : "error"}
-        size="small"
-      >
-        {confidence >= 0.8 ? "High" : confidence >= 0.6 ? "Medium" : "Low"}
-      </StatusBadge>
+        status={confidence >= 0.8 ? "High confidence" : confidence >= 0.6 ? "Medium confidence" : "Low confidence"}
+        tone={confidence >= 0.8 ? "success" : confidence >= 0.6 ? "warning" : "critical"}
+        label={confidence >= 0.8 ? "High" : confidence >= 0.6 ? "Medium" : "Low"}
+      />
       {alternatives && alternatives.length > 0 && (
         <Stack direction="row" spacing={1}>
           {alternatives.map((a, i) => (

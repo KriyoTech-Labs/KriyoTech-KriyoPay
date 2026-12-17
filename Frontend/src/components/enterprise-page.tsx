@@ -6,13 +6,14 @@ import { EmptyState } from "@/components/empty-state";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { useLanguage } from "@/components/language-provider";
 
-export function EnterpriseHeading({ title, titleIcon, description, actions, className }: {
-  title: string; titleIcon?: ReactNode; description?: string; actions?: ReactNode; className?: string;
+export function EnterpriseHeading({ eyebrow, title, titleIcon, description, actions, className }: {
+  eyebrow?: string; title: string; titleIcon?: ReactNode; description?: string; actions?: ReactNode; className?: string;
 }) {
   const { t } = useLanguage();
   return <Box component="header" className={className}
     sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: "12px 24px", minWidth: 0 }}>
     <Box sx={{ minWidth: 0 }}>
+      {eyebrow && <Typography variant="overline" color="text.secondary">{t(eyebrow)}</Typography>}
       <Typography component="h1" variant="h4"
         sx={{ display: "flex", alignItems: "center", gap: 1.5, overflowWrap: "anywhere", fontWeight: 700 }}>{titleIcon}{t(title)}</Typography>
       {description && <Typography color="text.secondary" sx={{ mt: 0.75 }}>{t(description)}</Typography>}

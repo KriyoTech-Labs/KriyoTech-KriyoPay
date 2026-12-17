@@ -1,7 +1,7 @@
 /** Accounts Payable Feature - Main exports */
 
-export { APInvoiceInboxPage } from "./app/(dashboard)/ap/invoice-inbox";
-export { APInvoiceProcessingPage } from "./app/(dashboard)/ap/invoice-processing";
+export { default as APInvoiceInboxPage } from "@/app/(dashboard)/ap/invoice-inbox/page";
+export { default as APInvoiceProcessingPage } from "@/app/(dashboard)/ap/invoice-processing/[id]/page";
 export { GLCodeSuggestionRow } from "./components/GLCodeSuggestionRow";
 export { DuplicateWarningBanner } from "./components/DuplicateWarningBanner";
 export * from "./components";

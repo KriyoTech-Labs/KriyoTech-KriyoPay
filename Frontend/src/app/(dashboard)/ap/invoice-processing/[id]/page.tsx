@@ -37,9 +37,9 @@ import { DuplicateWarningBanner } from "@/features/ap/components/DuplicateWarnin
 
 const outcomeTones: Record<string, StatusTone> = {
   MATCHED: "success",
-  EXCEPTION: "error",
+  EXCEPTION: "critical",
   REVIEW_REQUIRED: "warning",
-  REJECTED: "info",
+  REJECTED: "information",
 };
 
 const methodLabels: Record<string, string> = {
@@ -57,7 +57,7 @@ const confidenceBandLabels: Record<string, string> = {
 };
 
 export default function APInvoiceProcessingPage() {
-  const { id } = useParams();
+  const id = useParams<{ id: string }>()?.id ?? "";
   const [invoice, setInvoice] = useState<any>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -75,7 +75,9 @@ export default function APInvoiceProcessingPage() {
     }
   }, [id]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   if (loading) {
     return <Box><LinearProgress sx={{ mb: 2 }} />Loading invoice…</Box>;
@@ -90,13 +92,6 @@ export default function APInvoiceProcessingPage() {
   }
 
   // Status tone mapping
-  const outcomeTones: Record<string, StatusTone> = {
-    MATCHED: "success",
-    EXCEPTION: "error",
-    REVIEW_REQUIRED: "warning",
-    REJECTED: "info",
-  };
-
   // Method icon mapping
   const methodIcons: Record<string, string> = {
     EXACT: "RuleIcon",
@@ -158,9 +153,7 @@ export default function APInvoiceProcessingPage() {
           </Box>
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Typography variant="body2" color="text.secondary">Status</Typography>
-            <StatusBadge tone={outcomeTones[invoice.status as keyof StatusTone] || "default"}>
-              {invoice.status}
-            </StatusBadge>
+            <StatusBadge status={invoice.status} tone={outcomeTones[invoice.status] ?? "neutral"} />
           </Box>
         </Box>
 

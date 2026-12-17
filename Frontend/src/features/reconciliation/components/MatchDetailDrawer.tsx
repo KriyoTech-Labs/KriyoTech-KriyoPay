@@ -381,7 +381,7 @@ export function MatchDetailDrawer({ match, open, onClose, onDecision }: MatchDet
           </Card>
 
           {/* Explanation */}
-          {match.explanation && Object.keys(match.explanation).length > 0 && (
+          {Boolean(match.explanation && Object.keys(match.explanation).length > 0) && (
             <Card>
               <CardContent>
                 <div>
@@ -395,12 +395,12 @@ export function MatchDetailDrawer({ match, open, onClose, onDecision }: MatchDet
                     <Chip key={i} label={code} color="warning" variant="outlined" size="small" />
                   ))}
                 </Box>
-                {match.explanation.pending_duplicate_review && (
+                {Boolean(match.explanation.pending_duplicate_review) && (
                   <Alert severity="info" sx={{ width: "100%" }}>
                     {t("Pending duplicate review")}
                   </Alert>
                 )}
-                {match.explanation.note && (
+                {Boolean(match.explanation.note) && (
                   <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
                     {String(match.explanation.note)}
                   </Typography>
