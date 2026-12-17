@@ -1,11 +1,13 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import {
   Alert,
   Box,
   Button,
+  Grid,
   LinearProgress,
   Stack,
   Table,
@@ -30,8 +32,7 @@ import { useLanguage } from "@/components/language-provider";
 import { StatusBadge, type StatusTone } from "@/components/status-badge";
 import { reconciliationApi } from "@/features/reconciliation/api";
 
-import { KpiCard, ReconciliationHeader } from "@/features/ap/components";
-import { GLCodeSuggestionRow } from "@/features/ap/components/GLCodeSuggestionRow";
+import { ReconciliationHeader } from "@/features/ap/components";
 import { DuplicateWarningBanner } from "@/features/ap/components/DuplicateWarningBanner";
 
 const outcomeTones: Record<string, StatusTone> = {
@@ -166,7 +167,7 @@ export default function APInvoiceProcessingPage() {
         {/* Invoice Details Card */}
         <Box sx={{ p: 2, border: 1, borderColor: "divider", borderRadius: 2, my: 2 }}>
           <Typography variant="h6" sx={{ display: "flex", alignItems: "center", gap: 1, my: 1 }}>
-            < /* Invoice Icon */ /> {t("Invoice Details")}
+            {t("Invoice Details")}
           </Typography>
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -203,7 +204,7 @@ export default function APInvoiceProcessingPage() {
             {suggested_gl_account && (
               <Box sx={{ p: 1, borderRadius: 1, bgcolor: "primary.light", color: "primary.main", my: 1 }}>
                 <Typography variant="body2" sx={{ fontWeight: 500, color: "primary.main" }}>
-                  < /* RuleIcon */ /> Suggested GL Account: {suggested_gl_account}
+                  Suggested GL Account: {suggested_gl_account}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">{gl_account_explanation}</Typography>
                 {gl_account_alternatives && gl_account_alternatives.length > 0 && (
@@ -218,7 +219,7 @@ export default function APInvoiceProcessingPage() {
             {suggested_cost_center && (
               <Box sx={{ p: 1, borderRadius: 1, bgcolor: "secondary.light", color: "secondary.main", my: 1 }}>
                 <Typography variant="body2" sx={{ fontWeight: 500, color: "secondary.main" }}>
-                  < /* FolderIcon */ /> Suggested Cost Center: {suggested_cost_center}
+                  Suggested Cost Center: {suggested_cost_center}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">{cost_center_explanation}</Typography>
               </Box>
@@ -230,7 +231,7 @@ export default function APInvoiceProcessingPage() {
         {invoice.explanation && Object.keys(invoice.explanation).length > 0 && (
           <MainCard>
             <Typography variant="h6" sx={{ display: "flex", alignItems: "center", gap: 1, my: 1 }}>
-              < /* InfoIcon */ /> {t("Match Explanation")}
+              {t("Match Explanation")}
             </Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, my: 1 }}>
               {((invoice.explanation as Record<string, unknown>).blocking_codes as string[] | undefined)?.map((code, i) => (
@@ -256,12 +257,12 @@ export default function APInvoiceProcessingPage() {
         {/* Action Buttons */}
         <Box sx={{ my: 3, display: "flex", gap: 2, flexWrap: "wrap" }}>
           {invoice.status === "AWAITING_APPROVAL" && (
-            <Button variant="contained" startIcon={< /* ApprovedIcon */ />} onClick={() => window.alert("Approve clicked")}>
+            <Button variant="contained" onClick={() => window.alert("Approve clicked")}>
               {t("Approve")}
             </Button>
           )}
           {invoice.status === "NEEDS_ATTENTION" && (
-            <Button variant="outlined" color="error" startIcon={< /* RejectedIcon *//>} onClick={() => window.alert("Reject clicked")}>
+            <Button variant="outlined" color="error" onClick={() => window.alert("Reject clicked")}>
               {t("Reject")}
             </Button>
           )}

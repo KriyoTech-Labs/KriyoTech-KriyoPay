@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { MainCard } from "@/mantis";
 
 export default function APPage() {
@@ -14,10 +14,10 @@ export default function APPage() {
           </Typography>
           <Stack direction="row" spacing={2}>
             <Button component={Link} href="/ap/invoices/inbox" variant="outlined">
-              < /* MailIcon */ /> Invoice Inbox
+              Invoice Inbox
             </Button>
             <Button component={Link} href="/ap/analytics" variant="outlined">
-              < /* ChartNoAxesColumnIcon */ /> Analytics
+              Analytics
             </Button>
           </Stack>
           <Typography color="text.secondary" sx={{ my: 1 }}>

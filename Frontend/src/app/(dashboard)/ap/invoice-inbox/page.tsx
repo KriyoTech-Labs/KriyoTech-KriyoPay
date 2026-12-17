@@ -16,7 +16,6 @@ import {
   Typography,
 } from "@mui/material";
 import { MainCard } from "@/mantis";
-import { apiFetch } from "@/lib/api";
 import { KpiCard, ReconciliationHeader, StatusChip } from "@/features/ap/components";
 import { reconciliationApi, type ReconciliationOverview } from "@/features/reconciliation/api";
 
@@ -52,11 +51,9 @@ export default function APInvoiceInboxPage() {
         description="Centralized invoice intake with intelligent processing, GL coding, and duplicate detection."
         actions={<Stack direction="row" spacing={1}>
           <Button component={Link} href="/ap/invoices/upload" variant="outlined">
-            <Icon>Upload</Icon>
             Upload Invoice
           </Button>
           <Button component={Link} href="/ap/invoices/pending" variant="contained">
-            <Icon>Pending</Icon>
             Process
           </Button>
           <Button component={Link} href="/ap/analytics" variant="contained">Analytics</Button>
@@ -85,18 +82,18 @@ export default function APInvoiceInboxPage() {
           </MainCard>
           <MainCard title="Exception categories">
             <Table size="small"><TableBody>{data.charts.exception_categories.map(row => (
-              <TableRow key={row.code}><TableCell>{row.code.replaceAll("_", " ")}</TableCell><TableCell align="right">{row.count}</TableRow>
+              <TableRow key={row.code}><TableCell>{row.code.replaceAll("_", " ")}</TableCell><TableCell align="right">{row.count}</TableCell></TableRow>
             ))}</TableBody></Table>
           </MainCard>
           <MainCard title="Spend leakage signals">
             <Table size="small"><TableBody>{data.charts.spend_leakage.map(row => (
-              <TableRow key={row.code}><TableCell>{row.code.replaceAll("_", " ")}</TableCell><TableCell align="right">{row.count} · {row.amount}</TableRow>
+              <TableRow key={row.code}><TableCell>{row.code.replaceAll("_", " ")}</TableCell><TableCell align="right">{row.count} · {row.amount}</TableCell></TableRow>
             ))}</TableBody></Table>
           </MainCard>
           <MainCard title="Vendor discrepancies" secondary={<StatusChip value="REVIEW_REQUIRED" />}>
             <Table size="small"><TableHead><TableRow><TableCell>Vendor</TableCell><TableCell align="right">Exceptions</TableCell></TableRow></TableHead>
               <TableBody>{data.charts.vendor_discrepancies.map((row, index) => (
-                <TableRow key={`${row.vendor}-${index}`}><TableCell>{row.vendor}</TableCell><TableCell align="right">{row.count}</TableRow>
+                <TableRow key={`${row.vendor}-${index}`}><TableCell>{row.vendor}</TableCell><TableCell align="right">{row.count}</TableCell></TableRow>
               ))}</TableBody>
             </Table>
           </MainCard>
