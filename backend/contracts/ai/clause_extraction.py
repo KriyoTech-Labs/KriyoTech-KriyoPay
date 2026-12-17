@@ -11,8 +11,6 @@ import logging
 import re
 from typing import List, Dict, Any, Optional, Tuple
 
-import numpy as np
-
 from contracts.models import (
     Contract,
     ContractDocument,

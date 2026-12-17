@@ -1,6 +1,6 @@
 """Machine learning engine for GL account coding and duplicate detection.
 
-Uses scikit-learn, joblib, and rapidfuzz for organization-aware predictions.
+Uses RapidFuzz for organization-aware fuzzy matching.
 Never auto-approves invoices or executes payments based solely on ML output.
 """
 
@@ -9,9 +9,7 @@ from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
 
-import joblib
-import numpy as np
-from rapidfuzz import fuzz, process
+from rapidfuzz import fuzz
 
 from django.conf import settings
 from django.db import transaction
