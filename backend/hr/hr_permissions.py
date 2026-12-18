@@ -3,6 +3,7 @@ from rest_framework.permissions import BasePermission
 
 from accounts.models import Membership
 from admin_console.kriyohr_products import subscription_access, workspace_hr_subscription
+from admin_console.services import entitlements_for
 from tenants.models import Tenant
 
 from .models import HREmployee
@@ -41,7 +42,32 @@ class KriyoHREntitlement(KriyoHRBillingMembership):
             raise PermissionDenied('HR role or workspace owner permission required.')
         if not subscription_access(request.kriyohr_subscription):
             raise PermissionDenied(self.message)
+        feature = hr_feature_for_path(request.path)
+        if feature and not entitlements_for(request.tenant)['features'].get(feature, {}).get('enabled', False):
+            raise PermissionDenied('This KriyoHR feature is disabled for your company.')
         return True
+
+
+def hr_feature_for_path(path):
+    path = path.split('/api/v1/hr/', 1)[-1].strip('/')
+    prefixes = {
+        'employee_management': ('employees', 'departments', 'designations', 'assets', 'documents', 'forms'),
+        'attendance_tracking': ('attendance', 'shifts', 'shift-assignments', 'timesheets', 'overtime-requests'),
+        'leave_management': ('leave', 'loans'),
+        'payroll_processing': ('payroll/runs', 'payroll/statements', 'payroll/workweek', 'tax-declarations', 'reimbursements'),
+        'compensation_management': ('payroll/salaries', 'payroll/components', 'payroll/employee-components'),
+        'performance_review': ('performance', 'certifications', 'surveys', 'training', 'announcements', 'grievances', 'helpdesk'),
+        'recruitment_management': ('recruitment',),
+        'onboarding': ('onboarding',),
+        'offboarding': ('offboarding',),
+        'hr_reports': ('dashboard',),
+    }
+    matches = sorted(
+        ((len(root), feature) for feature, roots in prefixes.items()
+         for root in roots if path == root or path.startswith(root + '/')),
+        reverse=True,
+    )
+    return matches[0][1] if matches else None
 
 
 class KriyoHRLeaveAccess(BasePermission):
@@ -69,6 +95,11 @@ class KriyoHRLeaveAccess(BasePermission):
         subscription = workspace_hr_subscription(membership.tenant)
         if not subscription_access(subscription):
             raise PermissionDenied('An active KriyoHR subscription or trial is required.')
+        feature = hr_feature_for_path(request.path)
+        if feature and not entitlements_for(membership.tenant)['features'].get(feature, {}).get('enabled', False):
+            raise PermissionDenied('This KriyoHR feature is disabled for your company.')
+        if not entitlements_for(membership.tenant)['features'].get('employee_self_service', {}).get('enabled', False):
+            raise PermissionDenied('KriyoHR employee self-service is disabled for your company.')
         employee = HREmployee.objects.filter(tenant=membership.tenant, user=request.user, status=HREmployee.Status.ACTIVE).select_related('manager').first()
         if not employee:
             raise PermissionDenied(self.message)

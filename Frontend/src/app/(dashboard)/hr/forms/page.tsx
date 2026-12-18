@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { EnterpriseHeading } from "@/components/enterprise-page";
+import { ClipboardList, FileJson, FileText, Search } from "lucide-react";
+import { HRWorkspaceHeader, HRPanelHeading, hrField as field, hrCard, hrButton } from "@/components/hr-workspace";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
 import { apiFetch } from "@/lib/api";
 
 type FormTemplate = { id: string; name: string; description: string; schema_json: string; is_active: boolean; created_at: string };
-const field = "mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 export default function HRFormsPage() {
   const { t } = useLanguage();
@@ -43,22 +43,38 @@ export default function HRFormsPage() {
     finally { setBusy(false); }
   }
 
-  return <main className="w-full min-w-0 px-5 py-8 md:px-8">
-    <EnterpriseHeading title={t("HR forms")} description={t("Review workspace form templates. HR owners can define field schemas; form submissions are not enabled in this slice.")} />
-    {message && <div className="mt-4"><WorkflowFeedback message={message} onRefresh={() => void load()} /></div>}
-    {loading ? <div className="mt-5"><ContentSkeleton variant="table" label={t("Loading forms")}/></div> : <div className="mt-5 grid gap-5 xl:grid-cols-2">
-      <section className="rounded-xl border border-line bg-white p-5 shadow-card">
-        <h2 className="text-base font-bold">{t("Form templates")}</h2>
-        {forms.length === 0 ? <p className="py-5 text-sm text-slate-500">{t("No form templates found.")}</p> : <ul className="mt-3 divide-y divide-line">{forms.map(item => <li key={item.id} className="py-3 text-sm"><div className="flex items-start justify-between gap-3"><span><strong>{item.name}</strong>{item.description && <span className="mt-1 block text-slate-600">{item.description}</span>}</span><span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">{t(item.is_active ? "Active" : "Inactive")}</span></div><details className="mt-2"><summary className="cursor-pointer text-xs font-semibold text-slate-600">{t("View field schema")}</summary><pre className="mt-2 overflow-x-auto rounded-md bg-slate-50 p-3 text-xs">{item.schema_json}</pre></details></li>)}</ul>}
+  const [search, setSearch] = useState("");
+  const [activeOnly, setActiveOnly] = useState(false);
+  const visible = forms.filter(item => (!activeOnly || item.is_active) && (item.name + " " + item.description).toLowerCase().includes(search.trim().toLowerCase()));
+
+  return <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+    <HRWorkspaceHeader title="HR forms" description="Organize workspace form templates and their field definitions." metrics={[
+      { label: "Total templates", value: forms.length, icon: ClipboardList },
+      { label: "Active templates", value: forms.filter(item => item.is_active).length, icon: FileText },
+      { label: "Inactive templates", value: forms.filter(item => !item.is_active).length, icon: FileJson },
+    ]}/>
+    {message && <WorkflowFeedback message={message} onRefresh={() => void load()}/>}
+    {loading ? <ContentSkeleton variant="cards" label={t("Loading forms")}/> : <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.8fr)]">
+      <section className={hrCard}>
+        <HRPanelHeading title="Form templates" description="Browse templates and inspect their field schemas." icon={ClipboardList}/>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-slate-500"><Search size={16}/><input aria-label={t("Search templates")} placeholder={t("Search templates")} value={search} onChange={event => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
+          <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600"><input type="checkbox" checked={activeOnly} onChange={event => setActiveOnly(event.target.checked)} className="accent-emerald-700"/>{t("Active only")}</label>
+        </div>
+        <div className="mt-4 space-y-3">{visible.map(item => <article key={item.id} className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold text-slate-900">{item.name}</h3><span className={item.is_active ? "rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800" : "rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600"}>{t(item.is_active ? "Active" : "Inactive")}</span></div>
+          {item.description && <p className="mt-2 text-sm text-slate-600">{item.description}</p>}
+          <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-emerald-800">{t("View field schema")}</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-white p-3 text-xs">{item.schema_json}</pre></details>
+        </article>)}{!visible.length && <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">{t("No form templates found.")}</p>}</div>
       </section>
-      <section className="rounded-xl border border-line bg-white p-5 shadow-card">
-        <h2 className="text-base font-bold">{t("Create form template (HR)")}</h2>
-        <p className="mt-1 text-xs text-slate-500">{t("Schema JSON is configuration only. Do not place employee responses or personal data here. The API permits creation only for workspace HR and owners.")}</p>
-        <form onSubmit={event => void createForm(event)} className="mt-4 grid gap-3">
+      <section className={hrCard}>
+        <HRPanelHeading title="Create form template (HR)" description="Define a template for your workspace." icon={FileJson}/>
+        <p className="mt-4 rounded-xl bg-emerald-50/60 p-3 text-xs leading-5 text-slate-600">{t("Schema JSON is configuration only. Do not place employee responses or personal data here. The API permits creation only for workspace HR and owners.")}</p>
+        <form onSubmit={event => void createForm(event)} className="mt-4 grid gap-4">
           <label className="text-xs font-semibold text-slate-600">{t("Form name")}<input name="name" required minLength={2} maxLength={120} className={field}/></label>
-          <label className="text-xs font-semibold text-slate-600">{t("Description")}<textarea name="description" maxLength={1000} rows={2} className={`${field} py-2`}/></label>
-          <label className="text-xs font-semibold text-slate-600">{t("Field schema (JSON)")}<textarea name="schema_json" required maxLength={5000} minLength={2} defaultValue="[]" rows={8} className={`${field} font-mono text-xs py-2`}/></label>
-          <button disabled={busy} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Save template")}</button>
+          <label className="text-xs font-semibold text-slate-600">{t("Description")}<textarea name="description" maxLength={1000} rows={2} className={field + " py-2"}/></label>
+          <label className="text-xs font-semibold text-slate-600">{t("Field schema (JSON)")}<textarea name="schema_json" required maxLength={5000} minLength={2} defaultValue="[]" rows={8} className={field + " font-mono text-xs py-2"}/></label>
+          <button disabled={busy} className={hrButton + " justify-self-start"}>{t("Save template")}</button>
         </form>
       </section>
     </div>}

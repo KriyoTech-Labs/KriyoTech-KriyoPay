@@ -67,10 +67,16 @@ export default function CompaniesDashboardPage() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     
+    // KriyoHR state
+    const [kriyohrPlan, setKriyohrPlan] = useState<"trail" | "standard" | "growth" | "enterprise">("trail");
+    const [grantKriyohrOpen, setGrantKriyohrOpen] = useState(false);
+    const [kriyohrTrialDays, setKriyohrTrialDays] = useState("14");
+    const [kriyohrReason, setKriyohrReason] = useState("");
+    
     // Dialogs
     const [detailCompany, setDetailCompany] = useState<Company | null>(null);
     const [actionCompany, setActionCompany] = useState<Company | null>(null);
-    const [actionType, setActionType] = useState<"suspend" | "extend_trial" | "change_plan" | "impersonate" | null>(null);
+    const [actionType, setActionType] = useState<"suspend" | "extend_trial" | "change_plan" | "impersonate" | "grant_kriyohr_trial" | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
     const [actionMessage, setActionMessage] = useState("");
 
@@ -98,7 +104,7 @@ export default function CompaniesDashboardPage() {
 
     useEffect(() => { void load(); }, [load]);
 
-    const handleAction = async (company: Company, type: "suspend" | "extend_trial" | "change_plan" | "impersonate") => {
+    const handleAction = async (company: Company, type: "suspend" | "extend_trial" | "change_plan" | "impersonate" | "grant_kriyohr_trial") => {
         setActionCompany(company);
         setActionType(type);
         setActionMessage("");
@@ -128,6 +134,19 @@ export default function CompaniesDashboardPage() {
                     break;
                 case "impersonate":
                     response = await apiFetch(`/admin/companies/${actionCompany.id}/impersonate`, { method: "POST" });
+                    break;
+                case "grant_kriyohr_trial":
+                    response = await apiFetch(`/admin/companies/${actionCompany.id}/products/kriyohr/trial`, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            trial_days: Number(kriyohrTrialDays),
+                            reason: kriyohrReason,
+                        }),
+                    });
+                    setGrantKriyohrOpen(false);
+                    setKriyohrPlan("trail");
+                    setKriyohrTrialDays("14");
+                    setKriyohrReason("");
                     break;
             }
             if (response && !response.ok) {
@@ -296,6 +315,7 @@ export default function CompaniesDashboardPage() {
                                             <button onClick={() => handleAction(company, "impersonate")} disabled={actionLoading} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-forest" title={t("Impersonate")}><Eye size={14} /></button>
                                             <button onClick={() => handleAction(company, "extend_trial")} disabled={actionLoading || company.subscription?.status !== "TRIAL"} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-blue-600" title={t("Extend trial")}><RotateCcw size={14} /></button>
                                             <button onClick={() => handleAction(company, "suspend")} disabled={actionLoading || company.subscription?.status === "SUSPENDED"} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-rose-600" title={t("Suspend")}><PauseCircle size={14} /></button>
+                                            <button onClick={() => handleAction(company, "grant_kriyohr_trial")} disabled={actionLoading || company.subscription?.status !== "ACTIVE"} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-forest" title={t("Grant KriyoHR Trial")}><Zap size={14} /></button>
                                         </div>
                                     </UiTd>
                                 </UiTableRow>
@@ -370,6 +390,63 @@ export default function CompaniesDashboardPage() {
                         <div className="mx-4 mb-4 flex justify-end gap-2">
                             <UiButton className="border px-3 py-2" onClick={() => { setActionCompany(null); setActionType(null); }} disabled={actionLoading}>{t("Cancel")}</UiButton>
                             <UiButton onClick={confirmAction} disabled={actionLoading} className={actionType === "suspend" ? "bg-rose-600 hover:bg-rose-700" : "bg-forest hover:bg-forest/90"}>{actionLoading ? t("Processing…") : t("Confirm")}</UiButton>
+                        </div>
+                    </DialogContent>
+                </Dialog>
+            )}
+
+            {/* KriyoHR Trial Grant Dialog */}
+            {grantKriyohrOpen && (
+                <Dialog open onOpenChange={next => { if (!next) { setGrantKriyohrOpen(false); setActionCompany(null); setActionType(null); } }}>
+                    <DialogContent className="max-w-sm">
+                        <DialogHeader>
+                            <DialogTitle>{t("Grant KriyoHR Trial to {name}", { name: actionCompany?.name })}</DialogTitle>
+                            <DialogDescription>{t("Select trial duration and provide a reason for the grant.")}</DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 p-4">
+                            <div>
+                                <label className="block text-xs font-medium mb-1">{t("Trial days")}</label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="365"
+                                    value={kriyohrTrialDays}
+                                    onChange={e => setKriyohrTrialDays(e.target.value)}
+                                    className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium mb-1">{t("Grant reason")}</label>
+                                <input
+                                    minLength={8}
+                                    maxLength={500}
+                                    value={kriyohrReason}
+                                    onChange={e => setKriyohrReason(e.target.value)}
+                                    className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal"
+                                />
+                            </div>
+                            <p className="text-xs text-slate-500">
+                                {t("The selected plan will be applied based on trial duration:")}
+                            </p>
+                            <ul className="list-disc pl-4 text-xs text-slate-500">
+                                <li>{t("1-14 days: Trail plan (5 employees max)")}</li>
+                                <li>{t("15-30 days: Standard plan (50 employees)")}</li>
+                                <li>{t("31-90 days: Growth plan (200 employees)")}</li>
+                                <li>{t("91+ days: Enterprise plan (9999 employees)")}</li>
+                            </ul>
+                        </div>
+                        <div className="mt-6 flex justify-end gap-2">
+                            <UiButton type="button" onClick={() => setGrantKriyohrOpen(false)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">{t("Cancel")}</UiButton>
+                            <UiButton
+                                onClick={() => {
+                                    setActionCompany(actionCompany);
+                                    setActionType("grant_kriyohr_trial");
+                                }}
+                                disabled={actionLoading}
+                                className="rounded-lg bg-forest px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                            >
+                                {actionLoading ? t("Granting…") : t("Grant KriyoHR Trial")}
+                            </UiButton>
                         </div>
                     </DialogContent>
                 </Dialog>

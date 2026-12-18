@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { useLanguage } from "@/components/language-provider";
@@ -11,11 +12,20 @@ import { useAdminIdentity } from "./admin-context";
 type CompanySummary = { planName?: string; status?: string; products?: ProductAccess };
 type ProductAccessScope = { planId: string; companyId?: never; summary?: never }
   | { companyId: string; planId?: never; summary?: CompanySummary };
-const sourceLabel = { company: "Company override", plan: "Subscription plan", default: "Platform default" } as const;
+const sourceLabel = {
+  company: "Company override",
+  plan: "Subscription plan",
+  default: "Platform default",
+  product_subscription: "KriyoHR subscription",
+} as const;
 const subscriptionLabels: Record<string, string> = {
   ONBOARDING: "Onboarding", TRIAL: "Trial", ACTIVE: "Active", PAST_DUE: "Past due", GRACE_PERIOD: "Grace period",
   SUSPENDED: "Suspended", CANCELLED: "Cancelled", CHURNED: "Churned",
 };
+const companyAccessProducts = [
+  ...iconProducts,
+  { slug: "kriyohr", name: "KriyoHR" },
+] as const;
 
 export function ProductAccessControls({ planId, companyId, summary, onSaved }: ProductAccessScope & { onSaved?: (products: ProductAccess) => void }) {
   const { t } = useLanguage();
@@ -80,12 +90,13 @@ export function ProductAccessControls({ planId, companyId, summary, onSaved }: P
         : "Set the default product access for companies on this plan. Company overrides take priority.")}</p>
       {products ? (
         <ul className="mt-3 divide-y divide-line">
-          {iconProducts.map(({ slug, name }) => {
+          {(companyId ? companyAccessProducts : iconProducts).map(({ slug, name }) => {
             const access = products[slug];
             return (
               <li key={slug} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
                 <span className="inline-flex min-w-28 flex-1 items-center gap-2 text-sm font-medium">
-                  <Image src={productIconUrl(slug)} alt="" width={20} height={20} />{name}
+                  {slug === "kriyohr" ? <UserRound size={20} aria-hidden="true" className="text-violet-700" />
+                    : <Image src={productIconUrl(slug)} alt="" width={20} height={20} />}{name}
                 </span>
                 {summary && access && <div className="flex min-w-44 flex-1 flex-wrap items-center gap-2 text-xs">
                   <span className={`rounded-md px-2 py-1 font-medium ${access.enabled ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
@@ -93,7 +104,11 @@ export function ProductAccessControls({ planId, companyId, summary, onSaved }: P
                   </span>
                   <span className="text-slate-600">{t(sourceLabel[access.source])}</span>
                 </div>}
-                {!access ? <span className="text-xs text-slate-600">{t("Unavailable")}</span> : companyId ? (
+                {!access ? <span className="text-xs text-slate-600">{t("Unavailable")}</span> : slug === "kriyohr" ? (
+                  access.enabled
+                    ? <span className="text-xs text-slate-600">{t("Manage HR modules in Feature access")}</span>
+                    : <a className="text-xs font-medium text-forest underline" href="/admin-console/companies-dashboard">{t("Grant a KriyoHR trial to activate")}</a>
+                ) : companyId ? (
                   <select aria-label={`${name} ${t("override")}`} className="rounded-lg border border-line px-2 py-1 text-sm" disabled={busy}
                     value={access.source === "company" ? String(access.enabled) : "inherit"}
                     onChange={event => void save(slug, event.target.value === "inherit" ? null : event.target.value === "true")}>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { EnterpriseHeading } from "@/components/enterprise-page";
+import { FileCheck2, FileText, IndianRupee, Search, ShieldCheck } from "lucide-react";
+import { HRWorkspaceHeader, HRPanelHeading, hrField as field, hrCard, hrButton, hrSecondary } from "@/components/hr-workspace";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
 import { apiFetch } from "@/lib/api";
 
 type Declaration = { id: string; employee_id: string; employee_name: string; financial_year: number; category: string; declared_amount: string; approved_amount: string | null; has_proof: boolean; status: string; review_note: string; can_edit: boolean; can_review: boolean };
-const field = "mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 export default function HRTaxDeclarationsPage() {
   const { t } = useLanguage();
@@ -76,27 +76,65 @@ export default function HRTaxDeclarationsPage() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not download declaration proof."); }
   }
 
-  return <main className="w-full min-w-0 px-5 py-8 md:px-8">
-    <EnterpriseHeading title={t("Tax declarations")} description={t("Submit declared amounts and proof for HR review. This records reviewed declarations only; it does not calculate tax or change payroll.")} />
-    {message && <div className="mt-4"><WorkflowFeedback message={message} onRefresh={() => void load()} /></div>}
-    <label className="mt-5 block max-w-xs text-xs font-semibold text-slate-600">{t("Financial year starting")}<input type="number" min={2000} max={2200} value={year} onChange={event => setYear(Number(event.target.value))} className={field}/></label>
-    {loading ? <div className="mt-5"><ContentSkeleton variant="table" label={t("Loading tax declarations")}/></div> : <div className="mt-5 grid gap-5 xl:grid-cols-2">
-      {canCreate && <section className="rounded-xl border border-line bg-white p-5 shadow-card">
-        <h2 className="text-base font-bold">{editing ? t("Edit declaration") : t("New declaration")}</h2>
-        <form onSubmit={event => void saveDeclaration(event)} className="mt-4 grid gap-3">
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const visible = declarations.filter(row => (status === "ALL" || row.status === status) && (row.employee_name + " " + row.category).toLowerCase().includes(search.trim().toLowerCase()));
+
+  return <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+    <HRWorkspaceHeader title="Tax declarations" description="Submit and review declared amounts and supporting proof. Reviewed declarations do not change payroll or calculate tax." metrics={[
+      { label: "Total declarations", value: declarations.length, icon: FileText },
+      { label: "Awaiting review", value: declarations.filter(row => row.status === "SUBMITTED").length, icon: ShieldCheck },
+      { label: "Approved", value: declarations.filter(row => row.status === "APPROVED").length, icon: FileCheck2 },
+    ]}/>
+    {message && <WorkflowFeedback message={message} onRefresh={() => void load()}/>}
+    <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200/80 bg-white p-4">
+      <label className="text-xs font-semibold text-slate-600">{t("Financial year starting")}<input type="number" min={2000} max={2200} value={year} onChange={event => setYear(Number(event.target.value))} className={field + " max-w-36"}/></label>
+    </div>
+    {loading ? <ContentSkeleton variant="cards" label={t("Loading tax declarations")}/> : <div className={canCreate ? "grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.5fr)]" : "grid gap-5"}>
+      {canCreate && <section className={hrCard}>
+        <HRPanelHeading title={editing ? "Edit declaration" : "New declaration"} description="Save a draft before submitting it for review." icon={IndianRupee}/>
+        <form key={editing?.id || "new"} onSubmit={event => void saveDeclaration(event)} className="mt-5 grid gap-4">
           <label className="text-xs font-semibold text-slate-600">{t("Declaration category")}<input name="category" required minLength={2} maxLength={120} defaultValue={editing?.category || ""} className={field}/></label>
           <label className="text-xs font-semibold text-slate-600">{t("Declared amount (INR)")}<input name="declared_amount" type="number" required min="0.01" max="9999999999.99" step="0.01" defaultValue={editing?.declared_amount || ""} className={field}/></label>
           <input name="financial_year" type="hidden" value={year}/>
-          <label className="text-xs font-semibold text-slate-600">{t("Supporting proof (optional before submission)")}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" onChange={event => setProofFile(event.target.files?.[0] || null)} className={field}/></label>
-          <p className="text-xs text-slate-500">{t("Proof uploads are private, limited to 10 MB, and require a clean malware scan. HR approval requires proof.")}</p>
-          <div className="flex flex-wrap gap-2"><button disabled={busy} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Save draft")}</button>{editing && <button type="button" onClick={() => { setEditing(null); setProofFile(null); }} className="min-h-10 rounded-lg border border-line px-4 text-sm">{t("Cancel")}</button>}</div>
+          <label className="text-xs font-semibold text-slate-600">{t("Supporting proof (optional before submission)")}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" onChange={event => setProofFile(event.target.files?.[0] || null)} className={field + " py-2"}/></label>
+          <p className="rounded-xl bg-emerald-50/60 p-3 text-xs leading-5 text-slate-600">{t("Proof uploads are private, limited to 10 MB, and require a clean malware scan. HR approval requires proof.")}</p>
+          <div className="flex flex-wrap gap-2"><button disabled={busy} className={hrButton}>{t("Save draft")}</button>{editing && <button type="button" onClick={() => { setEditing(null); setProofFile(null); }} className={hrSecondary}>{t("Cancel")}</button>}</div>
         </form>
       </section>}
-      <section className="rounded-xl border border-line bg-white p-5 shadow-card xl:col-span-2">
-        <h2 className="text-base font-bold">{t("Declarations for year starting")} {year}</h2>
-        {declarations.length === 0 ? <p className="py-5 text-sm text-slate-500">{t("No declarations found for this year.")}</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead className="text-slate-500"><tr><th className="py-2">{t("Employee")}</th><th>{t("Category")}</th><th>{t("Declared (INR)")}</th><th>{t("Approved (INR)")}</th><th>{t("Status")}</th><th>{t("Proof & actions")}</th></tr></thead><tbody>{declarations.map(row => <tr key={row.id} className="border-t border-line align-top"><td className="py-3">{row.employee_name}</td><td className="py-3">{row.category}{row.review_note && <p className="mt-1 text-slate-500">{row.review_note}</p>}</td><td className="py-3">{Number(row.declared_amount).toLocaleString("en-IN")}</td><td className="py-3">{row.approved_amount == null ? "—" : Number(row.approved_amount).toLocaleString("en-IN")}</td><td className="py-3">{t(row.status)}</td><td className="py-3"><div className="flex flex-wrap gap-2">{row.has_proof && <button type="button" onClick={() => void downloadProof(row)} className="font-semibold text-forest">{t("Download proof")}</button>}{row.can_edit && <button type="button" onClick={() => setEditing(row)} className="font-semibold text-forest">{t("Edit")}</button>}{row.can_edit && row.status === "DRAFT" && <button type="button" disabled={busy} onClick={() => void act(`/hr/tax-declarations/${row.id}/submit`)} className="font-semibold text-forest">{t("Submit for review")}</button>}{row.can_review && <button type="button" onClick={() => { setReviewing(row); setApprovedAmount(row.declared_amount); setReviewNote(""); }} className="font-semibold text-forest">{t("Review")}</button>}</div></td></tr>)}</tbody></table></div>}
+      <section className={hrCard}>
+        <HRPanelHeading title="Declaration records" description="Review declarations for the selected financial year." icon={FileText}/>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-slate-500"><Search size={16}/><input aria-label={t("Search declarations")} placeholder={t("Search declarations")} value={search} onChange={event => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
+          <select aria-label={t("Filter by status")} value={status} onChange={event => setStatus(event.target.value)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm">{["ALL", "DRAFT", "SUBMITTED", "APPROVED", "REJECTED"].map(value => <option key={value} value={value}>{t(value)}</option>)}</select>
+        </div>
+        <div className="mt-4 space-y-3">{visible.map(row => <article key={row.id} className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{row.employee_name}</h3><p className="mt-1 text-sm text-slate-600">{row.category}</p></div>
+            <span className={row.status === "APPROVED" ? "rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800" : "rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800"}>{t(row.status)}</span></div>
+          <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-white p-3"><div><p className="text-xs text-slate-500">{t("Declared amount (INR)")}</p><p className="mt-1 font-semibold text-slate-800">{Number(row.declared_amount).toLocaleString("en-IN")}</p></div><div><p className="text-xs text-slate-500">{t("Approved (INR)")}</p><p className="mt-1 font-semibold text-slate-800">{row.approved_amount == null ? "—" : Number(row.approved_amount).toLocaleString("en-IN")}</p></div></div>
+          {row.review_note && <p className="mt-2 text-sm text-slate-600">{row.review_note}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {row.has_proof && <button type="button" onClick={() => void downloadProof(row)} className={hrSecondary}>{t("Download proof")}</button>}
+            {row.can_edit && <button type="button" onClick={() => { setEditing(row); setProofFile(null); }} className={hrSecondary}>{t("Edit")}</button>}
+            {row.can_edit && row.status === "DRAFT" && <button type="button" disabled={busy} onClick={() => void act("/hr/tax-declarations/" + row.id + "/submit")} className={hrSecondary}>{t("Submit for review")}</button>}
+            {row.can_review && <button type="button" onClick={() => { setReviewing(row); setApprovedAmount(row.declared_amount); setReviewNote(""); }} className={hrSecondary}>{t("Review")}</button>}
+          </div>
+        </article>)}{!visible.length && <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">{t("No declarations found for this year.")}</p>}</div>
       </section>
-      {reviewing && <section className="rounded-xl border border-line bg-white p-5 shadow-card xl:col-span-2"><h2 className="text-base font-bold">{t("Review declaration")}: {reviewing.employee_name}</h2><p className="mt-1 text-sm">{reviewing.category} · {t("Declared")}: {reviewing.declared_amount} INR</p>{reviewing.has_proof ? <button type="button" onClick={() => void downloadProof(reviewing)} className="mt-2 text-sm font-semibold text-forest">{t("Download supporting proof")}</button> : <p className="mt-2 text-sm text-amber-700">{t("Proof is required before approval. You can reject this declaration and request proof.")}</p>}<div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-600">{t("Approved amount (INR)")}<input type="number" min="0" max={reviewing.declared_amount} step="0.01" value={approvedAmount} onChange={event => setApprovedAmount(event.target.value)} className={field}/></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2">{t("Review note")}<textarea required minLength={2} maxLength={1000} value={reviewNote} onChange={event => setReviewNote(event.target.value)} rows={3} className={`${field} py-2`}/></label><button type="button" disabled={busy || !reviewNote.trim() || !reviewing.has_proof} onClick={() => void act(`/hr/tax-declarations/${reviewing.id}/review`, { approve: true, approved_amount: approvedAmount, note: reviewNote })} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Approve")}</button><button type="button" disabled={busy || !reviewNote.trim()} onClick={() => void act(`/hr/tax-declarations/${reviewing.id}/review`, { approve: false, note: reviewNote })} className="min-h-10 rounded-lg border border-line px-4 text-sm font-semibold disabled:opacity-50">{t("Reject")}</button></div></section>}
+      {reviewing && <section className={hrCard + " xl:col-span-2"}>
+        <HRPanelHeading title="Review declaration" description={reviewing.employee_name + " · " + reviewing.category} icon={ShieldCheck}/>
+        <p className="mt-3 text-sm text-slate-600">{t("Declared amount (INR)")} · {reviewing.declared_amount}</p>
+        {reviewing.has_proof ? <button type="button" onClick={() => void downloadProof(reviewing)} className={hrSecondary + " mt-3"}>{t("Download supporting proof")}</button> : <p className="mt-3 text-sm text-amber-700">{t("Proof is required before approval. You can reject this declaration and request proof.")}</p>}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-slate-600">{t("Approved amount (INR)")}<input type="number" min="0" max={reviewing.declared_amount} step="0.01" value={approvedAmount} onChange={event => setApprovedAmount(event.target.value)} className={field}/></label>
+          <label className="text-xs font-semibold text-slate-600 sm:col-span-2">{t("Review note")}<textarea required minLength={2} maxLength={1000} value={reviewNote} onChange={event => setReviewNote(event.target.value)} rows={3} className={field + " py-2"}/></label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button type="button" disabled={busy || !reviewNote.trim() || !reviewing.has_proof} onClick={() => void act("/hr/tax-declarations/" + reviewing.id + "/review", { approve: true, approved_amount: approvedAmount, note: reviewNote })} className={hrButton}>{t("Approve")}</button>
+            <button type="button" disabled={busy || !reviewNote.trim()} onClick={() => void act("/hr/tax-declarations/" + reviewing.id + "/review", { approve: false, note: reviewNote })} className={hrSecondary}>{t("Reject")}</button>
+            <button type="button" onClick={() => setReviewing(null)} className={hrSecondary}>{t("Cancel")}</button>
+          </div>
+        </div>
+      </section>}
     </div>}
   </main>;
 }

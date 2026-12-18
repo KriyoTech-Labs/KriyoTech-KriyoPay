@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { EnterpriseHeading } from "@/components/enterprise-page";
+import { Award, BadgeCheck, CalendarX, Search, ShieldCheck } from "lucide-react";
+import { HRWorkspaceHeader, HRPanelHeading, hrField as field, hrCard, hrButton, hrSecondary } from "@/components/hr-workspace";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -11,7 +12,6 @@ type Certification = { id: string; employee_id: string; employee_name: string; v
 type Verified = { verification_id: string; name: string; issuing_authority: string; issue_date: string; expiry_date: string | null; is_expired: boolean; is_valid: boolean };
 type Employee = { id: string; full_name: string; status: string };
 type Directory = { results: Employee[] };
-const field = "mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 export default function HRCertificationsPage() {
   const { t } = useLanguage();
@@ -57,19 +57,44 @@ export default function HRCertificationsPage() {
     finally { setBusy(false); }
   }
 
-  return <main className="w-full min-w-0 px-5 py-8 md:px-8">
-    <EnterpriseHeading title={t("Certifications")} description={t("Store certification metadata and verify records inside the employee’s workspace. Certificate files are not uploaded in this workflow.")} />
-    {message && <div className="mt-4"><WorkflowFeedback message={message} onRefresh={() => void load()} /></div>}
-    {verified && <div className="mt-4 rounded-xl border border-line bg-white p-4 text-sm"><strong>{verified.is_valid ? t("Certification verified") : t("Certification expired")}</strong><p className="mt-1">{verified.name} · {verified.issuing_authority} · {verified.issue_date}{verified.expiry_date ? ` – ${verified.expiry_date}` : ""}</p><p className="mt-1 text-xs text-slate-500">{t("Verification code")}: {verified.verification_id}</p></div>}
-    <form onSubmit={event => void add(event)} className="mt-5 grid gap-3 rounded-xl border border-line bg-white p-5 shadow-card sm:grid-cols-2">
-      <h2 className="text-base font-bold sm:col-span-2">{t("Add a certification")}</h2>
-      {canManage && <label className="text-xs font-semibold text-slate-600">{t("Employee")}<select name="employee_id" required className={field}><option value="">{t("Select employee")}</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.full_name}</option>)}</select></label>}
-      <label className="text-xs font-semibold text-slate-600">{t("Certification name")}<input name="name" required minLength={3} maxLength={200} className={field}/></label>
-      <label className="text-xs font-semibold text-slate-600">{t("Issuing authority")}<input name="issuing_authority" required minLength={2} maxLength={120} className={field}/></label>
-      <label className="text-xs font-semibold text-slate-600">{t("Issue date")}<input name="issue_date" type="date" required className={field}/></label>
-      <label className="text-xs font-semibold text-slate-600">{t("Expiry date (optional)")}<input name="expiry_date" type="date" className={field}/></label>
-      <button disabled={busy} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Save certification")}</button>
-    </form>
-    {loading ? <div className="mt-5"><ContentSkeleton variant="table" label={t("Loading certifications")}/></div> : <section className="mt-5 space-y-3">{rows.length === 0 ? <p className="rounded-xl border border-line bg-white px-5 py-8 text-sm text-slate-500">{t("No certifications found.")}</p> : rows.map(row => <article key={row.id} className="rounded-xl border border-line bg-white p-5 shadow-card"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-base font-bold">{row.name}</h2><p className="mt-1 text-xs text-slate-500">{row.employee_name} · {row.issuing_authority} · {row.issue_date}{row.expiry_date ? ` – ${row.expiry_date}` : ""}</p><p className="mt-1 text-xs text-slate-500">{t("Verification code")}: {row.verification_id} · {t(row.is_expired ? "Expired" : "Current")}</p></div><button type="button" disabled={busy} onClick={() => void verify(row.verification_id)} className="rounded-md border border-line px-3 py-2 text-xs font-semibold disabled:opacity-50">{t("Verify")}</button></div>{canManage && <form onSubmit={event => void updateExpiry(row, event)} className="mt-3 flex flex-wrap items-end gap-2"><label className="text-xs font-semibold text-slate-600">{t("Update expiry date")}<input name="expiry_date" type="date" defaultValue={row.expiry_date || ""} className={field}/></label><button disabled={busy} className="min-h-10 rounded-lg border border-line px-3 text-xs font-semibold disabled:opacity-50">{t("Save expiry")}</button></form>}</article>)}</section>}
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const visible = rows.filter(row => (filter === "ALL" || (filter === "EXPIRED") === row.is_expired) && [row.name, row.employee_name, row.issuing_authority, row.verification_id].some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
+
+  return <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+    <HRWorkspaceHeader title="Certifications" description="Track certification records, expiry dates, and workspace verification." metrics={[
+      { label: "Total certifications", value: rows.length, icon: Award },
+      { label: "Current", value: rows.filter(row => !row.is_expired).length, icon: BadgeCheck },
+      { label: "Expired", value: rows.filter(row => row.is_expired).length, icon: CalendarX },
+    ]}/>
+    {message && <WorkflowFeedback message={message} onRefresh={() => void load()}/>}
+    {verified && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><div className="flex items-center gap-2 font-semibold"><ShieldCheck size={18}/>{verified.is_valid ? t("Certification verified") : t("Certification expired")}</div><p className="mt-1">{verified.name} · {verified.issuing_authority} · {verified.issue_date}{verified.expiry_date ? " – " + verified.expiry_date : ""}</p><p className="mt-1 text-xs">{t("Verification code")} · {verified.verification_id}</p></div>}
+    {loading ? <ContentSkeleton variant="cards" label={t("Loading certifications")}/> : <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.5fr)]">
+      <section className={hrCard}>
+        <HRPanelHeading title="Add a certification" description="Record certification metadata and dates." icon={Award}/>
+        <form onSubmit={event => void add(event)} className="mt-5 grid gap-4">
+          {canManage && <label className="text-xs font-semibold text-slate-600">{t("Employee")}<select name="employee_id" required className={field}><option value="">{t("Select employee")}</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.full_name}</option>)}</select></label>}
+          <label className="text-xs font-semibold text-slate-600">{t("Certification name")}<input name="name" required minLength={3} maxLength={200} className={field}/></label>
+          <label className="text-xs font-semibold text-slate-600">{t("Issuing authority")}<input name="issuing_authority" required minLength={2} maxLength={120} className={field}/></label>
+          <label className="text-xs font-semibold text-slate-600">{t("Issue date")}<input name="issue_date" type="date" required className={field}/></label>
+          <label className="text-xs font-semibold text-slate-600">{t("Expiry date (optional)")}<input name="expiry_date" type="date" className={field}/></label>
+          <button disabled={busy} className={hrButton + " justify-self-start"}>{t("Save certification")}</button>
+        </form>
+      </section>
+      <section className={hrCard}>
+        <HRPanelHeading title="Certification records" description="Verify records and manage expiry dates." icon={ShieldCheck}/>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-slate-500"><Search size={16}/><input aria-label={t("Search certifications")} placeholder={t("Search certifications")} value={search} onChange={event => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
+          <select aria-label={t("Filter by status")} value={filter} onChange={event => setFilter(event.target.value)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm">{["ALL", "CURRENT", "EXPIRED"].map(value => <option key={value} value={value}>{t(value)}</option>)}</select>
+        </div>
+        <div className="mt-4 space-y-3">{visible.map(row => <article key={row.id} className="rounded-xl border border-slate-200/70 bg-slate-50/50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{row.name}</h3><p className="mt-1 text-sm text-slate-600">{row.employee_name} · {row.issuing_authority}</p></div><span className={row.is_expired ? "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800" : "rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"}>{t(row.is_expired ? "Expired" : "Current")}</span></div>
+          <p className="mt-3 text-xs text-slate-500">{row.issue_date}{row.expiry_date ? " → " + row.expiry_date : ""}</p>
+          <p className="mt-1 break-all text-xs text-slate-500">{t("Verification code")} · {row.verification_id}</p>
+          <button type="button" disabled={busy} onClick={() => void verify(row.verification_id)} className={hrSecondary + " mt-3"}>{t("Verify")}</button>
+          {canManage && <form onSubmit={event => void updateExpiry(row, event)} className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3"><label className="text-xs font-semibold text-slate-600">{t("Update expiry date")}<input name="expiry_date" type="date" defaultValue={row.expiry_date || ""} className={field}/></label><button disabled={busy} className={hrSecondary}>{t("Save expiry")}</button></form>}
+        </article>)}{!visible.length && <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">{t("No certifications found.")}</p>}</div>
+      </section>
+    </div>}
   </main>;
 }

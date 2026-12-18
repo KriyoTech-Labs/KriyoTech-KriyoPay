@@ -60,6 +60,7 @@ const SOLUTION_ICONS: Record<string, React.ElementType> = {
   Transport: Truck,
   DriverFinance: UserCheck,
   Finance: CreditCard,
+  KriyoHR: UserCheck,
   Procure: Package,
   Reconcile: Shield,
   SettleView: CheckCircle,
@@ -81,6 +82,7 @@ const SOLUTION_DESCRIPTIONS: Record<string, string> = {
     "Driver & freight finance — salaries, advances, customer billing, freight reconciliation.",
   Finance:
     "Payments & banking — FASTag, fuel cards, UPI virtual accounts, bank payouts, reconciliation.",
+  KriyoHR: "People operations — employee records, attendance, leave, payroll, recruitment, and performance.",
 };
 
 const catalogCategories = {
@@ -91,17 +93,29 @@ const catalogCategories = {
   Transport: "Fleet operations",
   DriverFinance: "Driver and freight finance",
   Finance: "Payments and banking",
+  KriyoHR: "KriyoHR",
   Other: "Other features",
 } as const;
 
-const editableCategories = ["InvoiceFlow", "Procure", "Reconcile", "SettleView", "Transport", "DriverFinance"] as const;
-const productGroups = iconProducts.map(product => ({
+const editableCategories = ["InvoiceFlow", "Procure", "Reconcile", "SettleView", "Transport", "DriverFinance", "KriyoHR"] as const;
+const productGroups: Array<{ name: string; label: string; description?: string; iconSrc?: string; featureKeys: Set<string> }> = iconProducts.map(product => ({
   name: product.slug,
   label: product.name,
   description: product.description,
   iconSrc: productIconUrl(product.slug),
   featureKeys: new Set(product.workflows.flatMap(workflow => workspacePageFeatureKeys(workflow.href))),
 }));
+productGroups.push({
+  name: "kriyohr",
+  label: "KriyoHR",
+  description: SOLUTION_DESCRIPTIONS.KriyoHR,
+  iconSrc: "/product-icons/kriyohr.svg",
+  featureKeys: new Set([
+    "employee_management", "payroll_processing", "attendance_tracking", "performance_review",
+    "leave_management", "hr_reports", "onboarding", "offboarding", "compensation_management",
+    "employee_self_service", "recruitment_management",
+  ]),
+});
 const productFeatureKeys = new Set(productGroups.flatMap(group => [...group.featureKeys]));
 
 type FeatureGroup<T> = {
@@ -466,7 +480,84 @@ export const FEATURE_DETAILS: Record<string, { description: string; useCase: str
       "Collaborative settlement workspace: shared docs, comments, approval chain.",
     useCase: "Resolve payment disputes with vendors transparently.",
   },
-};
+
+  // KriyoHR
+  employee_management: {
+    description:
+      "Manage employee records, profiles, departments, and organizational structure.",
+    useCase: "Track employee information and organizational hierarchy.",
+    price_basis: "COMPANY",
+    monthly_price: 49900,
+  },
+  payroll_processing: {
+    description:
+      "Process monthly salary cycles, generate payslips, and handle tax calculations.",
+    useCase: "Automate salary disbursement and tax compliance.",
+    price_basis: "COMPANY",
+    monthly_price: 99900,
+  },
+  attendance_tracking: {
+    description:
+      "Track employee attendance, leaves, overtime, and shift schedules.",
+    useCase: "Monitor work hours and manage leave requests.",
+    price_basis: "COMPANY",
+    monthly_price: 24900,
+  },
+  performance_review: {
+    description:
+      "Conduct performance reviews, set goals, and track employee achievements.",
+    useCase: "Evaluate employee performance and development.",
+    price_basis: "COMPANY",
+    monthly_price: 14900,
+  },
+  leave_management: {
+    description:
+      "Manage employee leave types, approvals, and accrual balances.",
+    useCase: "Handle sick leave, vacation, and other absence types.",
+    price_basis: "COMPANY",
+    monthly_price: 19900,
+  },
+  hr_reports: {
+    description:
+      "Generate HR reports: headcount, turnover, department stats, and compliance.",
+    useCase: "Provide HR analytics for decision-making.",
+    price_basis: "COMPANY",
+    monthly_price: 9900,
+  },
+  onboarding: {
+    description:
+      "Manage new hire onboarding: documentation, orientation, and setup.",
+    useCase: "Streamline the process of bringing new employees onboard.",
+    price_basis: "COMPANY",
+    monthly_price: 4990,
+  },
+  offboarding: {
+    description:
+      "Manage employee offboarding: exit formalities, documentation, and clearance.",
+    useCase: "Handle employee offboarding processes professionally.",
+    price_basis: "COMPANY",
+    monthly_price: 4990,
+  },
+  compensation_management: {
+    description:
+      "Manage salary structures, bonuses, incentives, and compensation reviews.",
+    useCase: "Control compensation budget and ensure equity.",
+    price_basis: "COMPANY",
+    monthly_price: 29900,
+  },
+  employee_self_service: {
+    description:
+      "Employee portal for viewing payslips, applying leave, updating personal info.",
+    useCase: "Empower employees to manage their own HR data.",
+    price_basis: "COMPANY",
+    monthly_price: 9900,
+  },
+  recruitment_management: {
+    description:
+      "Manage job postings, candidates, applications, interviews, and offers.",
+    useCase: "Coordinate hiring from opening a role through an accepted offer.",
+  },
+}
 
 function matchesFeatureSearch(feature: CatalogFeature, query: string) {
   const details = FEATURE_DETAILS[feature.key];
@@ -487,7 +578,7 @@ export function GroupedFeatureAccess({
 }) {
   const { t } = useLanguage();
   const [search, setSearch] = useState("");
-  const [expandedGroups, setExpandedGroups] = useState(() => new Set(["kriyobill", "Transport", "DriverFinance"]));
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set(["kriyobill", "kriyohr", "Transport", "DriverFinance"]));
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
     return groupFeatures(features).map(group => ({

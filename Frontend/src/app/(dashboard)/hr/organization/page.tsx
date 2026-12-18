@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { EnterpriseHeading } from "@/components/enterprise-page";
+import { Building2, Network, CheckCircle2 } from "lucide-react";
+import { HRWorkspaceHeader, HRPanelHeading, hrCard, hrField as field } from "@/components/hr-workspace";
 import { useLanguage } from "@/components/language-provider";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { apiFetch } from "@/lib/api";
 
 type Dimension = { id: string; name: string; is_active: boolean };
-const field = "min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 export default function HROrganizationPage() {
   const { t } = useLanguage();
@@ -59,11 +59,11 @@ export default function HROrganizationPage() {
     finally { setBusy(false); }
   }
 
-  const section = (title: string, kind: "departments" | "designations", values: Dimension[]) => <section className="rounded-xl border border-line bg-white p-4 shadow-card" aria-label={t(title)}>
-    <h2 className="text-base font-bold">{t(title)}</h2>
+  const section = (title: string, kind: "departments" | "designations", values: Dimension[]) => <section className={hrCard} aria-label={t(title)}>
+    <h2 className="text-lg font-semibold text-slate-900">{t(title)}</h2>
     {canEdit && <form onSubmit={event => void create(kind, event)} className="mt-3 flex flex-wrap gap-2">
       <input name="name" required maxLength={120} aria-label={t(`${title} name`)} placeholder={t("Enter a name")} className={`${field} min-w-[200px] flex-1`}/>
-      <button disabled={busy} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-60">{t("Add")}</button>
+      <button disabled={busy} className="min-h-10 rounded-lg bg-[#155a45] px-4 text-sm font-semibold text-white disabled:opacity-60">{t("Add")}</button>
     </form>}
     <ul className="mt-3 divide-y divide-line">
       {values.map(value => <li key={value.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
@@ -75,8 +75,8 @@ export default function HROrganizationPage() {
     </ul>
   </section>;
 
-  return <main className="w-full min-w-0 px-5 py-8 md:px-8">
-    <EnterpriseHeading title={t("Departments & designations")} description={t("Manage workspace organization values used by KriyoHR employee profiles.")} />
+  return <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+    <HRWorkspaceHeader title="Departments & designations" description="Manage the organization values used in employee profiles." metrics={[{ label: "Departments", value: departments.length, icon: Building2 }, { label: "Designations", value: designations.length, icon: Network }, { label: "Active values", value: [...departments, ...designations].filter(row => row.is_active).length, icon: CheckCircle2 }]}/>
     {message && <div className="mt-4"><WorkflowFeedback message={message} onRefresh={() => void load()} /></div>}
     {loading ? <div className="mt-5"><ContentSkeleton variant="table" label={t("Loading HR organization")}/></div> : <div className="mt-5 grid gap-4 lg:grid-cols-2">{section("Departments", "departments", departments)}{section("Designations", "designations", designations)}</div>}
     <p className="mt-4 text-xs text-slate-500">{t("Values are archived by deactivation so existing employee profiles keep their organization history.")}</p>

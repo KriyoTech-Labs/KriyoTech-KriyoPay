@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { EnterpriseHeading } from "@/components/enterprise-page";
+import { MessageSquare, Clock, ClipboardCheck } from "lucide-react";
+import { HRWorkspaceHeader, HRSearch, hrCard, hrField as field } from "@/components/hr-workspace";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -10,7 +11,6 @@ import { apiFetch } from "@/lib/api";
 type Grievance = { id: string; employee_name: string; against_employee_id: string | null; subject: string; description: string; status: string; investigator_id: string | null; investigation_notes: string | null; meeting_scheduled_at: string | null };
 type Employee = { id: string; full_name: string; status: string };
 type Directory = { results: Employee[] };
-const field = "mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 export default function HRGrievancesPage() {
   const { t } = useLanguage();
@@ -48,16 +48,20 @@ export default function HRGrievancesPage() {
     finally { setBusy(false); }
   }
 
-  return <main className="w-full min-w-0 px-5 py-8 md:px-8">
-    <EnterpriseHeading title={t("Employee grievances")} description={t("Grievances are confidential: only the reporting employee and workspace HR can view a record. Investigation notes are HR-only.")} />
+  const [search, setSearch] = useState("");
+  const visible = rows.filter(row => [row.subject, row.status, canManage ? row.employee_name : ""].some(value => (value || "").toLowerCase().includes(search.trim().toLowerCase())));
+
+  return <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+    <HRWorkspaceHeader title="Employee grievances" description="Manage confidential reports and HR investigations." metrics={[{ label: "Grievances", value: rows.length, icon: MessageSquare }, { label: "Investigating", value: rows.filter(row => row.status === "INVESTIGATING").length, icon: Clock }, { label: "Resolved", value: rows.filter(row => row.status === "RESOLVED").length, icon: ClipboardCheck }]}/>
     {message && <div className="mt-4"><WorkflowFeedback message={message} onRefresh={() => void load()} /></div>}
-    <form onSubmit={event => void file(event)} className="mt-5 grid gap-3 rounded-xl border border-line bg-white p-5 shadow-card sm:grid-cols-2">
-      <h2 className="text-base font-bold sm:col-span-2">{t("File a grievance")}</h2>
+    <details className={hrCard}><summary className="cursor-pointer text-sm font-semibold text-emerald-800">{t("File a grievance")}</summary><form onSubmit={event => void file(event)} className="mt-5 grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:grid-cols-2">
+      <h2 className="text-lg font-semibold text-slate-900 sm:col-span-2">{t("File a grievance")}</h2>
       <label className="text-xs font-semibold text-slate-600">{t("Subject")}<input name="subject" required maxLength={200} className={field}/></label>
       <label className="text-xs font-semibold text-slate-600">{t("Against employee (optional)")}<select name="against_employee_id" className={field}><option value="">{t("Prefer not to specify")}</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.full_name}</option>)}</select></label>
       <label className="text-xs font-semibold text-slate-600 sm:col-span-2">{t("Details")}<textarea name="description" required maxLength={2000} rows={4} className={`${field} py-2`}/></label>
-      <button disabled={busy} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Submit confidential grievance")}</button>
-    </form>
-    {loading ? <div className="mt-5"><ContentSkeleton variant="table" label={t("Loading grievances")}/></div> : <section className="mt-5 space-y-3">{rows.length === 0 ? <p className="rounded-xl border border-line bg-white px-5 py-8 text-sm text-slate-500">{t("No grievances found.")}</p> : rows.map(row => <article key={row.id} className="rounded-xl border border-line bg-white p-5 shadow-card"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-base font-bold">{row.subject}</h2>{canManage && <p className="mt-1 text-xs text-slate-500">{row.employee_name}</p>}</div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{t(row.status)}</span></div><p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{row.description}</p>{canManage && <form onSubmit={event => void investigate(row, event)} className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-600">{t("Investigation status")}<select name="status" defaultValue={row.status} className={field}><option value="SUBMITTED">{t("Submitted")}</option><option value="INVESTIGATING">{t("Investigating")}</option><option value="RESOLVED">{t("Resolved")}</option></select></label><label className="text-xs font-semibold text-slate-600">{t("Investigator")}<select name="investigator_id" defaultValue={row.investigator_id || ""} className={field}><option value="">{t("Unassigned")}</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.full_name}</option>)}</select></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2">{t("Investigation notes (HR only)")}<textarea name="investigation_notes" defaultValue={row.investigation_notes || ""} maxLength={2000} rows={3} className={`${field} py-2`}/></label><button disabled={busy} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Save investigation")}</button></form>}{canManage && row.meeting_scheduled_at && <p className="mt-3 text-xs text-slate-500">{t("Meeting scheduled")}: {new Date(row.meeting_scheduled_at).toLocaleString()}</p>}</article>)}</section>}
+      <button disabled={busy} className="min-h-10 rounded-lg bg-[#155a45] px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Submit confidential grievance")}</button>
+    </form></details>
+    <section className={hrCard}><h2 className="mb-3 text-lg font-semibold text-slate-900">{t("Grievance records")}</h2><HRSearch value={search} onChange={setSearch} label="Search grievances"/></section>
+    {loading ? <div className="mt-5"><ContentSkeleton variant="table" label={t("Loading grievances")}/></div> : <section className="mt-5 space-y-3">{visible.length === 0 ? <p className="rounded-2xl border border-slate-200/80 bg-white px-5 py-8 text-sm text-slate-500">{t("No grievances found.")}</p> : visible.map(row => <article key={row.id} className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold text-slate-900">{row.subject}</h2>{canManage && <p className="mt-1 text-xs text-slate-500">{row.employee_name}</p>}</div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{t(row.status)}</span></div><p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{row.description}</p>{canManage && <form onSubmit={event => void investigate(row, event)} className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-600">{t("Investigation status")}<select name="status" defaultValue={row.status} className={field}><option value="SUBMITTED">{t("Submitted")}</option><option value="INVESTIGATING">{t("Investigating")}</option><option value="RESOLVED">{t("Resolved")}</option></select></label><label className="text-xs font-semibold text-slate-600">{t("Investigator")}<select name="investigator_id" defaultValue={row.investigator_id || ""} className={field}><option value="">{t("Unassigned")}</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.full_name}</option>)}</select></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2">{t("Investigation notes (HR only)")}<textarea name="investigation_notes" defaultValue={row.investigation_notes || ""} maxLength={2000} rows={3} className={`${field} py-2`}/></label><button disabled={busy} className="min-h-10 rounded-lg bg-[#155a45] px-4 text-sm font-semibold text-white disabled:opacity-50">{t("Save investigation")}</button></form>}{canManage && row.meeting_scheduled_at && <p className="mt-3 text-xs text-slate-500">{t("Meeting scheduled")}: {new Date(row.meeting_scheduled_at).toLocaleString()}</p>}</article>)}</section>}
   </main>;
 }

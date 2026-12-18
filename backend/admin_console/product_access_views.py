@@ -30,7 +30,14 @@ class ProductAccessView(APIView):
     def _data(self, scope):
         if isinstance(scope, Tenant):
             subscription = latest_subscription(scope)
-            return company_product_access(scope.pk, subscription.plan_id if subscription else None)
+            products = company_product_access(scope.pk, subscription.plan_id if subscription else None)
+            from .kriyohr_products import subscription_access, workspace_hr_subscription
+
+            products["kriyohr"] = {
+                "enabled": subscription_access(workspace_hr_subscription(scope)),
+                "source": "product_subscription",
+            }
+            return products
         saved = dict(scope.product_access.values_list("product", "enabled"))
         return resolve_product_access(saved)
 

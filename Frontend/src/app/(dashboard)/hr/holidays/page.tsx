@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { EnterpriseHeading } from "@/components/enterprise-page";
+import { CalendarDays, CalendarCheck, Calendar } from "lucide-react";
+import { HRWorkspaceHeader, HRSearch, hrCard, hrField as field } from "@/components/hr-workspace";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
 import { apiFetch } from "@/lib/api";
 
 type Holiday = { id: string; name: string; holiday_date: string; is_public: boolean; created_at: string };
-const field = "mt-1.5 min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm";
 
 export default function HRHolidaysPage() {
   const { t } = useLanguage();
@@ -43,8 +43,12 @@ export default function HRHolidaysPage() {
     finally { setBusy(false); }
   }
 
-  return <div className="space-y-6"><EnterpriseHeading eyebrow={t("People & HR")} title={t("Holiday calendar")} description={t("Workspace holidays are visible to linked employees. They do not change leave balances or payroll calculations.")} /><WorkflowFeedback message={message} />
-    {canManage && <form onSubmit={create} className="grid gap-3 rounded-xl border border-line bg-white p-5 md:grid-cols-[1fr_220px_auto]"><label className="text-sm">{t("Holiday name")}<input className={field} name="name" maxLength={120} required /></label><label className="text-sm">{t("Date")}<input className={field} type="date" name="holiday_date" required /></label><button className="self-end rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>{t("Add holiday")}</button></form>}
-    <section className="overflow-hidden rounded-xl border border-line bg-white"><h2 className="border-b border-line px-5 py-4 font-semibold">{t("Workspace holidays")}</h2>{loading ? <ContentSkeleton /> : rows.length ? <div className="divide-y divide-line">{rows.map(row => <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-4"><div><p className="font-medium">{row.name}</p><p className="mt-1 text-xs text-slate-500">{new Date(`${row.holiday_date}T00:00:00`).toLocaleDateString()}</p></div>{canManage && <button className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => void remove(row)}>{t("Remove")}</button>}</div>)}</div> : <p className="p-8 text-center text-sm text-slate-500">{t("No holidays have been added.")}</p>}</section>
-  </div>;
+  const [search, setSearch] = useState("");
+  const visible = rows.filter(row => [row.name, row.holiday_date].some(value => (value || "").toLowerCase().includes(search.trim().toLowerCase())));
+
+  return <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8"><HRWorkspaceHeader title="Holiday calendar" description="Review and manage workspace holidays." metrics={[{ label: "Workspace holidays", value: rows.length, icon: CalendarDays }, { label: "Public holidays", value: rows.filter(row => row.is_public).length, icon: CalendarCheck }, { label: "Calendar years", value: new Set(visible.map(row => row.holiday_date.slice(0, 4))).size, icon: Calendar }]}/><WorkflowFeedback message={message} />
+    {canManage && <details className={hrCard}><summary className="cursor-pointer text-sm font-semibold text-emerald-800">{t("Add holiday")}</summary><form onSubmit={create} className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 md:grid-cols-[1fr_220px_auto]"><label className="text-sm">{t("Holiday name")}<input className={field} name="name" maxLength={120} required /></label><label className="text-sm">{t("Date")}<input className={field} type="date" name="holiday_date" required /></label><button className="self-end rounded-lg bg-[#155a45] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>{t("Add holiday")}</button></form></details>}
+    <section className={hrCard}><h2 className="mb-3 text-lg font-semibold text-slate-900">{t("Workspace calendar")}</h2><HRSearch value={search} onChange={setSearch} label="Search holidays"/></section>
+    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white"><h2 className="border-b border-slate-200 px-5 py-4 font-semibold">{t("Workspace holidays")}</h2>{loading ? <ContentSkeleton /> : visible.length ? <div className="divide-y divide-line">{visible.map(row => <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-4"><div><p className="font-medium">{row.name}</p><p className="mt-1 text-xs text-slate-500">{new Date(`${row.holiday_date}T00:00:00`).toLocaleDateString()}</p></div>{canManage && <button className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => void remove(row)}>{t("Remove")}</button>}</div>)}</div> : <p className="p-8 text-center text-sm text-slate-500">{t("No holidays have been added.")}</p>}</section>
+  </main>;
 }

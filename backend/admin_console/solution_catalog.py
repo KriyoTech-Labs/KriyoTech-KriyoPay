@@ -1,6 +1,6 @@
 """Commercial grouping and independently controlled fleet capabilities."""
 
-SOLUTIONS = ('InvoiceFlow', 'Procure', 'Reconcile', 'SettleView', 'Transport', 'DriverFinance')
+SOLUTIONS = ('InvoiceFlow', 'Procure', 'Reconcile', 'SettleView', 'Transport', 'DriverFinance', 'KriyoHR')
 
 RETIRED_FEATURE_KEYS = ('tally_csv_export', 'tally_xml_integration')
 
@@ -10,6 +10,17 @@ AI_COPILOT_DESCRIPTION = (
 )
 
 FEATURE_SOLUTIONS = {
+    'employee_management': 'KriyoHR',
+    'payroll_processing': 'KriyoHR',
+    'attendance_tracking': 'KriyoHR',
+    'performance_review': 'KriyoHR',
+    'leave_management': 'KriyoHR',
+    'hr_reports': 'KriyoHR',
+    'onboarding': 'KriyoHR',
+    'offboarding': 'KriyoHR',
+    'compensation_management': 'KriyoHR',
+    'employee_self_service': 'KriyoHR',
+    'recruitment_management': 'KriyoHR',
     'invoice_upload': 'InvoiceFlow',
     'ai_extraction': 'InvoiceFlow',
     'email_invoice_intake': 'InvoiceFlow',

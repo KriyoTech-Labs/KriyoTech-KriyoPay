@@ -42,7 +42,14 @@ def entitlements_for(tenant, *, include_products=False):
             inherited = feature.key in FLEET_KEYS and values.get("fleet_management", {}).get("enabled", False)
             if feature.key == "settlement_review":
                 inherited = values.get("payment_tracking", {}).get("enabled", False)
-            values[feature.key] = {"enabled": bool(inherited), "limit_value": None, "source": "legacy fleet" if inherited else "not included"}
+            if feature.solution_name == "KriyoHR":
+                from .kriyohr_products import subscription_access, workspace_hr_subscription
+
+                inherited = subscription_access(workspace_hr_subscription(tenant))
+            values[feature.key] = {
+                "enabled": bool(inherited), "limit_value": None,
+                "source": "KriyoHR subscription" if inherited and feature.solution_name == "KriyoHR" else "legacy fleet" if inherited else "not included",
+            }
         values[feature.key].update({"name": feature.name, "solution_name": feature.solution_name,
             "monthly_price": feature.monthly_price, "price_basis": feature.price_basis})
         if feature.key in FLEET_KEYS and not values.get("fleet_management", {}).get("enabled", False):
