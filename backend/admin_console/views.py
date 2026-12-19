@@ -300,10 +300,8 @@ class CompanyDashboard(APIView):
         page_size = min(100, max(1, int(request.query_params.get("page_size", 25))))
 
         # Base queryset with annotations
-        queryset = Tenant.objects.filter(is_deleted=False).select_related(
-            "admin_subscriptions__plan"
-        ).prefetch_related(
-            "memberships__user", "admin_subscriptions", "admin_payments", "fleet_vehicles"
+        queryset = Tenant.objects.filter(is_deleted=False).prefetch_related(
+            "memberships__user", "admin_subscriptions__plan", "admin_payments", "fleet_vehicles"
         )
 
         # Search
@@ -360,7 +358,7 @@ class CompanyDashboard(APIView):
             vehicle_count=Subquery(
                 FleetVehicle.objects.filter(
                     tenant=OuterRef("pk"),
-                    is_active=True
+                    status=FleetVehicle.Status.ACTIVE
                 ).values("tenant").annotate(
                     cnt=Count("id")
                 ).values("cnt")[:1],
@@ -370,9 +368,9 @@ class CompanyDashboard(APIView):
             # Monthly recurring revenue equivalent
             mrr_paise=Case(
                 When(admin_subscriptions__billing_cycle="MONTHLY", then=F("admin_subscriptions__plan__monthly_price")),
-                When(admin_subscriptions__billing_cycle="QUARTERLY", then=F("admin_subscriptions__plan__quarterly_price") // 3),
-                When(admin_subscriptions__billing_cycle="SEMI_ANNUAL", then=F("admin_subscriptions__plan__semi_annual_price") // 6),
-                When(admin_subscriptions__billing_cycle="ANNUAL", then=F("admin_subscriptions__plan__annual_price") // 12),
+                When(admin_subscriptions__billing_cycle="QUARTERLY", then=F("admin_subscriptions__plan__quarterly_price") / 3),
+                When(admin_subscriptions__billing_cycle="SEMI_ANNUAL", then=F("admin_subscriptions__plan__semi_annual_price") / 6),
+                When(admin_subscriptions__billing_cycle="ANNUAL", then=F("admin_subscriptions__plan__annual_price") / 12),
                 default=0,
                 output_field=IntegerField(),
             ),
@@ -454,7 +452,7 @@ class CompanyDashboard(APIView):
                 },
                 
                 # Financial
-                "total_paid_paise": tenant.total_paid_paise or 0,
+                "total_paid_paise": tenant.total_paid or 0,
                 "failed_payments": tenant.failed_payments or 0,
                 "last_payment_date": tenant.last_payment_date,
                 

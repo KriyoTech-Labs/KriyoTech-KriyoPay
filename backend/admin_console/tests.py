@@ -49,6 +49,14 @@ class AdminConsoleTests(APITestCase):
         self.plan = Plan.objects.create(name='Starter', slug='starter', monthly_price=750000, trial_days=14)
         authenticate_staff(self.client, self.staff)
 
+    def test_company_dashboard_returns_payment_totals(self):
+        tenant = Tenant.objects.create(name='Dashboard Works', workspace_key='dashboard-works')
+        Subscription.objects.create(tenant=tenant, plan=self.plan, status=Subscription.Status.ACTIVE)
+        response = self.client.get('/api/v1/admin/dashboard/companies?sort=-created_at&page=1&page_size=25')
+        self.assertEqual(response.status_code, 200, response.data)
+        company = next(row for row in response.data['results'] if row['id'] == str(tenant.pk))
+        self.assertEqual(company['total_paid_paise'], 0)
+
     def test_bootstrap_command_creates_one_high_entropy_super_admin_and_refuses_reuse(self):
         self.staff.delete()
         output = StringIO()
