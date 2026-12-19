@@ -120,7 +120,15 @@ describe("workspace navigation access", () => {
     ]);
   });
   it("promotes an independently accessible child when the parent is hidden", () => {
-    const result = filterNavigation<Item>([{ href: "/purchase-orders", children: [{ href: "/grns" }, { href: "/financial-notes" }] }], access({ credit_debit_notes: true }));
+    const result = filterNavigation<Item>(
+      [
+        {
+          href: "/purchase-orders",
+          children: [{ href: "/grns" }, { href: "/financial-notes" }],
+        },
+      ],
+      access({ credit_debit_notes: true }),
+    );
     expect(result[0].href).toBe("/financial-notes");
     expect(result[0].children).toBeUndefined();
   });

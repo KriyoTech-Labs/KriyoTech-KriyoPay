@@ -135,18 +135,21 @@ KriyoTech-CollectFlow/
 ## Key Concepts
 
 ### Multi-Tenancy
+
 - All data scoped to `Tenant` (workspace)
 - `X-Workspace` header identifies tenant
 - `X-Branch` header for branch-level isolation
 - Custom managers enforce tenant filtering
 
 ### Authentication
+
 - JWT access/refresh tokens (SimpleJWT)
 - Token rotation on refresh
 - Role-based access control (8 roles)
 - Branch-scoped permissions
 
 ### Background Jobs
+
 - Celery with Redis broker
 - Celery Beat for scheduled tasks
 - Priority queues: default, high, low
@@ -155,16 +158,19 @@ KriyoTech-CollectFlow/
 ## Development Workflow
 
 ### 1. Create Feature Branch
+
 ```bash
 git checkout -b feature/your-feature-name
 ```
 
 ### 2. Make Changes
+
 - Write tests first (TDD)
 - Follow code style (ruff, eslint)
 - Update documentation
 
 ### 3. Run Tests
+
 ```bash
 # Backend
 cd backend
@@ -179,6 +185,7 @@ npm run test:e2e          # Playwright E2E
 ```
 
 ### 4. Code Quality
+
 ```bash
 # Backend
 ruff check .              # Linting
@@ -191,6 +198,7 @@ npm run typecheck         # TypeScript
 ```
 
 ### 5. Commit & Push
+
 ```bash
 git add .
 git commit -m "feat: add amazing feature"
@@ -198,6 +206,7 @@ git push origin feature/your-feature-name
 ```
 
 ### 6. Pull Request
+
 - Fill PR template
 - Link related issues
 - Request review from team
@@ -205,12 +214,14 @@ git push origin feature/your-feature-name
 ## Code Style Guidelines
 
 ### Python (Backend)
+
 - **Ruff** for linting/formatting (line length: 100)
 - **Type hints** for all public functions
 - **Docstrings** for public classes/methods
 - **Relative imports** within apps
 
 ### TypeScript/React (Frontend)
+
 - **ESLint + Prettier** for formatting
 - **Strict TypeScript** (`strict: true`)
 - **Functional components** with hooks
@@ -219,11 +230,13 @@ git push origin feature/your-feature-name
 ## Database Migrations
 
 ### Creating Migrations
+
 ```bash
 python manage.py makemigrations app_name
 ```
 
 ### Review Checklist
+
 - [ ] Migration is reversible
 - [ ] No data loss on rollback
 - [ ] Indexes for new foreign keys
@@ -233,6 +246,7 @@ python manage.py makemigrations app_name
 ## Celery Tasks
 
 ### Creating Tasks
+
 ```python
 # tasks.py
 from celery import shared_task
@@ -247,6 +261,7 @@ def my_task(self, arg1, arg2):
 ```
 
 ### Best Practices
+
 - **Idempotent** by design (use DB locks)
 - **Small, focused** tasks
 - **Exponential backoff** for retries
@@ -255,12 +270,14 @@ def my_task(self, arg1, arg2):
 ## Debugging Tips
 
 ### Backend
+
 - Use `pdb` or `breakpoint()` for debugging
 - Check `backend.log` for errors
 - Use Django Debug Toolbar (if installed)
 - Check Celery logs: `docker-compose logs celery`
 
 ### Frontend
+
 - React DevTools for component inspection
 - Network tab for API calls
 - Console for React errors
@@ -316,4 +333,4 @@ docker-compose down -v                  # Stop + remove volumes
 
 ---
 
-*Welcome to the team! 🎉*
+_Welcome to the team! 🎉_

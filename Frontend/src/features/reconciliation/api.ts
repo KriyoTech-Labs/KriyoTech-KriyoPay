@@ -3,7 +3,12 @@ import { apiFetch } from "@/lib/api";
 export type ReconciliationOverview = {
   kpis: Record<string, string | number>;
   charts: {
-    monthly_processing: Array<{ month: string; processed: number; reconciled: number; value: string }>;
+    monthly_processing: Array<{
+      month: string;
+      processed: number;
+      reconciled: number;
+      value: string;
+    }>;
     exception_categories: Array<{ code: string; count: number }>;
     vendor_discrepancies: Array<{ vendor: string; count: number }>;
     duplicate_trends: Array<{ kind: string; count: number }>;
@@ -101,13 +106,18 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch(path, init);
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body?.detail || body?.error?.message || `Request failed (${response.status})`);
+    throw new Error(
+      body?.detail ||
+        body?.error?.message ||
+        `Request failed (${response.status})`,
+    );
   }
   return response.json() as Promise<T>;
 }
 
 export const reconciliationApi = {
-  overview: (params = "") => json<ReconciliationOverview>(`/reconciliation/overview${params}`),
+  overview: (params = "") =>
+    json<ReconciliationOverview>(`/reconciliation/overview${params}`),
   invoiceOptions: (search = "") =>
     json<Array<{ id: string; label: string; invoice_number: string }>>(
       `/reconciliation/invoice-options?search=${encodeURIComponent(search)}`,
@@ -130,9 +140,15 @@ export const reconciliationApi = {
       body: JSON.stringify({ decision, note }),
     }),
   candidates: (invoiceId: string) =>
-    json<Array<{ id: string; candidate_label: string; score: string; score_source: string; rank: number }>>(
-      `/reconciliation/candidates?invoice_id=${encodeURIComponent(invoiceId)}`,
-    ),
+    json<
+      Array<{
+        id: string;
+        candidate_label: string;
+        score: string;
+        score_source: string;
+        rank: number;
+      }>
+    >(`/reconciliation/candidates?invoice_id=${encodeURIComponent(invoiceId)}`),
   leakage: () => json<LeakageSignal[]>("/reconciliation/leakage"),
   decideLeakage: (id: string, status: string, note: string) =>
     json<LeakageSignal>(`/reconciliation/leakage/${id}/decision`, {
@@ -141,7 +157,10 @@ export const reconciliationApi = {
     }),
   policy: () => json<Policy>("/reconciliation/policy"),
   updatePolicy: (payload: Partial<Policy>) =>
-    json<Policy>("/reconciliation/policy", { method: "PATCH", body: JSON.stringify(payload) }),
+    json<Policy>("/reconciliation/policy", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   engineStatus: () => json<EngineStatus>("/reconciliation/engine-status"),
   models: () => json<ModelVersion[]>("/reconciliation/model-versions"),
   trainModel: (notes: string) =>
@@ -154,7 +173,8 @@ export const reconciliationApi = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    if (!response.ok) throw new Error(`Report request failed (${response.status})`);
+    if (!response.ok)
+      throw new Error(`Report request failed (${response.status})`);
     return response;
   },
   downloadReport: async (payload: Record<string, unknown>) => {

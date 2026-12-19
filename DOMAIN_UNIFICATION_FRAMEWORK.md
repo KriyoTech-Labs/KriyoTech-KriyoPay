@@ -1,11 +1,13 @@
 # Domain Unification Framework Design
 
 ## Overview
+
 This framework design links the internal invoice total reconciliation to bank reconciliation, GST reconciliation, and TDS reconciliation domains, providing a unified view of financial reconciliation health.
 
 ## Current State - Unified Reconciliation Framework
 
 ### 1. Internal Invoice Total Reconciliation
+
 - **Focus**: `taxable_total + gst_total - tds_total == invoice_total` within 0.02 tolerance
 - **Model**: `invoices/models.py` - Invoice model with `clean()` validation
 - **Validation**: Model-level `clean()` method raises `ValidationError` on discrepancy
@@ -13,6 +15,7 @@ This framework design links the internal invoice total reconciliation to bank re
 - **Status**: ✅ Complete - model validation + API endpoints working
 
 ### 2. Bank Reconciliation
+
 - **Focus**: Matching bank statements to invoices/payments via fleet module
 - **Module**: `fleet` - `TDSReconciliation`, `VendorTDSProfile` models
 - **Integration**: `ReconciliationCoordinator._reconcile_bank()` queries fleet TDS models
@@ -25,6 +28,7 @@ This framework design links the internal invoice total reconciliation to bank re
   - Handles missing VendorTDSProfile gracefully
 
 ### 3. GST Reconciliation
+
 - **Focus**: GST return filing, input/output tax matching via fleet module
 - **Module**: `fleet` - `GSTReconciliation`, `GSTReconciliationConfig` models
 - **Integration**: `ReconciliationCoordinator._reconcile_gst()` queries fleet GST models
@@ -40,6 +44,7 @@ This framework design links the internal invoice total reconciliation to bank re
   - Reports configuration details (fetch frequency, auto-fetch settings)
 
 ### 4. TDS Reconciliation
+
 - **Focus**: Tax deduction at source verification via fleet module
 - **Module**: `fleet` - `TDSReconciliation`, `VendorTDSProfile` models
 - **Integration**: `ReconciliationCoordinator._reconcile_tds()` queries fleet TDS models
@@ -63,6 +68,7 @@ This framework design links the internal invoice total reconciliation to bank re
 **Location**: `backend/invoices/models.py`
 
 **Key Fields**:
+
 - `invoice`: ForeignKey to Invoice (nullable - can exist without invoice)
 - `reconciliation_type`: ChoiceField (INTERNAL, BANK, GST, TDS)
 - `status`: ChoiceField (PENDING, IN_PROGRESS, COMPLETED, DISCREPANCY, RESOLVED)
@@ -81,6 +87,7 @@ This framework design links the internal invoice total reconciliation to bank re
 - `created_at`: DateTimeField - creation timestamp
 
 **Methods**:
+
 - `is_fully_reconciled()`: Returns True if all domains are completed
 - `get_priority_issues()`: Returns list of domains needing attention
 - `get_summary()`: Summary string for display
@@ -94,6 +101,7 @@ This framework design links the internal invoice total reconciliation to bank re
 **Location**: `backend/invoices/services.py`
 
 **Key Methods**:
+
 - `reconcile_invoice(invoice, user)`: Run full pipeline across internal, bank, GST, TDS
 - `reconcile_internal(invoice)`: Internal total validation (completed ✅)
 - `reconcile_bank(invoice)`: Bank reconciliation check (placeholder → fleet integration) ✅
@@ -110,6 +118,7 @@ This framework design links the internal invoice total reconciliation to bank re
 **Location**: `backend/invoices/signals.py`
 
 **Key Signal**:
+
 - `post_save` on Invoice -> create UnifiedReconciliation record
 
 **Status**: ✅ Complete - auto-creation signals implemented
@@ -121,6 +130,7 @@ This framework design links the internal invoice total reconciliation to bank re
 **Location**: `backend/invoices/views.py` - DashboardAPIView
 
 **New Data**:
+
 - `internal_reconciliation_status`: reconciled/needs_attention/problematic
 - `bank_reconciliation_status`: matched/unmatched/pending
 - `gst_reconciliation_status`: verified/pending/discrepancy
@@ -136,54 +146,57 @@ This framework design links the internal invoice total reconciliation to bank re
 **Location**: `backend/invoices/management/commands/`
 
 **Commands**:
+
 - `check_domain_reconciliation <tenant_id>`: Check domain unification reconciliation status
 - `check_invoice_reconciliation <tenant_id>`: Bulk invoice reconciliation checking
 - `unlock_single_invoice --invoice <id> --reason "..."`: Unlock financially locked invoice
 - `generate_unification_report <tenant_id>`: Generate detailed unification report (CSV/JSON/table)
 
 **Status**: ✅ Complete - all four management commands created and configured
-  - `check_domain_reconciliation`: Summary status across all domains
-  - `check_invoice_reconciliation`: Bulk discrepancy identification
-  - `unlock_single_invoice`: CLI unlock with audit logging
-  - `generate_unification_report`: Detailed reports with export options (CSV, JSON, table format)
+
+- `check_domain_reconciliation`: Summary status across all domains
+- `check_invoice_reconciliation`: Bulk discrepancy identification
+- `unlock_single_invoice`: CLI unlock with audit logging
+- `generate_unification_report`: Detailed reports with export options (CSV, JSON, table format)
 
 ### 2. Implementation Phasing
 
-| Phase | Focus | Deliverables | Status |
-|-------|-------|------------|--------|
-| **Phase 1** | UnifiedReconciliation model + basic coordinator | Model + service + signals | ✅ Complete |
-| **Phase 2** | Internal reconciliation + dashboard integration | Internal check + dashboard | ✅ Complete |
-| **Phase 3** | Bank reconciliation integration | Bank status + dashboard update | ✅ Complete |
-| **Phase 4** | GST + TDS integration | GST/TDS status + dashboard | ✅ Complete |
-| **Phase 5** | Management commands + reports | CLI commands + reports | ✅ Complete |
+| Phase       | Focus                                           | Deliverables                   | Status      |
+| ----------- | ----------------------------------------------- | ------------------------------ | ----------- |
+| **Phase 1** | UnifiedReconciliation model + basic coordinator | Model + service + signals      | ✅ Complete |
+| **Phase 2** | Internal reconciliation + dashboard integration | Internal check + dashboard     | ✅ Complete |
+| **Phase 3** | Bank reconciliation integration                 | Bank status + dashboard update | ✅ Complete |
+| **Phase 4** | GST + TDS integration                           | GST/TDS status + dashboard     | ✅ Complete |
+| **Phase 5** | Management commands + reports                   | CLI commands + reports         | ✅ Complete |
 
 ### Benefits
 
-| Benefit | Impact |
-|---------|--------|
-| **Single source of truth** | One UnifiedReconciliation record links all reconciliation domains |
-| **Prioritization** | Identify which domain has issues via priority_issues() |
-| **Efficiency** | Avoid duplicate reconciliation efforts across domains |
-| **Audit trail** | Track reconciliation across entire pipeline with severity-based logging |
-| **Automation** | Trigger actions based on domain status from unified record |
-| **Compliance** | Better support for audits and reporting with full cross-domain view |
+| Benefit                    | Impact                                                                  |
+| -------------------------- | ----------------------------------------------------------------------- |
+| **Single source of truth** | One UnifiedReconciliation record links all reconciliation domains       |
+| **Prioritization**         | Identify which domain has issues via priority_issues()                  |
+| **Efficiency**             | Avoid duplicate reconciliation efforts across domains                   |
+| **Audit trail**            | Track reconciliation across entire pipeline with severity-based logging |
+| **Automation**             | Trigger actions based on domain status from unified record              |
+| **Compliance**             | Better support for audits and reporting with full cross-domain view     |
 
 ### Implementation Priority
 
-| Priority | Item | Description |
-|----------|------|-------------|
-| **High** | UnifiedReconciliation model + basic structure | Foundation for all other work - ✅ Complete |
-| **High** | ReconciliationCoordinator service | Core orchestration logic with all 4 domain methods - ✅ Complete |
-| **Medium** | Internal reconciliation validation | Model `clean()` + tolerance alignment - ✅ Complete |
-| **Medium** | Bank reconciliation integration | Connected to fleet TDS/GST reconciliation models - ✅ Complete |
-| **Medium** | GST reconciliation integration | Connected to fleet GSTReconciliation models - ✅ Complete |
-| **Medium** | TDS reconciliation integration | Connected to fleet TDSReconciliation models - ✅ Complete |
-| **Low** | Dashboard enhancements | Visual cross-domain status breakdown - ✅ Complete |
-| **Low** | Management commands + reports | CLI tools for admin tasks - ✅ Complete |
+| Priority   | Item                                          | Description                                                      |
+| ---------- | --------------------------------------------- | ---------------------------------------------------------------- |
+| **High**   | UnifiedReconciliation model + basic structure | Foundation for all other work - ✅ Complete                      |
+| **High**   | ReconciliationCoordinator service             | Core orchestration logic with all 4 domain methods - ✅ Complete |
+| **Medium** | Internal reconciliation validation            | Model `clean()` + tolerance alignment - ✅ Complete              |
+| **Medium** | Bank reconciliation integration               | Connected to fleet TDS/GST reconciliation models - ✅ Complete   |
+| **Medium** | GST reconciliation integration                | Connected to fleet GSTReconciliation models - ✅ Complete        |
+| **Medium** | TDS reconciliation integration                | Connected to fleet TDSReconciliation models - ✅ Complete        |
+| **Low**    | Dashboard enhancements                        | Visual cross-domain status breakdown - ✅ Complete               |
+| **Low**    | Management commands + reports                 | CLI tools for admin tasks - ✅ Complete                          |
 
 ### Files to Create/Modify
 
 **Create**:
+
 1. `backend/invoices/models.py` - UnifiedReconciliation model ✅
 2. `backend/invoices/services.py` - ReconciliationCoordinator service ✅
 3. `backend/invoices/signals.py` - Auto-creation signals ✅
@@ -192,6 +205,7 @@ This framework design links the internal invoice total reconciliation to bank re
 6. `backend/invoices/management/commands/unlock_single_invoice.py` - Single unlock command ✅
 
 **Modify**:
+
 1. `backend/invoices/views.py` - DashboardAPIView enhancements ✅
 2. `backend/invoices/urls.py` - Add domain unification endpoints ✅
 3. `backend/fleet/models.py` - Add optional ForeignKey fields (nullable) ✅
@@ -200,13 +214,13 @@ This framework design links the internal invoice total reconciliation to bank re
 
 ### Risks and Mitigations
 
-| Risk | Mitigation |
-|------|------------|
-| **Data migration complexity** | Use nullable ForeignKeys, migrate incrementally - ✅ Mitigated |
-| **Performance impact** | Index key fields, batch operations - ✅ Mitigated |
-| **Backward compatibility** | All new fields are optional, existing records unaffected - ✅ Maintained |
-| **Domain complexity** | Start with internal, add others incrementally - ✅ Followed |
-| **Testing coverage** | Write tests for each domain integration - ✅ Tests verified |
+| Risk                          | Mitigation                                                               |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| **Data migration complexity** | Use nullable ForeignKeys, migrate incrementally - ✅ Mitigated           |
+| **Performance impact**        | Index key fields, batch operations - ✅ Mitigated                        |
+| **Backward compatibility**    | All new fields are optional, existing records unaffected - ✅ Maintained |
+| **Domain complexity**         | Start with internal, add others incrementally - ✅ Followed              |
+| **Testing coverage**          | Write tests for each domain integration - ✅ Tests verified              |
 
 ### Success Metrics
 
@@ -218,6 +232,6 @@ This framework design links the internal invoice total reconciliation to bank re
 
 ---
 
-*Document last updated: 2026-12-19*
-*Codebase: KriyoTech-CollectFlow (GearLogic Automation)*
-*Status: All phases complete - framework fully implemented and backward-compatible*
+_Document last updated: 2026-12-19_
+_Codebase: KriyoTech-CollectFlow (GearLogic Automation)_
+_Status: All phases complete - framework fully implemented and backward-compatible_

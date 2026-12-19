@@ -21,30 +21,60 @@ type MainCardProps = Omit<CardProps, "title"> & {
   title?: ReactNode;
 };
 
-export const MainCard = forwardRef<HTMLDivElement, MainCardProps>(function MainCard({
-  component = "div", border = true, boxShadow, children, withContent = true, contentSX,
-  divider = true, elevation = 0, secondary, subheader, sx, title, ...props
-}, ref) {
-  return (
-    <Card
-      component={component}
-      elevation={elevation}
-      ref={ref}
-      sx={[
-        theme => ({
-          position: "relative",
-          ...(border && { border: "1px solid", borderColor: "divider" }),
-          borderRadius: 1,
-          ...(boxShadow && { boxShadow: customShadows(theme.palette).z1 }),
-        }),
-        ...(Array.isArray(sx) ? sx : [sx ?? {}]),
-      ]}
-      {...props}
-    >
-      {title && <CardHeader sx={{ p: 2.5 }} title={title} action={secondary} subheader={subheader}
-        slotProps={{ title: { variant: "subtitle1" }, action: { sx: { m: "0 auto", alignSelf: "center" } } }} />}
-      {title && divider && <Divider />}
-      {withContent ? <CardContent sx={contentSX}>{children}</CardContent> : children}
-    </Card>
-  );
-});
+export const MainCard = forwardRef<HTMLDivElement, MainCardProps>(
+  function MainCard(
+    {
+      component = "div",
+      border = true,
+      boxShadow,
+      children,
+      withContent = true,
+      contentSX,
+      divider = true,
+      elevation = 0,
+      secondary,
+      subheader,
+      sx,
+      title,
+      ...props
+    },
+    ref,
+  ) {
+    return (
+      <Card
+        component={component}
+        elevation={elevation}
+        ref={ref}
+        sx={[
+          (theme) => ({
+            position: "relative",
+            ...(border && { border: "1px solid", borderColor: "divider" }),
+            borderRadius: 1,
+            ...(boxShadow && { boxShadow: customShadows(theme.palette).z1 }),
+          }),
+          ...(Array.isArray(sx) ? sx : [sx ?? {}]),
+        ]}
+        {...props}
+      >
+        {title && (
+          <CardHeader
+            sx={{ p: 2.5 }}
+            title={title}
+            action={secondary}
+            subheader={subheader}
+            slotProps={{
+              title: { variant: "subtitle1" },
+              action: { sx: { m: "0 auto", alignSelf: "center" } },
+            }}
+          />
+        )}
+        {title && divider && <Divider />}
+        {withContent ? (
+          <CardContent sx={contentSX}>{children}</CardContent>
+        ) : (
+          children
+        )}
+      </Card>
+    );
+  },
+);

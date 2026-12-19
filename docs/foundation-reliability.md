@@ -18,9 +18,9 @@ This stage repairs R1–R5 from KRIYOCONNECT_PROMPT_COMPARISON.md. It does not a
 
 Operator command, from backend:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe manage.py recover_billing_webhooks
-~~~
+```
 
 This command republishes due stored events. It does not call Razorpay itself; the worker may perform the existing read-only order verification while processing an order-paid event. It does not reset exhausted event counters. Investigate the source event and failure before any manual retry/reset.
 
@@ -47,14 +47,14 @@ No live refund was sent during development. Existing processed refund records we
 
 Existing endpoint:
 
-~~~text
+```text
 POST /api/v1/admin/payments/{payment_id}/refund
 {
   "idempotency_key": "<UUID for this specific request>",
   "amount": "2001",
   "reason": "Approved correction"
 }
-~~~
+```
 
 Amount is a positive integer number of paise; omit it to reserve the remaining unreserved refundable balance. The same key with a changed amount or reason returns 409. Repeating the same key and payload checks the same intent.
 
@@ -62,10 +62,10 @@ Responses retain provider-refund fields when available and add intent_id, idempo
 
 Read-only history:
 
-~~~text
+```text
 GET /api/v1/admin/payments/{payment_id}/refund
 GET /api/v1/admin/refunds?intents=1
-~~~
+```
 
 The first is restricted to super/billing admins. The second follows the existing refund-list admin role policy. They do not perform provider calls. Per-payment history is bounded to 100 rows; the global intent view is bounded to 200.
 
@@ -75,10 +75,10 @@ Provider lookup uses the payment-scoped refund listing and internal receipt/note
 
 payments.services.with_invoice_balances supplies SQL decimal annotations for approved notes, active allocations, net payable and outstanding balance.
 
-~~~text
+```text
 net payable = max(invoice total − approved credits + approved debits, 0)
 outstanding = max(net payable − allocations on non-cancelled payments, 0)
-~~~
+```
 
 Dashboard aging and aging/vendor-outstanding/payment-schedule reports now use this policy. The payment service's existing approval and amount checks remain in force. No invoice totals or historical payment amounts are altered.
 
@@ -104,9 +104,9 @@ It adds two recovery fields and the RefundIntent table. It is additive and was a
 
 For another environment:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe manage.py migrate admin_console 0005
-~~~
+```
 
 Deploy the matching backend code and frontend together. Restart Django, Celery worker and the single beat scheduler so the new task registration/schedule is loaded. Existing worker processes do not hot-reload new Python code.
 

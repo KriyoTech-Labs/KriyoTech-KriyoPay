@@ -162,49 +162,54 @@ export default function TyresPage() {
     vehicle: "",
   });
 
-    const loadTabData = useCallback(async (tab: string) => {
-        setLoading(prev => ({ ...prev, [tab]: true }));
-        try {
-            switch (tab) {
-                case "tyres":
-                    const tr = await apiFetch(`/fleet/tyres?status=${filters.status}&brand=${filters.brand}`);
-                    if (tr.ok) setTyres((await tr.json()).results || []);
-                    break;
-                case "brands":
-                    const br = await apiFetch("/fleet/tyre/brands");
-                    if (br.ok) setBrands(await br.json());
-                    break;
-                case "models":
-                    const mo = await apiFetch("/fleet/tyre/models");
-                    if (mo.ok) setModels(await mo.json());
-                    break;
-                case "rotations":
-                    const ro = await apiFetch("/fleet/tyre/rotations");
-                    if (ro.ok) setRotations(await ro.json());
-                    break;
-                case "retreads":
-                    const rt = await apiFetch("/fleet/tyre/retreads");
-                    if (rt.ok) setRetreads(await rt.json());
-                    break;
-                case "schedules":
-                    const sc = await apiFetch("/fleet/tyre/rotation-schedules");
-                    if (sc.ok) setSchedules(await sc.json());
-                    break;
-                case "analytics":
-                    const an = await apiFetch("/fleet/tyre/analytics");
-                    if (an.ok) setAnalytics(await an.json());
-                    break;
-            }
-        } catch (e) {
-            console.error("Failed to load:", e);
-        } finally {
-            setLoading(prev => ({ ...prev, [tab]: false }));
+  const loadTabData = useCallback(
+    async (tab: string) => {
+      setLoading((prev) => ({ ...prev, [tab]: true }));
+      try {
+        switch (tab) {
+          case "tyres":
+            const tr = await apiFetch(
+              `/fleet/tyres?status=${filters.status}&brand=${filters.brand}`,
+            );
+            if (tr.ok) setTyres((await tr.json()).results || []);
+            break;
+          case "brands":
+            const br = await apiFetch("/fleet/tyre/brands");
+            if (br.ok) setBrands(await br.json());
+            break;
+          case "models":
+            const mo = await apiFetch("/fleet/tyre/models");
+            if (mo.ok) setModels(await mo.json());
+            break;
+          case "rotations":
+            const ro = await apiFetch("/fleet/tyre/rotations");
+            if (ro.ok) setRotations(await ro.json());
+            break;
+          case "retreads":
+            const rt = await apiFetch("/fleet/tyre/retreads");
+            if (rt.ok) setRetreads(await rt.json());
+            break;
+          case "schedules":
+            const sc = await apiFetch("/fleet/tyre/rotation-schedules");
+            if (sc.ok) setSchedules(await sc.json());
+            break;
+          case "analytics":
+            const an = await apiFetch("/fleet/tyre/analytics");
+            if (an.ok) setAnalytics(await an.json());
+            break;
         }
-    }, [filters]);
+      } catch (e) {
+        console.error("Failed to load:", e);
+      } finally {
+        setLoading((prev) => ({ ...prev, [tab]: false }));
+      }
+    },
+    [filters],
+  );
 
-    useEffect(() => {
-        void loadTabData(activeTab);
-    }, [activeTab, loadTabData]);
+  useEffect(() => {
+    void loadTabData(activeTab);
+  }, [activeTab, loadTabData]);
 
   async function createBrand(name: string, manufacturer: string) {
     setSaving(true);
@@ -329,7 +334,15 @@ export default function TyresPage() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
+      | "default"
+      | "success"
+      | "warning"
+      | "error"
+      | "info"
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
     > = {
       NEW: "default",
       IN_USE: "success",
@@ -339,7 +352,11 @@ export default function TyresPage() {
       SPARE: "info",
     };
     return (
-      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
+      <StatusBadge
+        label={t(status)}
+        variant={variants[status] || "default"}
+        size="small"
+      />
     );
   }
 
@@ -402,7 +419,13 @@ export default function TyresPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
+                <span className="ml-1">
+                  <StatusBadge
+                    label={String(tab.badge)}
+                    variant="error"
+                    size="small"
+                  />
+                </span>
               )}
             </UiTab>
           ))}
@@ -865,7 +888,13 @@ export default function TyresPage() {
                         {JSON.stringify(schedule.rotation_pattern)}
                       </UiTd>
                       <UiTd className="px-4 py-3">
-                        <StatusBadge label={schedule.is_active ? t("Active") : t("Inactive")} variant={schedule.is_active ? "success" : "info"} size="small" />
+                        <StatusBadge
+                          label={
+                            schedule.is_active ? t("Active") : t("Inactive")
+                          }
+                          variant={schedule.is_active ? "success" : "info"}
+                          size="small"
+                        />
                       </UiTd>
                     </UiTableRow>
                   ))}
@@ -941,7 +970,15 @@ export default function TyresPage() {
                             {b.total_km.toLocaleString()}
                           </UiTd>
                           <UiTd className="px-4 py-3">
-                            <StatusBadge label={b.avg_cost_per_km > 5 ? t("Review") : t("OK")} variant={b.avg_cost_per_km > 5 ? "error" : "success"} size="small" />
+                            <StatusBadge
+                              label={
+                                b.avg_cost_per_km > 5 ? t("Review") : t("OK")
+                              }
+                              variant={
+                                b.avg_cost_per_km > 5 ? "error" : "success"
+                              }
+                              size="small"
+                            />
                           </UiTd>
                         </UiTableRow>
                       ))}

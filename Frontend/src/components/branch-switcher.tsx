@@ -27,7 +27,13 @@ interface Branch {
   is_default: boolean;
 }
 
-export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (label: string) => void; showLabel?: boolean }) {
+export function BranchSwitcher({
+  onLabelChange,
+  showLabel,
+}: {
+  onLabelChange?: (label: string) => void;
+  showLabel?: boolean;
+}) {
   const { t } = useLanguage();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [currentId, setCurrentId] = useState<string>(() => activeBranchId());
@@ -38,20 +44,24 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
   useEffect(() => {
     let active = true;
     apiFetch("/branches")
-      .then(r => r.ok ? r.json() as Promise<{ branches: Branch[] }> : null)
-      .then(data => {
+      .then((r) =>
+        r.ok ? (r.json() as Promise<{ branches: Branch[] }>) : null,
+      )
+      .then((data) => {
         if (!active || !data) return;
-        const list = (data.branches ?? []).filter(branch => branch.active);
+        const list = (data.branches ?? []).filter((branch) => branch.active);
         setBranches(list);
         // If stored branch is no longer in the list, reset it
         const storedBranch = activeBranchId();
-        if (storedBranch && !list.find(b => b.id === storedBranch)) {
+        if (storedBranch && !list.find((b) => b.id === storedBranch)) {
           setActiveBranchId("");
           setCurrentId("");
         }
       })
       .catch(() => {}); // graceful degradation
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Sync state when another component calls setActiveBranchId()
@@ -63,7 +73,7 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
     return () => window.removeEventListener("kriyopay:branch-change", handler);
   }, []);
 
-  const current = branches.find(b => b.id === currentId);
+  const current = branches.find((b) => b.id === currentId);
   const label = current ? `${current.code} — ${current.name}` : "All Branches";
   useEffect(() => {
     onLabelChange?.(branches.length ? (current ? label : t(label)) : "");
@@ -94,14 +104,29 @@ export function BranchSwitcher({ onLabelChange, showLabel }: { onLabelChange?: (
           px: 1,
           py: 0.5,
           fontFamily: "inherit",
-          fontSize: 13, fontWeight: 650,
+          fontSize: 13,
+          fontWeight: 650,
         }}
       >
         <GitBranch size={18} aria-hidden />
-        <UiBox component="span" sx={{ display: showLabel ? "block" : { xs: "none", xl: "block" }, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <UiBox
+          component="span"
+          sx={{
+            display: showLabel ? "block" : { xs: "none", xl: "block" },
+            maxWidth: 130,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
           {label}
         </UiBox>
-        <UiBox component="span" sx={{ display: showLabel ? "flex" : { xs: "none", xl: "flex" } }}><ChevronDown size={13} aria-hidden /></UiBox>
+        <UiBox
+          component="span"
+          sx={{ display: showLabel ? "flex" : { xs: "none", xl: "flex" } }}
+        >
+          <ChevronDown size={13} aria-hidden />
+        </UiBox>
       </ButtonBase>
 
       <MenuListPopover

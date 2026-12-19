@@ -128,7 +128,8 @@ export function ReconciliationWorkspace() {
   const [matches, setMatches] = useState<ReconciliationMatch[]>([]);
   const [totalMatches, setTotalMatches] = useState(0);
   const [matchesLoading, setMatchesLoading] = useState(false);
-  const [selectedMatch, setSelectedMatch] = useState<ReconciliationMatch | null>(null);
+  const [selectedMatch, setSelectedMatch] =
+    useState<ReconciliationMatch | null>(null);
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -156,7 +157,8 @@ export function ReconciliationWorkspace() {
       params.set("page", String(page + 1));
       params.set("page_size", String(pageSize));
       if (filters.outcome) params.set("outcome", filters.outcome);
-      if (filters.confidence_band) params.set("confidence_band", filters.confidence_band);
+      if (filters.confidence_band)
+        params.set("confidence_band", filters.confidence_band);
       if (filters.decision) params.set("decision", filters.decision);
       if (filters.vendor_id) params.set("invoice__vendor", filters.vendor_id);
       if (search) params.set("search", search);
@@ -186,23 +188,31 @@ export function ReconciliationWorkspace() {
     setSelectedMatch(null);
   };
 
-  const handleMatchDecision = async (matchId: string, decision: "APPROVED" | "REJECTED" | "SENT_FOR_REVIEW", note?: string) => {
+  const handleMatchDecision = async (
+    matchId: string,
+    decision: "APPROVED" | "REJECTED" | "SENT_FOR_REVIEW",
+    note?: string,
+  ) => {
     try {
       await reconciliationApi.decideMatch(matchId, decision, note);
-      setRevision(v => v + 1);
+      setRevision((v) => v + 1);
       if (selectedMatch?.id === matchId) {
         const updated = await reconciliationApi.getMatch(matchId);
         setSelectedMatch(updated);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update decision");
+      setError(
+        err instanceof Error ? err.message : "Failed to update decision",
+      );
     }
   };
 
   const formatDate = (value: string) => {
     if (!value) return "—";
     try {
-      return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
+      return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
+        new Date(value),
+      );
     } catch {
       return value;
     }
@@ -211,7 +221,10 @@ export function ReconciliationWorkspace() {
   const formatCurrency = (value: string) => {
     if (!value) return "—";
     try {
-      return new Intl.NumberFormat(locale, { style: "currency", currency: "INR" }).format(Number(value));
+      return new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: "INR",
+      }).format(Number(value));
     } catch {
       return value;
     }
@@ -221,7 +234,13 @@ export function ReconciliationWorkspace() {
     return new Intl.NumberFormat(locale).format(value);
   };
 
-  const KPICard = ({ title, value, subtitle, icon: Icon, color = "primary" }: {
+  const KPICard = ({
+    title,
+    value,
+    subtitle,
+    icon: Icon,
+    color = "primary",
+  }: {
     title: string;
     value: string | number;
     subtitle?: string;
@@ -231,17 +250,32 @@ export function ReconciliationWorkspace() {
     <Card sx={{ height: "100%" }}>
       <CardContent>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-          <Box sx={{ p: 1, borderRadius: 2, bgcolor: `${color}.light`, color: `${color}.main` }}>
+          <Box
+            sx={{
+              p: 1,
+              borderRadius: 2,
+              bgcolor: `${color}.light`,
+              color: `${color}.main`,
+            }}
+          >
             <Icon sx={{ fontSize: 28 }} />
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="h6" component="div" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+            <Typography
+              variant="h6"
+              component="div"
+              sx={{ fontWeight: 700, lineHeight: 1.2 }}
+            >
               {typeof value === "number" ? formatNumber(value) : value}
             </Typography>
             <Typography variant="body2" color="text.secondary" component="div">
               {title}
             </Typography>
-            {subtitle && <Typography variant="caption" color="text.secondary">{subtitle}</Typography>}
+            {subtitle && (
+              <Typography variant="caption" color="text.secondary">
+                {subtitle}
+              </Typography>
+            )}
           </Box>
         </Box>
       </CardContent>
@@ -252,7 +286,7 @@ export function ReconciliationWorkspace() {
     return (
       <Box sx={{ p: 3, display: "flex", flexDirection: "column", gap: 3 }}>
         <Grid container spacing={3}>
-          {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <Grid key={i} size={{ xs: 12, sm: 6, md: 3 }}>
               <Skeleton variant="rectangular" height={120} />
             </Grid>
@@ -266,20 +300,43 @@ export function ReconciliationWorkspace() {
   return (
     <Box sx={{ p: 3, display: "flex", flexDirection: "column", gap: 3 }}>
       {/* Header */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 2 }}>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: 2,
+        }}
+      >
         <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
             {t("Reconciliation Workspace")}
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            {t("Monitor and manage invoice reconciliation across your organization")}
+            {t(
+              "Monitor and manage invoice reconciliation across your organization",
+            )}
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 2 }}>
-          <Button variant="outlined" startIcon={<RefreshIcon />} onClick={() => { loadOverview(); setRevision(v => v + 1); }}>
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={() => {
+              loadOverview();
+              setRevision((v) => v + 1);
+            }}
+          >
             {t("Refresh")}
           </Button>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { /* Create new session */ }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => {
+              /* Create new session */
+            }}
+          >
             {t("New Session")}
           </Button>
         </Box>
@@ -358,7 +415,12 @@ export function ReconciliationWorkspace() {
 
       {/* Tabs */}
       <Paper sx={{ p: 1 }}>
-        <Tabs value={selectedTab} onChange={(_, v) => setSelectedTab(v)} variant="fullWidth" aria-label="Reconciliation tabs">
+        <Tabs
+          value={selectedTab}
+          onChange={(_, v) => setSelectedTab(v)}
+          variant="fullWidth"
+          aria-label="Reconciliation tabs"
+        >
           <Tab label={t("Matches")} icon={<RuleIcon />} />
           <Tab label={t("Exceptions")} icon={<ExceptionIcon />} />
           <Tab label={t("Duplicates")} icon={<DuplicateIcon />} />
@@ -391,27 +453,53 @@ export function ReconciliationWorkspace() {
       )}
 
       {selectedTab === 1 && (
-        <ExceptionsPanel formatDate={formatDate} formatCurrency={formatCurrency} t={t} />
+        <ExceptionsPanel
+          formatDate={formatDate}
+          formatCurrency={formatCurrency}
+          t={t}
+        />
       )}
 
       {selectedTab === 2 && (
-        <DuplicatesPanel formatDate={formatDate} formatCurrency={formatCurrency} t={t} />
+        <DuplicatesPanel
+          formatDate={formatDate}
+          formatCurrency={formatCurrency}
+          t={t}
+        />
       )}
 
       {selectedTab === 3 && (
-        <VendorStatementsPanel formatDate={formatDate} formatCurrency={formatCurrency} t={t} />
+        <VendorStatementsPanel
+          formatDate={formatDate}
+          formatCurrency={formatCurrency}
+          t={t}
+        />
       )}
 
       {selectedTab === 4 && (
-        <PaymentsPanel formatDate={formatDate} formatCurrency={formatCurrency} t={t} />
+        <PaymentsPanel
+          formatDate={formatDate}
+          formatCurrency={formatCurrency}
+          t={t}
+        />
       )}
 
       {selectedTab === 5 && (
-        <AnalyticsPanel overview={overview} formatDate={formatDate} formatCurrency={formatCurrency} t={t} formatNumber={formatNumber} />
+        <AnalyticsPanel
+          overview={overview}
+          formatDate={formatDate}
+          formatCurrency={formatCurrency}
+          t={t}
+          formatNumber={formatNumber}
+        />
       )}
 
       {selectedTab === 6 && (
-        <ApprovalsPanel formatDate={formatDate} formatCurrency={formatCurrency} t={t} />
+        <ApprovalsPanel
+          formatDate={formatDate}
+          formatCurrency={formatCurrency}
+          t={t}
+        />
       )}
     </Box>
   );
@@ -457,18 +545,26 @@ function ReconciliationMatchesPanel({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       {/* Toolbar */}
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}>
+      <Box
+        sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}
+      >
         <Box sx={{ flex: 1, minWidth: 200 }}>
           <TextField
             placeholder={t("Search invoices, vendors...")}
             value={search}
-            onChange={e => onSearchChange(e.target.value)}
+            onChange={(e) => onSearchChange(e.target.value)}
             size="small"
             sx={{ width: "100%" }}
           />
         </Box>
         <FormControl size="small" sx={{ minWidth: 150 }}>
-          <Select value={filters.outcome} onChange={e => onFiltersChange({ ...filters, outcome: e.target.value })} label={t("Outcome")}>
+          <Select
+            value={filters.outcome}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, outcome: e.target.value })
+            }
+            label={t("Outcome")}
+          >
             <MenuItem value="">{t("All Outcomes")}</MenuItem>
             <MenuItem value="MATCHED">{t("Matched")}</MenuItem>
             <MenuItem value="EXCEPTION">{t("Exception")}</MenuItem>
@@ -477,7 +573,13 @@ function ReconciliationMatchesPanel({
           </Select>
         </FormControl>
         <FormControl size="small" sx={{ minWidth: 140 }}>
-          <Select value={filters.confidence_band} onChange={e => onFiltersChange({ ...filters, confidence_band: e.target.value })} label={t("Confidence")}>
+          <Select
+            value={filters.confidence_band}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, confidence_band: e.target.value })
+            }
+            label={t("Confidence")}
+          >
             <MenuItem value="">{t("All")}</MenuItem>
             <MenuItem value="HIGH">{t("High")}</MenuItem>
             <MenuItem value="MEDIUM">{t("Medium")}</MenuItem>
@@ -485,7 +587,13 @@ function ReconciliationMatchesPanel({
           </Select>
         </FormControl>
         <FormControl size="small" sx={{ minWidth: 140 }}>
-          <Select value={filters.decision} onChange={e => onFiltersChange({ ...filters, decision: e.target.value })} label={t("Decision")}>
+          <Select
+            value={filters.decision}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, decision: e.target.value })
+            }
+            label={t("Decision")}
+          >
             <MenuItem value="">{t("All")}</MenuItem>
             <MenuItem value="PENDING">{t("Pending")}</MenuItem>
             <MenuItem value="APPROVED">{t("Approved")}</MenuItem>
@@ -515,29 +623,60 @@ function ReconciliationMatchesPanel({
             {loading ? (
               [...Array(5)].map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell><Skeleton variant="text" width="60%" /></TableCell>
-                  <TableCell><Skeleton variant="text" width="80%" /></TableCell>
-                  <TableCell><Skeleton variant="text" width="60%" /></TableCell>
-                  <TableCell align="right"><Skeleton variant="text" width="50%" /></TableCell>
-                  <TableCell><Skeleton variant="circular" width={24} height={24} /></TableCell>
-                  <TableCell><Skeleton variant="text" width="60%" /></TableCell>
-                  <TableCell><Skeleton variant="text" width="40%" /></TableCell>
-                  <TableCell><Skeleton variant="circular" width={24} height={24} /></TableCell>
-                  <TableCell><Skeleton variant="circular" width={32} height={32} /></TableCell>
+                  <TableCell>
+                    <Skeleton variant="text" width="60%" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="text" width="80%" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="text" width="60%" />
+                  </TableCell>
+                  <TableCell align="right">
+                    <Skeleton variant="text" width="50%" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="circular" width={24} height={24} />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="text" width="60%" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="text" width="40%" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="circular" width={24} height={24} />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton variant="circular" width={32} height={32} />
+                  </TableCell>
                 </TableRow>
               ))
             ) : matches.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                <TableCell
+                  colSpan={9}
+                  align="center"
+                  sx={{ py: 4, color: "text.secondary" }}
+                >
                   {t("No matches found")}
                 </TableCell>
               </TableRow>
             ) : (
-              matches.map(match => (
-                <TableRow key={match.id} hover onClick={() => onOpenMatch(match)} sx={{ cursor: "pointer" }}>
+              matches.map((match) => (
+                <TableRow
+                  key={match.id}
+                  hover
+                  onClick={() => onOpenMatch(match)}
+                  sx={{ cursor: "pointer" }}
+                >
                   <TableCell>
                     <Box sx={{ display: "flex", flexDirection: "column" }}>
-                      <Typography variant="body2" component="span" sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant="body2"
+                        component="span"
+                        sx={{ fontWeight: 600 }}
+                      >
                         {match.invoice_number}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
@@ -546,8 +685,18 @@ function ReconciliationMatchesPanel({
                     </Box>
                   </TableCell>
                   <TableCell>{match.vendor_name || "—"}</TableCell>
-                  <TableCell>{formatDate(match.explanation?.invoice_date as string || "")}</TableCell>
-                  <TableCell align="right">{match.explanation?.invoice_total ? formatCurrency(match.explanation.invoice_total as string) : "—"}</TableCell>
+                  <TableCell>
+                    {formatDate(
+                      (match.explanation?.invoice_date as string) || "",
+                    )}
+                  </TableCell>
+                  <TableCell align="right">
+                    {match.explanation?.invoice_total
+                      ? formatCurrency(
+                          match.explanation.invoice_total as string,
+                        )
+                      : "—"}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge
                       status={match.outcome}
@@ -556,27 +705,57 @@ function ReconciliationMatchesPanel({
                     />
                   </TableCell>
                   <TableCell>
-                    <Chip label={methodLabels[match.method] || match.method} size="small" variant="outlined" />
+                    <Chip
+                      label={methodLabels[match.method] || match.method}
+                      size="small"
+                      variant="outlined"
+                    />
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                       {match.confidence && (
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 0.5,
+                          }}
+                        >
                           <LinearProgress
                             variant="determinate"
                             value={Math.round(Number(match.confidence) * 100)}
                             sx={{ width: 80, height: 6, borderRadius: 1 }}
-                            color={match.confidence_band === "HIGH" ? "success" : match.confidence_band === "MEDIUM" ? "warning" : "error"}
+                            color={
+                              match.confidence_band === "HIGH"
+                                ? "success"
+                                : match.confidence_band === "MEDIUM"
+                                  ? "warning"
+                                  : "error"
+                            }
                           />
-                          <Typography variant="caption" sx={{ fontWeight: 500, minWidth: 45 }}>
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 500, minWidth: 45 }}
+                          >
                             {(Number(match.confidence) * 100).toFixed(1)}%
                           </Typography>
                         </Box>
                       )}
                       <Chip
-                        label={confidenceBandLabels[match.confidence_band] || match.confidence_band}
+                        label={
+                          confidenceBandLabels[match.confidence_band] ||
+                          match.confidence_band
+                        }
                         size="small"
-                        color={match.confidence_band === "HIGH" ? "success" : match.confidence_band === "MEDIUM" ? "warning" : match.confidence_band === "LOW" ? "error" : "default"}
+                        color={
+                          match.confidence_band === "HIGH"
+                            ? "success"
+                            : match.confidence_band === "MEDIUM"
+                              ? "warning"
+                              : match.confidence_band === "LOW"
+                                ? "error"
+                                : "default"
+                        }
                         variant="outlined"
                       />
                     </Box>
@@ -589,7 +768,14 @@ function ReconciliationMatchesPanel({
                     />
                   </TableCell>
                   <TableCell>
-                    <IconButton size="small" onClick={e => { e.stopPropagation(); onOpenMatch(match); }} aria-label="View details">
+                    <IconButton
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenMatch(match);
+                      }}
+                      aria-label="View details"
+                    >
                       <ViewIcon />
                     </IconButton>
                   </TableCell>
@@ -607,23 +793,43 @@ function ReconciliationMatchesPanel({
         page={page}
         onPageChange={(_: unknown, p: number) => onPageChange(p)}
         rowsPerPage={pageSize}
-        onRowsPerPageChange={e => onPageSizeChange(Number(e.target.value))}
+        onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value))}
         labelRowsPerPage={t("Rows per page")}
-        labelDisplayedRows={({ from, to, count }) => `${from}–${to} ${t("of")} ${count}`}
+        labelDisplayedRows={({ from, to, count }) =>
+          `${from}–${to} ${t("of")} ${count}`
+        }
       />
     </Box>
   );
 }
 
-function ExceptionsPanel({ formatDate, formatCurrency, t }: { formatDate: (v: string) => string; formatCurrency: (v: string) => string; t: (key: string) => string }) {
+function ExceptionsPanel({
+  formatDate,
+  formatCurrency,
+  t,
+}: {
+  formatDate: (v: string) => string;
+  formatCurrency: (v: string) => string;
+  t: (key: string) => string;
+}) {
   return (
     <Alert severity="info">
-      {t("Exceptions panel - to be implemented with full exception management UI")}
+      {t(
+        "Exceptions panel - to be implemented with full exception management UI",
+      )}
     </Alert>
   );
 }
 
-function DuplicatesPanel({ formatDate, formatCurrency, t }: { formatDate: (v: string) => string; formatCurrency: (v: string) => string; t: (key: string) => string }) {
+function DuplicatesPanel({
+  formatDate,
+  formatCurrency,
+  t,
+}: {
+  formatDate: (v: string) => string;
+  formatCurrency: (v: string) => string;
+  t: (key: string) => string;
+}) {
   return (
     <Alert severity="info">
       {t("Duplicates panel - to be implemented with cluster review UI")}
@@ -631,7 +837,15 @@ function DuplicatesPanel({ formatDate, formatCurrency, t }: { formatDate: (v: st
   );
 }
 
-function VendorStatementsPanel({ formatDate, formatCurrency, t }: { formatDate: (v: string) => string; formatCurrency: (v: string) => string; t: (key: string) => string }) {
+function VendorStatementsPanel({
+  formatDate,
+  formatCurrency,
+  t,
+}: {
+  formatDate: (v: string) => string;
+  formatCurrency: (v: string) => string;
+  t: (key: string) => string;
+}) {
   return (
     <Alert severity="info">
       {t("Vendor Statements panel - to be implemented")}
@@ -639,15 +853,33 @@ function VendorStatementsPanel({ formatDate, formatCurrency, t }: { formatDate: 
   );
 }
 
-function PaymentsPanel({ formatDate, formatCurrency, t }: { formatDate: (v: string) => string; formatCurrency: (v: string) => string; t: (key: string) => string }) {
+function PaymentsPanel({
+  formatDate,
+  formatCurrency,
+  t,
+}: {
+  formatDate: (v: string) => string;
+  formatCurrency: (v: string) => string;
+  t: (key: string) => string;
+}) {
   return (
-    <Alert severity="info">
-      {t("Payments panel - to be implemented")}
-    </Alert>
+    <Alert severity="info">{t("Payments panel - to be implemented")}</Alert>
   );
 }
 
-function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber }: { overview: ReconciliationOverview | null; formatDate: (v: string) => string; formatCurrency: (v: string) => string; t: (key: string) => string; formatNumber: (value: number) => string }) {
+function AnalyticsPanel({
+  overview,
+  formatDate,
+  formatCurrency,
+  t,
+  formatNumber,
+}: {
+  overview: ReconciliationOverview | null;
+  formatDate: (v: string) => string;
+  formatCurrency: (v: string) => string;
+  t: (key: string) => string;
+  formatNumber: (value: number) => string;
+}) {
   if (!overview) return null;
 
   return (
@@ -655,7 +887,9 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
       <Grid size={{ xs: 12, md: 6 }}>
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>{t("Monthly Processing")}</Typography>
+            <Typography variant="h6" gutterBottom>
+              {t("Monthly Processing")}
+            </Typography>
             <TableContainer sx={{ maxHeight: 300 }}>
               <Table size="small">
                 <TableHead>
@@ -668,17 +902,29 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {overview.charts.monthly_processing.slice(-12).map((row, i) => (
-                    <TableRow key={i}>
-                      <TableCell>{row.month}</TableCell>
-                      <TableCell align="right">{formatNumber(row.processed)}</TableCell>
-                      <TableCell align="right">{formatNumber(row.reconciled)}</TableCell>
-                      <TableCell align="right">
-                        {row.processed > 0 ? ((row.reconciled / row.processed) * 100).toFixed(1) + "%" : "—"}
-                      </TableCell>
-                      <TableCell align="right">{formatCurrency(row.value)}</TableCell>
-                    </TableRow>
-                  ))}
+                  {overview.charts.monthly_processing
+                    .slice(-12)
+                    .map((row, i) => (
+                      <TableRow key={i}>
+                        <TableCell>{row.month}</TableCell>
+                        <TableCell align="right">
+                          {formatNumber(row.processed)}
+                        </TableCell>
+                        <TableCell align="right">
+                          {formatNumber(row.reconciled)}
+                        </TableCell>
+                        <TableCell align="right">
+                          {row.processed > 0
+                            ? ((row.reconciled / row.processed) * 100).toFixed(
+                                1,
+                              ) + "%"
+                            : "—"}
+                        </TableCell>
+                        <TableCell align="right">
+                          {formatCurrency(row.value)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
                 </TableBody>
               </Table>
             </TableContainer>
@@ -689,7 +935,9 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
       <Grid size={{ xs: 12, md: 6 }}>
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>{t("Exception Categories")}</Typography>
+            <Typography variant="h6" gutterBottom>
+              {t("Exception Categories")}
+            </Typography>
             <TableContainer sx={{ maxHeight: 300 }}>
               <Table size="small">
                 <TableHead>
@@ -702,7 +950,9 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
                   {overview.charts.exception_categories.map((row, i) => (
                     <TableRow key={i}>
                       <TableCell>{t(row.code)}</TableCell>
-                      <TableCell align="right">{formatNumber(row.count)}</TableCell>
+                      <TableCell align="right">
+                        {formatNumber(row.count)}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -715,7 +965,9 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
       <Grid size={{ xs: 12, md: 6 }}>
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>{t("Vendor Discrepancies")}</Typography>
+            <Typography variant="h6" gutterBottom>
+              {t("Vendor Discrepancies")}
+            </Typography>
             <TableContainer sx={{ maxHeight: 300 }}>
               <Table size="small">
                 <TableHead>
@@ -728,7 +980,9 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
                   {overview.charts.vendor_discrepancies.map((row, i) => (
                     <TableRow key={i}>
                       <TableCell>{row.vendor || "Unknown"}</TableCell>
-                      <TableCell align="right">{formatNumber(row.count)}</TableCell>
+                      <TableCell align="right">
+                        {formatNumber(row.count)}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -741,7 +995,9 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
       <Grid size={{ xs: 12, md: 6 }}>
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>{t("Spend Leakage")}</Typography>
+            <Typography variant="h6" gutterBottom>
+              {t("Spend Leakage")}
+            </Typography>
             <TableContainer sx={{ maxHeight: 300 }}>
               <Table size="small">
                 <TableHead>
@@ -755,8 +1011,12 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
                   {overview.charts.spend_leakage.map((row, i) => (
                     <TableRow key={i}>
                       <TableCell>{t(row.code)}</TableCell>
-                      <TableCell align="right">{formatNumber(row.count)}</TableCell>
-                      <TableCell align="right">{formatCurrency(row.amount)}</TableCell>
+                      <TableCell align="right">
+                        {formatNumber(row.count)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {formatCurrency(row.amount)}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -769,7 +1029,15 @@ function AnalyticsPanel({ overview, formatDate, formatCurrency, t, formatNumber 
   );
 }
 
-function ApprovalsPanel({ formatDate, formatCurrency, t }: { formatDate: (v: string) => string; formatCurrency: (v: string) => string; t: (key: string) => string }) {
+function ApprovalsPanel({
+  formatDate,
+  formatCurrency,
+  t,
+}: {
+  formatDate: (v: string) => string;
+  formatCurrency: (v: string) => string;
+  t: (key: string) => string;
+}) {
   return (
     <Alert severity="info">
       {t("Approvals panel - to be implemented with workflow management UI")}

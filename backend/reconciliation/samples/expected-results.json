@@ -11,7 +11,15 @@
     "medium_confidence_min": "0.8000"
   },
   "expected_signals": [
-    {"invoice": "INV-SAMPLE-2", "code": "PRICE_VARIANCE", "classification": "CONFIRMED"},
-    {"invoice": "INV-SAMPLE-3", "code": "POTENTIAL_DUPLICATE", "classification": "POTENTIAL"}
+    {
+      "invoice": "INV-SAMPLE-2",
+      "code": "PRICE_VARIANCE",
+      "classification": "CONFIRMED"
+    },
+    {
+      "invoice": "INV-SAMPLE-3",
+      "code": "POTENTIAL_DUPLICATE",
+      "classification": "POTENTIAL"
+    }
   ]
 }

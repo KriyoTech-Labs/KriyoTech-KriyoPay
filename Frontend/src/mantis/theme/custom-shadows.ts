@@ -1,4 +1,4 @@
-import { alpha as withAlpha, type Palette } from '@mui/material/styles';
+import { alpha as withAlpha, type Palette } from "@mui/material/styles";
 
 // ==============================|| DEFAULT THEME - CUSTOM SHADOWS ||============================== //
 
@@ -20,6 +20,6 @@ export default function CustomShadows(palette: Palette) {
     warningButton: `0 14px 12px ${withAlpha(palette.warning.main, 0.2)}`,
     infoButton: `0 14px 12px ${withAlpha(palette.info.main, 0.2)}`,
     successButton: `0 14px 12px ${withAlpha(palette.success.main, 0.2)}`,
-    greyButton: `0 14px 12px ${withAlpha(palette.grey[500], 0.2)}`
+    greyButton: `0 14px 12px ${withAlpha(palette.grey[500], 0.2)}`,
   };
 }

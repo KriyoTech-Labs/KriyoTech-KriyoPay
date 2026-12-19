@@ -1,7 +1,11 @@
 "use client";
 
 import { forwardRef, useState, useEffect } from "react";
-import { TextField as MuiTextField, InputAdornment, IconButton } from "@mui/material";
+import {
+  TextField as MuiTextField,
+  InputAdornment,
+  IconButton,
+} from "@mui/material";
 import { Search, Close } from "@mui/icons-material";
 
 export interface SearchInputProps {
@@ -17,18 +21,21 @@ export interface SearchInputProps {
 }
 
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
-  function SearchInput({
-    placeholder = "Search...",
-    value,
-    onChange,
-    onClear,
-    onSearch,
-    debounceMs = 300,
-    size = "medium",
-    ariaLabel,
-    style,
-    ...props
-  }, ref) {
+  function SearchInput(
+    {
+      placeholder = "Search...",
+      value,
+      onChange,
+      onClear,
+      onSearch,
+      debounceMs = 300,
+      size = "medium",
+      ariaLabel,
+      style,
+      ...props
+    },
+    ref,
+  ) {
     const [debouncedValue, setDebouncedValue] = useState(value);
 
     useEffect(() => {
@@ -76,5 +83,5 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         {...props}
       />
     );
-  }
+  },
 );

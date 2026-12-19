@@ -18,10 +18,21 @@ const pickerText =
 export function MuiProvider({ children }: { children: React.ReactNode }) {
   const { primary_color } = usePartnerBrand();
   const { language, t } = useLanguage();
-  const theme = useMemo(() => createMantisTheme(primary_color), [primary_color]);
-  const dateText = useMemo(() => language === "en" ? undefined : Object.fromEntries(
-    Object.entries(pickerText).filter(([, value]) => typeof value === "string").map(([key, value]) => [key, t(value as string)]),
-  ), [language, t]);
+  const theme = useMemo(
+    () => createMantisTheme(primary_color),
+    [primary_color],
+  );
+  const dateText = useMemo(
+    () =>
+      language === "en"
+        ? undefined
+        : Object.fromEntries(
+            Object.entries(pickerText)
+              .filter(([, value]) => typeof value === "string")
+              .map(([key, value]) => [key, t(value as string)]),
+          ),
+    [language, t],
+  );
 
   return (
     <ThemeProvider theme={theme}>

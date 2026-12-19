@@ -1,9 +1,9 @@
-import { useSelector, useDispatch } from 'react-redux';
-import { RootState, AppDispatch } from '../store';
-import { useEffect, useRef } from 'react';
-import * as Location from 'expo-location';
-import { addPendingAction } from '../store/slices/syncSlice';
-import { updateVehicle } from '../store/slices/vehiclesSlice';
+import { useSelector, useDispatch } from "react-redux";
+import { RootState, AppDispatch } from "../store";
+import { useEffect, useRef } from "react";
+import * as Location from "expo-location";
+import { addPendingAction } from "../store/slices/syncSlice";
+import { updateVehicle } from "../store/slices/vehiclesSlice";
 
 interface LocationTrackingOptions {
   enableBackground?: boolean;
@@ -15,9 +15,11 @@ interface LocationTrackingOptions {
 export function useLocationTracking(options: LocationTrackingOptions = {}) {
   const dispatch = useDispatch<AppDispatch>();
   const { user } = useSelector((state: RootState) => state.auth);
-  const { locationTrackingEnabled, locationAccuracy, backgroundLocationUpdates } = useSelector(
-    (state: RootState) => state.settings
-  );
+  const {
+    locationTrackingEnabled,
+    locationAccuracy,
+    backgroundLocationUpdates,
+  } = useSelector((state: RootState) => state.settings);
 
   const watchIdRef = useRef<Location.LocationSubscription | null>(null);
   const lastLocationRef = useRef<Location.LocationObjectCoords | null>(null);
@@ -26,16 +28,18 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
     if (!locationTrackingEnabled || !user) return;
 
     // Request permissions
-    const { status: foregroundStatus } = await Location.requestForegroundPermissionsAsync();
-    if (foregroundStatus !== 'granted') {
-      console.warn('Location permission not granted');
+    const { status: foregroundStatus } =
+      await Location.requestForegroundPermissionsAsync();
+    if (foregroundStatus !== "granted") {
+      console.warn("Location permission not granted");
       return;
     }
 
     if (options.enableBackground) {
-      const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
-      if (backgroundStatus !== 'granted') {
-        console.warn('Background location permission not granted');
+      const { status: backgroundStatus } =
+        await Location.requestBackgroundPermissionsAsync();
+      if (backgroundStatus !== "granted") {
+        console.warn("Background location permission not granted");
       }
     }
 
@@ -46,7 +50,7 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
         timeInterval: options.interval || 30000, // 30 seconds
         distanceInterval: options.distanceFilter || 10, // 10 meters
       },
-      handleLocationUpdate
+      handleLocationUpdate,
     );
   };
 
@@ -60,7 +64,7 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
         lastLocationRef.current.latitude,
         lastLocationRef.current.longitude,
         coords.latitude,
-        coords.longitude
+        coords.longitude,
       );
       if (distance < 10) return; // Less than 10 meters, skip
     }
@@ -75,7 +79,7 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
     try {
       // Add to sync queue for offline support
       // In a real app, you'd send to API endpoint
-      console.log('Location update:', {
+      console.log("Location update:", {
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracy: coords.accuracy,
@@ -84,7 +88,7 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
         timestamp: new Date().toISOString(),
       });
     } catch (err) {
-      console.error('Failed to send location update:', err);
+      console.error("Failed to send location update:", err);
     }
   };
 
@@ -99,7 +103,7 @@ export function useLocationTracking(options: LocationTrackingOptions = {}) {
     lat1: number,
     lon1: number,
     lat2: number,
-    lon2: number
+    lon2: number,
   ): number => {
     const R = 6371e3; // Earth radius in meters
     const φ1 = (lat1 * Math.PI) / 180;

@@ -35,7 +35,8 @@ export function EmptyState({
 
   const defaultDescriptions = {
     empty: "There's nothing here yet. Get started by adding your first item.",
-    search: "Try adjusting your search or filters to find what you're looking for.",
+    search:
+      "Try adjusting your search or filters to find what you're looking for.",
     error: "We couldn't load the data. Please try again.",
     loading: "Please wait while we load the data.",
   };
@@ -43,7 +44,11 @@ export function EmptyState({
   const defaultIcons = {
     empty: <Inbox fontSize="large" sx={{ color: "text.disabled" }} />,
     search: <Search fontSize="large" sx={{ color: "text.disabled" }} />,
-    error: <Alert severity="error" sx={{ width: "100%" }}>An error occurred</Alert>,
+    error: (
+      <Alert severity="error" sx={{ width: "100%" }}>
+        An error occurred
+      </Alert>
+    ),
     loading: null,
   };
 
@@ -65,7 +70,11 @@ export function EmptyState({
         {title || defaultTitles[variant]}
       </Typography>
       {description && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: 400 }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mt: 1, maxWidth: 400 }}
+        >
           {description}
         </Typography>
       )}
@@ -80,7 +89,12 @@ export function EmptyState({
         </Button>
       )}
       {variant === "search" && (
-        <Button variant="outlined" startIcon={<Refresh fontSize="small" />} onClick={() => window.location.reload()} sx={{ mt: 2 }}>
+        <Button
+          variant="outlined"
+          startIcon={<Refresh fontSize="small" />}
+          onClick={() => window.location.reload()}
+          sx={{ mt: 2 }}
+        >
           Clear filters
         </Button>
       )}

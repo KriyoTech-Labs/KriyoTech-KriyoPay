@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@/test/test-utils";
+import { cleanup, fireEvent, render, screen, within } from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/api";
 import FleetSettingsPage from "./page";

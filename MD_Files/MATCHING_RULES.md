@@ -46,19 +46,19 @@ Matching is deterministic, explainable, and versioned. AI extraction supplies ca
 
 ## Exception catalog and default severity
 
-| Code | Default severity | Blocking by default | Trigger |
-| --- | --- | --- | --- |
-| `DUPLICATE_INVOICE` | High | Yes | Checksum or vendor/invoice-number duplicate candidate |
-| `QTY_OVER_INVOICE` | High | Yes | Invoiced quantity exceeds received/ordered quantity beyond tolerance |
-| `QTY_UNDER_INVOICE` | Medium | Configurable | Material quantity inconsistency or short invoice per policy |
-| `RATE_VARIANCE` | High | Yes | Rate variance exceeds tenant tolerance |
-| `MISSING_PO` | High | Yes | No unambiguous tenant/vendor PO match |
-| `MISSING_GRN` | High | Yes | No qualifying receipt for billed line |
-| `TAX_MISMATCH` | High | Yes | GST rate/amount variance exceeds tolerance or conflicts with known setup |
-| `TDS_REVIEW` | Medium | Configurable | TDS present or expected but needs policy/accountant review |
-| `VENDOR_NOT_APPROVED` | High | Yes | Vendor is unapproved or cannot be verified |
-| `PARTIAL_DELIVERY` | Low | No by default | PO quantity not fully received; line may be legitimately partially invoiced |
-| `MANUAL_REVIEW` | Medium | Yes | Ambiguous supplier/item/source mapping, low-confidence required data, or unsupported case |
+| Code                  | Default severity | Blocking by default | Trigger                                                                                   |
+| --------------------- | ---------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| `DUPLICATE_INVOICE`   | High             | Yes                 | Checksum or vendor/invoice-number duplicate candidate                                     |
+| `QTY_OVER_INVOICE`    | High             | Yes                 | Invoiced quantity exceeds received/ordered quantity beyond tolerance                      |
+| `QTY_UNDER_INVOICE`   | Medium           | Configurable        | Material quantity inconsistency or short invoice per policy                               |
+| `RATE_VARIANCE`       | High             | Yes                 | Rate variance exceeds tenant tolerance                                                    |
+| `MISSING_PO`          | High             | Yes                 | No unambiguous tenant/vendor PO match                                                     |
+| `MISSING_GRN`         | High             | Yes                 | No qualifying receipt for billed line                                                     |
+| `TAX_MISMATCH`        | High             | Yes                 | GST rate/amount variance exceeds tolerance or conflicts with known setup                  |
+| `TDS_REVIEW`          | Medium           | Configurable        | TDS present or expected but needs policy/accountant review                                |
+| `VENDOR_NOT_APPROVED` | High             | Yes                 | Vendor is unapproved or cannot be verified                                                |
+| `PARTIAL_DELIVERY`    | Low              | No by default       | PO quantity not fully received; line may be legitimately partially invoiced               |
+| `MANUAL_REVIEW`       | Medium           | Yes                 | Ambiguous supplier/item/source mapping, low-confidence required data, or unsupported case |
 
 Tenant settings may tighten tolerances and make warning rules blocking. They cannot make duplicate, unapproved vendor, missing source evidence, or ambiguous mappings silently pass without an explicit audited override policy.
 

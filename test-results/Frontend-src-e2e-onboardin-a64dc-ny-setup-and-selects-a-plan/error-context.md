@@ -22,13 +22,13 @@ Call log:
 
 ```ts
   1  | import { expect, expectNoPageOverflow, test } from './fixtures';
-  2  | 
+  2  |
   3  | test('moves from signup to company setup and selects a plan', async ({ page, api }) => {
   4  |   api.reply('/onboarding/workspace', { workspace_key: 'example-logistics' }, { method: 'POST', status: 201 });
   5  |   api.reply('/onboarding/plan', { plans: [{ id: 'starter', name: 'Starter', monthly_price: 399900, trial_days: 14, features: [] }] });
   6  |   api.reply('/onboarding/plan', {}, { method: 'POST' });
   7  |   api.reply('/onboarding/branch', { branches: [] });
-  8  | 
+  8  |
 > 9  |   await page.goto('/signup');
      |              ^ Error: page.goto: Protocol error (Page.navigate): Cannot navigate to invalid URL
   10 |   await expect(page).toHaveURL(/\/onboarding$/);
@@ -44,5 +44,5 @@ Call log:
   20 |   await expect(page.getByRole('heading', { name: 'Configure branches' })).toBeVisible();
   21 |   await expectNoPageOverflow(page);
   22 | });
-  23 | 
+  23 |
 ```

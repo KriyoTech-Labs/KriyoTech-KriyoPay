@@ -1,11 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@/test/test-utils";
+import { cleanup, fireEvent, render, screen, waitFor } from "@/test/test-utils";
 import { apiFetch } from "@/lib/api";
 import FuelExplanationsPage from "./page";
 

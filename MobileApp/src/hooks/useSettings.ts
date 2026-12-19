@@ -1,9 +1,13 @@
-import { useSelector, useDispatch } from 'react-redux';
-import { RootState, AppDispatch } from '../store';
-import { useCallback } from 'react';
-import type { SettingsState } from '../store/slices/settingsSlice';
-import { setSettings, setSetting, resetSettings } from '../store/slices/settingsSlice';
-import { MMKV } from 'react-native-mmkv';
+import { useSelector, useDispatch } from "react-redux";
+import { RootState, AppDispatch } from "../store";
+import { useCallback } from "react";
+import type { SettingsState } from "../store/slices/settingsSlice";
+import {
+  setSettings,
+  setSetting,
+  resetSettings,
+} from "../store/slices/settingsSlice";
+import { MMKV } from "react-native-mmkv";
 
 const storage = new MMKV();
 
@@ -13,13 +17,13 @@ export function useSettings() {
 
   const loadSettings = useCallback(async () => {
     // Load from MMKV
-    const stored = storage.getString('app_settings');
+    const stored = storage.getString("app_settings");
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         dispatch(setSettings(parsed));
       } catch (err) {
-        console.error('Failed to parse settings:', err);
+        console.error("Failed to parse settings:", err);
       }
     }
   }, [dispatch]);
@@ -28,7 +32,7 @@ export function useSettings() {
     <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
       dispatch(setSetting({ key, value }));
       // Persist to MMKV
-      const current = storage.getString('app_settings');
+      const current = storage.getString("app_settings");
       let parsed: Partial<SettingsState> = {};
       if (current) {
         try {
@@ -38,16 +42,16 @@ export function useSettings() {
         }
       }
       parsed[key] = value;
-      storage.set('app_settings', JSON.stringify(parsed));
+      storage.set("app_settings", JSON.stringify(parsed));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateMultipleSettings = useCallback(
     (newSettings: Record<string, any>) => {
       dispatch(setSettings(newSettings));
       // Persist to MMKV
-      const current = storage.getString('app_settings');
+      const current = storage.getString("app_settings");
       let parsed = {};
       if (current) {
         try {
@@ -56,14 +60,17 @@ export function useSettings() {
           parsed = {};
         }
       }
-      storage.set('app_settings', JSON.stringify({ ...parsed, ...newSettings }));
+      storage.set(
+        "app_settings",
+        JSON.stringify({ ...parsed, ...newSettings }),
+      );
     },
-    [dispatch]
+    [dispatch],
   );
 
   const resetAllSettings = useCallback(() => {
     dispatch(resetSettings());
-    storage.delete('app_settings');
+    storage.delete("app_settings");
   }, [dispatch]);
 
   return {

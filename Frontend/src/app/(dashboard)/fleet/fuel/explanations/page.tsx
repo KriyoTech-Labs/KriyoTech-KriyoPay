@@ -489,7 +489,12 @@ export default function FuelExplanationsPage() {
           fullWidth
           size="small"
         />
-        <Button type="submit" variant="contained" disabled={loading} startIcon={<Search fontSize={16} />}>
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={loading}
+          startIcon={<Search fontSize={16} />}
+        >
           {t("Compare periods")}
         </Button>
       </form>

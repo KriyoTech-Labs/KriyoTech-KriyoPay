@@ -31,7 +31,10 @@ interface RegisterFormValues {
 const validationSchema = Yup.object().shape({
   firstName: Yup.string().required("First name is required"),
   lastName: Yup.string().required("Last name is required"),
-  email: Yup.string().email("Must be a valid email").max(255).required("Email is required"),
+  email: Yup.string()
+    .email("Must be a valid email")
+    .max(255)
+    .required("Email is required"),
   password: Yup.string()
     .required("Password is required")
     .min(8, "Password must be at least 8 characters")
@@ -41,7 +44,10 @@ const validationSchema = Yup.object().shape({
   confirmPassword: Yup.string()
     .required("Please confirm your password")
     .oneOf([Yup.ref("password")], "Passwords must match"),
-  terms: Yup.boolean().oneOf([true], "You must accept the terms and conditions"),
+  terms: Yup.boolean().oneOf(
+    [true],
+    "You must accept the terms and conditions",
+  ),
 });
 
 export function AuthRegister() {
@@ -56,7 +62,9 @@ export function AuthRegister() {
     setShowConfirmPassword(!showConfirmPassword);
   };
 
-  const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const handleMouseDownPassword = (
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
     event.preventDefault();
   };
 
@@ -81,7 +89,11 @@ export function AuthRegister() {
         <Typography variant="h4" sx={{ mb: 1, textAlign: "center" }}>
           Create account
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mb: 3, textAlign: "center" }}
+        >
           Fill in the details to create your account
         </Typography>
         <form onSubmit={formik.handleSubmit} noValidate>
@@ -98,7 +110,9 @@ export function AuthRegister() {
                   value={formik.values.firstName}
                   placeholder="Enter first name"
                   fullWidth
-                  error={Boolean(formik.touched.firstName && formik.errors.firstName)}
+                  error={Boolean(
+                    formik.touched.firstName && formik.errors.firstName,
+                  )}
                 />
               </Stack>
               {formik.touched.firstName && formik.errors.firstName && (
@@ -117,7 +131,9 @@ export function AuthRegister() {
                   value={formik.values.lastName}
                   placeholder="Enter last name"
                   fullWidth
-                  error={Boolean(formik.touched.lastName && formik.errors.lastName)}
+                  error={Boolean(
+                    formik.touched.lastName && formik.errors.lastName,
+                  )}
                 />
               </Stack>
               {formik.touched.lastName && formik.errors.lastName && (
@@ -148,7 +164,9 @@ export function AuthRegister() {
                 <InputLabel htmlFor="password-register">Password</InputLabel>
                 <OutlinedInput
                   fullWidth
-                  error={Boolean(formik.touched.password && formik.errors.password)}
+                  error={Boolean(
+                    formik.touched.password && formik.errors.password,
+                  )}
                   id="password-register"
                   type={showPassword ? "text" : "password"}
                   name="password"
@@ -178,10 +196,15 @@ export function AuthRegister() {
             </Grid>
             <Grid size={12}>
               <Stack sx={{ gap: 1 }}>
-                <InputLabel htmlFor="confirm-password">Confirm Password</InputLabel>
+                <InputLabel htmlFor="confirm-password">
+                  Confirm Password
+                </InputLabel>
                 <OutlinedInput
                   fullWidth
-                  error={Boolean(formik.touched.confirmPassword && formik.errors.confirmPassword)}
+                  error={Boolean(
+                    formik.touched.confirmPassword &&
+                    formik.errors.confirmPassword,
+                  )}
                   id="confirm-password"
                   type={showConfirmPassword ? "text" : "password"}
                   name="confirmPassword"
@@ -198,16 +221,23 @@ export function AuthRegister() {
                         variant="text"
                         size="small"
                       >
-                        {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                        {showConfirmPassword ? (
+                          <VisibilityOff />
+                        ) : (
+                          <Visibility />
+                        )}
                       </Button>
                     </InputAdornment>
                   }
                   placeholder="Confirm password"
                 />
               </Stack>
-              {formik.touched.confirmPassword && formik.errors.confirmPassword && (
-                <FormHelperText error>{formik.errors.confirmPassword}</FormHelperText>
-              )}
+              {formik.touched.confirmPassword &&
+                formik.errors.confirmPassword && (
+                  <FormHelperText error>
+                    {formik.errors.confirmPassword}
+                  </FormHelperText>
+                )}
             </Grid>
 
             <Grid sx={{ mt: -1 }} size={12}>
@@ -224,11 +254,21 @@ export function AuthRegister() {
                 label={
                   <Typography variant="body2">
                     I agree to the{" "}
-                    <Links variant="body2" component={Link} href="/terms" underline="hover">
+                    <Links
+                      variant="body2"
+                      component={Link}
+                      href="/terms"
+                      underline="hover"
+                    >
                       Terms & Conditions
                     </Links>{" "}
                     and{" "}
-                    <Links variant="body2" component={Link} href="/privacy" underline="hover">
+                    <Links
+                      variant="body2"
+                      component={Link}
+                      href="/privacy"
+                      underline="hover"
+                    >
                       Privacy Policy
                     </Links>
                   </Typography>
@@ -236,15 +276,30 @@ export function AuthRegister() {
               />
             </Grid>
             <Grid size={12}>
-              <Button fullWidth size="large" type="submit" variant="contained" color="primary">
+              <Button
+                fullWidth
+                size="large"
+                type="submit"
+                variant="contained"
+                color="primary"
+              >
                 Sign up
               </Button>
             </Grid>
           </Grid>
         </form>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 3, textAlign: "center" }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mt: 3, textAlign: "center" }}
+        >
           Already have an account?{" "}
-          <Links variant="body2" component={Link} href="/login" sx={{ color: "primary.main" }}>
+          <Links
+            variant="body2"
+            component={Link}
+            href="/login"
+            sx={{ color: "primary.main" }}
+          >
             Sign in
           </Links>
         </Typography>

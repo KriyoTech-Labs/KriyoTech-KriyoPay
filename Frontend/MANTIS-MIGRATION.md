@@ -10,11 +10,11 @@ The tagged template packages Next.js 16, React 19, and Material UI 7. KriyoConne
 
 ## Baseline checks
 
-| Check | Result before migration |
-| --- | --- |
-| Production build | Webpack could not create a Next.js output directory under the sandbox. |
-| Lint and type-check | Admin coupon, dunning, and feature-flag pages contained syntax errors. Lint also reported unresolved symbols in security and webhooks. |
-| Unit and component tests | 100 passed and 9 failed across 48 files. |
+| Check                    | Result before migration                                                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Production build         | Webpack could not create a Next.js output directory under the sandbox.                                                                 |
+| Lint and type-check      | Admin coupon, dunning, and feature-flag pages contained syntax errors. Lint also reported unresolved symbols in security and webhooks. |
+| Unit and component tests | 100 passed and 9 failed across 48 files.                                                                                               |
 
 ## Implemented
 

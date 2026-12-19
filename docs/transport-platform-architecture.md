@@ -27,32 +27,32 @@ Decisions:
 
 “Foundation” means code exists; it does not certify live provider activation or production acceptance.
 
-| Requested capability | Current foundation | Target work |
-| --- | --- | --- |
-| Live map | Latest phone GPS, refresh view and map link | Embedded fleet map, clustering, freshness, assigned-route overlays |
-| Route history/playback | Latest fix only; `FleetTripLocation` is one-to-one | Durable location samples, timeline/playback and exports |
-| Geofencing | Dock/location workflows | Factory/customer/warehouse circles and polygons; entry/exit/dwell events |
-| Deviation, ETA, idle/stop | Conditional traffic ETA and basic stop/deviation signals | Persistent episodes, route versions, ignition-aware idle, planned-stop exemptions |
-| Driver/truck assignment | Manual dispatch, capacity checks and assignment locks on creation | Availability calendar, proposals, atomic confirmation and opt-in automation |
-| Multi-stop / optimization | Order-to-trip relation, lane history, traffic route lookup | Shipments, manifests, stops/legs, optimizer and unserved-order explanations |
-| Return loads | Suggestions, offers, reviewed booking and cancellation | Integrate planning horizon and optional external load feeds |
-| Fuel / toll / claims | Trip expense categories, litres, receipts and review | Fill-to-fill ledger, station/card inputs, FASTag imports, stronger evidence and exception handling |
-| Maintenance / vehicle health | Service, breakdown, return-to-service, expiry and due odometer fields | Work orders, service schedules, tyre lifecycle, odometer reconciliation, health snapshots |
-| Billing / P&L | Customer invoices/collections, trip revenue/cost, driver pay/advances | Rate cards, draft automation, tax snapshots, invoice lines, hired-carrier obligations, full cost views |
-| Customer login / tracking | Revocable shipment links, milestones, limited POD/invoice downloads | Customer identities, customer-scoped accounts, shipment map visibility controls, disputes |
-| Signature / photos / e-POD | Delivery proof document and recipient name | Actual signature strokes/image, multiple photos, structured POD and versioned downloadable PDF |
-| WhatsApp | Consent, notice outbox/status and callbacks | Provider activation, approved templates, customer preferences and delivery monitoring |
-| AI assistant / insights | Reporting and contextual anomaly rules | Authorized metric tools, grounded answers and saved insight cards |
-| Predictive maintenance | Historical reliability signals | Rules first, calibrated risk models only with sufficient representative data |
-| Intelligent documents | Reviewed extraction for invoice/logistics files | Typed LR/GR/fuel/POD/challan schemas, source field evidence and reconciliation |
-| E-way bill / LR / GR / challans | E-way/consignment document upload and review | Lifecycle records, numbering, expiry/actions, provider verification and penalties |
-| Multi-branch | Directory/assignments; most scoped actions blocked | Enforced branch ownership and authorized cross-branch workflows |
-| Regional languages | English UI | English/Hindi/Marathi pilot, translated messages and mobile workflows |
-| UPI settlements | Recorded driver payments | Payment-provider adapter, payee validation, approvals and verified outcomes |
-| Driver KYC / attendance | Driver identity, user link and status | Restricted KYC/licence records, shifts, attendance, leave and fair performance metrics |
-| Warehouse | No dedicated stock ledger | Independent receiving, stock, loading, unloading and dispatch integration |
-| Load marketplace | Internal return-load matching only | Separate opt-in network, load offers, carrier verification, booking/disputes |
-| Cash flow / wider finance | AP, AR, reconciliation and operational reports | Due-date forecasts, working capital and reconciled profitability projections |
+| Requested capability            | Current foundation                                                    | Target work                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Live map                        | Latest phone GPS, refresh view and map link                           | Embedded fleet map, clustering, freshness, assigned-route overlays                                     |
+| Route history/playback          | Latest fix only; `FleetTripLocation` is one-to-one                    | Durable location samples, timeline/playback and exports                                                |
+| Geofencing                      | Dock/location workflows                                               | Factory/customer/warehouse circles and polygons; entry/exit/dwell events                               |
+| Deviation, ETA, idle/stop       | Conditional traffic ETA and basic stop/deviation signals              | Persistent episodes, route versions, ignition-aware idle, planned-stop exemptions                      |
+| Driver/truck assignment         | Manual dispatch, capacity checks and assignment locks on creation     | Availability calendar, proposals, atomic confirmation and opt-in automation                            |
+| Multi-stop / optimization       | Order-to-trip relation, lane history, traffic route lookup            | Shipments, manifests, stops/legs, optimizer and unserved-order explanations                            |
+| Return loads                    | Suggestions, offers, reviewed booking and cancellation                | Integrate planning horizon and optional external load feeds                                            |
+| Fuel / toll / claims            | Trip expense categories, litres, receipts and review                  | Fill-to-fill ledger, station/card inputs, FASTag imports, stronger evidence and exception handling     |
+| Maintenance / vehicle health    | Service, breakdown, return-to-service, expiry and due odometer fields | Work orders, service schedules, tyre lifecycle, odometer reconciliation, health snapshots              |
+| Billing / P&L                   | Customer invoices/collections, trip revenue/cost, driver pay/advances | Rate cards, draft automation, tax snapshots, invoice lines, hired-carrier obligations, full cost views |
+| Customer login / tracking       | Revocable shipment links, milestones, limited POD/invoice downloads   | Customer identities, customer-scoped accounts, shipment map visibility controls, disputes              |
+| Signature / photos / e-POD      | Delivery proof document and recipient name                            | Actual signature strokes/image, multiple photos, structured POD and versioned downloadable PDF         |
+| WhatsApp                        | Consent, notice outbox/status and callbacks                           | Provider activation, approved templates, customer preferences and delivery monitoring                  |
+| AI assistant / insights         | Reporting and contextual anomaly rules                                | Authorized metric tools, grounded answers and saved insight cards                                      |
+| Predictive maintenance          | Historical reliability signals                                        | Rules first, calibrated risk models only with sufficient representative data                           |
+| Intelligent documents           | Reviewed extraction for invoice/logistics files                       | Typed LR/GR/fuel/POD/challan schemas, source field evidence and reconciliation                         |
+| E-way bill / LR / GR / challans | E-way/consignment document upload and review                          | Lifecycle records, numbering, expiry/actions, provider verification and penalties                      |
+| Multi-branch                    | Directory/assignments; most scoped actions blocked                    | Enforced branch ownership and authorized cross-branch workflows                                        |
+| Regional languages              | English UI                                                            | English/Hindi/Marathi pilot, translated messages and mobile workflows                                  |
+| UPI settlements                 | Recorded driver payments                                              | Payment-provider adapter, payee validation, approvals and verified outcomes                            |
+| Driver KYC / attendance         | Driver identity, user link and status                                 | Restricted KYC/licence records, shifts, attendance, leave and fair performance metrics                 |
+| Warehouse                       | No dedicated stock ledger                                             | Independent receiving, stock, loading, unloading and dispatch integration                              |
+| Load marketplace                | Internal return-load matching only                                    | Separate opt-in network, load offers, carrier verification, booking/disputes                           |
+| Cash flow / wider finance       | AP, AR, reconciliation and operational reports                        | Due-date forecasts, working capital and reconciled profitability projections                           |
 
 ## 3. System structure
 
@@ -114,18 +114,18 @@ Event envelope: `event_id`, `tenant_id`, `branch_id`, `aggregate_type/id`, `aggr
 
 All additions use tenant ownership, UUID identity, actor/time metadata, constrained states and explicit provenance. Financial amounts use Decimal; GPS values, distances and fuel quantities retain suitable precision and units. Unique keys include tenant/provider scope. Same-tenant foreign-key rules are enforced by services and database constraints where practical.
 
-| Domain | Proposed records and relationships |
-| --- | --- |
-| Tracking | `TrackingDevice`, `DeviceAssignment` effective periods, append-only `LocationSample`, `Geofence`, `GeofenceVersion`, `GeofenceState`, `TrackingEpisode`, `RouteSnapshot`, `EtaObservation` |
-| Dispatch | `Shipment` linked to legacy TransportOrder; `TripManifestItem`; ordered `TripStop`; `TripLeg`; `ResourceReservation`; `DriverShift`, `DriverLeave`; `DispatchPlan`, `OptimizationRun`, `AssignmentProposal` |
-| Fuel/tolls | `FuelFill`, `FuelCardTransaction`, `FuelReconciliation`, `TollTransaction`, `ExpenseClaim`, import batches/rows and evidence links to existing `TripExpenseLine` |
-| Maintenance | `OdometerReading`, `ServiceSchedule`, `MaintenanceWorkOrder`, `MaintenanceTask`, `Tyre`, `TyreFitment`, `VehicleHealthSnapshot`; extend existing maintenance records rather than replacing history |
-| Commercial | Effective-dated `FreightRateCard`, `RateRule`, `FreightQuoteSnapshot`, `TransportInvoiceLine`, `TaxSnapshot`, `CarrierContract`, `CarrierPayable`; reuse customer collections and supplier-payment services where liability ownership matches |
-| Delivery/customer | `CustomerContactMembership`, scoped login/invitations, `POD`, `PODEvidence`, `DeliveryAttempt`, `CustomerPreference`, `CustomerDispute`; retain revocable links as a restricted alternative |
-| Driver | `DriverCredential`, `CredentialVerification`, `AttendanceEvent`, `ShiftAssignment`, performance projections; reuse salary, earnings, advances and recovery records |
-| Compliance/integrations | `TransportConsignment`, `Challan`, `ComplianceDocumentLifecycle`, `ProviderConnection`, `ProviderEvent`, `SyncCursor`, `PayoutAttempt`; typed references to private documents |
-| Intelligence | `MetricDefinition`, `InsightRun`, `InsightEvidence`, `AssistantConversation`, `AssistantToolAudit`, `PredictionRun`, `ModelVersion`, evaluation results |
-| Later extensions | Warehouse/stock movement and marketplace load/offer/booking models live in their own bounded apps |
+| Domain                  | Proposed records and relationships                                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tracking                | `TrackingDevice`, `DeviceAssignment` effective periods, append-only `LocationSample`, `Geofence`, `GeofenceVersion`, `GeofenceState`, `TrackingEpisode`, `RouteSnapshot`, `EtaObservation`                                                    |
+| Dispatch                | `Shipment` linked to legacy TransportOrder; `TripManifestItem`; ordered `TripStop`; `TripLeg`; `ResourceReservation`; `DriverShift`, `DriverLeave`; `DispatchPlan`, `OptimizationRun`, `AssignmentProposal`                                   |
+| Fuel/tolls              | `FuelFill`, `FuelCardTransaction`, `FuelReconciliation`, `TollTransaction`, `ExpenseClaim`, import batches/rows and evidence links to existing `TripExpenseLine`                                                                              |
+| Maintenance             | `OdometerReading`, `ServiceSchedule`, `MaintenanceWorkOrder`, `MaintenanceTask`, `Tyre`, `TyreFitment`, `VehicleHealthSnapshot`; extend existing maintenance records rather than replacing history                                            |
+| Commercial              | Effective-dated `FreightRateCard`, `RateRule`, `FreightQuoteSnapshot`, `TransportInvoiceLine`, `TaxSnapshot`, `CarrierContract`, `CarrierPayable`; reuse customer collections and supplier-payment services where liability ownership matches |
+| Delivery/customer       | `CustomerContactMembership`, scoped login/invitations, `POD`, `PODEvidence`, `DeliveryAttempt`, `CustomerPreference`, `CustomerDispute`; retain revocable links as a restricted alternative                                                   |
+| Driver                  | `DriverCredential`, `CredentialVerification`, `AttendanceEvent`, `ShiftAssignment`, performance projections; reuse salary, earnings, advances and recovery records                                                                            |
+| Compliance/integrations | `TransportConsignment`, `Challan`, `ComplianceDocumentLifecycle`, `ProviderConnection`, `ProviderEvent`, `SyncCursor`, `PayoutAttempt`; typed references to private documents                                                                 |
+| Intelligence            | `MetricDefinition`, `InsightRun`, `InsightEvidence`, `AssistantConversation`, `AssistantToolAudit`, `PredictionRun`, `ModelVersion`, evaluation results                                                                                       |
+| Later extensions        | Warehouse/stock movement and marketplace load/offer/booking models live in their own bounded apps                                                                                                                                             |
 
 ### Critical schema evolution: order, trip and invoice cardinality
 
@@ -193,36 +193,36 @@ Business insights are scheduled evidence-backed findings, deduplicated by source
 
 Paths below are additions/contract sketches under `/api/v1/fleet`, subject to API design review. Preserve existing routes as adapters.
 
-| Capability | API sketches | UI |
-| --- | --- | --- |
-| Tracking | `POST /tracking/events`, `GET /tracking/vehicles`, `GET /trips/{id}/track?from=&to=&cursor=` | Extend live-tracking; playback drawer |
-| Geofences | `/geofences`, `/geofence-events`, `/tracking-episodes` | Sites/geofences and alert review |
-| Planning | `/shipments`, `/dispatch-plans`, `POST /dispatch-plans/{id}/optimize`, `/assignment-proposals/{id}/confirm` | Dispatch calendar, planning map and proposal review |
-| Availability | `/driver-shifts`, `/driver-leave`, `/resource-reservations` | Availability board |
-| Fuel/tolls | `/fuel-fills`, `/fuel-reconciliations`, `/toll-imports`, `/expense-claims` | Fuel ledger, toll inbox, claims |
-| Maintenance | `/service-schedules`, `/work-orders`, `/tyres`, `/odometer-readings` | Service planner, tyre history, health |
-| Billing | `/rate-cards`, `/freight-quotes`, `/invoice-drafts`, `/carrier-payables` | Rate setup, invoice review, transport finance |
-| Customer/POD | Customer-scoped `/customer/shipments`, `/customer/invoices`; `/trips/{id}/pods` | Separate portal, mobile POD capture |
-| Driver | `/driver-credentials`, `/attendance`, `/payout-intents` | Restricted driver admin, mobile personal finance |
-| Intelligence | `/insights`, `/assistant/queries`, `/maintenance-risks` | Fleet assistant panel and insight cards |
-| Compliance | `/consignments`, `/challans`, `/compliance-documents`, `/provider-connections` | LR/GR, compliance and integrations |
+| Capability   | API sketches                                                                                                | UI                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Tracking     | `POST /tracking/events`, `GET /tracking/vehicles`, `GET /trips/{id}/track?from=&to=&cursor=`                | Extend live-tracking; playback drawer               |
+| Geofences    | `/geofences`, `/geofence-events`, `/tracking-episodes`                                                      | Sites/geofences and alert review                    |
+| Planning     | `/shipments`, `/dispatch-plans`, `POST /dispatch-plans/{id}/optimize`, `/assignment-proposals/{id}/confirm` | Dispatch calendar, planning map and proposal review |
+| Availability | `/driver-shifts`, `/driver-leave`, `/resource-reservations`                                                 | Availability board                                  |
+| Fuel/tolls   | `/fuel-fills`, `/fuel-reconciliations`, `/toll-imports`, `/expense-claims`                                  | Fuel ledger, toll inbox, claims                     |
+| Maintenance  | `/service-schedules`, `/work-orders`, `/tyres`, `/odometer-readings`                                        | Service planner, tyre history, health               |
+| Billing      | `/rate-cards`, `/freight-quotes`, `/invoice-drafts`, `/carrier-payables`                                    | Rate setup, invoice review, transport finance       |
+| Customer/POD | Customer-scoped `/customer/shipments`, `/customer/invoices`; `/trips/{id}/pods`                             | Separate portal, mobile POD capture                 |
+| Driver       | `/driver-credentials`, `/attendance`, `/payout-intents`                                                     | Restricted driver admin, mobile personal finance    |
+| Intelligence | `/insights`, `/assistant/queries`, `/maintenance-risks`                                                     | Fleet assistant panel and insight cards             |
+| Compliance   | `/consignments`, `/challans`, `/compliance-documents`, `/provider-connections`                              | LR/GR, compliance and integrations                  |
 
 History/list endpoints use bounded server pagination and filters. Optimization, import, PDF and AI jobs return job IDs/status, with cancellation where meaningful. Downloads recheck authorization. Actions expose explicit conflicts and never treat retries as fresh financial instructions.
 
 ## 12. Integrations and independent expansion modules
 
-| Integration/module | First usable delivery | Activation and next step |
-| --- | --- | --- |
-| Maps/traffic/optimizer | Existing Routes plus map and proposal adapter | Separate map-display/optimization entitlement, credentials, quotas and truck-route suitability evaluation |
-| GPS trackers | Generic signed canonical event API, device-to-vehicle mapping and 24-hour late-event replay | Chosen provider protocol adapter, clock/event-ID verification, fixture replay, authorization review and offline replay certification |
-| FASTag | CSV/statement import with evidence/review | Authorized issuer/aggregator account, vehicle/tag mapping, reversals, backfill and deduplication contract |
-| E-way bill | Reviewed document metadata and validity reminders | Verify current access eligibility and provider authorization, sandbox generation/update/cancel/reconcile before enabling actions |
-| LR/GR/challans | Consignment numbering, documents and penalty review | Provider connectors only where accessible and authorized; penalties remain reviewed liabilities |
-| WhatsApp | Existing outbox, template/consent/status foundation | Account/template activation and designated-recipient acceptance tests |
-| UPI/payouts | Approved intent and manual evidence workflow | Payout-enabled provider agreement, beneficiary verification, callbacks and settlement reconciliation |
-| Warehouse | Separate `warehouse` app: location/bin, receipt, stock movement, loading/unloading | Immutable stock movement ledger, transfers, counts, reservations and shipment handovers; financial inventory valuation is a separately scoped increment |
-| Marketplace | Separate `marketplace` app: published load, carrier profile, offer and booking | Explicit opt-in publication, carrier verification, visibility/redaction, cancellation/dispute policy and anti-abuse controls; internal tenant data never becomes public automatically |
-| Broader finance | Cross-ledger read projections | Cash forecast, AP/AR ageing, overhead allocation and ERP exports; ledger ownership remains unchanged |
+| Integration/module     | First usable delivery                                                                       | Activation and next step                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maps/traffic/optimizer | Existing Routes plus map and proposal adapter                                               | Separate map-display/optimization entitlement, credentials, quotas and truck-route suitability evaluation                                                                             |
+| GPS trackers           | Generic signed canonical event API, device-to-vehicle mapping and 24-hour late-event replay | Chosen provider protocol adapter, clock/event-ID verification, fixture replay, authorization review and offline replay certification                                                  |
+| FASTag                 | CSV/statement import with evidence/review                                                   | Authorized issuer/aggregator account, vehicle/tag mapping, reversals, backfill and deduplication contract                                                                             |
+| E-way bill             | Reviewed document metadata and validity reminders                                           | Verify current access eligibility and provider authorization, sandbox generation/update/cancel/reconcile before enabling actions                                                      |
+| LR/GR/challans         | Consignment numbering, documents and penalty review                                         | Provider connectors only where accessible and authorized; penalties remain reviewed liabilities                                                                                       |
+| WhatsApp               | Existing outbox, template/consent/status foundation                                         | Account/template activation and designated-recipient acceptance tests                                                                                                                 |
+| UPI/payouts            | Approved intent and manual evidence workflow                                                | Payout-enabled provider agreement, beneficiary verification, callbacks and settlement reconciliation                                                                                  |
+| Warehouse              | Separate `warehouse` app: location/bin, receipt, stock movement, loading/unloading          | Immutable stock movement ledger, transfers, counts, reservations and shipment handovers; financial inventory valuation is a separately scoped increment                               |
+| Marketplace            | Separate `marketplace` app: published load, carrier profile, offer and booking              | Explicit opt-in publication, carrier verification, visibility/redaction, cancellation/dispute policy and anti-abuse controls; internal tenant data never becomes public automatically |
+| Broader finance        | Cross-ledger read projections                                                               | Cash forecast, AP/AR ageing, overhead allocation and ERP exports; ledger ownership remains unchanged                                                                                  |
 
 Treat warehouse and marketplace as independent products with their own acceptance gates after core fleet adoption. Driver management and finance foundations are part of the core build.
 

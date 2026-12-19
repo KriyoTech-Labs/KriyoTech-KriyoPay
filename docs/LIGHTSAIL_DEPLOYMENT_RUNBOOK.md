@@ -4,18 +4,18 @@ Use GitHub Actions for Test and release builds, GitHub Container Registry (GHCR)
 
 ## 1. Pick the environment layout and check credits
 
-| Environment | Git branch | Runtime | Data and access |
-| --- | --- | --- | --- |
-| Test | `testing` | Disposable PostgreSQL and Redis on GitHub-hosted runners | Synthetic fixtures and stubbed payment integrations |
-| Pre-Prod | `preprod` | `preprod.example.com` on demand | Testers only, synthetic fixtures, Razorpay Test Mode |
-| Prod | `prod` | `app.example.com` 24/7 | Synthetic demo until approved for live data and payments |
+| Environment | Git branch | Runtime                                                  | Data and access                                          |
+| ----------- | ---------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| Test        | `testing`  | Disposable PostgreSQL and Redis on GitHub-hosted runners | Synthetic fixtures and stubbed payment integrations      |
+| Pre-Prod    | `preprod`  | `preprod.example.com` on demand                          | Testers only, synthetic fixtures, Razorpay Test Mode     |
+| Prod        | `prod`     | `app.example.com` 24/7                                   | Synthetic demo until approved for live data and payments |
 
 For the demo, run two separate Compose projects on one 8 GB Ubuntu Lightsail instance in Mumbai (`ap-south-1`). Start Pre-Prod for release checks and stop its containers afterward. Before live payments or customer data, deploy Pre-Prod on a separate host. A temporary host for release windows gives you separate compute without a second full-month bundle. The Prod instance is a single point of failure. Measure restore time and acceptable data loss before making uptime commitments.
 
-| Setup | Monthly budget | 12 months | Headroom on $1,000 |
-| --- | ---: | ---: | ---: |
-| 8 GB Prod VM at $44 with shared Pre-Prod and $6–$11 for backups/monitoring | $50–$55 | $600–$660 | $340–$400 |
-| 8 GB Prod VM plus 4 GB dedicated Pre-Prod VM at $24 and the same allowance | $74–$79 | $888–$948 | $52–$112 |
+| Setup                                                                      | Monthly budget | 12 months | Headroom on $1,000 |
+| -------------------------------------------------------------------------- | -------------: | --------: | -----------------: |
+| 8 GB Prod VM at $44 with shared Pre-Prod and $6–$11 for backups/monitoring |        $50–$55 | $600–$660 |          $340–$400 |
+| 8 GB Prod VM plus 4 GB dedicated Pre-Prod VM at $24 and the same allowance |        $74–$79 | $888–$948 |           $52–$112 |
 
 1. In **AWS Console → Billing and Cost Management → Credits**, verify the balance, expiration date, and service eligibility for Lightsail and any AWS backup or monitoring services. A full $1,000 over 12 months averages $83.33/month. The table assumes low traffic and excludes tax, domain fees, third-party charges, and GitHub overages. [AWS credits](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-credits.html) · [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/)
 2. In **Budgets**, create an $80 monthly cost budget. Exclude credits from calculated spend and set actual spend notifications at $60 and $80. Use an email address the operator monitors. Alerts can arrive after spend has accrued. [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)
@@ -140,7 +140,16 @@ services:
     restart: unless-stopped
     logging: *logging
     mem_limit: ${REDIS_MEMORY:-384m}
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "${REDIS_MAXMEMORY:-192mb}", "--maxmemory-policy", "noeviction"]
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "${REDIS_MAXMEMORY:-192mb}",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
     volumes: [redis_data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -152,9 +161,23 @@ services:
     <<: *django
     mem_limit: ${API_MEMORY:-768m}
     ports: ["127.0.0.1:${API_PORT:?Set API_PORT}:8000"]
-    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "120"]
+    command:
+      [
+        "gunicorn",
+        "config.wsgi:application",
+        "--bind",
+        "0.0.0.0:8000",
+        "--workers",
+        "2",
+        "--timeout",
+        "120",
+      ]
     healthcheck:
-      test: ["CMD-SHELL", 'curl -fsS -H "Host: $$APP_HOSTNAME" -H "X-Forwarded-Proto: https" http://127.0.0.1:8000/api/v1/health/ready >/dev/null']
+      test:
+        [
+          "CMD-SHELL",
+          'curl -fsS -H "Host: $$APP_HOSTNAME" -H "X-Forwarded-Proto: https" http://127.0.0.1:8000/api/v1/health/ready >/dev/null',
+        ]
       interval: 15s
       timeout: 5s
       retries: 6
@@ -163,14 +186,36 @@ services:
   celery-worker:
     <<: *django
     mem_limit: ${WORKER_MEMORY:-768m}
-    command: ["celery", "-A", "config", "worker", "-P", "solo", "-l", "info", "-Q", "celery,default,extraction,webhook,email,reconciliation,fleet"]
+    command:
+      [
+        "celery",
+        "-A",
+        "config",
+        "worker",
+        "-P",
+        "solo",
+        "-l",
+        "info",
+        "-Q",
+        "celery,default,extraction,webhook,email,reconciliation,fleet",
+      ]
     healthcheck:
       disable: true
 
   celery-beat:
     <<: *django
     mem_limit: ${BEAT_MEMORY:-256m}
-    command: ["celery", "-A", "config", "beat", "-l", "info", "--scheduler", "django_celery_beat.schedulers:DatabaseScheduler"]
+    command:
+      [
+        "celery",
+        "-A",
+        "config",
+        "beat",
+        "-l",
+        "info",
+        "--scheduler",
+        "django_celery_beat.schedulers:DatabaseScheduler",
+      ]
     healthcheck:
       disable: true
 

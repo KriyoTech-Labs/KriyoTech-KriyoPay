@@ -32,7 +32,9 @@ export default function RootLayout({
                 <MuiProvider>
                   <DialogProvider>
                     <FormNavigationGuard>
-                      <IdentityGate><WorkspaceLayout>{children}</WorkspaceLayout></IdentityGate>
+                      <IdentityGate>
+                        <WorkspaceLayout>{children}</WorkspaceLayout>
+                      </IdentityGate>
                     </FormNavigationGuard>
                   </DialogProvider>
                 </MuiProvider>

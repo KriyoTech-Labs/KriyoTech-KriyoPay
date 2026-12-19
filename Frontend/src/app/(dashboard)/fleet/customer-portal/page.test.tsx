@@ -113,9 +113,7 @@ it("requires consent for notifications, shares a new link, and removes access wh
     ).toBeNull(),
   );
 
-  const register = within(
-    await screen.findByRole("table"),
-  );
+  const register = within(await screen.findByRole("table"));
   fireEvent.click(register.getByRole("button", { name: "Revoke" }));
   const revoke = within(
     screen.getByRole("dialog", { name: "Revoke tracking link?" }),

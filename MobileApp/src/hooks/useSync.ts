@@ -1,5 +1,5 @@
-import { useSelector, useDispatch } from 'react-redux';
-import { RootState, AppDispatch } from '../store';
+import { useSelector, useDispatch } from "react-redux";
+import { RootState, AppDispatch } from "../store";
 import {
   addPendingAction,
   removePendingAction,
@@ -10,9 +10,9 @@ import {
   setAutoSyncEnabled,
   setSyncInterval as saveSyncInterval,
   clearPendingActions,
-} from '../store/slices/syncSlice';
-import { apiFetch } from '../services/api';
-import { useEffect, useRef } from 'react';
+} from "../store/slices/syncSlice";
+import { apiFetch } from "../services/api";
+import { useEffect, useRef } from "react";
 
 interface SyncOptions {
   onSuccess?: () => void;
@@ -21,9 +21,14 @@ interface SyncOptions {
 
 export function useSync(options: SyncOptions = {}) {
   const dispatch = useDispatch<AppDispatch>();
-  const { pendingCount, pendingActions, isSyncing, lastSyncedAt, autoSyncEnabled, syncInterval } = useSelector(
-    (state: RootState) => state.sync
-  );
+  const {
+    pendingCount,
+    pendingActions,
+    isSyncing,
+    lastSyncedAt,
+    autoSyncEnabled,
+    syncInterval,
+  } = useSelector((state: RootState) => state.sync);
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -35,7 +40,7 @@ export function useSync(options: SyncOptions = {}) {
     for (const action of pendingActions) {
       try {
         const response = await apiFetch(action.type, {
-          method: 'POST',
+          method: "POST",
           body: JSON.stringify(action.payload),
         });
 
@@ -47,7 +52,7 @@ export function useSync(options: SyncOptions = {}) {
           // We'll handle this in the next sync cycle
         }
       } catch (err) {
-        console.error('Sync action failed:', err);
+        console.error("Sync action failed:", err);
         dispatch(incrementRetries(action.id));
       }
     }
@@ -67,11 +72,14 @@ export function useSync(options: SyncOptions = {}) {
   // Auto-sync interval
   useEffect(() => {
     if (autoSyncEnabled && syncInterval > 0) {
-      const interval = setInterval(() => {
-        if (pendingCount > 0 && !isSyncing) {
-          processPendingActions();
-        }
-      }, syncInterval * 60 * 1000);
+      const interval = setInterval(
+        () => {
+          if (pendingCount > 0 && !isSyncing) {
+            processPendingActions();
+          }
+        },
+        syncInterval * 60 * 1000,
+      );
 
       return () => clearInterval(interval);
     }

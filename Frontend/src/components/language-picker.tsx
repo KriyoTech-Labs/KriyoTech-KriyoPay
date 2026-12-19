@@ -4,8 +4,12 @@ import { ChevronDown, Languages } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { languages, useLanguage } from "@/components/language-provider";
 import {
@@ -59,20 +63,35 @@ export function LanguagePicker({ compact = false }: { compact?: boolean }) {
   return (
     <DropdownMenu onOpenChange={refreshOfflineStatus}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" aria-label={t("Language")}
-          className="h-11 min-w-11 shrink-0 gap-2 px-2.5 md:h-[38px] md:min-w-[38px]">
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={t("Language")}
+          className="h-11 min-w-11 shrink-0 gap-2 px-2.5 md:h-[38px] md:min-w-[38px]"
+        >
           <Languages size={17} aria-hidden="true" />
-          {!compact && <><span lang={language}>{languages[language]}</span>
-          <ChevronDown size={13} aria-hidden="true" /></>}
+          {!compact && (
+            <>
+              <span lang={language}>{languages[language]}</span>
+              <ChevronDown size={13} aria-hidden="true" />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="z-[1301] max-w-[min(19rem,calc(100vw-1rem))]">
-          {options.map(option => (
-            <DropdownMenuRadioItem key={option} selected={language === option} lang={option}
-              onSelect={() => setLanguage(option)}>
-              {languages[option]}
-            </DropdownMenuRadioItem>
-          ))}
+      <DropdownMenuContent
+        align="end"
+        className="z-[1301] max-w-[min(19rem,calc(100vw-1rem))]"
+      >
+        {options.map((option) => (
+          <DropdownMenuRadioItem
+            key={option}
+            selected={language === option}
+            lang={option}
+            onSelect={() => setLanguage(option)}
+          >
+            {languages[option]}
+          </DropdownMenuRadioItem>
+        ))}
         {offlineAvailable && (
           <>
             <DropdownMenuSeparator />

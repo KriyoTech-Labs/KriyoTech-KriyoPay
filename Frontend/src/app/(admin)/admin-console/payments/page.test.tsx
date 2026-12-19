@@ -1,12 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@/test/test-utils";
+import { cleanup, fireEvent, render, screen, waitFor } from "@/test/test-utils";
 import PaymentsPage from "./page";
 import { apiFetch } from "@/lib/api";
 

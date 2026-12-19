@@ -49,7 +49,10 @@ export function WorkflowFeedback({
             size="small"
             onClick={() => {
               void Promise.resolve(onRefresh()).catch(() =>
-                notice("Could not refresh. Check your connection and try again.", "error"),
+                notice(
+                  "Could not refresh. Check your connection and try again.",
+                  "error",
+                ),
               );
             }}
           >

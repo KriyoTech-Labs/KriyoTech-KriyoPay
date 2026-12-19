@@ -7,12 +7,7 @@
     "title": "Your workspace, at a glance",
     "image": "01-overview.jpg",
     "voice": "This is the actual KriyoPay workspace. The dashboard brings invoice activity, open exceptions, and pending approvals into one place.",
-    "crop": [
-      0,
-      0,
-      1600,
-      570
-    ],
+    "crop": [0, 0, 1600, 570],
     "note": "ACTUAL PRODUCT · SAMPLE WORKFLOW"
   },
   {
@@ -26,60 +21,35 @@
     "title": "2. Upload the invoice",
     "image": "02-invoice-upload.jpg",
     "voice": "Open Invoices and choose Upload invoice. Select the document. KriyoPay creates the invoice record and queues extraction automatically.",
-    "crop": [
-      270,
-      0,
-      1600,
-      250
-    ],
+    "crop": [270, 0, 1600, 250],
     "note": "ACTUAL PRODUCT · SAMPLE WORKFLOW"
   },
   {
     "title": "3. Extraction runs in the background",
     "image": "04-extracting.jpg",
     "voice": "The status changes to Extracting. There is no separate extraction button to press after upload. Processing time depends on the document and the extraction provider.",
-    "crop": [
-      270,
-      0,
-      1600,
-      405
-    ],
+    "crop": [270, 0, 1600, 405],
     "note": "ACTUAL PRODUCT · SAMPLE WORKFLOW"
   },
   {
     "title": "4. Review the extracted result",
     "image": "05-extracted.jpg",
     "voice": "Here is the extracted supplier, invoice number, date, and total. This recording needed one retry after a provider timeout. Waiting time has been shortened in this video.",
-    "crop": [
-      270,
-      0,
-      1600,
-      405
-    ],
+    "crop": [270, 0, 1600, 405],
     "note": "ACTUAL PRODUCT · SAMPLE WORKFLOW"
   },
   {
     "title": "5. Check the fields against the source",
     "image": "06-review-fields.jpg",
     "voice": "Open Review to inspect the extracted fields and line items. Confidence is only a model estimate. Your team still checks the source document before proceeding.",
-    "crop": [
-      415,
-      154,
-      1185,
-      848
-    ],
+    "crop": [415, 154, 1185, 848],
     "note": "ACTUAL PRODUCT · SAMPLE WORKFLOW"
   },
   {
     "title": "6. Correct a field, then save",
     "image": "07-reviewed-tax.jpg",
     "voice": "In this example, the line tax needs correction. We enter eighteen percent and two thousand, one hundred and sixty rupees, then save. Human review remains part of the workflow.",
-    "crop": [
-      415,
-      154,
-      1185,
-      848
-    ],
+    "crop": [415, 154, 1185, 848],
     "note": "ACTUAL PRODUCT · SAMPLE WORKFLOW"
   },
   {

@@ -14,20 +14,20 @@ There is no verified exact equivalent to KriyoConnect's entire AP-plus-fleet sco
 
 Prices are the vendors' displayed currencies and units, excluding unverified tax, FX, implementation, usage or payment charges. USD/GBP values have not been converted into INR. A dollar-denominated plan is not evidence of Indian availability or the same India feature set.
 
-| Product | Public pricing observed | Relevant overlap and comparison caveat |
-|---|---|---|
-| Pazy | No numeric subscription price visible on its public pricing page | Mail/portal intake, approvals, invoice parsing and Indian accounting integration rows. Obtain a scoped quote. [Source](https://www.pazy.io/pricing) |
-| Peakflo | Custom workflow pricing | Capture, PO matching, approvals, vendor portal and broader payment/reconciliation services. A prior AR starting price would not establish current AP pricing. [Pricing](https://peakflo.co/pricing), [AP product](https://peakflo.co/accounts-payable) |
-| Volopay India | No numeric subscription price visible on the Indian pricing page; custom plan | Invoice management, multi-level approvals, vendor payouts, Tally and other integrations. Cards/payment services extend beyond KriyoConnect. [Source](https://www.volopay.com/in/pricing/) |
-| EnKash | No fixed AP SaaS subscription found in the reviewed official product pages; sales quote needed | Invoice management, approvals, spend and vendor-payment services. Do not substitute a payment transaction fee for a software subscription. [Product](https://www.enkash.com/invoice-management), [Olympus context](https://www.enkash.com/resources/blog/transformative-product-by-enkash-delivers-improvement-and-cost-savings) |
-| Zahara | GBP listing: Teams £159/month; Business £289/month; Enterprise £499/month | Respectively 250/500/1,200 AI-read invoices and 10/18/35 users. Approval workflows, invoice processing and direct accounting integrations. Annual saving advertised; onboarding extra. A fresh geographically rendered page also showed indicative USD $213/$387/$669; use one currency consistently when obtaining a quote. [Source](https://www.zaharasoftware.com/pricing) |
-| Precoro | Core from $499/month, Automation from $999/month, standalone AP module from $499/month; billed annually | Core includes matching/approvals; Automation adds AI document processing and supplier portal. User counts affect pricing. Custom Enterprise. [Source](https://precoro.com/pricing) |
-| ApprovalMax | Official comparison article states Standard Small from £35.83/organisation/month, billed yearly | Unlimited approvers; Standard entry is not the matching tier. Bill-to-PO matching on Advanced/Premium; three-way matching discussed for NetSuite. Current dynamic main prices were not exposed in retrieved page text; verify checkout, size and capture allowance before quoting. [Official price statement](https://blog.approvalmax.com/compare/approvalmax-vs-zahara), [plan matrix](https://approvalmax.com/pricing/approvalmax-for-xero) |
-| BILL | Essentials $49, Team $65, Corporate $89 per user/month; Enterprise custom | Three full-price users imply $147/$195/$267 monthly subscription before extras. Corporate includes two-way procurement matching; Enterprise advertises two-/three-way coverage depending on accounting system. Do not use Essentials as the price of all matching capabilities. [Source](https://www.bill.com/product/pricing) |
-| Tipalti | AP from $99/month | Unlimited users and supplier portal; additional invoice/payment transaction pricing applies. Procurement and other modules can add cost. Starting price is not the cost of a specified full workflow. [Source](https://tipalti.com/pricing/) |
-| Nanonets | Starter: $100/month for 100 credits after introductory credits; Growth/Enterprise quoted | Workflow blocks priced $0.02/$0.10/$0.30 by complexity; typical invoice workflow 4–6 blocks. Credits are not an invoice count. [Source](https://nanonets.com/pricing) |
-| Zoho Books India | Professional ₹1,799 monthly or ₹1,499/month annually; Premium ₹3,599 monthly or ₹2,999/month annually | Professional 5 users/200 receipt scans monthly; Premium 10 users/1,000 scans. Broad accounting alternative, with approvals and Premium vendor portal; receipt scans do not establish equivalence to KriyoConnect's line-level matching/extraction. [Source](https://www.zoho.com/in/books/pricing/) |
-| Ramp | Free $0/user/month; Plus $15/user/month plus a platform fee; procurement add-on | Free capture/approvals create price pressure; purchasing and matching scope depends on plan/add-on. Eligibility is market/entity-specific, including separate US/Canadian application routes; do not assume an India-only company can buy the same package. [Pricing](https://ramp.com/pricing), [US eligibility](https://support.ramp.com/applying-and-signing-up-for-ramp-us-based/), [application overview](https://support.ramp.com/get-started-with-ramp/apply-to-ramp/) |
+| Product          | Public pricing observed                                                                                 | Relevant overlap and comparison caveat                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pazy             | No numeric subscription price visible on its public pricing page                                        | Mail/portal intake, approvals, invoice parsing and Indian accounting integration rows. Obtain a scoped quote. [Source](https://www.pazy.io/pricing)                                                                                                                                                                                                                                                                                                                           |
+| Peakflo          | Custom workflow pricing                                                                                 | Capture, PO matching, approvals, vendor portal and broader payment/reconciliation services. A prior AR starting price would not establish current AP pricing. [Pricing](https://peakflo.co/pricing), [AP product](https://peakflo.co/accounts-payable)                                                                                                                                                                                                                        |
+| Volopay India    | No numeric subscription price visible on the Indian pricing page; custom plan                           | Invoice management, multi-level approvals, vendor payouts, Tally and other integrations. Cards/payment services extend beyond KriyoConnect. [Source](https://www.volopay.com/in/pricing/)                                                                                                                                                                                                                                                                                     |
+| EnKash           | No fixed AP SaaS subscription found in the reviewed official product pages; sales quote needed          | Invoice management, approvals, spend and vendor-payment services. Do not substitute a payment transaction fee for a software subscription. [Product](https://www.enkash.com/invoice-management), [Olympus context](https://www.enkash.com/resources/blog/transformative-product-by-enkash-delivers-improvement-and-cost-savings)                                                                                                                                              |
+| Zahara           | GBP listing: Teams £159/month; Business £289/month; Enterprise £499/month                               | Respectively 250/500/1,200 AI-read invoices and 10/18/35 users. Approval workflows, invoice processing and direct accounting integrations. Annual saving advertised; onboarding extra. A fresh geographically rendered page also showed indicative USD $213/$387/$669; use one currency consistently when obtaining a quote. [Source](https://www.zaharasoftware.com/pricing)                                                                                                 |
+| Precoro          | Core from $499/month, Automation from $999/month, standalone AP module from $499/month; billed annually | Core includes matching/approvals; Automation adds AI document processing and supplier portal. User counts affect pricing. Custom Enterprise. [Source](https://precoro.com/pricing)                                                                                                                                                                                                                                                                                            |
+| ApprovalMax      | Official comparison article states Standard Small from £35.83/organisation/month, billed yearly         | Unlimited approvers; Standard entry is not the matching tier. Bill-to-PO matching on Advanced/Premium; three-way matching discussed for NetSuite. Current dynamic main prices were not exposed in retrieved page text; verify checkout, size and capture allowance before quoting. [Official price statement](https://blog.approvalmax.com/compare/approvalmax-vs-zahara), [plan matrix](https://approvalmax.com/pricing/approvalmax-for-xero)                                |
+| BILL             | Essentials $49, Team $65, Corporate $89 per user/month; Enterprise custom                               | Three full-price users imply $147/$195/$267 monthly subscription before extras. Corporate includes two-way procurement matching; Enterprise advertises two-/three-way coverage depending on accounting system. Do not use Essentials as the price of all matching capabilities. [Source](https://www.bill.com/product/pricing)                                                                                                                                                |
+| Tipalti          | AP from $99/month                                                                                       | Unlimited users and supplier portal; additional invoice/payment transaction pricing applies. Procurement and other modules can add cost. Starting price is not the cost of a specified full workflow. [Source](https://tipalti.com/pricing/)                                                                                                                                                                                                                                  |
+| Nanonets         | Starter: $100/month for 100 credits after introductory credits; Growth/Enterprise quoted                | Workflow blocks priced $0.02/$0.10/$0.30 by complexity; typical invoice workflow 4–6 blocks. Credits are not an invoice count. [Source](https://nanonets.com/pricing)                                                                                                                                                                                                                                                                                                         |
+| Zoho Books India | Professional ₹1,799 monthly or ₹1,499/month annually; Premium ₹3,599 monthly or ₹2,999/month annually   | Professional 5 users/200 receipt scans monthly; Premium 10 users/1,000 scans. Broad accounting alternative, with approvals and Premium vendor portal; receipt scans do not establish equivalence to KriyoConnect's line-level matching/extraction. [Source](https://www.zoho.com/in/books/pricing/)                                                                                                                                                                           |
+| Ramp             | Free $0/user/month; Plus $15/user/month plus a platform fee; procurement add-on                         | Free capture/approvals create price pressure; purchasing and matching scope depends on plan/add-on. Eligibility is market/entity-specific, including separate US/Canadian application routes; do not assume an India-only company can buy the same package. [Pricing](https://ramp.com/pricing), [US eligibility](https://support.ramp.com/applying-and-signing-up-for-ramp-us-based/), [application overview](https://support.ramp.com/get-started-with-ramp/apply-to-ramp/) |
 
 ### What the evidence supports
 
@@ -41,18 +41,18 @@ For an actual competitive bid, request the same scope from each vendor: Indian l
 
 ## Revised KriyoConnect prices and limits
 
-| Item | Basic | Pro | Enterprise |
-|---|---|---|---|
-| Monthly subscription | ₹2,999 | ₹7,999 | From ₹19,999 |
-| Annual prepayment | ₹29,990 | ₹79,990 | From ₹1,99,990 |
-| Effective monthly, annual | ₹2,499.17 | ₹6,665.83 | From ₹16,665.83 |
-| New supplier invoices/month | 250 | 1,000 | Starting at 3,000 |
-| Included AI extraction | One run per included invoice, up to five source pages | Same | Same |
-| Internal named users | 5 | 15 | Starting at 40 |
-| Workspaces/legal entities in baseline | 1 | 1 | 1; additional entities quoted |
-| Standard accounting connectors | CSV handoff | 1 validated connector | Up to 2 validated connectors for the baseline company |
-| Standard onboarding | Included setup checklist and one 30-minute remote session | ₹4,999 once, tightly scoped | From ₹19,999 once, written scope |
-| First-response target, business hours | 2 business days | 1 business day | 4 business hours for critical production incidents |
+| Item                                  | Basic                                                     | Pro                         | Enterprise                                            |
+| ------------------------------------- | --------------------------------------------------------- | --------------------------- | ----------------------------------------------------- |
+| Monthly subscription                  | ₹2,999                                                    | ₹7,999                      | From ₹19,999                                          |
+| Annual prepayment                     | ₹29,990                                                   | ₹79,990                     | From ₹1,99,990                                        |
+| Effective monthly, annual             | ₹2,499.17                                                 | ₹6,665.83                   | From ₹16,665.83                                       |
+| New supplier invoices/month           | 250                                                       | 1,000                       | Starting at 3,000                                     |
+| Included AI extraction                | One run per included invoice, up to five source pages     | Same                        | Same                                                  |
+| Internal named users                  | 5                                                         | 15                          | Starting at 40                                        |
+| Workspaces/legal entities in baseline | 1                                                         | 1                           | 1; additional entities quoted                         |
+| Standard accounting connectors        | CSV handoff                                               | 1 validated connector       | Up to 2 validated connectors for the baseline company |
+| Standard onboarding                   | Included setup checklist and one 30-minute remote session | ₹4,999 once, tightly scoped | From ₹19,999 once, written scope                      |
+| First-response target, business hours | 2 business days                                           | 1 business day              | 4 business hours for critical production incidents    |
 
 Annual = 10 monthly payments for 12 months, a 16.7% discount. Taxes additional where applicable. Enterprise starting price requires written scope. These figures are a recommendation rather than a measured cost-plus price or a vendor-matched undercut.
 
@@ -62,31 +62,31 @@ Monthly reductions from the first proposal are approximately 60.0%/46.7%/33.3%, 
 
 Legend: Product capabilities below are proposed entitlements assembled from documented repository functionality. They require acceptance testing, complete permission checks and operating dependencies before a customer availability claim. Marketing packaging is not evidence that a feature has passed production validation.
 
-| Capability | Basic | Pro | Enterprise |
-|---|---|---|---|
-| Invoice upload/manual entry and human-reviewed AI extraction | Included | Included | Included |
-| Supplier directory | Included | Included | Included |
-| PO creation, partial GRNs, invoice/PO/receipt matching | Included | Included | Included |
-| Duplicate screening and exception review | Included | Included | Included |
-| Approval workflows and activity history | Included | Included | Included |
-| Multi-level approvals under supported rules | Included | Included | Included |
-| Configured email/Gmail intake | Included | Included | Included |
-| Vendor portal submission/status/questions | Included | Included | Included |
-| Payment recording, partial payments, outstanding balances | Included | Included | Included |
-| Tally-ready CSV | Included | Included | Included |
-| Credit/debit notes | Included | Included | Included |
-| Standard available invoice/aging/exception reports | Included | Included | Included |
-| Custom fields and supported bulk actions | — | Included | Included |
-| Eligible rule-based auto-approval | — | Included after controls validation | Included after controls validation |
-| CSV/XLSX statement reconciliation | — | Included, exact amount matching | Included, exact amount matching |
-| Operational tax checks and month-end checklist | — | Included | Included |
-| Reviewed Tally accounting XML | — | Included | Included |
-| Standard ERP connector | — | One: TallyPrime, ERPNext or Zoho Books | Up to two standard connections |
-| Read-only API keys and supported signed webhooks | — | Included within validated coverage | Included within validated coverage |
-| Available advanced operational reports | — | Included where verified | Included where verified |
-| Fleet & Trips | — | Optional module | Included for 25 vehicles/500 trips after validation |
-| Integration mapping workshop and acceptance plan | — | Standard connector scope | Expanded implementation scope |
-| Named implementation contact and quarterly review | — | — | Included |
+| Capability                                                   | Basic    | Pro                                    | Enterprise                                          |
+| ------------------------------------------------------------ | -------- | -------------------------------------- | --------------------------------------------------- |
+| Invoice upload/manual entry and human-reviewed AI extraction | Included | Included                               | Included                                            |
+| Supplier directory                                           | Included | Included                               | Included                                            |
+| PO creation, partial GRNs, invoice/PO/receipt matching       | Included | Included                               | Included                                            |
+| Duplicate screening and exception review                     | Included | Included                               | Included                                            |
+| Approval workflows and activity history                      | Included | Included                               | Included                                            |
+| Multi-level approvals under supported rules                  | Included | Included                               | Included                                            |
+| Configured email/Gmail intake                                | Included | Included                               | Included                                            |
+| Vendor portal submission/status/questions                    | Included | Included                               | Included                                            |
+| Payment recording, partial payments, outstanding balances    | Included | Included                               | Included                                            |
+| Tally-ready CSV                                              | Included | Included                               | Included                                            |
+| Credit/debit notes                                           | Included | Included                               | Included                                            |
+| Standard available invoice/aging/exception reports           | Included | Included                               | Included                                            |
+| Custom fields and supported bulk actions                     | —        | Included                               | Included                                            |
+| Eligible rule-based auto-approval                            | —        | Included after controls validation     | Included after controls validation                  |
+| CSV/XLSX statement reconciliation                            | —        | Included, exact amount matching        | Included, exact amount matching                     |
+| Operational tax checks and month-end checklist               | —        | Included                               | Included                                            |
+| Reviewed Tally accounting XML                                | —        | Included                               | Included                                            |
+| Standard ERP connector                                       | —        | One: TallyPrime, ERPNext or Zoho Books | Up to two standard connections                      |
+| Read-only API keys and supported signed webhooks             | —        | Included within validated coverage     | Included within validated coverage                  |
+| Available advanced operational reports                       | —        | Included where verified                | Included where verified                             |
+| Fleet & Trips                                                | —        | Optional module                        | Included for 25 vehicles/500 trips after validation |
+| Integration mapping workshop and acceptance plan             | —        | Standard connector scope               | Expanded implementation scope                       |
+| Named implementation contact and quarterly review            | —        | —                                      | Included                                            |
 
 Basic delivers a useful complete workflow rather than just upload and storage. Pro gives a finance team automation and a practical accounting handoff. Enterprise adds transaction capacity, integration scope and service delivery. The same tenant separation, baseline authorization and audit protections apply across all plans.
 
@@ -124,16 +124,16 @@ Do not sell tax filings, statutory payroll, bank feeds, automated payouts, SOC 2
 
 ## Add-ons and billing rules
 
-| Item | Proposed commercial rule |
-|---|---|
-| Basic extra invoice allowance | ₹999 per 100 invoices for the subscription month |
-| Pro extra invoice allowance | ₹2,999 per 500 invoices for the subscription month |
-| Enterprise extra invoice allowance | ₹4,999 per 1,000 invoices for the subscription month |
-| Extra internal user | ₹199/month, subject to tier/contract capacity |
-| Pro Fleet & Trips | ₹2,999/month, 25 vehicles/500 trips |
-| Extra ERP implementation/entities/migration | Written fixed scope and quote |
-| WhatsApp intake | Provider/configuration/usage quote after acceptance; no unlimited-message promise |
-| Dedicated infrastructure or 24/7 staffed support | Separate feasibility and commercial agreement |
+| Item                                             | Proposed commercial rule                                                          |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Basic extra invoice allowance                    | ₹999 per 100 invoices for the subscription month                                  |
+| Pro extra invoice allowance                      | ₹2,999 per 500 invoices for the subscription month                                |
+| Enterprise extra invoice allowance               | ₹4,999 per 1,000 invoices for the subscription month                              |
+| Extra internal user                              | ₹199/month, subject to tier/contract capacity                                     |
+| Pro Fleet & Trips                                | ₹2,999/month, 25 vehicles/500 trips                                               |
+| Extra ERP implementation/entities/migration      | Written fixed scope and quote                                                     |
+| WhatsApp intake                                  | Provider/configuration/usage quote after acceptance; no unlimited-message promise |
+| Dedicated infrastructure or 24/7 staffed support | Separate feasibility and commercial agreement                                     |
 
 No per-supplier directory charge. Normal master-record limits must still be published after capacity testing; this does not promise unlimited storage or records. Publish concrete storage, retention, file-size, API and webhook allowances before launch. Vendor portal identities do not consume internal-user seats; owners, finance, approvers and auditors do. Seat enforcement currently needs role-aware validation if catalog semantics change.
 
@@ -145,11 +145,11 @@ At 80%/100% capacity, warn customers and offer top-up/upgrade. Existing financia
 
 Proposed minimum recurring gross-margin target: 70%, measured on net subscription revenue, including annual discounts and all direct recurring service costs. This is a target, not an observed margin.
 
-| Plan | Average monthly revenue under annual billing | Maximum direct monthly recurring cost at 70% margin | All-in cost ceiling per invoice at full allowance |
-|---|---:|---:|---:|
-| Basic | ₹2,499.17 | ₹749.75 | ₹3.00 |
-| Pro | ₹6,665.83 | ₹1,999.75 | ₹2.00 |
-| Enterprise baseline | ₹16,665.83 | ₹4,999.75 | ₹1.67 |
+| Plan                | Average monthly revenue under annual billing | Maximum direct monthly recurring cost at 70% margin | All-in cost ceiling per invoice at full allowance |
+| ------------------- | -------------------------------------------: | --------------------------------------------------: | ------------------------------------------------: |
+| Basic               |                                    ₹2,499.17 |                                             ₹749.75 |                                             ₹3.00 |
+| Pro                 |                                    ₹6,665.83 |                                           ₹1,999.75 |                                             ₹2.00 |
+| Enterprise baseline |                                   ₹16,665.83 |                                           ₹4,999.75 |                                             ₹1.67 |
 
 Cost ceiling covers extraction, retries, hosting/database, document storage, routine support, recurring integration operations and payment-collection fees. It is not an AI-only budget. Enterprise fleet costs also consume its baseline budget. Deduct shared tenant and support costs before allocating the remainder to document processing.
 

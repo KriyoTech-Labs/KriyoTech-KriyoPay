@@ -1,11 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@/test/test-utils";
+import { act, cleanup, fireEvent, render, screen } from "@/test/test-utils";
 import { afterEach, expect, test } from "vitest";
 import { LanguageProvider, useLanguage } from "@/components/language-provider";
 import {

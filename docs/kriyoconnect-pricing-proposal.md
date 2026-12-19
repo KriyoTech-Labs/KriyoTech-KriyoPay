@@ -12,16 +12,16 @@ Use company/workspace subscription + invoice volume + included staff seats. Avoi
 
 ## Commercial structure
 
-| Item | Basic | Pro | Enterprise |
-|---|---|---|---|
-| Monthly subscription | ₹7,500 | ₹15,000 | From ₹30,000 |
-| Annual prepayment | ₹75,000 | ₹150,000 | From ₹300,000, negotiated |
-| Effective monthly cost on annual billing | ₹6,250 | ₹12,500 | From ₹25,000 |
-| Supplier invoices per subscription month | 100 | 400 | Starting allocation 1,200 |
-| Named internal users | 3 | 10 | Starting allocation 25 |
-| Company/workspace | 1 | 1 | 1 in starting package; additional entities quoted |
-| Standard onboarding, one time | ₹5,000 | ₹15,000 | From ₹50,000 |
-| Proposed support response target | 2 business days | 1 business day | 4 business hours for critical production incidents |
+| Item                                     | Basic           | Pro            | Enterprise                                         |
+| ---------------------------------------- | --------------- | -------------- | -------------------------------------------------- |
+| Monthly subscription                     | ₹7,500          | ₹15,000        | From ₹30,000                                       |
+| Annual prepayment                        | ₹75,000         | ₹150,000       | From ₹300,000, negotiated                          |
+| Effective monthly cost on annual billing | ₹6,250          | ₹12,500        | From ₹25,000                                       |
+| Supplier invoices per subscription month | 100             | 400            | Starting allocation 1,200                          |
+| Named internal users                     | 3               | 10             | Starting allocation 25                             |
+| Company/workspace                        | 1               | 1              | 1 in starting package; additional entities quoted  |
+| Standard onboarding, one time            | ₹5,000          | ₹15,000        | From ₹50,000                                       |
+| Proposed support response target         | 2 business days | 1 business day | 4 business hours for critical production incidents |
 
 Annual pricing equals ten monthly payments for twelve months (16.7% saving). Subscription prices exclude applicable taxes. Enterprise starting prices apply to the baseline scope, not unlimited entities, transactions, custom engineering or infrastructure. Support operates Monday–Friday, 9:30am–6pm IST, excluding published holidays. Targets are first responses, not guaranteed resolutions. Contractual SLA and service credits require an operationally supported agreement.
 
@@ -89,15 +89,15 @@ Exclusions: GPS hardware/live tracking, route optimization, FASTag or fuel-card 
 
 ## Add-ons and upgrade boundaries
 
-| Proposed add-on | Commercial rule |
-|---|---|
-| Basic invoice pack | 100 additional invoices for ₹2,500 in the current subscription month |
-| Pro invoice pack | 200 additional invoices for ₹4,000 in the current subscription month |
-| Additional internal seat | ₹500/month; max 2 extras on Basic and 10 extras on Pro |
-| Enterprise volume/seats | Contracted allocation and unit rate |
-| Historical migration | Quote after sample-data review |
-| WhatsApp invoice intake | Quote only after provider, consent, configuration and production acceptance |
-| Dedicated infrastructure or 24/7 support | Separate feasibility review and contract |
+| Proposed add-on                          | Commercial rule                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| Basic invoice pack                       | 100 additional invoices for ₹2,500 in the current subscription month        |
+| Pro invoice pack                         | 200 additional invoices for ₹4,000 in the current subscription month        |
+| Additional internal seat                 | ₹500/month; max 2 extras on Basic and 10 extras on Pro                      |
+| Enterprise volume/seats                  | Contracted allocation and unit rate                                         |
+| Historical migration                     | Quote after sample-data review                                              |
+| WhatsApp invoice intake                  | Quote only after provider, consent, configuration and production acceptance |
+| Dedicated infrastructure or 24/7 support | Separate feasibility review and contract                                    |
 
 Basic at 400 invoices costs ₹15,000 with packs, making Pro the better upgrade because it includes more seats and automation. Pro at 1,200 invoices costs ₹31,000 with packs, making baseline Enterprise attractive. These boundaries avoid a permanently cheaper lower-tier substitute for the next plan.
 

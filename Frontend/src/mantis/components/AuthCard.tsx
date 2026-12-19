@@ -8,21 +8,27 @@ import type { ReactNode } from "react";
 
 interface AuthCardProps {
   children: ReactNode;
-  maxWidth?: { xs?: number; sm?: number; md?: number; lg?: number; xl?: number };
+  maxWidth?: {
+    xs?: number;
+    sm?: number;
+    md?: number;
+    lg?: number;
+    xl?: number;
+  };
   margin?: { xs?: number; md?: number };
   border?: boolean;
   boxShadow?: boolean;
   sx?: object;
 }
 
-export function AuthCard({ 
-  children, 
+export function AuthCard({
+  children,
   maxWidth = { xs: 400, sm: 475 },
   margin = { xs: 2.5, md: 3 },
   border = false,
   boxShadow = true,
   sx,
-  ...other 
+  ...other
 }: AuthCardProps) {
   const theme = useTheme();
 

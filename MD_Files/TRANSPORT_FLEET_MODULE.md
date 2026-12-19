@@ -42,13 +42,13 @@ Transport operators commonly track trucks, trips, driver advances, fuel, tolls, 
 
 Initially reuse existing memberships and add scoped capabilities rather than introducing a parallel identity system:
 
-| Capability | Suggested roles |
-| --- | --- |
-| View fleet, trips, and financial summaries | OWNER, FINANCE, AUDITOR |
-| Create and edit trucks, drivers, trip drafts, and expense drafts | OWNER, FINANCE; optional new FLEET role |
-| Submit trip expenses, receipts, and driver updates | Optional future DRIVER portal/user role; first release may use staff entry |
-| Approve trip settlements, expenses, and pay runs | OWNER or authorized APPROVER/FINANCE, subject to maker-checker |
-| Export and reconcile records | OWNER, FINANCE; AUDITOR read-only |
+| Capability                                                       | Suggested roles                                                            |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| View fleet, trips, and financial summaries                       | OWNER, FINANCE, AUDITOR                                                    |
+| Create and edit trucks, drivers, trip drafts, and expense drafts | OWNER, FINANCE; optional new FLEET role                                    |
+| Submit trip expenses, receipts, and driver updates               | Optional future DRIVER portal/user role; first release may use staff entry |
+| Approve trip settlements, expenses, and pay runs                 | OWNER or authorized APPROVER/FINANCE, subject to maker-checker             |
+| Export and reconcile records                                     | OWNER, FINANCE; AUDITOR read-only                                          |
 
 All authorization is tenant-scoped and enforced by the API. A driver should only see their own records if a driver-facing experience is added. Do not grant driver access by making records public or exposing a shared workspace token.
 
@@ -122,19 +122,19 @@ All authorization is tenant-scoped and enforced by the API. A driver should only
 
 Follow KriyoConnect conventions: UUID primary keys, tenant FK on every tenant-owned table, INR `NUMERIC(18,2)` amounts, UTC timestamps, service-layer same-tenant validation, indexes for common tenant/status/date queries, and append-only audit evidence for material actions.
 
-| Entity | Main fields and constraints |
-| --- | --- |
-| `fleet_vehicles` | tenant, registration_number, make/model, capacity, ownership_type, status, notes; unique normalized registration per tenant |
-| `fleet_drivers` | tenant, user link nullable, name, contact, reference_code, status; unique tenant/reference where present; restrict personal data |
-| `driver_pay_policies` | tenant, driver, basis, rate/amount, currency, effective_from/to, active, approved_by; no overlapping active policy periods for same driver/basis |
-| `fleet_trips` | tenant, trip_number, vehicle, driver, customer/reference, route, starts_at/ends_at, odometer_start/end, expected_revenue, actual_revenue, status, submitted/approved actors/times |
-| `trip_revenue_lines` | tenant, trip, category/source, amount, transaction date, evidence/document, status; supports multiple revenue components |
-| `trip_expense_lines` | tenant, trip, category, amount, transaction date, payee, payment method/reference, receipt/document, budgeted_amount, status, exception fields |
-| `driver_ledger_entries` | tenant, driver, trip nullable, pay_period, entry_type (earning/advance/payment/deduction/reversal), amount, effective_at, reference, source_entry nullable, approval state, actor/approver; immutable after posting |
-| `driver_settlements` | tenant, driver, period, gross earnings, adjustments, advances, paid amount, status, submitted/approved/paid metadata; totals reconcile to ledger entries |
-| `fleet_follow_ups` | tenant, category, related object type/id, assignee, due_at, priority, status, description, resolution note/evidence, resolved_by/at; tenant-scoped relation validation |
-| `fleet_assignment_history` | tenant, vehicle, driver, starts_at, ends_at, created_by; preserves assignment changes where dispatch assignment is distinct from a trip |
-| `fleet_audit_events` or shared audit | Prefer existing append-only audit log with stable object types and before/after snapshots; avoid a second audit system unless storage policy requires it |
+| Entity                               | Main fields and constraints                                                                                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fleet_vehicles`                     | tenant, registration_number, make/model, capacity, ownership_type, status, notes; unique normalized registration per tenant                                                                                         |
+| `fleet_drivers`                      | tenant, user link nullable, name, contact, reference_code, status; unique tenant/reference where present; restrict personal data                                                                                    |
+| `driver_pay_policies`                | tenant, driver, basis, rate/amount, currency, effective_from/to, active, approved_by; no overlapping active policy periods for same driver/basis                                                                    |
+| `fleet_trips`                        | tenant, trip_number, vehicle, driver, customer/reference, route, starts_at/ends_at, odometer_start/end, expected_revenue, actual_revenue, status, submitted/approved actors/times                                   |
+| `trip_revenue_lines`                 | tenant, trip, category/source, amount, transaction date, evidence/document, status; supports multiple revenue components                                                                                            |
+| `trip_expense_lines`                 | tenant, trip, category, amount, transaction date, payee, payment method/reference, receipt/document, budgeted_amount, status, exception fields                                                                      |
+| `driver_ledger_entries`              | tenant, driver, trip nullable, pay_period, entry_type (earning/advance/payment/deduction/reversal), amount, effective_at, reference, source_entry nullable, approval state, actor/approver; immutable after posting |
+| `driver_settlements`                 | tenant, driver, period, gross earnings, adjustments, advances, paid amount, status, submitted/approved/paid metadata; totals reconcile to ledger entries                                                            |
+| `fleet_follow_ups`                   | tenant, category, related object type/id, assignee, due_at, priority, status, description, resolution note/evidence, resolved_by/at; tenant-scoped relation validation                                              |
+| `fleet_assignment_history`           | tenant, vehicle, driver, starts_at, ends_at, created_by; preserves assignment changes where dispatch assignment is distinct from a trip                                                                             |
+| `fleet_audit_events` or shared audit | Prefer existing append-only audit log with stable object types and before/after snapshots; avoid a second audit system unless storage policy requires it                                                            |
 
 Use explicit decimal arithmetic and database checks for positive monetary amounts, nonnegative distance, and valid date ranges. Index `(tenant_id,status)`, `(tenant_id,driver_id,effective_at)`, `(tenant_id,vehicle_id,starts_at)`, `(tenant_id,due_at,status)`, and common trip/date reporting paths. Avoid a generic JSON-only ledger: typed transaction fields are needed for reconciliation and reporting.
 

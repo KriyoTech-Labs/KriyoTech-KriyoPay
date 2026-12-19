@@ -113,13 +113,13 @@ Call log:
   140 |     });
   141 |   }, { auto: true }],
   142 | });
-  143 | 
+  143 |
   144 | export async function submitLogin(page: Page, email: string, credential = password) {
   145 |   await page.getByLabel('Work email').fill(email);
   146 |   await page.getByLabel('Password', { exact: true }).fill(credential);
   147 |   await page.getByRole('button', { name: 'Sign in to your workspace' }).click();
   148 | }
-  149 | 
+  149 |
   150 | export async function signIn(page: Page, as: 'owner' | 'staff' = 'owner') {
 > 151 |   await page.goto('/login');
       |              ^ Error: page.goto: net::ERR_CONNECTION_TIMED_OUT at http://127.0.0.1:3101/login
@@ -134,13 +134,13 @@ Call log:
   160 |     await expect(page.getByRole('navigation', { name: 'Page location' }).getByText('Overview', { exact: true })).toBeVisible();
   161 |   }
   162 | }
-  163 | 
+  163 |
   164 | export async function expectNoPageOverflow(page: Page) {
   165 |   await expect.poll(() => page.evaluate(() =>
   166 |     document.documentElement.scrollWidth - document.documentElement.clientWidth
   167 |   )).toBeLessThanOrEqual(1);
   168 | }
-  169 | 
+  169 |
   170 | export { expect };
-  171 | 
+  171 |
 ```

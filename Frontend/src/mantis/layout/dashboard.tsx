@@ -17,20 +17,26 @@ export const DashboardAppBar = styled(AppBar)(({ theme }) => ({
 }));
 
 export const MiniDrawer = styled(Drawer, {
-  shouldForwardProp: prop => prop !== "railWidth" && prop !== "expanded",
-})<{ railWidth: string; expanded: boolean }>(({ theme, railWidth, expanded }) => ({
-  flexShrink: 0,
-  boxSizing: "border-box",
-  "& .MuiDrawer-paper": {
-    width: railWidth,
+  shouldForwardProp: (prop) => prop !== "railWidth" && prop !== "expanded",
+})<{ railWidth: string; expanded: boolean }>(
+  ({ theme, railWidth, expanded }) => ({
+    flexShrink: 0,
     boxSizing: "border-box",
-    borderInlineEnd: `1px solid ${theme.palette.divider}`,
-    overflow: "hidden",
-    boxShadow: expanded ? "none" : `0 1px 4px ${alpha(theme.palette.grey[900], 0.08)}`,
-    transition: theme.transitions.create("width", {
-      easing: theme.transitions.easing.sharp,
-      duration: expanded ? theme.transitions.duration.enteringScreen : theme.transitions.duration.leavingScreen,
-    }),
-    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-  },
-}));
+    "& .MuiDrawer-paper": {
+      width: railWidth,
+      boxSizing: "border-box",
+      borderInlineEnd: `1px solid ${theme.palette.divider}`,
+      overflow: "hidden",
+      boxShadow: expanded
+        ? "none"
+        : `0 1px 4px ${alpha(theme.palette.grey[900], 0.08)}`,
+      transition: theme.transitions.create("width", {
+        easing: theme.transitions.easing.sharp,
+        duration: expanded
+          ? theme.transitions.duration.enteringScreen
+          : theme.transitions.duration.leavingScreen,
+      }),
+      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+    },
+  }),
+);

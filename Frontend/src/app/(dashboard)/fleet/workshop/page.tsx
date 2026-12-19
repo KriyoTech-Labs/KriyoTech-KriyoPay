@@ -152,45 +152,54 @@ export default function WorkshopPage() {
     type: "",
   });
 
-    const loadTabData = useCallback(async (tab: string) => {
-        setLoading(prev => ({ ...prev, [tab]: true }));
-        try {
-            switch (tab) {
-                case "stock":
-                    const st = await apiFetch(`/fleet/inventory/stock?workshop=${filters.workshop}&part=${filters.part}&low_stock=${filters.status === "low"}&critical=${filters.status === "critical"}`);
-                    if (st.ok) setStock((await st.json()).results || []);
-                    break;
-                case "parts":
-                    const pa = await apiFetch(`/fleet/parts?category=${filters.part}`);
-                    if (pa.ok) setParts((await pa.json()).results || []);
-                    break;
-                case "categories":
-                    const ca = await apiFetch("/fleet/parts/categories");
-                    if (ca.ok) setCategories(await ca.json());
-                    break;
-                case "workshops":
-                    const wo = await apiFetch("/fleet/workshops");
-                    if (wo.ok) setWorkshops(await wo.json());
-                    break;
-                case "movements":
-                    const mo = await apiFetch(`/fleet/inventory/movements?workshop=${filters.workshop}&part=${filters.part}&type=${filters.type}`);
-                    if (mo.ok) setMovements((await mo.json()).results || []);
-                    break;
-                case "alerts":
-                    const al = await apiFetch(`/fleet/inventory/alerts?workshop=${filters.workshop}&status=${filters.status}`);
-                    if (al.ok) setAlerts((await al.json()).results || []);
-                    break;
-            }
-        } catch (e) {
-            console.error("Failed to load:", e);
-        } finally {
-            setLoading(prev => ({ ...prev, [tab]: false }));
+  const loadTabData = useCallback(
+    async (tab: string) => {
+      setLoading((prev) => ({ ...prev, [tab]: true }));
+      try {
+        switch (tab) {
+          case "stock":
+            const st = await apiFetch(
+              `/fleet/inventory/stock?workshop=${filters.workshop}&part=${filters.part}&low_stock=${filters.status === "low"}&critical=${filters.status === "critical"}`,
+            );
+            if (st.ok) setStock((await st.json()).results || []);
+            break;
+          case "parts":
+            const pa = await apiFetch(`/fleet/parts?category=${filters.part}`);
+            if (pa.ok) setParts((await pa.json()).results || []);
+            break;
+          case "categories":
+            const ca = await apiFetch("/fleet/parts/categories");
+            if (ca.ok) setCategories(await ca.json());
+            break;
+          case "workshops":
+            const wo = await apiFetch("/fleet/workshops");
+            if (wo.ok) setWorkshops(await wo.json());
+            break;
+          case "movements":
+            const mo = await apiFetch(
+              `/fleet/inventory/movements?workshop=${filters.workshop}&part=${filters.part}&type=${filters.type}`,
+            );
+            if (mo.ok) setMovements((await mo.json()).results || []);
+            break;
+          case "alerts":
+            const al = await apiFetch(
+              `/fleet/inventory/alerts?workshop=${filters.workshop}&status=${filters.status}`,
+            );
+            if (al.ok) setAlerts((await al.json()).results || []);
+            break;
         }
-    }, [filters]);
+      } catch (e) {
+        console.error("Failed to load:", e);
+      } finally {
+        setLoading((prev) => ({ ...prev, [tab]: false }));
+      }
+    },
+    [filters],
+  );
 
-    useEffect(() => {
-        void loadTabData(activeTab);
-    }, [activeTab, loadTabData]);
+  useEffect(() => {
+    void loadTabData(activeTab);
+  }, [activeTab, loadTabData]);
 
   async function handleAlertAction(
     alertId: string,
@@ -242,7 +251,15 @@ export default function WorkshopPage() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
+      | "default"
+      | "success"
+      | "warning"
+      | "error"
+      | "info"
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
     > = {
       OPEN: "error",
       ACKNOWLEDGED: "warning",
@@ -262,7 +279,11 @@ export default function WorkshopPage() {
       PHYSICAL_COUNT: "default",
     };
     return (
-      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
+      <StatusBadge
+        label={t(status)}
+        variant={variants[status] || "default"}
+        size="small"
+      />
     );
   }
 
@@ -320,7 +341,13 @@ export default function WorkshopPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
+                <span className="ml-1">
+                  <StatusBadge
+                    label={String(tab.badge)}
+                    variant="error"
+                    size="small"
+                  />
+                </span>
               )}
             </UiTab>
           ))}
@@ -493,11 +520,23 @@ export default function WorkshopPage() {
                         </UiTd>
                         <UiTd className="px-4 py-3">
                           {item.is_below_min ? (
-                            <StatusBadge label={t("Below Min")} variant="error" size="small" />
+                            <StatusBadge
+                              label={t("Below Min")}
+                              variant="error"
+                              size="small"
+                            />
                           ) : item.is_below_reorder ? (
-                            <StatusBadge label={t("Below Reorder")} variant="warning" size="small" />
+                            <StatusBadge
+                              label={t("Below Reorder")}
+                              variant="warning"
+                              size="small"
+                            />
                           ) : (
-                            <StatusBadge label={t("OK")} variant="success" size="small" />
+                            <StatusBadge
+                              label={t("OK")}
+                              variant="success"
+                              size="small"
+                            />
                           )}
                         </UiTd>
                         <UiTd className="px-4 py-3">
@@ -578,13 +617,25 @@ export default function WorkshopPage() {
                       </UiTd>
                       <UiTd className="px-4 py-3">
                         {part.is_critical ? (
-                          <StatusBadge label={t("Critical")} variant="error" size="small" />
+                          <StatusBadge
+                            label={t("Critical")}
+                            variant="error"
+                            size="small"
+                          />
                         ) : (
-                          <StatusBadge label={t("Normal")} variant="default" size="small" />
+                          <StatusBadge
+                            label={t("Normal")}
+                            variant="default"
+                            size="small"
+                          />
                         )}
                       </UiTd>
                       <UiTd className="px-4 py-3">
-                        <StatusBadge label={part.is_active ? t("Active") : t("Inactive")} variant={part.is_active ? "success" : "info"} size="small" />
+                        <StatusBadge
+                          label={part.is_active ? t("Active") : t("Inactive")}
+                          variant={part.is_active ? "success" : "info"}
+                          size="small"
+                        />
                       </UiTd>
                     </UiTableRow>
                   ))}
@@ -828,7 +879,11 @@ export default function WorkshopPage() {
                           {getStatusBadge(m.movement_type)}
                         </UiTd>
                         <UiTd className="px-4 py-3">
-                          <StatusBadge label={m.source_type} variant="default" size="small" />
+                          <StatusBadge
+                            label={m.source_type}
+                            variant="default"
+                            size="small"
+                          />
                         </UiTd>
                         <UiTd className="px-4 py-3 font-mono text-xs">
                           {m.source_reference || "-"}

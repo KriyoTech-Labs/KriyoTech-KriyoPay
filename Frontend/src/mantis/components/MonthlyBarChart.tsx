@@ -9,10 +9,10 @@ interface MonthlyBarChartProps {
   height?: number;
 }
 
-export function MonthlyBarChart({ 
+export function MonthlyBarChart({
   data = [80, 95, 70, 42, 65, 55, 78],
   xLabels = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
-  height = 380
+  height = 380,
 }: MonthlyBarChartProps) {
   const theme = useTheme();
 
@@ -21,7 +21,15 @@ export function MonthlyBarChart({
       hideLegend
       height={height}
       series={[{ data, label: "Series-1" }]}
-      xAxis={[{ data: xLabels, scaleType: "band", tickSize: 7, disableLine: true, categoryGapRatio: 0.4 }]}
+      xAxis={[
+        {
+          data: xLabels,
+          scaleType: "band",
+          tickSize: 7,
+          disableLine: true,
+          categoryGapRatio: 0.4,
+        },
+      ]}
       yAxis={[{ position: "none" }]}
       slotProps={{ bar: { rx: 5, ry: 5 } }}
       axisHighlight={{ x: "none" }}
@@ -29,7 +37,8 @@ export function MonthlyBarChart({
       colors={[theme.palette.info.light]}
       sx={{
         [`& .${barClasses.element}:hover`]: { opacity: 0.6 },
-        [`& .${axisClasses.root}.${axisClasses.directionX} .${axisClasses.tick}`]: { stroke: "transparent" },
+        [`& .${axisClasses.root}.${axisClasses.directionX} .${axisClasses.tick}`]:
+          { stroke: "transparent" },
       }}
     />
   );

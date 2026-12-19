@@ -13,7 +13,11 @@ export default function APPage() {
             Accounts Payable
           </Typography>
           <Stack direction="row" spacing={2}>
-            <Button component={Link} href="/ap/invoices/inbox" variant="outlined">
+            <Button
+              component={Link}
+              href="/ap/invoices/inbox"
+              variant="outlined"
+            >
               Invoice Inbox
             </Button>
             <Button component={Link} href="/ap/analytics" variant="outlined">
@@ -21,7 +25,8 @@ export default function APPage() {
             </Button>
           </Stack>
           <Typography color="text.secondary" sx={{ my: 1 }}>
-            Centralized Accounts Payable automation engine for invoice intake, GL coding, approval workflows, and payment management.
+            Centralized Accounts Payable automation engine for invoice intake,
+            GL coding, approval workflows, and payment management.
           </Typography>
         </Stack>
       </MainCard>

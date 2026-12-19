@@ -6,15 +6,15 @@ The workspace shell previously owned the route tree, name-based expansion prefer
 
 The sidebar, command palette and breadcrumbs now share the catalog in `Frontend/src/lib/workspace-navigation.ts`. A category contains module links and one level of subpages. Entries use the canonical route as their stable key and can specify search terms, a contextual record label, badges, exact matching, or an existing create action. Control Tower remains a landing page with contextual shortcuts. Its direct links resolve to their canonical Fleet entries in the sidebar and breadcrumbs. The catalog builds a filtered route index from the established role and feature rules in `navigation-access.ts`. An authorized child moves up within its category if its parent page is unavailable.
 
-| Business category | Modules |
-| --- | --- |
-| Workspace | Dashboard, Control Tower, attention, approvals, notifications |
-| Sales & Customer Management | CRM, customer accounts and communications, quotations, contracts, transport orders |
-| Supply Chain & Operations | Transportation, dispatch, trip register, live tracking, fleet, drivers, vendors, procurement, warehouse |
-| Finance & Accounting | Supplier and customer billing, invoice exceptions and follow-ups, expenses, settlements, accounting, banking and payments, profitability |
-| People & Compliance | Fleet documents, compliance, driver payroll |
-| Intelligence & Analytics | Reports, operational analytics, AI assistant and review |
-| Administration | Branches and users, custom fields, integrations, approval and SLA rules, settings, billing plan, audit logs |
+| Business category           | Modules                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace                   | Dashboard, Control Tower, attention, approvals, notifications                                                                            |
+| Sales & Customer Management | CRM, customer accounts and communications, quotations, contracts, transport orders                                                       |
+| Supply Chain & Operations   | Transportation, dispatch, trip register, live tracking, fleet, drivers, vendors, procurement, warehouse                                  |
+| Finance & Accounting        | Supplier and customer billing, invoice exceptions and follow-ups, expenses, settlements, accounting, banking and payments, profitability |
+| People & Compliance         | Fleet documents, compliance, driver payroll                                                                                              |
+| Intelligence & Analytics    | Reports, operational analytics, AI assistant and review                                                                                  |
+| Administration              | Branches and users, custom fields, integrations, approval and SLA rules, settings, billing plan, audit logs                              |
 
 ### Access and preferences
 
@@ -32,13 +32,13 @@ The sidebar, command palette and breadcrumbs now share the catalog in `Frontend/
 
 ### Implementation files
 
-| Area | Files |
-| --- | --- |
-| Shell and controls | `workspace-shell.tsx`, `workspace-sidebar.tsx`, `workspace-command-palette.tsx`, `product-breadcrumbs.tsx`, `branch-switcher.tsx` |
-| Catalog and preferences | `workspace-navigation.ts`, `navigation-access.ts`, `use-navigation-preferences.ts` |
-| Styling and translation | `globals.css`, `locales/hi.json`, `locales/mr.json` |
-| Create entry points and access | Invoice and transport-order pages, `backend/invoices/views.py` |
-| Tests | Catalog and navigation-access unit tests, Playwright sidebar and fixtures, Django workspace lifecycle test |
+| Area                           | Files                                                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Shell and controls             | `workspace-shell.tsx`, `workspace-sidebar.tsx`, `workspace-command-palette.tsx`, `product-breadcrumbs.tsx`, `branch-switcher.tsx` |
+| Catalog and preferences        | `workspace-navigation.ts`, `navigation-access.ts`, `use-navigation-preferences.ts`                                                |
+| Styling and translation        | `globals.css`, `locales/hi.json`, `locales/mr.json`                                                                               |
+| Create entry points and access | Invoice and transport-order pages, `backend/invoices/views.py`                                                                    |
+| Tests                          | Catalog and navigation-access unit tests, Playwright sidebar and fixtures, Django workspace lifecycle test                        |
 
 ### Verification
 

@@ -41,13 +41,16 @@ export default function UploadContractPage() {
   const { t, locale } = useLanguage();
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setForm({ ...form, [name]: value });
   };
 
-  const handleSelectChange = (value: string | null, name: keyof typeof form) => {
+  const handleSelectChange = (
+    value: string | null,
+    name: keyof typeof form,
+  ) => {
     setForm({ ...form, [name]: value });
   };
 
@@ -105,11 +108,14 @@ export default function UploadContractPage() {
             Upload Contract
           </Typography>
 
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
 
           <form onSubmit={handleSubmit} sx={{ mb: 3 }}>
             <Stack direction="column" spacing={2}>
-
               <Typography variant="body1">Title</Typography>
               <Input
                 name="title"
@@ -131,7 +137,9 @@ export default function UploadContractPage() {
               <Typography variant="body1">Contract Type</Typography>
               <Select
                 value={form.contract_type || ""}
-                onChange={(e) => handleSelectChange(e.target.value, "contract_type")}
+                onChange={(e) =>
+                  handleSelectChange(e.target.value, "contract_type")
+                }
                 sx={{ width: "100%" }}
               >
                 <MenuItem value="">
@@ -255,7 +263,6 @@ export default function UploadContractPage() {
               <FilledButton type="submit" sx={{ my: 2 }}>
                 {loading ? "Uploading…" : "Upload Contract"}
               </FilledButton>
-
             </Stack>
           </form>
         </Stack>

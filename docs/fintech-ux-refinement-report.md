@@ -10,13 +10,13 @@ Vendor payment records are internal ledger entries. Reconciliation compares impo
 
 ## Five highest-impact UX findings
 
-| Severity | Finding | Resolution |
-| --- | --- | --- |
-| High | Match, confirm and clear actions lacked a structured comparison and explicit consequence review. | A review drawer and confirmation dialog separate matching from reconciliation, show available references/amounts/dates, require acknowledgement and prevent duplicate submissions. |
-| High | Reconciliation used sequential raw-ID prompts, with weak network-error recovery. | Evidence-based candidate selection is primary. Known-ID linking is an advanced, labeled form. Loading, read failures, import errors, stale-data warnings and offline controls are explicit. |
-| High | Internal payment records lacked clear boundaries between recording, reconciliation and gateway settlement. | Payment details label records as recorded payments, fetch available reconciliation information, and identify missing gateway/settlement/refund information. |
-| Medium | Overview prioritized invoice counts without enough financial position, recent payment activity or a next action. | Finance readers see approved outstanding balances, overdue balances, bank rows needing attention and recent recorded payments first. The primary action opens reconciliation. |
-| Medium | Reconciliation's wide table, inconsistent monetary formatting and sparse detail views increased scanning and accessibility effort. | Mobile review cards, desktop filtering/sorting/pagination, two-decimal INR displays, text-and-icon statuses, copyable references and structured detail groups share one design system. |
+| Severity | Finding                                                                                                                            | Resolution                                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| High     | Match, confirm and clear actions lacked a structured comparison and explicit consequence review.                                   | A review drawer and confirmation dialog separate matching from reconciliation, show available references/amounts/dates, require acknowledgement and prevent duplicate submissions.          |
+| High     | Reconciliation used sequential raw-ID prompts, with weak network-error recovery.                                                   | Evidence-based candidate selection is primary. Known-ID linking is an advanced, labeled form. Loading, read failures, import errors, stale-data warnings and offline controls are explicit. |
+| High     | Internal payment records lacked clear boundaries between recording, reconciliation and gateway settlement.                         | Payment details label records as recorded payments, fetch available reconciliation information, and identify missing gateway/settlement/refund information.                                 |
+| Medium   | Overview prioritized invoice counts without enough financial position, recent payment activity or a next action.                   | Finance readers see approved outstanding balances, overdue balances, bank rows needing attention and recent recorded payments first. The primary action opens reconciliation.               |
+| Medium   | Reconciliation's wide table, inconsistent monetary formatting and sparse detail views increased scanning and accessibility effort. | Mobile review cards, desktop filtering/sorting/pagination, two-decimal INR displays, text-and-icon statuses, copyable references and structured detail groups share one design system.      |
 
 ## Screens and workflows improved
 

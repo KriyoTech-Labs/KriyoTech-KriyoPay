@@ -13,13 +13,13 @@ Status: foundation policy for the first Indian road-freight pilot. Branch-scoped
 
 ## Record ownership matrix
 
-| Record family | Ownership rule | Visibility rule |
-| --- | --- | --- |
-| Trips, transport orders, stops, dispatch assignments, geofences, dock appointments, POD and shipment notices | One owning branch, captured when work is accepted or created | Owning branch; tenant-wide roles may consolidate |
-| Vehicle, driver, customer and vendor master records | Tenant-wide master identity, independent from operational ownership | Branch use is granted by an explicit active visibility/assignment mapping; do not infer it from a transaction join |
-| Trip expenses, fuel, toll, maintenance and driver settlements | Inherit the owning trip, vehicle or driver branch at the time of the event | Owning branch; finance consolidation is explicit |
-| Invoice, PO, GRN, payment, collection, tax and export records | Inherit a single source operation branch; multi-branch settlement/export records carry explicit branch allocations | Branch users see records and allocated amounts for their branch; cross-branch totals require a consolidated role |
-| Shared platform bank accounts, catalogs and provider configuration | Platform-owned; tenant-specific accounts are tenant-owned | Never made visible through a tenant branch assignment |
+| Record family                                                                                                | Ownership rule                                                                                                     | Visibility rule                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Trips, transport orders, stops, dispatch assignments, geofences, dock appointments, POD and shipment notices | One owning branch, captured when work is accepted or created                                                       | Owning branch; tenant-wide roles may consolidate                                                                   |
+| Vehicle, driver, customer and vendor master records                                                          | Tenant-wide master identity, independent from operational ownership                                                | Branch use is granted by an explicit active visibility/assignment mapping; do not infer it from a transaction join |
+| Trip expenses, fuel, toll, maintenance and driver settlements                                                | Inherit the owning trip, vehicle or driver branch at the time of the event                                         | Owning branch; finance consolidation is explicit                                                                   |
+| Invoice, PO, GRN, payment, collection, tax and export records                                                | Inherit a single source operation branch; multi-branch settlement/export records carry explicit branch allocations | Branch users see records and allocated amounts for their branch; cross-branch totals require a consolidated role   |
+| Shared platform bank accounts, catalogs and provider configuration                                           | Platform-owned; tenant-specific accounts are tenant-owned                                                          | Never made visible through a tenant branch assignment                                                              |
 
 Until owning-branch fields and visibility mappings exist for a record family, the API treats it as workspace-wide and denies branch-scoped access. Do not guess historical ownership during backfills: assign only from a verified source or route the record to an explicit review queue.
 

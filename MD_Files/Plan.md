@@ -39,12 +39,12 @@ Transport customers may need truck, trip-cost, driver-pay, and follow-up control
 
 ## Four-week roadmap
 
-| Week | Focus | Exit outcome |
-| --- | --- | --- |
-| 1 | Foundation, tenant/auth/roles, vendor and procurement data, CSV templates | Tenant-isolated workspace; users can manage vendors, POs, GRNs |
-| 2 | Invoice intake, storage, extraction adapter, review and duplicate detection | Invoice can be uploaded or manually entered, reviewed, and versioned |
-| 3 | Matching, exceptions, audit, assignment and approvals | Blocking exceptions stop payment readiness; approval decisions are recorded |
-| 4 | Tally CSV, dashboard, operational UI, seed data, deployment and pilot hardening | A finance team can process a realistic 20-invoice pilot and export balanced vouchers |
+| Week | Focus                                                                           | Exit outcome                                                                         |
+| ---- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 1    | Foundation, tenant/auth/roles, vendor and procurement data, CSV templates       | Tenant-isolated workspace; users can manage vendors, POs, GRNs                       |
+| 2    | Invoice intake, storage, extraction adapter, review and duplicate detection     | Invoice can be uploaded or manually entered, reviewed, and versioned                 |
+| 3    | Matching, exceptions, audit, assignment and approvals                           | Blocking exceptions stop payment readiness; approval decisions are recorded          |
+| 4    | Tally CSV, dashboard, operational UI, seed data, deployment and pilot hardening | A finance team can process a realistic 20-invoice pilot and export balanced vouchers |
 
 ## Customer validation plan
 
@@ -57,12 +57,12 @@ Transport customers may need truck, trip-cost, driver-pay, and follow-up control
 
 ## Pricing plan
 
-| Plan | Price | Monthly invoice allowance |
-| --- | ---: | ---: |
-| Starter | ₹7,500/month | 100 |
-| Growth | ₹15,000/month | 400 |
-| Control | ₹30,000/month | 1,200 |
-| Enterprise | Custom | Custom |
+| Plan       |         Price | Monthly invoice allowance |
+| ---------- | ------------: | ------------------------: |
+| Starter    |  ₹7,500/month |                       100 |
+| Growth     | ₹15,000/month |                       400 |
+| Control    | ₹30,000/month |                     1,200 |
+| Enterprise |        Custom |                    Custom |
 
 ## Success metrics
 
@@ -74,15 +74,15 @@ Transport customers may need truck, trip-cost, driver-pay, and follow-up control
 
 ## Risks and mitigations
 
-| Risk | Mitigation |
-| --- | --- |
-| Poorly structured or incomplete PO/GRN data | Provide templates, import feedback, manual edits, and unmatched-record queues |
-| OCR/extraction errors | Field confidence, side-by-side source review, editable data, and manual entry fallback |
-| False automatic matches | Deterministic rules, configurable tolerances, explainable variance details, and blocking ambiguity |
-| Tenant data exposure | Tenant-scoped query services and permissions, isolation tests, and storage key scoping |
-| Tally CSV incompatibility | Validate format with pilot accountants and provide reconciliation totals; describe it as CSV export, not direct integration |
-| Approval bottlenecks | Aging dashboard, email notifications, clear assignments, and visible pending queues |
-| Email/file processing failures | Retryable jobs, idempotency, failure states, and manual upload/entry fallback |
+| Risk                                        | Mitigation                                                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Poorly structured or incomplete PO/GRN data | Provide templates, import feedback, manual edits, and unmatched-record queues                                               |
+| OCR/extraction errors                       | Field confidence, side-by-side source review, editable data, and manual entry fallback                                      |
+| False automatic matches                     | Deterministic rules, configurable tolerances, explainable variance details, and blocking ambiguity                          |
+| Tenant data exposure                        | Tenant-scoped query services and permissions, isolation tests, and storage key scoping                                      |
+| Tally CSV incompatibility                   | Validate format with pilot accountants and provide reconciliation totals; describe it as CSV export, not direct integration |
+| Approval bottlenecks                        | Aging dashboard, email notifications, clear assignments, and visible pending queues                                         |
+| Email/file processing failures              | Retryable jobs, idempotency, failure states, and manual upload/entry fallback                                               |
 
 ## Phase 2: Automation, flexibility, and control
 

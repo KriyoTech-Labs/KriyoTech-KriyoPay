@@ -86,12 +86,7 @@
     },
     {
       "description": "Security patches only for production",
-      "matchPackageNames": [
-        "cryptography",
-        "pyjwt",
-        "passlib",
-        "bcrypt"
-      ],
+      "matchPackageNames": ["cryptography", "pyjwt", "passlib", "bcrypt"],
       "matchUpdateTypes": ["patch"],
       "automerge": true,
       "schedule": ["at any time"]
@@ -120,18 +115,14 @@
     {
       "customType": "regex",
       "fileMatch": ["**/Dockerfile*"],
-      "matchStrings": [
-        "FROM\\s+(?<depName>[^:]+):(?<currentValue>[^\\s]+)"
-      ],
+      "matchStrings": ["FROM\\s+(?<depName>[^:]+):(?<currentValue>[^\\s]+)"],
       "datasourceTemplate": "docker",
       "versioningTemplate": "semver"
     },
     {
       "customType": "regex",
       "fileMatch": ["**/requirements*.txt", "**/pyproject.toml"],
-      "matchStrings": [
-        "(?<depName>[^=<>!~]+)==(?<currentValue>[^\\s#]+)"
-      ],
+      "matchStrings": ["(?<depName>[^=<>!~]+)==(?<currentValue>[^\\s#]+)"],
       "datasourceTemplate": "pypi",
       "versioningTemplate": "semver"
     }

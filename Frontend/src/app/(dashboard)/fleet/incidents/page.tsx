@@ -109,32 +109,35 @@ export default function IncidentsPage() {
     days: "30",
   });
 
-    const loadTabData = useCallback(async (tab: string) => {
-        setLoading(prev => ({ ...prev, [tab]: true }));
-        try {
-            if (tab === "incidents") {
-                const params = new URLSearchParams();
-                if (filters.status) params.append("status", filters.status);
-                if (filters.severity) params.append("severity", filters.severity);
-                if (filters.type) params.append("type", filters.type);
-                if (filters.vehicle) params.append("vehicle", filters.vehicle);
-                if (filters.days) params.append("days", filters.days);
-                const res = await apiFetch(`/fleet/incidents?${params.toString()}`);
-                if (res.ok) setIncidents((await res.json()).results || []);
-            } else if (tab === "vendors") {
-                const res = await apiFetch("/fleet/roadside-vendors");
-                if (res.ok) setVendors(await res.json());
-            }
-        } catch (e) {
-            console.error("Failed to load:", e);
-        } finally {
-            setLoading(prev => ({ ...prev, [tab]: false }));
+  const loadTabData = useCallback(
+    async (tab: string) => {
+      setLoading((prev) => ({ ...prev, [tab]: true }));
+      try {
+        if (tab === "incidents") {
+          const params = new URLSearchParams();
+          if (filters.status) params.append("status", filters.status);
+          if (filters.severity) params.append("severity", filters.severity);
+          if (filters.type) params.append("type", filters.type);
+          if (filters.vehicle) params.append("vehicle", filters.vehicle);
+          if (filters.days) params.append("days", filters.days);
+          const res = await apiFetch(`/fleet/incidents?${params.toString()}`);
+          if (res.ok) setIncidents((await res.json()).results || []);
+        } else if (tab === "vendors") {
+          const res = await apiFetch("/fleet/roadside-vendors");
+          if (res.ok) setVendors(await res.json());
         }
-    }, [filters]);
+      } catch (e) {
+        console.error("Failed to load:", e);
+      } finally {
+        setLoading((prev) => ({ ...prev, [tab]: false }));
+      }
+    },
+    [filters],
+  );
 
-    useEffect(() => {
-        void loadTabData(activeTab);
-    }, [activeTab, loadTabData]);
+  useEffect(() => {
+    void loadTabData(activeTab);
+  }, [activeTab, loadTabData]);
 
   async function updateIncidentStatus(
     incidentId: string,
@@ -191,7 +194,15 @@ export default function IncidentsPage() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
+      | "default"
+      | "success"
+      | "warning"
+      | "error"
+      | "info"
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
     > = {
       REPORTED: "default",
       ASSIGNED: "info",
@@ -202,14 +213,26 @@ export default function IncidentsPage() {
       CANCELLED: "error",
     };
     return (
-      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
+      <StatusBadge
+        label={t(status)}
+        variant={variants[status] || "default"}
+        size="small"
+      />
     );
   }
 
   function getSeverityBadge(severity: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
+      | "default"
+      | "success"
+      | "warning"
+      | "error"
+      | "info"
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
     > = {
       LOW: "success",
       MEDIUM: "warning",
@@ -217,14 +240,26 @@ export default function IncidentsPage() {
       CRITICAL: "error",
     };
     return (
-      <StatusBadge label={t(severity)} variant={variants[severity] || "default"} size="small" />
+      <StatusBadge
+        label={t(severity)}
+        variant={variants[severity] || "default"}
+        size="small"
+      />
     );
   }
 
   function getTypeBadge(type: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
+      | "default"
+      | "success"
+      | "warning"
+      | "error"
+      | "info"
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
     > = {
       ACCIDENT: "error",
       BREAKDOWN: "info",
@@ -234,7 +269,13 @@ export default function IncidentsPage() {
       ELECTRICAL: "info",
       OTHER: "default",
     };
-    return <StatusBadge label={t(type)} variant={variants[type] || "default"} size="small" />;
+    return (
+      <StatusBadge
+        label={t(type)}
+        variant={variants[type] || "default"}
+        size="small"
+      />
+    );
   }
 
   function formatDate(dateStr: string) {
@@ -289,7 +330,13 @@ export default function IncidentsPage() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {(tab.badge ?? 0) > 0 && (
-                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
+                <span className="ml-1">
+                  <StatusBadge
+                    label={String(tab.badge)}
+                    variant="error"
+                    size="small"
+                  />
+                </span>
               )}
             </UiTab>
           ))}
@@ -621,7 +668,13 @@ export default function IncidentsPage() {
                       </UiTd>
                       <UiTd className="px-4 py-3 text-xs">
                         {vendor.services_offered.map((s) => (
-                          <span key={s} className="mr-1"><StatusBadge label={s} variant="info" size="small" /></span>
+                          <span key={s} className="mr-1">
+                            <StatusBadge
+                              label={s}
+                              variant="info"
+                              size="small"
+                            />
+                          </span>
                         ))}
                       </UiTd>
                       <UiTd className="px-4 py-3 text-center">
@@ -641,7 +694,11 @@ export default function IncidentsPage() {
                         {vendor.response_time_sla_minutes} min
                       </UiTd>
                       <UiTd className="px-4 py-3">
-                        <StatusBadge label={t("Active")} variant="success" size="small" />
+                        <StatusBadge
+                          label={t("Active")}
+                          variant="success"
+                          size="small"
+                        />
                       </UiTd>
                       <UiTd className="px-4 py-3">
                         <UiIconButton

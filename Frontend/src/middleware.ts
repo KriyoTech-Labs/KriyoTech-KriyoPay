@@ -4,7 +4,8 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // API routes may intentionally use trailing slashes (for example, DRF routers).
   // Let the upstream API handle them without Next.js changing the request path.
-  if (pathname === "/api" || pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname === "/api" || pathname.startsWith("/api/"))
+    return NextResponse.next();
 
   if (pathname.length > 1 && pathname.endsWith("/")) {
     const normalized = request.nextUrl.clone();

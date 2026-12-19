@@ -23,14 +23,14 @@ Call log:
 ```ts
   1   | import { expect, test } from "@playwright/test";
   2   | import type { AnalyticsData, AnalyticsMetric } from "../features/enterprise-analytics/types";
-  3   | 
+  3   |
   4   | test.use({ serviceWorkers: "block" });
-  5   | 
+  5   |
   6   | const tenant = "Example Logistics";
   7   | const workspace = "example-logistics";
   8   | const primary = { id: "448c28a2-971a-409f-b258-4ad4b2492c35", name: "Main branch" };
   9   | const secondary = { id: "c5d30f59-82fe-421a-8f95-107c4e67e655", name: "South depot" };
-  10  | 
+  10  |
   11  | function metric(id: string, label: string, value: string): AnalyticsMetric {
   12  |   return {
   13  |     id, label, value, previous: "50.00", change: 100, direction: "up", unit: "money", records: 2,
@@ -38,7 +38,7 @@ Call log:
   15  |     points: [{ date: "2026-11-27", value: "25.00" }, { date: "2026-11-28", value: "75.00" }],
   16  |   };
   17  | }
-  18  | 
+  18  |
   19  | test("applies reporting scope, chart controls, record links, preferences and exports", async ({ page }, testInfo) => {
   20  |   await page.addInitScript(() => {
   21  |     localStorage.setItem("kriyopay_access", "fixture-access-token");
@@ -106,7 +106,7 @@ Call log:
   83  |         return route.fulfill({ json: {} });
   84  |     }
   85  |   });
-  86  | 
+  86  |
 > 87  |   await page.goto("/");
       |              ^ Error: page.goto: Protocol error (Page.navigate): Cannot navigate to invalid URL
   88  |   await expect(page.getByRole("heading", { name: "Enterprise control tower" })).toBeVisible();
@@ -117,7 +117,7 @@ Call log:
   93  |   const screenshot = testInfo.outputPath("analytics-overview.png");
   94  |   await page.screenshot({ path: screenshot, fullPage: true });
   95  |   await testInfo.attach("dashboard appearance", { path: screenshot, contentType: "image/png" });
-  96  | 
+  96  |
   97  |   const imagePromise = page.waitForEvent("download");
   98  |   await trend.getByRole("button", { name: "Download Revenue and expenses chart" }).click();
   99  |   expect((await imagePromise).suggestedFilename()).toBe("revenue-and-expenses.svg");
@@ -129,35 +129,35 @@ Call log:
   105 |   await expect(page.getByRole("dialog").getByRole("table")).toBeVisible();
   106 |   await page.getByRole("button", { name: "Close expanded chart" }).click();
   107 |   const firstView = await page.evaluate(() => (window as Window & { analyticsVitals?: object }).analyticsVitals);
-  108 | 
+  108 |
   109 |   await page.getByLabel("Reporting period", { exact: true }).selectOption("last7");
   110 |   await expect(page).toHaveURL(/period=last7/);
   111 |   await page.getByLabel("Branch", { exact: true }).selectOption(secondary.id);
   112 |   await expect(page.getByText("₹400.00", { exact: true })).toBeVisible();
   113 |   await page.getByLabel("Compare with prior period").uncheck();
   114 |   await expect(page).toHaveURL(/compare=false/);
-  115 | 
+  115 |
   116 |   await page.getByRole("button", { name: "Customize", exact: true }).click();
   117 |   await page.getByLabel("Performance trends", { exact: true }).uncheck();
   118 |   await page.getByRole("button", { name: "Close customization" }).click();
   119 |   await page.reload();
   120 |   await expect(page.getByText("₹400.00", { exact: true })).toBeVisible();
   121 |   await expect(page.getByRole("heading", { name: "Revenue and expenses" })).toHaveCount(0);
-  122 | 
+  122 |
   123 |   failOnce = "json";
   124 |   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   125 |   const failure = page.getByRole("alert").filter({ hasText: "Analytics service unavailable." });
   126 |   await expect(failure).toBeVisible();
   127 |   await page.getByRole("button", { name: "Retry", exact: true }).click();
   128 |   await expect(failure).toHaveCount(0);
-  129 | 
+  129 |
   130 |   failOnce = "html";
   131 |   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   132 |   const htmlFailure = page.getByRole("alert").filter({ hasText: "Analytics could not be loaded. Try again." });
   133 |   await expect(htmlFailure).toBeVisible();
   134 |   await page.getByRole("button", { name: "Retry", exact: true }).click();
   135 |   await expect(htmlFailure).toHaveCount(0);
-  136 | 
+  136 |
   137 |   await page.getByRole("navigation", { name: "Analytics sections" }).getByRole("button", { name: "Action center" }).click();
   138 |   await expect(page.getByRole("link", { name: "INV-101" })).toHaveAttribute("href", "/invoices?invoice=inv-1");
   139 |   const downloadPromise = page.waitForEvent("download");
@@ -172,5 +172,5 @@ Call log:
   148 |   await testInfo.attach("local web vitals samples", { body: measurements, contentType: "application/json" });
   149 |   console.log(`${testInfo.project.name} analytics vitals ${measurements}`);
   150 | });
-  151 | 
+  151 |
 ```

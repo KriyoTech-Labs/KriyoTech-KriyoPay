@@ -114,8 +114,21 @@ const Section = memo(function Section({
   variant = "default",
 }: SectionProps) {
   return (
-    <MainCard component="section" withContent={false} sx={variant === "elevated" ? sectionSxElevated : sectionSxDefault}>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
+    <MainCard
+      component="section"
+      withContent={false}
+      sx={variant === "elevated" ? sectionSxElevated : sectionSxDefault}
+    >
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          mb: 2,
+          flexWrap: "wrap",
+          gap: 1,
+        }}
+      >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
             sx={{
@@ -327,7 +340,17 @@ const StatCard = memo(function StatCard({
 }: StatCardProps) {
   return (
     <MainCard withContent={false} sx={statCardSx}>
-      <Box sx={{ display: "grid", placeItems: "center", width: 40, height: 40, borderRadius: 1.25, bgcolor: `${color}15`, color: color }}>
+      <Box
+        sx={{
+          display: "grid",
+          placeItems: "center",
+          width: 40,
+          height: 40,
+          borderRadius: 1.25,
+          bgcolor: `${color}15`,
+          color: color,
+        }}
+      >
         <Icon size={18} aria-hidden />
       </Box>
       <Box sx={{ minWidth: 0 }}>

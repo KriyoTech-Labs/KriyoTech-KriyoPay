@@ -96,7 +96,11 @@ export function TransactionHistory() {
                 </Typography>
                 <Typography
                   variant="h6"
-                  sx={{ color: transaction.isPositive ? "success.main" : "secondary.main" }}
+                  sx={{
+                    color: transaction.isPositive
+                      ? "success.main"
+                      : "secondary.main",
+                  }}
                   noWrap
                 >
                   {transaction.percentage}
@@ -105,12 +109,19 @@ export function TransactionHistory() {
             }
           >
             <ListItemAvatar>
-              <Avatar sx={{ color: `${transaction.iconColor}.main`, bgcolor: `${transaction.iconColor}.light` }}>
+              <Avatar
+                sx={{
+                  color: `${transaction.iconColor}.main`,
+                  bgcolor: `${transaction.iconColor}.light`,
+                }}
+              >
                 {transaction.icon}
               </Avatar>
             </ListItemAvatar>
             <ListItemText
-              primary={<Typography variant="subtitle1">{transaction.title}</Typography>}
+              primary={
+                <Typography variant="subtitle1">{transaction.title}</Typography>
+              }
               secondary={transaction.secondary}
             />
           </ListItem>

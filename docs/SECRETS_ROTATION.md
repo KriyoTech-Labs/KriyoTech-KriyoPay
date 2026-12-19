@@ -8,34 +8,34 @@ This document describes the process for rotating secrets in the KriyoConnect pla
 
 ### 1. Application Secrets (Rotate Quarterly)
 
-| Secret | Purpose | Rotation Command |
-|--------|---------|------------------|
-| `DJANGO_SECRET_KEY` | Django signing, CSRF, sessions | `rotate_secrets --secret-type django` |
-| `NEXTAUTH_SECRET` | NextAuth.js session encryption | `rotate_secrets --secret-type jwt` |
-| `WEBHOOK_FERNET_KEY` | Encrypt webhook signing secrets | `rotate_secrets --secret-type fernet` |
+| Secret                | Purpose                            | Rotation Command                      |
+| --------------------- | ---------------------------------- | ------------------------------------- |
+| `DJANGO_SECRET_KEY`   | Django signing, CSRF, sessions     | `rotate_secrets --secret-type django` |
+| `NEXTAUTH_SECRET`     | NextAuth.js session encryption     | `rotate_secrets --secret-type jwt`    |
+| `WEBHOOK_FERNET_KEY`  | Encrypt webhook signing secrets    | `rotate_secrets --secret-type fernet` |
 | `ERP_CREDENTIALS_KEY` | Encrypt ERP connection credentials | `rotate_secrets --secret-type fernet` |
 
 ### 2. Webhook & Integration Secrets (Rotate Semi-Annually)
 
-| Secret | Purpose | Rotation Notes |
-|--------|---------|----------------|
-| `RAZORPAY_WEBHOOK_SECRET` | Verify Razorpay webhooks | Update in Razorpay dashboard after rotation |
-| `FLEET_GPS_WEBHOOK_SECRET` | Sign GPS provider payloads | Coordinate with GPS provider |
-| `FLEET_TRACCAR_FORWARD_SECRET` | Traccar position forwarding | Update Traccar config |
-| `WHATSAPP_VERIFY_TOKEN` | WhatsApp webhook verification | Update in Meta developer console |
-| `WHATSAPP_APP_SECRET` | WhatsApp app secret | Update in Meta developer console |
+| Secret                         | Purpose                       | Rotation Notes                              |
+| ------------------------------ | ----------------------------- | ------------------------------------------- |
+| `RAZORPAY_WEBHOOK_SECRET`      | Verify Razorpay webhooks      | Update in Razorpay dashboard after rotation |
+| `FLEET_GPS_WEBHOOK_SECRET`     | Sign GPS provider payloads    | Coordinate with GPS provider                |
+| `FLEET_TRACCAR_FORWARD_SECRET` | Traccar position forwarding   | Update Traccar config                       |
+| `WHATSAPP_VERIFY_TOKEN`        | WhatsApp webhook verification | Update in Meta developer console            |
+| `WHATSAPP_APP_SECRET`          | WhatsApp app secret           | Update in Meta developer console            |
 
 ### 3. External Service Credentials (Per Provider Policy)
 
-| Secret | Rotation Method |
-|--------|-----------------|
-| `SENTRY_DSN` | Sentry dashboard → Project Settings → Client Keys |
-| `NVIDIA_API_KEY` | NVIDIA NGC → API Keys |
-| `GOOGLE_GMAIL_CLIENT_FILE` | Google Cloud Console → OAuth 2.0 Client IDs |
-| `GOOGLE_SIGNIN_CLIENT_FILE` | Google Cloud Console → OAuth 2.0 Client IDs |
-| `ZOHO_SMTP_APP_PASSWORD` | Zoho Mail → App Passwords |
-| `RAZORPAY_KEY_ID/SECRET` | Razorpay Dashboard → Settings → API Keys |
-| `EMAIL_HOST_PASSWORD` | Email provider (Titan/Zoho) |
+| Secret                      | Rotation Method                                   |
+| --------------------------- | ------------------------------------------------- |
+| `SENTRY_DSN`                | Sentry dashboard → Project Settings → Client Keys |
+| `NVIDIA_API_KEY`            | NVIDIA NGC → API Keys                             |
+| `GOOGLE_GMAIL_CLIENT_FILE`  | Google Cloud Console → OAuth 2.0 Client IDs       |
+| `GOOGLE_SIGNIN_CLIENT_FILE` | Google Cloud Console → OAuth 2.0 Client IDs       |
+| `ZOHO_SMTP_APP_PASSWORD`    | Zoho Mail → App Passwords                         |
+| `RAZORPAY_KEY_ID/SECRET`    | Razorpay Dashboard → Settings → API Keys          |
+| `EMAIL_HOST_PASSWORD`       | Email provider (Titan/Zoho)                       |
 
 ## Rotation Procedure
 
@@ -83,7 +83,7 @@ For `WEBHOOK_FERNET_KEY` and `ERP_CREDENTIALS_KEY`:
 name: Quarterly Secrets Rotation
 on:
   schedule:
-    - cron: '0 2 1 */3 *'  # Quarterly at 2 AM UTC
+    - cron: "0 2 1 */3 *" # Quarterly at 2 AM UTC
 
 jobs:
   rotate:
@@ -134,10 +134,10 @@ After rotation, verify:
 
 ## Secret Storage Requirements
 
-| Environment | Storage |
-|-------------|---------|
-| Development | `.env` file (gitignored) |
-| Staging | AWS Secrets Manager / HashiCorp Vault |
-| Production | AWS Secrets Manager / HashiCorp Vault with automatic rotation |
+| Environment | Storage                                                       |
+| ----------- | ------------------------------------------------------------- |
+| Development | `.env` file (gitignored)                                      |
+| Staging     | AWS Secrets Manager / HashiCorp Vault                         |
+| Production  | AWS Secrets Manager / HashiCorp Vault with automatic rotation |
 
 Never commit secrets to version control. The `.env` file is in `.gitignore`.

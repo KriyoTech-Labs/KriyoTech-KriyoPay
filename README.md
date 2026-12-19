@@ -74,6 +74,7 @@ The `Google_Keys/` directory is also ignored by Git. The Gmail connector reads t
 Start with the [KriyoConnect product overview](MD_Files/KRIYOCONNECT_OVERVIEW.md).
 
 See `UX.md`, `Plan.md`, `PHASE3_PLAN.md`, `Architecture.md`, `PRD.md`, `DATA_MODEL.md`, `API_SPEC.md`, `MATCHING_RULES.md`, `ONBOARDING.md`, `SECURITY.md`, `OPERATIONS.md`, and `TEST_PLAN.md`.
+
 # Phase 3 operational pages
 
 The current Phase 3 increment adds `/compliance` for human-reviewed invoice tax data, `/bank-reconciliation` for mapped CSV/XLSX statements, multi-line and revisioned PO drafts, PO approval/GRN quality actions, vendor portal submission/status/questions and workspace replies, workspace switching, opt-in NVIDIA Nemotron invoice suggestions, hashed read-only API keys, and signed webhook outbox delivery with bounded retries. Owners/finance can review recent webhook deliveries and manually retry failed events up to three cycles; automatic delivery still requires an operator-scheduled worker. These use tenant-scoped APIs and require migrations. PostgreSQL 18 is configured in `.env` and migrations are applied to the local database. Set `DJANGO_TEST_SQLITE=1` only for local tests; normal runs use PostgreSQL. Compliance checks are format/arithmetic screening only. Bank reconciliation currently supports CSV/XLSX and exact amount matching only. Portal links are not emailed; copy them to the intended vendor and treat them as credentials. AI requires owner provider selection and enablement, plus per-request consent; it sends invoice metadata but not the source document. A development `WEBHOOK_FERNET_KEY` is stored in ignored `.env`; production must use its own managed secret. Schedule `python manage.py deliver_webhooks` for automatic delivery and retries.
@@ -116,22 +117,22 @@ The proposed expansion covers tracking history/geofences, multi-stop dispatch, f
 
 The backend is split into independent domain apps. Each team works on their own feature branch:
 
-| Domain | App | Branch | Team |
-|--------|-----|--------|------|
-| Trips & Dispatch | `fleet_trips` | `feature/extract-trips-domain` | Dispatch |
-| Vehicles & Maintenance | `fleet_vehicles` | `feature/extract-vehicles-domain` | Fleet Ops |
-| Drivers & Payroll | `fleet_drivers` | `feature/extract-drivers-domain` | HR/Payroll |
-| GPS & Tracking | `fleet_tracking` | `feature/extract-tracking-domain` | IoT/Tracking |
-| Compliance & Documents | `fleet_compliance` | `feature/extract-compliance-domain` | Compliance |
-| Billing & AR | `fleet_billing` | `feature/extract-billing-domain` | Finance/AR |
-| Fuel & Expenses | `fleet_fuel` | `feature/extract-fuel-domain` | Finance/Ops |
-| Marketplace | `fleet_marketplace` | `feature/extract-marketplace-domain` | Business Dev |
-| EV Fleet | `fleet_ev` | `feature/extract-ev-domain` | Sustainability |
-| Cold Chain | `fleet_cold_chain` | `feature/extract-cold-chain-domain` | Specialized |
-| Insurance | `fleet_insurance` | `feature/extract-insurance-domain` | Risk |
-| Predictive | `fleet_predictive` | `feature/extract-predictive-domain` | Data Science |
-| Carbon/ESG | `fleet_carbon` | `feature/extract-carbon-domain` | Sustainability |
-| Market Truck | `fleet_market_truck` | `feature/extract-market-truck-domain` | Owner-Ops |
+| Domain                 | App                  | Branch                                | Team           |
+| ---------------------- | -------------------- | ------------------------------------- | -------------- |
+| Trips & Dispatch       | `fleet_trips`        | `feature/extract-trips-domain`        | Dispatch       |
+| Vehicles & Maintenance | `fleet_vehicles`     | `feature/extract-vehicles-domain`     | Fleet Ops      |
+| Drivers & Payroll      | `fleet_drivers`      | `feature/extract-drivers-domain`      | HR/Payroll     |
+| GPS & Tracking         | `fleet_tracking`     | `feature/extract-tracking-domain`     | IoT/Tracking   |
+| Compliance & Documents | `fleet_compliance`   | `feature/extract-compliance-domain`   | Compliance     |
+| Billing & AR           | `fleet_billing`      | `feature/extract-billing-domain`      | Finance/AR     |
+| Fuel & Expenses        | `fleet_fuel`         | `feature/extract-fuel-domain`         | Finance/Ops    |
+| Marketplace            | `fleet_marketplace`  | `feature/extract-marketplace-domain`  | Business Dev   |
+| EV Fleet               | `fleet_ev`           | `feature/extract-ev-domain`           | Sustainability |
+| Cold Chain             | `fleet_cold_chain`   | `feature/extract-cold-chain-domain`   | Specialized    |
+| Insurance              | `fleet_insurance`    | `feature/extract-insurance-domain`    | Risk           |
+| Predictive             | `fleet_predictive`   | `feature/extract-predictive-domain`   | Data Science   |
+| Carbon/ESG             | `fleet_carbon`       | `feature/extract-carbon-domain`       | Sustainability |
+| Market Truck           | `fleet_market_truck` | `feature/extract-market-truck-domain` | Owner-Ops      |
 
 ### Team Workflow
 

@@ -4,10 +4,10 @@ The workspace shell previously kept search and Quick Create in the sidebar, prof
 
 ## Navbar and responsive layout
 
-| Region | Controls |
-| --- | --- |
-| Navigation | Desktop rail toggle, mobile navigation drawer, and route-aware breadcrumbs |
-| Search | One command palette for pages, business records, Quick Create, workspace switching, favorites, and recent activity |
+| Region              | Controls                                                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Navigation          | Desktop rail toggle, mobile navigation drawer, and route-aware breadcrumbs                                                        |
+| Search              | One command palette for pages, business records, Quick Create, workspace switching, favorites, and recent activity                |
 | Actions and account | Branch, language, Quick Create, Kriyo Intelligence, approvals, notifications, account details, preferences, support, and sign-out |
 
 The organization picker remains in the sidebar. The mobile drawer can open the same command palette as the navbar. At widths below 768px, branch, language, Quick Create, AI, and approvals move into Workspace actions. Navigation, current page, search, notifications, and profile remain on the header row. The existing mobile breakpoints and desktop rail widths are unchanged. The truck documents detail page supplies its registration number to the breadcrumbs once the authorized data loads.
@@ -23,14 +23,14 @@ The organization picker remains in the sidebar. The mobile drawer can open the s
 
 ## Files by area
 
-| Area | Files |
-| --- | --- |
-| Header and shared controls | `workspace-navbar.tsx`, `navbar-button.tsx`, `workspace-shell.tsx`, `workspace-sidebar.tsx`, `branch-switcher.tsx`, `language-picker.tsx` |
-| Breadcrumbs and record links | `product-breadcrumbs.tsx`, the truck documents workspace, invoice register, customer directory, and approval queue |
-| Palette and AI | `workspace-command-palette.tsx`, `workspace-navigation.ts`, `chatbot-launcher.tsx`, Hindi and Marathi locale files |
-| Approvals and notifications | `approval-center.tsx`, `notification-bell.tsx`, `phase2-tools.tsx`, `backend/invoices/phase2_extended.py`, `backend/notifications/inbox.py` |
-| Search endpoint | `backend/invoices/workspace_search.py`, invoices URL configuration, and membership permissions |
-| Regression coverage | Navbar Playwright spec, sidebar/settings/assistant Playwright updates and fixtures, and Django command center tests |
+| Area                         | Files                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header and shared controls   | `workspace-navbar.tsx`, `navbar-button.tsx`, `workspace-shell.tsx`, `workspace-sidebar.tsx`, `branch-switcher.tsx`, `language-picker.tsx`   |
+| Breadcrumbs and record links | `product-breadcrumbs.tsx`, the truck documents workspace, invoice register, customer directory, and approval queue                          |
+| Palette and AI               | `workspace-command-palette.tsx`, `workspace-navigation.ts`, `chatbot-launcher.tsx`, Hindi and Marathi locale files                          |
+| Approvals and notifications  | `approval-center.tsx`, `notification-bell.tsx`, `phase2-tools.tsx`, `backend/invoices/phase2_extended.py`, `backend/notifications/inbox.py` |
+| Search endpoint              | `backend/invoices/workspace_search.py`, invoices URL configuration, and membership permissions                                              |
+| Regression coverage          | Navbar Playwright spec, sidebar/settings/assistant Playwright updates and fixtures, and Django command center tests                         |
 
 ## Remaining scope
 

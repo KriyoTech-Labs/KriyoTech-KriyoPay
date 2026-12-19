@@ -21,10 +21,10 @@ Implemented: 26 October 2026. Scope approved: both platform billing and client m
 
 Example (synthetic source values):
 
-~~~csv
+```csv
 record_type,external_id,currency,gross,fees,fee_tax,refunds,adjustments,net
 SETTLEMENT,setl_demo,INR,100,2,1,0,0,97
-~~~
+```
 
 ## Evidence and accounting semantics
 
@@ -52,17 +52,17 @@ Supplier payments, customer collections, driver salary payments and bank stateme
 
 Tenant prefix: `/api/v1/settlements/`. Platform prefix: `/api/v1/admin/settlements/`.
 
-| Endpoint | Purpose |
-| --- | --- |
-| `accounts` GET/POST | List scoped accounts / create immutable identity |
-| `accounts/<uuid>` PATCH | Enable or disable only |
-| `imports` GET/POST | Paginated batches / stage file with `account_id` |
-| `imports/<uuid>` GET/POST | Batch metadata / reviewed decision and note |
-| `imports/<uuid>?rows=1` GET | Paginated normalized source rows |
-| `imports/<uuid>/source` GET | Authorized original-byte download |
-| `records` GET | Paginated approved observations with decimal strings |
-| `template` GET | Header-only CSV |
-| `provenance` POST | Tenant-only operational source verification |
+| Endpoint                    | Purpose                                              |
+| --------------------------- | ---------------------------------------------------- |
+| `accounts` GET/POST         | List scoped accounts / create immutable identity     |
+| `accounts/<uuid>` PATCH     | Enable or disable only                               |
+| `imports` GET/POST          | Paginated batches / stage file with `account_id`     |
+| `imports/<uuid>` GET/POST   | Batch metadata / reviewed decision and note          |
+| `imports/<uuid>?rows=1` GET | Paginated normalized source rows                     |
+| `imports/<uuid>/source` GET | Authorized original-byte download                    |
+| `records` GET               | Paginated approved observations with decimal strings |
+| `template` GET              | Header-only CSV                                      |
+| `provenance` POST           | Tenant-only operational source verification          |
 
 Lists use 25 rows by default (maximum 100 per page); accounts list is bounded to 200. Foreign tenant/account IDs return 404. Platform APIs require billing administrator access independently of tenant membership. Bank originals use the existing tenant API: `/api/v1/bank-reconciliation?source_for=<statement_uuid>`.
 
@@ -81,12 +81,12 @@ The following migrations were applied successfully to the local application data
 
 From backend, with its virtual environment:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe manage.py migrate settlements --noinput
 .\.venv\Scripts\python.exe manage.py migrate payments --noinput
 .\.venv\Scripts\python.exe manage.py migrate fleet --noinput
 .\.venv\Scripts\python.exe manage.py migrate phase3 --noinput
-~~~
+```
 
 Deploy the matching frontend/backend together and reload the backend. Existing worker/beat restart requirements from Step 1 remain; this step adds no scheduled provider synchronization.
 

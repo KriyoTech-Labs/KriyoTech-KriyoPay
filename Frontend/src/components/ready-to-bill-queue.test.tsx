@@ -24,8 +24,14 @@ function renderWithAccess(ui: React.ReactElement) {
     },
     workspace_writable: true,
   };
-  console.log("canOpen /fleet/contracts:", canOpenWorkspacePage("/fleet/contracts", access));
-  console.log("canOpen /fleet/customer-invoices:", canOpenWorkspacePage("/fleet/customer-invoices", access));
+  console.log(
+    "canOpen /fleet/contracts:",
+    canOpenWorkspacePage("/fleet/contracts", access),
+  );
+  console.log(
+    "canOpen /fleet/customer-invoices:",
+    canOpenWorkspacePage("/fleet/customer-invoices", access),
+  );
   return render(
     <WorkspaceAccessContext.Provider value={access}>
       {ui}

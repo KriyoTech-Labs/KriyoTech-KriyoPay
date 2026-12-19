@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface Expense {
   id: string;
@@ -36,7 +36,7 @@ const initialState: ExpensesState = {
 };
 
 const expensesSlice = createSlice({
-  name: 'expenses',
+  name: "expenses",
   initialState,
   reducers: {
     setExpenses: (state, action: PayloadAction<Expense[]>) => {
@@ -45,14 +45,17 @@ const expensesSlice = createSlice({
     addExpense: (state, action: PayloadAction<Expense>) => {
       state.expenses.unshift(action.payload);
     },
-    updateExpense: (state, action: PayloadAction<Partial<Expense> & { id: string }>) => {
-      const index = state.expenses.findIndex(e => e.id === action.payload.id);
+    updateExpense: (
+      state,
+      action: PayloadAction<Partial<Expense> & { id: string }>,
+    ) => {
+      const index = state.expenses.findIndex((e) => e.id === action.payload.id);
       if (index !== -1) {
         state.expenses[index] = { ...state.expenses[index], ...action.payload };
       }
     },
     removeExpense: (state, action: PayloadAction<string>) => {
-      state.expenses = state.expenses.filter(e => e.id !== action.payload);
+      state.expenses = state.expenses.filter((e) => e.id !== action.payload);
     },
     setLoading: (state, action: PayloadAction<boolean>) => {
       state.isLoading = action.payload;
@@ -60,7 +63,12 @@ const expensesSlice = createSlice({
     setError: (state, action: PayloadAction<string | null>) => {
       state.error = action.payload;
     },
-    setFilters: (state, action: PayloadAction<Partial<{ tripId?: string; category?: string; status?: string }>>) => {
+    setFilters: (
+      state,
+      action: PayloadAction<
+        Partial<{ tripId?: string; category?: string; status?: string }>
+      >,
+    ) => {
       state.filters = { ...state.filters, ...action.payload };
     },
   },

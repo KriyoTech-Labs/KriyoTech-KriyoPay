@@ -1,7 +1,19 @@
 "use client";
 
-import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import { TextField as MuiTextField, Select, MenuItem, FormControl, InputLabel, FormHelperText, InputAdornment } from "@mui/material";
+import {
+  forwardRef,
+  type InputHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
+import {
+  TextField as MuiTextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  FormHelperText,
+  InputAdornment,
+} from "@mui/material";
 import type { TextFieldProps as MuiTextFieldProps } from "@mui/material/TextField";
 import { CalendarMonth, Visibility, VisibilityOff } from "@mui/icons-material";
 import { useState } from "react";
@@ -21,7 +33,16 @@ export interface FormFieldProps {
 }
 
 export interface TextFieldProps extends FormFieldProps {
-  type?: "text" | "email" | "password" | "number" | "tel" | "url" | "search" | "date" | "datetime-local";
+  type?:
+    | "text"
+    | "email"
+    | "password"
+    | "number"
+    | "tel"
+    | "url"
+    | "search"
+    | "date"
+    | "datetime-local";
   multiline?: boolean;
   minRows?: number;
   maxRows?: number;
@@ -37,30 +58,33 @@ export interface TextFieldProps extends FormFieldProps {
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
-  function TextField({
-    label,
-    name,
-    required,
-    disabled,
-    error,
-    helperText,
-    fullWidth = true,
-    size = "medium",
-    type = "text",
-    multiline,
-    minRows,
-    maxRows,
-    placeholder,
-    min,
-    max,
-    step,
-    inputProps,
-    slotProps,
-    value,
-    onChange,
-    sx,
-    ...props
-  }, ref) {
+  function TextField(
+    {
+      label,
+      name,
+      required,
+      disabled,
+      error,
+      helperText,
+      fullWidth = true,
+      size = "medium",
+      type = "text",
+      multiline,
+      minRows,
+      maxRows,
+      placeholder,
+      min,
+      max,
+      step,
+      inputProps,
+      slotProps,
+      value,
+      onChange,
+      sx,
+      ...props
+    },
+    ref,
+  ) {
     return (
       <MuiTextField
         ref={ref}
@@ -87,7 +111,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         {...props}
       />
     );
-  }
+  },
 );
 
 export interface SelectFieldProps {
@@ -104,31 +128,45 @@ export interface SelectFieldProps {
   native?: boolean;
   multiple?: boolean;
   value?: string;
-  onChange?: (event: React.ChangeEvent<HTMLSelectElement> | React.ChangeEvent<HTMLInputElement> | React.SyntheticEvent) => void;
+  onChange?: (
+    event:
+      | React.ChangeEvent<HTMLSelectElement>
+      | React.ChangeEvent<HTMLInputElement>
+      | React.SyntheticEvent,
+  ) => void;
   sx?: SxProps<Theme>;
 }
 
 export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
-  function SelectField({
-    label,
-    name,
-    required,
-    disabled,
-    error,
-    helperText,
-    fullWidth = true,
-    size = "medium",
-    options,
-    placeholder,
-    native = false,
-    multiple,
-    value,
-    onChange,
-    sx,
-    ...props
-  }, ref) {
+  function SelectField(
+    {
+      label,
+      name,
+      required,
+      disabled,
+      error,
+      helperText,
+      fullWidth = true,
+      size = "medium",
+      options,
+      placeholder,
+      native = false,
+      multiple,
+      value,
+      onChange,
+      sx,
+      ...props
+    },
+    ref,
+  ) {
     return (
-      <FormControl fullWidth={fullWidth} size={size} error={error} sx={sx} {...props}>
+      <FormControl
+        fullWidth={fullWidth}
+        size={size}
+        error={error}
+        sx={sx}
+        {...props}
+      >
         <InputLabel shrink required={required}>
           {label}
         </InputLabel>
@@ -145,23 +183,35 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           onChange={onChange}
           sx={{ minWidth: fullWidth ? "100%" : undefined }}
         >
-          {native && placeholder && <option value="" disabled>{placeholder}</option>}
-          {native && options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          {native && placeholder && (
+            <option value="" disabled>
+              {placeholder}
             </option>
-          ))}
-          {!native && placeholder && <MenuItem value="" disabled>{placeholder}</MenuItem>}
-          {!native && options.map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
+          )}
+          {native &&
+            options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          {!native && placeholder && (
+            <MenuItem value="" disabled>
+              {placeholder}
             </MenuItem>
-          ))}
+          )}
+          {!native &&
+            options.map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
         </Select>
-        {error && helperText && <FormHelperText error>{helperText}</FormHelperText>}
+        {error && helperText && (
+          <FormHelperText error>{helperText}</FormHelperText>
+        )}
       </FormControl>
     );
-  }
+  },
 );
 
 export interface DateFieldProps {
@@ -180,7 +230,22 @@ export interface DateFieldProps {
   sx?: SxProps<Theme>;
 }
 
-export function DateField({ label, name, required, disabled, error, helperText, fullWidth = true, size = "medium", value, onChange, min, max, sx, ...props }: DateFieldProps) {
+export function DateField({
+  label,
+  name,
+  required,
+  disabled,
+  error,
+  helperText,
+  fullWidth = true,
+  size = "medium",
+  value,
+  onChange,
+  min,
+  max,
+  sx,
+  ...props
+}: DateFieldProps) {
   return (
     <MuiTextField
       label={label}
@@ -227,22 +292,25 @@ export interface PasswordFieldProps {
 }
 
 export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
-  function PasswordField({
-    label,
-    name,
-    required,
-    disabled,
-    error,
-    helperText,
-    fullWidth = true,
-    size = "medium",
-    value,
-    onChange,
-    placeholder,
-    showToggle = true,
-    sx,
-    ...props
-  }, ref) {
+  function PasswordField(
+    {
+      label,
+      name,
+      required,
+      disabled,
+      error,
+      helperText,
+      fullWidth = true,
+      size = "medium",
+      value,
+      onChange,
+      placeholder,
+      showToggle = true,
+      sx,
+      ...props
+    },
+    ref,
+  ) {
     const [show, setShow] = useState(false);
 
     return (
@@ -264,23 +332,27 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
         {...props}
         slotProps={{
           input: {
-          endAdornment: showToggle ? (
-            <InputAdornment position="end">
-              <IconButton
-                onClick={() => setShow(!show)}
-                onMouseDown={(event) => event.preventDefault()}
-                edge="end"
-                color="secondary"
-                size="small"
-                aria-label={show ? "Hide password" : "Show password"}
-              >
-                {show ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-              </IconButton>
-            </InputAdornment>
-          ) : undefined,
+            endAdornment: showToggle ? (
+              <InputAdornment position="end">
+                <IconButton
+                  onClick={() => setShow(!show)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  edge="end"
+                  color="secondary"
+                  size="small"
+                  aria-label={show ? "Hide password" : "Show password"}
+                >
+                  {show ? (
+                    <VisibilityOff fontSize="small" />
+                  ) : (
+                    <Visibility fontSize="small" />
+                  )}
+                </IconButton>
+              </InputAdornment>
+            ) : undefined,
           },
         }}
       />
     );
-  }
+  },
 );

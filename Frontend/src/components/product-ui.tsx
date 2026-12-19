@@ -83,9 +83,15 @@ export function UiNav(props: HTMLAttributes<HTMLElement>) {
   return <Box component="nav" {...props} />;
 }
 export function UiSection(props: HTMLAttributes<HTMLElement>) {
-  return props.className?.includes("bg-white") ? <MainCard component="section" withContent={false} {...props}/> : <Box component="section" {...props}/>;
+  return props.className?.includes("bg-white") ? (
+    <MainCard component="section" withContent={false} {...props} />
+  ) : (
+    <Box component="section" {...props} />
+  );
 }
-export function UiArticle(props: HTMLAttributes<HTMLElement>) { return <MainCard component="article" withContent={false} {...props}/>; }
+export function UiArticle(props: HTMLAttributes<HTMLElement>) {
+  return <MainCard component="article" withContent={false} {...props} />;
+}
 export const UiForm = ValidatedForm;
 export function UiLabel({
   color: _color,

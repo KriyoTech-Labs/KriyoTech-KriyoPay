@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@/test/test-utils";
+import { cleanup, fireEvent, render, screen, waitFor } from "@/test/test-utils";
 import { applyIdentity, identityRequest } from "@/lib/api";
 import { authSessionStorage } from "@/lib/partner";
 import AdminMfaPage from "./page";
@@ -51,26 +45,37 @@ it("enrolls with the scoped challenge and keeps session tokens absent after a re
       role: "SUPER_ADMIN",
     }),
   );
-  
+
   // Mock identityRequest with manual call tracking
-  const identityRequestCalls: Array<{url: string; options: any}> = [];
-  const mockIdentityRequest = vi.spyOn(await import("@/lib/api"), "identityRequest");
+  const identityRequestCalls: Array<{ url: string; options: any }> = [];
+  const mockIdentityRequest = vi.spyOn(
+    await import("@/lib/api"),
+    "identityRequest",
+  );
   mockIdentityRequest.mockImplementation(async (url: string, options?: any) => {
     identityRequestCalls.push({ url, options });
     if (url.endsWith("/setup")) {
-      return makeResponse({ secret: "SYNTHETIC", uri: "otpauth://totp/test?secret=SYNTHETIC" });
+      return makeResponse({
+        secret: "SYNTHETIC",
+        uri: "otpauth://totp/test?secret=SYNTHETIC",
+      });
     }
     if (url.endsWith("/enable")) {
-      return makeResponse({ detail: "Invalid two-factor authentication code." }, false);
+      return makeResponse(
+        { detail: "Invalid two-factor authentication code." },
+        false,
+      );
     }
     return makeResponse({}, false);
   });
-  
+
   const applyIdentitySpy = vi.spyOn(await import("@/lib/api"), "applyIdentity");
-  
+
   render(<AdminMfaPage />);
   // Wait for secret to appear (loading completes and secret is set)
-  await waitFor(() => expect(screen.getByText("SYNTHETIC")).toBeTruthy(), { timeout: 10000 });
+  await waitFor(() => expect(screen.getByText("SYNTHETIC")).toBeTruthy(), {
+    timeout: 10000,
+  });
   // Enter code and wait for button to be enabled
   fireEvent.change(screen.getByRole("textbox", { name: "Six-digit code" }), {
     target: { value: "123456" },
@@ -84,7 +89,7 @@ it("enrolls with the scoped challenge and keeps session tokens absent after a re
       ).disabled,
     ).toBe(false),
   );
-  
+
   fireEvent.submit(
     screen
       .getByRole("button", { name: "Enable two-factor access" })
@@ -127,19 +132,25 @@ it("requires session tokens returned by verification rather than trusting stored
       refresh: "old-refresh",
     }),
   );
-  
-  const identityRequestCalls: Array<{url: string; options: any}> = [];
-  const mockIdentityRequest = vi.spyOn(await import("@/lib/api"), "identityRequest");
+
+  const identityRequestCalls: Array<{ url: string; options: any }> = [];
+  const mockIdentityRequest = vi.spyOn(
+    await import("@/lib/api"),
+    "identityRequest",
+  );
   mockIdentityRequest.mockImplementation(async (url: string, options?: any) => {
     identityRequestCalls.push({ url, options });
     if (url.endsWith("/verify")) {
-      return makeResponse({ browser_session: true, access: "new-access-token" });
+      return makeResponse({
+        browser_session: true,
+        access: "new-access-token",
+      });
     }
     return makeResponse({}, false);
   });
-  
+
   const applyIdentitySpy = vi.spyOn(await import("@/lib/api"), "applyIdentity");
-  
+
   render(<AdminMfaPage />);
   fireEvent.change(screen.getByRole("textbox", { name: "Six-digit code" }), {
     target: { value: "123456" },
@@ -160,7 +171,10 @@ it("requires session tokens returned by verification rather than trusting stored
       .closest("form")!,
   );
   // Wait for applyIdentity to be called (which happens on successful verification)
-  await waitFor(() => expect(applyIdentitySpy).toHaveBeenCalledWith("new-access-token"), { timeout: 10000 });
+  await waitFor(
+    () => expect(applyIdentitySpy).toHaveBeenCalledWith("new-access-token"),
+    { timeout: 10000 },
+  );
   expect(identityRequestCalls).toHaveLength(1);
   const verifyCall = identityRequestCalls[0];
   expect(verifyCall.url).toContain("/admin/auth/mfa/verify");

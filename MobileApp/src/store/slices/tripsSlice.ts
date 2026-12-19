@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface TripStop {
   id: string;
@@ -63,7 +63,7 @@ const initialState: TripsState = {
 };
 
 const tripsSlice = createSlice({
-  name: 'trips',
+  name: "trips",
   initialState,
   reducers: {
     setTrips: (state, action: PayloadAction<Trip[]>) => {
@@ -72,8 +72,11 @@ const tripsSlice = createSlice({
     addTrip: (state, action: PayloadAction<Trip>) => {
       state.trips.unshift(action.payload);
     },
-    updateTrip: (state, action: PayloadAction<Partial<Trip> & { id: string }>) => {
-      const index = state.trips.findIndex(t => t.id === action.payload.id);
+    updateTrip: (
+      state,
+      action: PayloadAction<Partial<Trip> & { id: string }>,
+    ) => {
+      const index = state.trips.findIndex((t) => t.id === action.payload.id);
       if (index !== -1) {
         state.trips[index] = { ...state.trips[index], ...action.payload };
       }
@@ -85,7 +88,7 @@ const tripsSlice = createSlice({
       state.activeTrip = action.payload;
     },
     removeTrip: (state, action: PayloadAction<string>) => {
-      state.trips = state.trips.filter(t => t.id !== action.payload);
+      state.trips = state.trips.filter((t) => t.id !== action.payload);
       if (state.activeTrip?.id === action.payload) {
         state.activeTrip = null;
       }
@@ -96,29 +99,43 @@ const tripsSlice = createSlice({
     setError: (state, action: PayloadAction<string | null>) => {
       state.error = action.payload;
     },
-    setFilters: (state, action: PayloadAction<Partial<TripsState['filters']>>) => {
+    setFilters: (
+      state,
+      action: PayloadAction<Partial<TripsState["filters"]>>,
+    ) => {
       state.filters = { ...state.filters, ...action.payload };
     },
-    addStop: (state, action: PayloadAction<{ tripId: string; stop: TripStop }>) => {
-      const trip = state.trips.find(t => t.id === action.payload.tripId);
+    addStop: (
+      state,
+      action: PayloadAction<{ tripId: string; stop: TripStop }>,
+    ) => {
+      const trip = state.trips.find((t) => t.id === action.payload.tripId);
       if (trip) {
         trip.stops.push(action.payload.stop);
         trip.stops.sort((a, b) => a.sequence - b.sequence);
       }
     },
-    updateStop: (state, action: PayloadAction<{ tripId: string; stop: TripStop }>) => {
-      const trip = state.trips.find(t => t.id === action.payload.tripId);
+    updateStop: (
+      state,
+      action: PayloadAction<{ tripId: string; stop: TripStop }>,
+    ) => {
+      const trip = state.trips.find((t) => t.id === action.payload.tripId);
       if (trip) {
-        const stopIndex = trip.stops.findIndex(s => s.id === action.payload.stop.id);
+        const stopIndex = trip.stops.findIndex(
+          (s) => s.id === action.payload.stop.id,
+        );
         if (stopIndex !== -1) {
           trip.stops[stopIndex] = action.payload.stop;
         }
       }
     },
-    removeStop: (state, action: PayloadAction<{ tripId: string; stopId: string }>) => {
-      const trip = state.trips.find(t => t.id === action.payload.tripId);
+    removeStop: (
+      state,
+      action: PayloadAction<{ tripId: string; stopId: string }>,
+    ) => {
+      const trip = state.trips.find((t) => t.id === action.payload.tripId);
       if (trip) {
-        trip.stops = trip.stops.filter(s => s.id !== action.payload.stopId);
+        trip.stops = trip.stops.filter((s) => s.id !== action.payload.stopId);
       }
     },
   },

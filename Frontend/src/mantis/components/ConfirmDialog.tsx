@@ -1,6 +1,14 @@
 "use client";
 
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography, Alert as MuiAlert } from "@mui/material";
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Button,
+  Typography,
+  Alert as MuiAlert,
+} from "@mui/material";
 import type { ReactNode } from "react";
 
 export interface ConfirmDialogProps {
@@ -69,7 +77,14 @@ export interface AlertDialogProps {
   confirmLabel?: string;
 }
 
-export function AlertDialog({ open, onClose, title, message, severity = "info", confirmLabel = "OK" }: AlertDialogProps) {
+export function AlertDialog({
+  open,
+  onClose,
+  title,
+  message,
+  severity = "info",
+  confirmLabel = "OK",
+}: AlertDialogProps) {
   const severityColors = {
     success: { color: "success" as const, icon: "✓" },
     error: { color: "error" as const, icon: "✕" },
@@ -82,7 +97,14 @@ export function AlertDialog({ open, onClose, title, message, severity = "info", 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, color: `var(--mui-palette-${style.color}-main)` }}>
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            color: `var(--mui-palette-${style.color}-main)`,
+          }}
+        >
           {style.icon} {title}
         </span>
       </DialogTitle>

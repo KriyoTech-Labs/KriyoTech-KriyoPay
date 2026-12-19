@@ -15,7 +15,19 @@ export function AuthWrapper({ children, brand }: AuthWrapperProps) {
   return (
     <Box sx={{ minHeight: "100vh", position: "relative" }}>
       <AuthBackground />
-      {brand && <Box component="header" sx={{ position: "absolute", zIndex: 2, top: { xs: 1.5, sm: 2.5 }, left: { xs: 1.5, sm: 2.5 } }}>{brand}</Box>}
+      {brand && (
+        <Box
+          component="header"
+          sx={{
+            position: "absolute",
+            zIndex: 2,
+            top: { xs: 1.5, sm: 2.5 },
+            left: { xs: 1.5, sm: 2.5 },
+          }}
+        >
+          {brand}
+        </Box>
+      )}
       <Stack sx={{ minHeight: "100vh", justifyContent: "flex-end" }}>
         <Box sx={{ width: "100%" }}>
           <Box
@@ -23,7 +35,11 @@ export function AuthWrapper({ children, brand }: AuthWrapperProps) {
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
-              minHeight: { xs: "calc(100vh - 210px)", sm: "calc(100vh - 134px)", md: "calc(100vh - 132px)" },
+              minHeight: {
+                xs: "calc(100vh - 210px)",
+                sm: "calc(100vh - 134px)",
+                md: "calc(100vh - 132px)",
+              },
               width: "100%",
             }}
           >

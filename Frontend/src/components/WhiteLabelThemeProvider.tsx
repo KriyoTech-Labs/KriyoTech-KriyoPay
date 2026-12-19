@@ -55,7 +55,9 @@ export function WhiteLabelThemeProvider({
   const [theme, setTheme] = useState<ThemeConfig>(defaultTheme);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
-  const hasProductIcon = iconProducts.some(({ slug }) => pathname === `${iconProductsPath}/${slug}`);
+  const hasProductIcon = iconProducts.some(
+    ({ slug }) => pathname === `${iconProductsPath}/${slug}`,
+  );
   const hasProductTitle = pathname === iconProductsPath || hasProductIcon;
   const requestedWorkspace = useRef<string | null>(null);
   const sequence = useRef(0);
@@ -121,7 +123,8 @@ export function WhiteLabelThemeProvider({
   }, [hasProductIcon, loading, theme.favicon]);
 
   useEffect(() => {
-    if (!loading && !hasProductTitle) document.title = `${theme.companyName} - Business Operations`;
+    if (!loading && !hasProductTitle)
+      document.title = `${theme.companyName} - Business Operations`;
   }, [hasProductTitle, loading, theme.companyName]);
 
   return (

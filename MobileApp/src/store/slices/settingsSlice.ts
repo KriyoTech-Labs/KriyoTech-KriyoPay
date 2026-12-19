@@ -1,11 +1,11 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 export interface SettingsState {
   apiBaseUrl: string;
   autoSyncEnabled: boolean;
   syncInterval: number; // minutes
   locationTrackingEnabled: boolean;
-  locationAccuracy: 'high' | 'balanced' | 'low';
+  locationAccuracy: "high" | "balanced" | "low";
   backgroundLocationUpdates: boolean;
   offlineModeEnabled: boolean;
   maxOfflineDays: number;
@@ -15,15 +15,15 @@ export interface SettingsState {
   voiceCommandsEnabled: boolean;
   darkMode: boolean;
   language: string;
-  units: 'metric' | 'imperial';
+  units: "metric" | "imperial";
 }
 
 const initialState: SettingsState = {
-  apiBaseUrl: 'http://127.0.0.1:8000/api/v1',
+  apiBaseUrl: "http://127.0.0.1:8000/api/v1",
   autoSyncEnabled: true,
   syncInterval: 5,
   locationTrackingEnabled: true,
-  locationAccuracy: 'high',
+  locationAccuracy: "high",
   backgroundLocationUpdates: true,
   offlineModeEnabled: true,
   maxOfflineDays: 7,
@@ -31,18 +31,21 @@ const initialState: SettingsState = {
   pushNotificationsEnabled: true,
   voiceCommandsEnabled: true,
   darkMode: false,
-  language: 'en',
-  units: 'metric',
+  language: "en",
+  units: "metric",
 };
 
 const settingsSlice = createSlice({
-  name: 'settings',
+  name: "settings",
   initialState,
   reducers: {
     setSettings: (state, action: PayloadAction<Partial<SettingsState>>) => {
       Object.assign(state, action.payload);
     },
-    setSetting: <K extends keyof SettingsState>(state: SettingsState, action: PayloadAction<{ key: K; value: SettingsState[K] }>) => {
+    setSetting: <K extends keyof SettingsState>(
+      state: SettingsState,
+      action: PayloadAction<{ key: K; value: SettingsState[K] }>,
+    ) => {
       state[action.payload.key] = action.payload.value;
     },
     resetSettings: (state) => {

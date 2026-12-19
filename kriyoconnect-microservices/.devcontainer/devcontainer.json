@@ -3,11 +3,7 @@
   "build": {
     "dockerfile": "Dockerfile"
   },
-  "runArgs": [
-    "--cap-add=SYS_PTRACE",
-    "--security-opt",
-    "seccomp=unconfined"
-  ],
+  "runArgs": ["--cap-add=SYS_PTRACE", "--security-opt", "seccomp=unconfined"],
   "customizations": {
     "vscode": {
       "extensions": [
@@ -43,30 +39,8 @@
     }
   },
   "forwardPorts": [
-    3000,
-    3001,
-    3002,
-    8000,
-    8001,
-    8002,
-    8003,
-    8004,
-    8005,
-    8006,
-    8007,
-    8008,
-    8009,
-    8010,
-    8011,
-    8012,
-    8013,
-    8014,
-    8015,
-    9090,
-    3001,
-    16686,
-    9001,
-    8080
+    3000, 3001, 3002, 8000, 8001, 8002, 8003, 8004, 8005, 8006, 8007, 8008,
+    8009, 8010, 8011, 8012, 8013, 8014, 8015, 9090, 3001, 16686, 9001, 8080
   ],
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   "remoteUser": "vscode",

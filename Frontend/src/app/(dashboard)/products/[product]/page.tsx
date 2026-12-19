@@ -6,17 +6,21 @@ import { iconProducts, productIconUrl } from "@/lib/icon-products";
 type ProductPageProps = { params: Promise<{ product: string }> };
 
 function getProduct(slug: string) {
-  const product = iconProducts.find(item => item.slug === slug);
+  const product = iconProducts.find((item) => item.slug === slug);
   if (!product) notFound();
   return product;
 }
 
-export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: ProductPageProps): Promise<Metadata> {
   const { product } = await params;
   const { name, slug } = getProduct(product);
   return {
     title: name,
-    icons: { icon: { url: productIconUrl(slug), type: "image/svg+xml", sizes: "any" } },
+    icons: {
+      icon: { url: productIconUrl(slug), type: "image/svg+xml", sizes: "any" },
+    },
   };
 }
 

@@ -15,17 +15,17 @@ Platform Razorpay credentials must never become a fallback for a client merchant
 
 ## Stages
 
-| Stage | State | Completion / gate |
-| --- | --- | --- |
-| Audit/comparison | Completed snapshot | KRIYOCONNECT_PROMPT_COMPARISON.md documents the 25 October baseline and twelve roadmap capabilities. |
-| Prompt 1: foundation | Implemented and tested | Webhook recovery, refund intents, balances and reconciliation safeguards; 177 PostgreSQL and 18 frontend tests passed. See foundation-reliability.md. |
-| Prompt 1 rollout | Local migration applied; service restart pending | Worker/beat must load the new code/schedule. No live provider acceptance claim. |
-| Prompt 2: source/account/currency/settlements | Implemented and tested; local migrations applied | Separate platform/client accounts, private evidence, reviewed imports and provenance checks. 209 PostgreSQL and 22 frontend tests passed. See settlement-source-foundations.md. |
-| Prompt 3: reconciliation/feedback | Implemented and tested; local migration applied | Saved runs/candidates/decisions, full server lists and reviewed exact internal-payment groups. 232 PostgreSQL and 25 frontend tests passed. See reconciliation-evidence-and-groups.md. |
-| Prompt 4: read-only copilot | Planned | Enforce authorization and authoritative financial query tools; no arbitrary SQL or financial write tools. |
-| Prompt 5: documents/investigation | Planned | Choose actual customer formats and preserve source evidence. |
-| Prompt 6: rules and ML readiness | Planned | Rule-based evidence first. Predictive ML remains conditional on data/labels/evaluation. |
-| Prompt 7: pilot readiness | Planned, parallel launch gate | Authorization, MFA, supervised deployment, backups/restore and measured performance. |
+| Stage                                         | State                                            | Completion / gate                                                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Audit/comparison                              | Completed snapshot                               | KRIYOCONNECT_PROMPT_COMPARISON.md documents the 25 October baseline and twelve roadmap capabilities.                                                                                   |
+| Prompt 1: foundation                          | Implemented and tested                           | Webhook recovery, refund intents, balances and reconciliation safeguards; 177 PostgreSQL and 18 frontend tests passed. See foundation-reliability.md.                                  |
+| Prompt 1 rollout                              | Local migration applied; service restart pending | Worker/beat must load the new code/schedule. No live provider acceptance claim.                                                                                                        |
+| Prompt 2: source/account/currency/settlements | Implemented and tested; local migrations applied | Separate platform/client accounts, private evidence, reviewed imports and provenance checks. 209 PostgreSQL and 22 frontend tests passed. See settlement-source-foundations.md.        |
+| Prompt 3: reconciliation/feedback             | Implemented and tested; local migration applied  | Saved runs/candidates/decisions, full server lists and reviewed exact internal-payment groups. 232 PostgreSQL and 25 frontend tests passed. See reconciliation-evidence-and-groups.md. |
+| Prompt 4: read-only copilot                   | Planned                                          | Enforce authorization and authoritative financial query tools; no arbitrary SQL or financial write tools.                                                                              |
+| Prompt 5: documents/investigation             | Planned                                          | Choose actual customer formats and preserve source evidence.                                                                                                                           |
+| Prompt 6: rules and ML readiness              | Planned                                          | Rule-based evidence first. Predictive ML remains conditional on data/labels/evaluation.                                                                                                |
+| Prompt 7: pilot readiness                     | Planned, parallel launch gate                    | Authorization, MFA, supervised deployment, backups/restore and measured performance.                                                                                                   |
 
 ## Prompt 2 delivered scope
 

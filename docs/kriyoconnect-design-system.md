@@ -14,32 +14,32 @@ This is the working design-system contract for incremental UI redesign. Existing
 
 `Frontend/src/lib/brand-colors.ts` is the shared TypeScript palette for Tailwind and the MUI finance tokens. `Frontend/src/app/globals.css` holds matching CSS variables for shadcn-style primitives. `Frontend/src/components/mui-provider.tsx` applies the same palette to controls, tables, drawers, dialogs and charts. Tailwind's slate/gray and status color families use their original palettes; the forest utility uses the approved brand green. New screens must use shared semantic tokens for product surfaces.
 
-| Role | Color |
-| --- | --- |
-| Primary / primary label | `#16734A` / `#FFFFFF` |
-| Canvas | `#F5F7F5` |
-| Card / form surface | `#FFFFFF` |
-| Workspace sidebar | Warm ivory `#FAF9F5` with evergreen text and mint selection |
-| Workspace navbar | Warm ivory to white with evergreen controls |
-| Admin sidebar | `#FFFFFF` |
-| Text / secondary text | `#1F3D2B` / `#64705F` |
-| Border | `#DCE5E0` |
+| Role                    | Color                                                       |
+| ----------------------- | ----------------------------------------------------------- |
+| Primary / primary label | `#16734A` / `#FFFFFF`                                       |
+| Canvas                  | `#F5F7F5`                                                   |
+| Card / form surface     | `#FFFFFF`                                                   |
+| Workspace sidebar       | Warm ivory `#FAF9F5` with evergreen text and mint selection |
+| Workspace navbar        | Warm ivory to white with evergreen controls                 |
+| Admin sidebar           | `#FFFFFF`                                                   |
+| Text / secondary text   | `#1F3D2B` / `#64705F`                                       |
+| Border                  | `#DCE5E0`                                                   |
 
 Use white labels on the emerald primary buttons for readable contrast. Charts must retain distinct warnings and errors and use the primary color for the main series. QR codes retain a plain white background for scanning.
 
 The live operations screen and unified landing dashboard use the semantic patterns below as the first redesign slices:
 
-| Purpose | Pattern |
-| --- | --- |
-| Page surface | Neutral canvas with compact title, one-line description and explicit refresh state |
-| Cross-module landing | Business overview keeps finance reporting and adds role-aware operational KPIs with links to dispatch and live fleet |
-| Navigation | Permission-filtered groups; preserve user-expanded groups across routes and reloads, and auto-open the current route's ancestors |
-| Live status | Emerald + “Live”; amber + “Stale”; neutral + “Waiting for GPS” |
-| Data validity | API coordinates only; missing GPS has an explicit empty state |
-| Operations layout | Fleet-wide map and searchable vehicle list beside a selected-trip detail panel |
-| Density | Four compact operational counters, a map, then list/detail; no decorative charts without a real series |
-| Responsive | Stack map, list and trip details on narrow screens; use a two-column control-room layout on wide screens |
-| Accessibility | Semantic headings, text labels, keyboard-operable markers, selected state, map attribution and visible focus |
+| Purpose              | Pattern                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Page surface         | Neutral canvas with compact title, one-line description and explicit refresh state                                               |
+| Cross-module landing | Business overview keeps finance reporting and adds role-aware operational KPIs with links to dispatch and live fleet             |
+| Navigation           | Permission-filtered groups; preserve user-expanded groups across routes and reloads, and auto-open the current route's ancestors |
+| Live status          | Emerald + “Live”; amber + “Stale”; neutral + “Waiting for GPS”                                                                   |
+| Data validity        | API coordinates only; missing GPS has an explicit empty state                                                                    |
+| Operations layout    | Fleet-wide map and searchable vehicle list beside a selected-trip detail panel                                                   |
+| Density              | Four compact operational counters, a map, then list/detail; no decorative charts without a real series                           |
+| Responsive           | Stack map, list and trip details on narrow screens; use a two-column control-room layout on wide screens                         |
+| Accessibility        | Semantic headings, text labels, keyboard-operable markers, selected state, map attribution and visible focus                     |
 
 ## Component and library policy
 

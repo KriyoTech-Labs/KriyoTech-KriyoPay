@@ -2,7 +2,7 @@
  * Hook for camera capture and image processing
  */
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect } from "react";
 import {
   capturePhoto,
   pickImageFromFile,
@@ -15,7 +15,7 @@ import {
   type CapturedImage,
   type CameraOptions,
   type CompressionOptions,
-} from '@/lib/driver/camera';
+} from "@/lib/driver/camera";
 
 export interface UseCameraOptions {
   compression?: CompressionOptions;
@@ -26,7 +26,9 @@ export interface UseCameraOptions {
 export function useCamera(options: UseCameraOptions = {}) {
   const [isActive, setIsActive] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState(false);
-  const [capturedImage, setCapturedImage] = useState<CapturedImage | null>(null);
+  const [capturedImage, setCapturedImage] = useState<CapturedImage | null>(
+    null,
+  );
   const [thumbnail, setThumbnail] = useState<CapturedImage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function useCamera(options: UseCameraOptions = {}) {
     const checkCamera = async () => {
       const available = await isCameraAvailable();
       if (!available) {
-        setError('Camera not available on this device');
+        setError("Camera not available on this device");
       }
     };
     checkCamera();
@@ -53,48 +55,52 @@ export function useCamera(options: UseCameraOptions = {}) {
       setPermissionGranted(granted);
       return granted;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Permission denied';
+      const message = err instanceof Error ? err.message : "Permission denied";
       setError(message);
       onError?.(err instanceof Error ? err : new Error(message));
       return false;
     }
   }, [onError]);
 
-  const startCamera = useCallback(async (options: { facingMode?: 'user' | 'environment' } = {}) => {
-    if (!videoRef.current) return;
+  const startCamera = useCallback(
+    async (options: { facingMode?: "user" | "environment" } = {}) => {
+      if (!videoRef.current) return;
 
-    setError(null);
-    setLoading(true);
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: options.facingMode || 'environment',
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-      });
-
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setIsActive(true);
-      setPermissionGranted(true);
       setError(null);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start camera';
-      setError(message);
-      onError?.(err instanceof Error ? err : new Error(message));
-    } finally {
-      setLoading(false);
-    }
-  }, [onError]);
+      setLoading(true);
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: options.facingMode || "environment",
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+        });
+
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        setIsActive(true);
+        setPermissionGranted(true);
+        setError(null);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Failed to start camera";
+        setError(message);
+        onError?.(err instanceof Error ? err : new Error(message));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onError],
+  );
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
     if (videoRef.current) {
@@ -110,21 +116,21 @@ export function useCamera(options: UseCameraOptions = {}) {
     setError(null);
 
     try {
-      const canvas = document.createElement('canvas');
+      const canvas = document.createElement("canvas");
       const video = videoRef.current!;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
 
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Failed to get canvas context');
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Failed to get canvas context");
 
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
-          (b) => b ? resolve(b) : reject(new Error('Failed to create blob')),
-          'image/jpeg',
-          0.9
+          (b) => (b ? resolve(b) : reject(new Error("Failed to create blob"))),
+          "image/jpeg",
+          0.9,
         );
       });
 
@@ -134,7 +140,7 @@ export function useCamera(options: UseCameraOptions = {}) {
         base64,
         width: canvas.width,
         height: canvas.height,
-        mimeType: 'image/jpeg',
+        mimeType: "image/jpeg",
         timestamp: Date.now(),
       };
 
@@ -153,7 +159,7 @@ export function useCamera(options: UseCameraOptions = {}) {
 
       return finalImage;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Capture failed';
+      const message = err instanceof Error ? err.message : "Capture failed";
       setError(message);
       onError?.(err instanceof Error ? err : new Error(message));
       throw err;
@@ -167,7 +173,7 @@ export function useCamera(options: UseCameraOptions = {}) {
     setError(null);
 
     try {
-      const file = await pickImageFromFile('image/*');
+      const file = await pickImageFromFile("image/*");
       const validation = validateImageFile(file);
       if (!validation.valid) {
         throw new Error(validation.error);
@@ -189,7 +195,8 @@ export function useCamera(options: UseCameraOptions = {}) {
 
       return image;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'File selection failed';
+      const message =
+        err instanceof Error ? err.message : "File selection failed";
       setError(message);
       onError?.(err instanceof Error ? err : new Error(message));
       throw err;
@@ -208,7 +215,7 @@ export function useCamera(options: UseCameraOptions = {}) {
   useEffect(() => {
     return () => {
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
@@ -238,7 +245,7 @@ function blobToBase64(blob: Blob): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       const result = reader.result as string;
-      resolve(result.split(',')[1]);
+      resolve(result.split(",")[1]);
     };
     reader.onerror = reject;
     reader.readAsDataURL(blob);
@@ -261,11 +268,11 @@ export function usePODCamera() {
   const [podImages, setPodImages] = useState<CapturedImage[]>([]);
 
   const addPODImage = useCallback((image: CapturedImage) => {
-    setPodImages(prev => [...prev, image]);
+    setPodImages((prev) => [...prev, image]);
   }, []);
 
   const removePODImage = useCallback((index: number) => {
-    setPodImages(prev => prev.filter((_, i) => i !== index));
+    setPodImages((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
   const clearPODImages = useCallback(() => {
@@ -312,11 +319,11 @@ export function useIncidentCamera() {
   const [incidentImages, setIncidentImages] = useState<CapturedImage[]>([]);
 
   const addIncidentImage = useCallback((image: CapturedImage) => {
-    setIncidentImages(prev => [...prev, image]);
+    setIncidentImages((prev) => [...prev, image]);
   }, []);
 
   const removeIncidentImage = useCallback((index: number) => {
-    setIncidentImages(prev => prev.filter((_, i) => i !== index));
+    setIncidentImages((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
   const clearIncidentImages = useCallback(() => {

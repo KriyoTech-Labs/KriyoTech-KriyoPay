@@ -17,30 +17,30 @@ KriyoConnect workspace member. Access is tenant-scoped and branch-aware; the
 
 ## Endpoints
 
-| Method | Path | Purpose | Roles |
-| --- | --- | --- | --- |
-| GET | `/overview` | KPIs and chart data | Finance readers, Purchase, Approver, Store |
-| POST | `/sessions` | Create a scoped run; supports `idempotency_key` | Finance/Owner |
-| GET | `/sessions` | List sessions | Finance readers, Purchase, Approver, Store |
-| POST | `/sessions/{id}/run` | Queue (`synchronous=false`) or run inline | Finance/Owner |
-| GET | `/matches` | List match evidence, items, and decisions | Finance readers, Purchase, Approver, Store |
-| POST | `/matches/{id}/decision` | Record `APPROVED`/`REJECTED`/`SENT_FOR_REVIEW` | Approver/Finance/Owner |
-| GET | `/candidates?invoice_id=` | Advisory candidate ranking | Finance readers, Purchase, Approver, Store |
-| POST | `/candidates/{id}/decision` | Accept/reject candidate and record feedback | Approver/Finance/Owner |
-| GET | `/extraction-corrections` | Human correction history | Finance readers, Purchase, Approver, Store |
-| POST | `/extraction-corrections` | Record correction; optionally apply to an editable invoice | Finance/Owner |
-| GET | `/quality-inspections` | Fourth-way acceptance evidence | Finance readers, Purchase, Approver, Store |
-| POST | `/quality-inspections` | Record accepted/rejected quantity for a GRN | Finance/Owner |
-| GET | `/leakage` | Confirmed and potential leakage signals | Finance readers, Purchase, Approver, Store |
-| POST | `/leakage/{id}/decision` | Accept, dismiss, or resolve a signal | Approver/Finance/Owner |
-| GET | `/reports` | Report metadata via POST payload (see below) | Finance readers, Purchase, Approver, Store |
-| GET | `/policy` | Tenant confidence and review policy | Finance readers, Purchase, Approver, Store |
-| PATCH/PUT | `/policy` | Update tenant policy | Finance/Owner |
-| GET | `/engine-status` | Rules version, bands, ML availability | Finance readers, Purchase, Approver, Store |
-| GET | `/invoice-options?search=` | Invoice picker for session scope | Finance readers, Purchase, Approver, Store |
-| GET | `/model-versions` | Trained/active model history | Finance readers, Purchase, Approver, Store |
-| POST | `/model-versions/{id}/activate` | Activate an advisory model version | Finance/Owner |
-| POST | `/models/train` | Queue training from human feedback | Finance/Owner |
+| Method    | Path                            | Purpose                                                    | Roles                                      |
+| --------- | ------------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
+| GET       | `/overview`                     | KPIs and chart data                                        | Finance readers, Purchase, Approver, Store |
+| POST      | `/sessions`                     | Create a scoped run; supports `idempotency_key`            | Finance/Owner                              |
+| GET       | `/sessions`                     | List sessions                                              | Finance readers, Purchase, Approver, Store |
+| POST      | `/sessions/{id}/run`            | Queue (`synchronous=false`) or run inline                  | Finance/Owner                              |
+| GET       | `/matches`                      | List match evidence, items, and decisions                  | Finance readers, Purchase, Approver, Store |
+| POST      | `/matches/{id}/decision`        | Record `APPROVED`/`REJECTED`/`SENT_FOR_REVIEW`             | Approver/Finance/Owner                     |
+| GET       | `/candidates?invoice_id=`       | Advisory candidate ranking                                 | Finance readers, Purchase, Approver, Store |
+| POST      | `/candidates/{id}/decision`     | Accept/reject candidate and record feedback                | Approver/Finance/Owner                     |
+| GET       | `/extraction-corrections`       | Human correction history                                   | Finance readers, Purchase, Approver, Store |
+| POST      | `/extraction-corrections`       | Record correction; optionally apply to an editable invoice | Finance/Owner                              |
+| GET       | `/quality-inspections`          | Fourth-way acceptance evidence                             | Finance readers, Purchase, Approver, Store |
+| POST      | `/quality-inspections`          | Record accepted/rejected quantity for a GRN                | Finance/Owner                              |
+| GET       | `/leakage`                      | Confirmed and potential leakage signals                    | Finance readers, Purchase, Approver, Store |
+| POST      | `/leakage/{id}/decision`        | Accept, dismiss, or resolve a signal                       | Approver/Finance/Owner                     |
+| GET       | `/reports`                      | Report metadata via POST payload (see below)               | Finance readers, Purchase, Approver, Store |
+| GET       | `/policy`                       | Tenant confidence and review policy                        | Finance readers, Purchase, Approver, Store |
+| PATCH/PUT | `/policy`                       | Update tenant policy                                       | Finance/Owner                              |
+| GET       | `/engine-status`                | Rules version, bands, ML availability                      | Finance readers, Purchase, Approver, Store |
+| GET       | `/invoice-options?search=`      | Invoice picker for session scope                           | Finance readers, Purchase, Approver, Store |
+| GET       | `/model-versions`               | Trained/active model history                               | Finance readers, Purchase, Approver, Store |
+| POST      | `/model-versions/{id}/activate` | Activate an advisory model version                         | Finance/Owner                              |
+| POST      | `/models/train`                 | Queue training from human feedback                         | Finance/Owner                              |
 
 ### Create a session
 

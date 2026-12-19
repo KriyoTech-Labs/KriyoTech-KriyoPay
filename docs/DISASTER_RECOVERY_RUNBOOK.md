@@ -1,16 +1,17 @@
 # Disaster Recovery Runbook
 
 ## Overview
+
 This runbook covers disaster recovery procedures for the KriyoConnect platform. It assumes a complete regional outage requiring failover to a backup region.
 
 ## Recovery Objectives
 
-| Metric | Target | Measurement |
-|--------|--------|-------------|
-| **RPO** (Recovery Point Objective) | 1 hour | Maximum data loss |
-| **RTO** (Recovery Time Objective) | 4 hours | Maximum downtime |
-| **Backup Frequency** | Every 6 hours | Automated pg_dump to S3 |
-| **Backup Retention** | 30 days local, 1 year S3 | Automated cleanup |
+| Metric                             | Target                   | Measurement             |
+| ---------------------------------- | ------------------------ | ----------------------- |
+| **RPO** (Recovery Point Objective) | 1 hour                   | Maximum data loss       |
+| **RTO** (Recovery Time Objective)  | 4 hours                  | Maximum downtime        |
+| **Backup Frequency**               | Every 6 hours            | Automated pg_dump to S3 |
+| **Backup Retention**               | 30 days local, 1 year S3 | Automated cleanup       |
 
 ## Architecture
 
@@ -36,6 +37,7 @@ Primary Region (Mumbai)          DR Region (Hyderabad)
 ## DR Failover Procedure
 
 ### Prerequisites
+
 - [ ] DR region infrastructure provisioned (Terraform)
 - [ ] PostgreSQL replica configured and replicating
 - [ ] Redis replica configured
@@ -44,6 +46,7 @@ Primary Region (Mumbai)          DR Region (Hyderabad)
 - [ ] Secrets replicated to DR region (AWS Secrets Manager cross-region)
 
 ### Step 1: Assess & Declare Disaster (0-30 min)
+
 ```
 1. Confirm primary region is unreachable:
    - Health checks failing for > 5 minutes
@@ -56,6 +59,7 @@ Primary Region (Mumbai)          DR Region (Hyderabad)
 ```
 
 ### Step 2: Promote Database Replica (30-60 min)
+
 ```bash
 # On DR region PostgreSQL replica server
 # 1. Check replication status
@@ -72,6 +76,7 @@ psql -h $DR_POSTGRES_HOST -U $POSTGRES_USER -c "SELECT pg_is_in_recovery();"
 ```
 
 ### Step 3: Update Application Configuration (60-90 min)
+
 ```bash
 # Update environment variables in DR region
 export POSTGRES_HOST=$DR_POSTGRES_HOST
@@ -86,6 +91,7 @@ systemctl restart kriyopay-frontend
 ```
 
 ### Step 4: DNS Failover (90-120 min)
+
 ```bash
 # Update DNS to point to DR region
 # Using AWS Route53:
@@ -111,6 +117,7 @@ dig api.kriyopay.com +short
 ```
 
 ### Step 5: Validate Services (120-180 min)
+
 ```bash
 # Run health checks
 curl -s https://api.kriyopay.com/api/v1/health/full | jq
@@ -127,6 +134,7 @@ cd backend && pytest tests/smoke/ -v
 ```
 
 ### Step 6: Data Integrity Check (180-240 min)
+
 ```bash
 # Verify data consistency
 psql -h $DR_POSTGRES_HOST -U $POSTGRES_USER -c "
@@ -144,6 +152,7 @@ SELECT max(created_at) FROM invoices_invoice;
 ```
 
 ### Step 7: Communication & Monitoring (240+ min)
+
 ```
 1. Send all-clear notification to stakeholders
 2. Update status page: "Service restored in DR region"
@@ -154,6 +163,7 @@ SELECT max(created_at) FROM invoices_invoice;
 ## Failback Procedure
 
 ### When Primary Region Recovers
+
 ```
 1. Verify primary region stability (24+ hours)
 2. Set up replication from DR primary to original primary
@@ -166,6 +176,7 @@ SELECT max(created_at) FROM invoices_invoice;
 ## Backup Restoration (Alternative to Replica Failover)
 
 ### If Replica Unavailable - Restore from S3 Backup
+
 ```bash
 # 1. Provision new PostgreSQL in DR region
 # 2. Download latest backup
@@ -180,12 +191,12 @@ psql -h $DR_POSTGRES_HOST -U $POSTGRES_USER -d kriyopay -f kriyopay_kriyopay_202
 
 ## Testing Schedule
 
-| Test | Frequency | Procedure |
-|------|-----------|-----------|
-| **Backup Restore Test** | Monthly | Restore latest backup to staging, verify data |
-| **Replica Promotion Test** | Quarterly | Promote replica in DR, validate app |
-| **Full DR Failover Test** | Semi-annually | Complete failover with DNS switch |
-| **Failback Test** | After each DR test | Return to primary region |
+| Test                       | Frequency          | Procedure                                     |
+| -------------------------- | ------------------ | --------------------------------------------- |
+| **Backup Restore Test**    | Monthly            | Restore latest backup to staging, verify data |
+| **Replica Promotion Test** | Quarterly          | Promote replica in DR, validate app           |
+| **Full DR Failover Test**  | Semi-annually      | Complete failover with DNS switch             |
+| **Failback Test**          | After each DR test | Return to primary region                      |
 
 ## DR Test Checklist
 
@@ -193,11 +204,13 @@ psql -h $DR_POSTGRES_HOST -U $POSTGRES_USER -d kriyopay -f kriyopay_kriyopay_202
 # DR Test - YYYY-MM-DD
 
 ## Pre-Test
+
 - [ ] Stakeholders notified
 - [ ] Test environment isolated
 - [ ] Runbook reviewed with team
 
 ## During Test
+
 - [ ] Disaster declared at HH:MM
 - [ ] Replica promoted at HH:MM
 - [ ] App config updated at HH:MM
@@ -207,6 +220,7 @@ psql -h $DR_POSTGRES_HOST -U $POSTGRES_USER -d kriyopay -f kriyopay_kriyopay_202
 - [ ] Critical flows tested at HH:MM
 
 ## Post-Test
+
 - [ ] Failback executed at HH:MM
 - [ ] Lessons learned documented
 - [ ] Runbook updated
@@ -215,15 +229,16 @@ psql -h $DR_POSTGRES_HOST -U $POSTGRES_USER -d kriyopay -f kriyopay_kriyopay_202
 
 ## Contact Information
 
-| System | Primary Contact | DR Contact |
-|--------|----------------|------------|
-| PostgreSQL | @db-admin | @dr-db-admin |
-| Redis | @redis-admin | @dr-redis-admin |
-| Kubernetes/AWS | @devops-lead | @dr-devops-lead |
-| DNS | @network-admin | @dr-network-admin |
-| Application | @backend-lead | @dr-backend-lead |
+| System         | Primary Contact | DR Contact        |
+| -------------- | --------------- | ----------------- |
+| PostgreSQL     | @db-admin       | @dr-db-admin      |
+| Redis          | @redis-admin    | @dr-redis-admin   |
+| Kubernetes/AWS | @devops-lead    | @dr-devops-lead   |
+| DNS            | @network-admin  | @dr-network-admin |
+| Application    | @backend-lead   | @dr-backend-lead  |
 
 ## Runbook Maintenance
+
 - Review after each DR test
 - Update infrastructure details quarterly
 - Verify contact information monthly

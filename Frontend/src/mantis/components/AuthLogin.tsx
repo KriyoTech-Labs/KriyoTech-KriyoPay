@@ -26,10 +26,17 @@ interface LoginFormValues {
 }
 
 const validationSchema = Yup.object().shape({
-  email: Yup.string().email("Must be a valid email").max(255).required("Email is required"),
+  email: Yup.string()
+    .email("Must be a valid email")
+    .max(255)
+    .required("Email is required"),
   password: Yup.string()
     .required("Password is required")
-    .test("no-leading-trailing-whitespace", "Password cannot start or end with spaces", (value) => value === value.trim())
+    .test(
+      "no-leading-trailing-whitespace",
+      "Password cannot start or end with spaces",
+      (value) => value === value.trim(),
+    )
     .max(10, "Password must be less than 10 characters"),
 });
 
@@ -40,7 +47,9 @@ export function AuthLogin() {
     setShowPassword(!showPassword);
   };
 
-  const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const handleMouseDownPassword = (
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
     event.preventDefault();
   };
 
@@ -62,7 +71,11 @@ export function AuthLogin() {
         <Typography variant="h4" sx={{ mb: 1, textAlign: "center" }}>
           Sign in
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3, textAlign: "center" }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mb: 3, textAlign: "center" }}
+        >
           Enter your credentials to access your account
         </Typography>
         <form onSubmit={formik.handleSubmit} noValidate>
@@ -83,7 +96,10 @@ export function AuthLogin() {
                 />
               </Stack>
               {formik.touched.email && formik.errors.email && (
-                <FormHelperText error id="standard-weight-helper-text-email-login">
+                <FormHelperText
+                  error
+                  id="standard-weight-helper-text-email-login"
+                >
                   {formik.errors.email}
                 </FormHelperText>
               )}
@@ -93,7 +109,9 @@ export function AuthLogin() {
                 <InputLabel htmlFor="password-login">Password</InputLabel>
                 <OutlinedInput
                   fullWidth
-                  error={Boolean(formik.touched.password && formik.errors.password)}
+                  error={Boolean(
+                    formik.touched.password && formik.errors.password,
+                  )}
                   id="password-login"
                   type={showPassword ? "text" : "password"}
                   name="password"
@@ -118,14 +136,24 @@ export function AuthLogin() {
                 />
               </Stack>
               {formik.touched.password && formik.errors.password && (
-                <FormHelperText error id="standard-weight-helper-text-password-login">
+                <FormHelperText
+                  error
+                  id="standard-weight-helper-text-password-login"
+                >
                   {formik.errors.password}
                 </FormHelperText>
               )}
             </Grid>
 
             <Grid sx={{ mt: -1 }} size={12}>
-              <Stack direction="row" sx={{ gap: 2, justifyContent: "space-between", alignItems: "baseline" }}>
+              <Stack
+                direction="row"
+                sx={{
+                  gap: 2,
+                  justifyContent: "space-between",
+                  alignItems: "baseline",
+                }}
+              >
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -139,21 +167,42 @@ export function AuthLogin() {
                   label={<Typography variant="body2">Remember me</Typography>}
                 />
 
-                <Links variant="body2" component={Link} href="/forgot-password" sx={{ color: "text.primary" }} underline="none">
+                <Links
+                  variant="body2"
+                  component={Link}
+                  href="/forgot-password"
+                  sx={{ color: "text.primary" }}
+                  underline="none"
+                >
                   Forgot Password?
                 </Links>
               </Stack>
             </Grid>
             <Grid size={12}>
-              <Button fullWidth size="large" type="submit" variant="contained" color="primary">
+              <Button
+                fullWidth
+                size="large"
+                type="submit"
+                variant="contained"
+                color="primary"
+              >
                 Sign in
               </Button>
             </Grid>
           </Grid>
         </form>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 3, textAlign: "center" }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mt: 3, textAlign: "center" }}
+        >
           Don&apos;t have an account?{" "}
-          <Links variant="body2" component={Link} href="/signup" sx={{ color: "primary.main" }}>
+          <Links
+            variant="body2"
+            component={Link}
+            href="/signup"
+            sx={{ color: "primary.main" }}
+          >
             Sign up
           </Links>
         </Typography>

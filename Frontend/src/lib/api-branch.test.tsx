@@ -9,7 +9,9 @@ afterEach(() => {
 
 test("a branch switch does not reuse an in-flight finance response for the previous branch", async () => {
   let releaseNorth!: () => void;
-  const northReady = new Promise<void>(resolve => { releaseNorth = resolve; });
+  const northReady = new Promise<void>((resolve) => {
+    releaseNorth = resolve;
+  });
   const fetcher = vi.fn(async (_url: string, options: RequestInit) => {
     const branch = new Headers(options.headers).get("X-Branch");
     if (branch === "north") await northReady;

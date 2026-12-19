@@ -20,26 +20,39 @@ export function HelpSupportCard() {
   return (
     <MainCard sx={{ mt: 2 }}>
       <Stack sx={{ gap: 3 }}>
-        <Grid container sx={{ alignItems: "center", justifyContent: "space-between" }}>
+        <Grid
+          container
+          sx={{ alignItems: "center", justifyContent: "space-between" }}
+        >
           <Grid>
             <Stack>
               <Typography variant="h5" noWrap>
                 Help & Support Chat
               </Typography>
-              <Typography variant="caption" sx={{ color: "secondary.main" }} noWrap>
+              <Typography
+                variant="caption"
+                sx={{ color: "secondary.main" }}
+                noWrap
+              >
                 Typical replay within 5 min
               </Typography>
             </Stack>
           </Grid>
           <Grid>
-            <AvatarGroup sx={{ "& .MuiAvatar-root": { width: 32, height: 32 } }}>
+            <AvatarGroup
+              sx={{ "& .MuiAvatar-root": { width: 32, height: 32 } }}
+            >
               {avatars.map((avatar, index) => (
                 <Avatar key={index} alt={`User ${index + 1}`} src={avatar} />
               ))}
             </AvatarGroup>
           </Grid>
         </Grid>
-        <Button size="small" variant="contained" sx={{ textTransform: "capitalize" }}>
+        <Button
+          size="small"
+          variant="contained"
+          sx={{ textTransform: "capitalize" }}
+        >
           Need Help?
         </Button>
       </Stack>

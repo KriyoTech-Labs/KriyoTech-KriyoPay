@@ -20,16 +20,76 @@ interface OrderRow {
 }
 
 const rows: OrderRow[] = [
-  { tracking_no: 84564564, name: "Camera Lens", totalOrder: 40, status: 1, totalAmount: 40570 },
-  { tracking_no: 98764564, name: "Laptop", totalOrder: 300, status: 1, totalAmount: 180139 },
-  { tracking_no: 98756325, name: "Mobile", totalOrder: 355, status: 0, totalAmount: 90989 },
-  { tracking_no: 98652366, name: "Handset", totalOrder: 50, status: 2, totalAmount: 10239 },
-  { tracking_no: 13286564, name: "Computer Accessories", totalOrder: 100, status: 1, totalAmount: 83348 },
-  { tracking_no: 86739658, name: "TV", totalOrder: 99, status: 1, totalAmount: 410780 },
-  { tracking_no: 13256498, name: "Keyboard", totalOrder: 125, status: 0, totalAmount: 70999 },
-  { tracking_no: 98753263, name: "Mouse", totalOrder: 89, status: 2, totalAmount: 10570 },
-  { tracking_no: 98753275, name: "Desktop", totalOrder: 185, status: 1, totalAmount: 98063 },
-  { tracking_no: 98753291, name: "Chair", totalOrder: 100, status: 0, totalAmount: 14001 },
+  {
+    tracking_no: 84564564,
+    name: "Camera Lens",
+    totalOrder: 40,
+    status: 1,
+    totalAmount: 40570,
+  },
+  {
+    tracking_no: 98764564,
+    name: "Laptop",
+    totalOrder: 300,
+    status: 1,
+    totalAmount: 180139,
+  },
+  {
+    tracking_no: 98756325,
+    name: "Mobile",
+    totalOrder: 355,
+    status: 0,
+    totalAmount: 90989,
+  },
+  {
+    tracking_no: 98652366,
+    name: "Handset",
+    totalOrder: 50,
+    status: 2,
+    totalAmount: 10239,
+  },
+  {
+    tracking_no: 13286564,
+    name: "Computer Accessories",
+    totalOrder: 100,
+    status: 1,
+    totalAmount: 83348,
+  },
+  {
+    tracking_no: 86739658,
+    name: "TV",
+    totalOrder: 99,
+    status: 1,
+    totalAmount: 410780,
+  },
+  {
+    tracking_no: 13256498,
+    name: "Keyboard",
+    totalOrder: 125,
+    status: 0,
+    totalAmount: 70999,
+  },
+  {
+    tracking_no: 98753263,
+    name: "Mouse",
+    totalOrder: 89,
+    status: 2,
+    totalAmount: 10570,
+  },
+  {
+    tracking_no: 98753275,
+    name: "Desktop",
+    totalOrder: 185,
+    status: 1,
+    totalAmount: 98063,
+  },
+  {
+    tracking_no: 98753291,
+    name: "Chair",
+    totalOrder: 100,
+    status: 0,
+    totalAmount: 14001,
+  },
 ];
 
 const headCells = [
@@ -89,13 +149,15 @@ function OrderStatus({ status }: { status: 0 | 1 | 2 }) {
 
   return (
     <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-      <Typography sx={{ 
-        width: 8, 
-        height: 8, 
-        borderRadius: "50%", 
-        bgcolor: `${color}.main`,
-        flexShrink: 0 
-      }} />
+      <Typography
+        sx={{
+          width: 8,
+          height: 8,
+          borderRadius: "50%",
+          bgcolor: `${color}.main`,
+          flexShrink: 0,
+        }}
+      />
       <Typography>{title}</Typography>
     </Stack>
   );
@@ -142,7 +204,9 @@ export function OrdersTable() {
                 key={row.tracking_no}
               >
                 <TableCell component="th" scope="row">
-                  <Link sx={{ color: "secondary.main" }}>{row.tracking_no}</Link>
+                  <Link sx={{ color: "secondary.main" }}>
+                    {row.tracking_no}
+                  </Link>
                 </TableCell>
                 <TableCell>{row.name}</TableCell>
                 <TableCell align="right">{row.totalOrder}</TableCell>
@@ -150,7 +214,9 @@ export function OrdersTable() {
                   <OrderStatus status={row.status} />
                 </TableCell>
                 <TableCell align="right">
-                  <Typography variant="body2">${row.totalAmount.toLocaleString()}</Typography>
+                  <Typography variant="body2">
+                    ${row.totalAmount.toLocaleString()}
+                  </Typography>
                 </TableCell>
               </TableRow>
             ))}

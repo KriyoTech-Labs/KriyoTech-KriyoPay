@@ -12,9 +12,7 @@
     "updates": {
       "fallbackToCacheTimeout": 0
     },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.kriyopay.driver",
@@ -41,10 +39,6 @@
         "READ_EXTERNAL_STORAGE"
       ]
     },
-    "plugins": [
-      "expo-camera",
-      "expo-location",
-      "expo-notifications"
-    ]
+    "plugins": ["expo-camera", "expo-location", "expo-notifications"]
   }
 }

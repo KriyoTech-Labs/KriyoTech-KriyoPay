@@ -1,15 +1,20 @@
-import { apiFetch } from '@/lib/api'
+import { apiFetch } from "@/lib/api";
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string>;
 }
 
 class ApiClient {
-  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const { params, headers, ...fetchOptions } = options
-    const query = params && new URLSearchParams(params).toString()
-    const path = query ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}${query}` : endpoint
-    const response = await apiFetch(path, { ...fetchOptions, headers })
+  private async request<T>(
+    endpoint: string,
+    options: RequestOptions = {},
+  ): Promise<T> {
+    const { params, headers, ...fetchOptions } = options;
+    const query = params && new URLSearchParams(params).toString();
+    const path = query
+      ? `${endpoint}${endpoint.includes("?") ? "&" : "?"}${query}`
+      : endpoint;
+    const response = await apiFetch(path, { ...fetchOptions, headers });
 
     if (!response.ok) {
       const error = await response
@@ -75,4 +80,4 @@ class ApiClient {
   }
 }
 
-export const apiClient = new ApiClient()
+export const apiClient = new ApiClient();

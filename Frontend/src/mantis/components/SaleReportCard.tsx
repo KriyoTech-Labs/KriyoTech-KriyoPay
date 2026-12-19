@@ -27,7 +27,15 @@ export function SaleReportCard() {
 
   return (
     <>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 2,
+        }}
+      >
         <Box>
           <Typography variant="h5">Sales Report</Typography>
         </Box>
@@ -37,8 +45,12 @@ export function SaleReportCard() {
             size="small"
             select
             value={value}
-            onChange={(e) => setValue(e.target.value as "today" | "month" | "year")}
-            slotProps={{ htmlInput: { sx: { py: 0.75, fontSize: "0.875rem" } } }}
+            onChange={(e) =>
+              setValue(e.target.value as "today" | "month" | "year")
+            }
+            slotProps={{
+              htmlInput: { sx: { py: 0.75, fontSize: "0.875rem" } },
+            }}
           >
             {status.map((option) => (
               <MenuItem key={option.value} value={option.value}>

@@ -107,15 +107,15 @@ services/my-new-service/
 
 ## Template Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `service_name` | Service name (kebab-case) | - |
-| `service_domain` | Domain (finance, fleet, identity, etc.) | - |
-| `service_description` | Short description | - |
-| `service_port` | HTTP port | 8000 |
-| `python_version` | Python version | 3.12 |
-| `author` | Author name | - |
-| `license` | License | Proprietary |
+| Variable              | Description                             | Default     |
+| --------------------- | --------------------------------------- | ----------- |
+| `service_name`        | Service name (kebab-case)               | -           |
+| `service_domain`      | Domain (finance, fleet, identity, etc.) | -           |
+| `service_description` | Short description                       | -           |
+| `service_port`        | HTTP port                               | 8000        |
+| `python_version`      | Python version                          | 3.12        |
+| `author`              | Author name                             | -           |
+| `license`             | License                                 | Proprietary |
 
 ## Post-Generation Steps
 

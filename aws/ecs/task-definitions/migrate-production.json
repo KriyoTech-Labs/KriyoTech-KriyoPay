@@ -25,8 +25,14 @@
         { "name": "DJANGO_LOG_FORMAT", "value": "json" }
       ],
       "secrets": [
-        { "name": "SECRET_KEY", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/production/django_secret_key" },
-        { "name": "POSTGRES_PASSWORD", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/production/postgres_password" }
+        {
+          "name": "SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/production/django_secret_key"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/production/postgres_password"
+        }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",

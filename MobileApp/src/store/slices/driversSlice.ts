@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface Driver {
   id: string;
@@ -53,7 +53,7 @@ const initialState: DriversState = {
 };
 
 const driversSlice = createSlice({
-  name: 'drivers',
+  name: "drivers",
   initialState,
   reducers: {
     setDrivers: (state, action: PayloadAction<Driver[]>) => {
@@ -62,14 +62,17 @@ const driversSlice = createSlice({
     addDriver: (state, action: PayloadAction<Driver>) => {
       state.drivers.unshift(action.payload);
     },
-    updateDriver: (state, action: PayloadAction<Partial<Driver> & { id: string }>) => {
-      const index = state.drivers.findIndex(d => d.id === action.payload.id);
+    updateDriver: (
+      state,
+      action: PayloadAction<Partial<Driver> & { id: string }>,
+    ) => {
+      const index = state.drivers.findIndex((d) => d.id === action.payload.id);
       if (index !== -1) {
         state.drivers[index] = { ...state.drivers[index], ...action.payload };
       }
     },
     removeDriver: (state, action: PayloadAction<string>) => {
-      state.drivers = state.drivers.filter(d => d.id !== action.payload);
+      state.drivers = state.drivers.filter((d) => d.id !== action.payload);
     },
     setScorecards: (state, action: PayloadAction<DriverScoreCard[]>) => {
       state.scorecards = action.payload;

@@ -6,12 +6,12 @@ Use the Compose worker configuration from this checkout, or include the `celery`
 
 Each client is a separate workspace with two staff identities, 250 historical invoices and 500 historical bank transactions by default. Each tier sustains this workload for 30 minutes:
 
-| Workflow | Peak workload |
-| --- | --- |
-| Dashboards | 12 visits per client per minute. Each visit loads analytics and the workspace profile concurrently. Half also open the first invoice page. |
-| Invoice intake | Two unique, valid 128 KiB PDFs per client per minute. |
+| Workflow         | Peak workload                                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboards       | 12 visits per client per minute. Each visit loads analytics and the workspace profile concurrently. Half also open the first invoice page.                                                                                       |
+| Invoice intake   | Two unique, valid 128 KiB PDFs per client per minute.                                                                                                                                                                            |
 | Payment webhooks | One signed Razorpay capture per five clients per minute, rounded up. Every tenth event is immediately redelivered using the same event ID. The worker processes matching synthetic subscription orders without calling Razorpay. |
-| Reconciliation | One 200-row bank CSV per client per ten minutes, followed by a reconciliation list read. The worker calculates suggestions for each new row and should auto-link one seeded, exact-reference vendor payment per statement. |
+| Reconciliation   | One 200-row bank CSV per client per ten minutes, followed by a reconciliation list read. The worker calculates suggestions for each new row and should auto-link one seeded, exact-reference vendor payment per statement.       |
 
 Adjust `--history-invoices`, `--history-bank-rows`, and `--bank-rows` to match your clients. The script exercises API traffic behind the dashboard. Browser rendering and live GPS are outside this profile. Manual extraction is the default. For an AI-enabled capacity estimate, repeat using `EXTRACTION_PROVIDER=gemini` on the benchmark API **and** worker with a staging credential, a quota that covers the selected rate, and synthetic PDFs only. This mode invokes the real provider and can incur charges. Record the extraction mode with each result.
 

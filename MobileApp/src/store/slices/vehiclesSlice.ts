@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface Vehicle {
   id: string;
@@ -37,7 +37,7 @@ const initialState: VehiclesState = {
 };
 
 const vehiclesSlice = createSlice({
-  name: 'vehicles',
+  name: "vehicles",
   initialState,
   reducers: {
     setVehicles: (state, action: PayloadAction<Vehicle[]>) => {
@@ -46,14 +46,17 @@ const vehiclesSlice = createSlice({
     addVehicle: (state, action: PayloadAction<Vehicle>) => {
       state.vehicles.unshift(action.payload);
     },
-    updateVehicle: (state, action: PayloadAction<Partial<Vehicle> & { id: string }>) => {
-      const index = state.vehicles.findIndex(v => v.id === action.payload.id);
+    updateVehicle: (
+      state,
+      action: PayloadAction<Partial<Vehicle> & { id: string }>,
+    ) => {
+      const index = state.vehicles.findIndex((v) => v.id === action.payload.id);
       if (index !== -1) {
         state.vehicles[index] = { ...state.vehicles[index], ...action.payload };
       }
     },
     removeVehicle: (state, action: PayloadAction<string>) => {
-      state.vehicles = state.vehicles.filter(v => v.id !== action.payload);
+      state.vehicles = state.vehicles.filter((v) => v.id !== action.payload);
     },
     setLoading: (state, action: PayloadAction<boolean>) => {
       state.isLoading = action.payload;
@@ -61,7 +64,10 @@ const vehiclesSlice = createSlice({
     setError: (state, action: PayloadAction<string | null>) => {
       state.error = action.payload;
     },
-    setFilters: (state, action: PayloadAction<Partial<{ status?: string; type?: string }>>) => {
+    setFilters: (
+      state,
+      action: PayloadAction<Partial<{ status?: string; type?: string }>>,
+    ) => {
       state.filters = { ...state.filters, ...action.payload };
     },
   },

@@ -1,19 +1,21 @@
 # Deployment Runbook
 
 ## Overview
+
 Standard deployment procedures for the KriyoConnect platform.
 
 ## Environments
 
-| Environment | Purpose | URL | Auto-Deploy |
-|-------------|---------|-----|-------------|
-| Development | Local development | http://localhost:3000 | N/A |
-| Staging | Pre-production testing | https://staging.kriyopay.com | On merge to `develop` |
-| Production | Live customer traffic | https://api.kriyopay.com | On tag `v*` |
+| Environment | Purpose                | URL                          | Auto-Deploy           |
+| ----------- | ---------------------- | ---------------------------- | --------------------- |
+| Development | Local development      | http://localhost:3000        | N/A                   |
+| Staging     | Pre-production testing | https://staging.kriyopay.com | On merge to `develop` |
+| Production  | Live customer traffic  | https://api.kriyopay.com     | On tag `v*`           |
 
 ## Pre-Deployment Checklist
 
 ### Code Quality
+
 - [ ] All tests pass (`pytest` backend, `npm test` frontend)
 - [ ] Linting passes (`npm run lint`, `ruff check`)
 - [ ] Type checking passes (`npm run typecheck`, `mypy`)
@@ -21,12 +23,14 @@ Standard deployment procedures for the KriyoConnect platform.
 - [ ] No hardcoded secrets in code
 
 ### Database
+
 - [ ] Migrations generated: `python manage.py makemigrations`
 - [ ] Migrations reviewed for backward compatibility
 - [ ] No `RunSQL` with destructive operations
 - [ ] Data migrations tested on staging copy
 
 ### Configuration
+
 - [ ] Environment variables updated in target environment
 - [ ] Feature flags configured
 - [ ] Secrets rotated if needed
@@ -103,6 +107,7 @@ kubectl set image deployment/frontend frontend=registry.kriyopay.com/frontend:<t
 ## Rollback Procedure
 
 ### Backend Rollback
+
 ```bash
 # 1. Revert to previous tag
 git checkout <previous-tag>
@@ -118,6 +123,7 @@ curl -f https://api.kriyopay.com/api/v1/health/full
 ```
 
 ### Frontend Rollback
+
 ```bash
 # Vercel
 vercel rollback <deployment-url>
@@ -127,6 +133,7 @@ kubectl rollout undo deployment/frontend
 ```
 
 ### Database Rollback (Emergency)
+
 ```bash
 # ONLY if data corruption - restores from backup
 # 1. Stop application
@@ -142,6 +149,7 @@ systemctl start kriyopay-backend kriyopay-celery kriyopay-celery-beat
 ## Post-Deployment Verification
 
 ### Automated Checks (run in CI/CD)
+
 ```bash
 # Health checks
 curl -f https://api.kriyopay.com/api/v1/health/live
@@ -159,6 +167,7 @@ pytest tests/smoke/ -v
 ```
 
 ### Manual Verification (Production)
+
 - [ ] Login as admin user
 - [ ] Create test invoice
 - [ ] Verify email delivery
@@ -169,15 +178,17 @@ pytest tests/smoke/ -v
 ## Monitoring During Deployment
 
 ### Key Metrics to Watch
-| Metric | Normal | Alert Threshold |
-|--------|--------|-----------------|
-| API Latency (p95) | < 500ms | > 2s |
-| Error Rate | < 0.1% | > 1% |
-| DB Connections | < 80% | > 90% |
-| Celery Queue Depth | < 100 | > 1000 |
-| Redis Memory | < 70% | > 85% |
+
+| Metric             | Normal  | Alert Threshold |
+| ------------------ | ------- | --------------- |
+| API Latency (p95)  | < 500ms | > 2s            |
+| Error Rate         | < 0.1%  | > 1%            |
+| DB Connections     | < 80%   | > 90%           |
+| Celery Queue Depth | < 100   | > 1000          |
+| Redis Memory       | < 70%   | > 85%           |
 
 ### Grafana Dashboards
+
 - **KriyoConnect Overview**: `https://grafana.kriyopay.com/d/kriyopay-overview`
 - **Database**: `https://grafana.kriyopay.com/d/postgres`
 - **Celery**: `https://grafana.kriyopay.com/d/celery`
@@ -185,6 +196,7 @@ pytest tests/smoke/ -v
 ## Deployment Communication
 
 ### Pre-Deployment (24 hours before)
+
 ```
 Channel: #deployments
 Subject: 📅 Scheduled Deployment - vX.Y.Z - YYYY-MM-DD HH:MM UTC
@@ -196,6 +208,7 @@ Subject: 📅 Scheduled Deployment - vX.Y.Z - YYYY-MM-DD HH:MM UTC
 ```
 
 ### Deployment Start
+
 ```
 Channel: #deployments
 Subject: 🚀 Deployment Started - vX.Y.Z
@@ -206,6 +219,7 @@ Subject: 🚀 Deployment Started - vX.Y.Z
 ```
 
 ### Deployment Complete
+
 ```
 Channel: #deployments
 Subject: ✅ Deployment Complete - vX.Y.Z
@@ -217,6 +231,7 @@ Subject: ✅ Deployment Complete - vX.Y.Z
 ```
 
 ### Deployment Failed
+
 ```
 Channel: #deployments
 Subject: ❌ Deployment Failed - vX.Y.Z
@@ -248,17 +263,18 @@ git checkout vX.Y.Z -b hotfix/critical-bug
 
 ## Deployment Tools
 
-| Tool | Purpose |
-|------|---------|
-| GitHub Actions | CI/CD pipelines |
-| Terraform | Infrastructure as Code |
-| kubectl/Helm | Kubernetes deployments |
-| pg_dump/pg_restore | Database backup/restore |
-| AWS CLI | S3, Route53, Secrets Manager |
-| Sentry | Error tracking |
-| Grafana | Metrics & alerting |
+| Tool               | Purpose                      |
+| ------------------ | ---------------------------- |
+| GitHub Actions     | CI/CD pipelines              |
+| Terraform          | Infrastructure as Code       |
+| kubectl/Helm       | Kubernetes deployments       |
+| pg_dump/pg_restore | Database backup/restore      |
+| AWS CLI            | S3, Route53, Secrets Manager |
+| Sentry             | Error tracking               |
+| Grafana            | Metrics & alerting           |
 
 ## Runbook Maintenance
+
 - Update after each deployment process change
 - Review quarterly
 - Test rollback procedure monthly

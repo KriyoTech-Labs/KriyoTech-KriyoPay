@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@/test/test-utils";
+import { cleanup, fireEvent, render, screen, within } from "@/test/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import { CreateTripWorkspace } from "./create-trip-workspace";
 

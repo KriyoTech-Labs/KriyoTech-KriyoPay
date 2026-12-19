@@ -22,7 +22,8 @@ export function LoadingSkeleton({
   sx,
   animation = "pulse",
 }: LoadingSkeletonProps) {
-  const skeletonAnimation = animation === "pulse" ? "pulse" : animation === "wave" ? "wave" : "none";
+  const skeletonAnimation =
+    animation === "pulse" ? "pulse" : animation === "wave" ? "wave" : "none";
 
   const baseSx: SxProps<Theme> = {
     "@keyframes pulse": {
@@ -35,26 +36,62 @@ export function LoadingSkeleton({
       "100%": { transform: "translateX(100%)" },
     },
     "& .MuiSkeleton-root": {
-      animation: skeletonAnimation === "pulse" ? "pulse 1.5s ease-in-out infinite" : skeletonAnimation === "wave" ? "wave 1.5s ease-in-out infinite" : "none",
+      animation:
+        skeletonAnimation === "pulse"
+          ? "pulse 1.5s ease-in-out infinite"
+          : skeletonAnimation === "wave"
+            ? "wave 1.5s ease-in-out infinite"
+            : "none",
     },
   };
 
   const renderTextLines = (count: number) => (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, ...sx }}>
       {Array.from({ length: count }).map((_, i) => (
-        <Skeleton key={i} variant="text" width={width ?? (i === count - 1 ? "60%" : "100%")} height={height ?? 16} animation={animation} />
+        <Skeleton
+          key={i}
+          variant="text"
+          width={width ?? (i === count - 1 ? "60%" : "100%")}
+          height={height ?? 16}
+          animation={animation}
+        />
       ))}
     </Box>
   );
 
   const renderTable = () => (
     <Box sx={sx}>
-      <Skeleton variant="rectangular" width="100%" height={40} animation={animation} sx={{ mb: 2, borderRadius: 1 }} />
+      <Skeleton
+        variant="rectangular"
+        width="100%"
+        height={40}
+        animation={animation}
+        sx={{ mb: 2, borderRadius: 1 }}
+      />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         {Array.from({ length: rows }).map((_, i) => (
-          <Box key={i} sx={{ display: "flex", gap: 2, alignItems: "center", minHeight: 52, px: 2, py: 1, borderBottom: "1px solid", borderColor: "divider" }}>
+          <Box
+            key={i}
+            sx={{
+              display: "flex",
+              gap: 2,
+              alignItems: "center",
+              minHeight: 52,
+              px: 2,
+              py: 1,
+              borderBottom: "1px solid",
+              borderColor: "divider",
+            }}
+          >
             {Array.from({ length: columns }).map((_, j) => (
-              <Skeleton key={j} variant={j === 0 ? "circular" : "rectangular"} width={j === 0 ? 40 : "100%"} height={j === 0 ? 40 : 16} animation={animation} sx={{ flex: 1, minWidth: 0 }} />
+              <Skeleton
+                key={j}
+                variant={j === 0 ? "circular" : "rectangular"}
+                width={j === 0 ? 40 : "100%"}
+                height={j === 0 ? 40 : 16}
+                animation={animation}
+                sx={{ flex: 1, minWidth: 0 }}
+              />
             ))}
           </Box>
         ))}
@@ -66,13 +103,49 @@ export function LoadingSkeleton({
     <Grid container spacing={3} sx={sx}>
       {Array.from({ length: rows }).map((_, i) => (
         <Grid key={i} size={{ xs: 12, sm: 6, lg: 4 }}>
-          <Box sx={{ p: 3, border: "1px solid", borderColor: "divider", borderRadius: 2, height: "100%", display: "flex", flexDirection: "column", gap: 2 }}>
-            <Skeleton variant="rectangular" width="60%" height={28} animation={animation} />
-            <Skeleton variant="rectangular" width="100%" height={16} animation={animation} />
-            <Skeleton variant="rectangular" width="80%" height={16} animation={animation} />
+          <Box
+            sx={{
+              p: 3,
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 2,
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+            }}
+          >
+            <Skeleton
+              variant="rectangular"
+              width="60%"
+              height={28}
+              animation={animation}
+            />
+            <Skeleton
+              variant="rectangular"
+              width="100%"
+              height={16}
+              animation={animation}
+            />
+            <Skeleton
+              variant="rectangular"
+              width="80%"
+              height={16}
+              animation={animation}
+            />
             <Box sx={{ mt: "auto", display: "flex", gap: 2 }}>
-              <Skeleton variant="rectangular" width={100} height={36} animation={animation} />
-              <Skeleton variant="rectangular" width={100} height={36} animation={animation} />
+              <Skeleton
+                variant="rectangular"
+                width={100}
+                height={36}
+                animation={animation}
+              />
+              <Skeleton
+                variant="rectangular"
+                width={100}
+                height={36}
+                animation={animation}
+              />
             </Box>
           </Box>
         </Grid>
@@ -83,13 +156,51 @@ export function LoadingSkeleton({
   const renderList = () => (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1, ...sx }}>
       {Array.from({ length: rows }).map((_, i) => (
-        <Box key={i} sx={{ display: "flex", alignItems: "center", gap: 2, p: 2, borderBottom: "1px solid", borderColor: "divider" }}>
-          <Skeleton variant="circular" width={48} height={48} animation={animation} />
-          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
-            <Skeleton variant="text" width="40%" height={20} animation={animation} />
-            <Skeleton variant="text" width="60%" height={14} animation={animation} />
+        <Box
+          key={i}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            p: 2,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          <Skeleton
+            variant="circular"
+            width={48}
+            height={48}
+            animation={animation}
+          />
+          <Box
+            sx={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              minWidth: 0,
+            }}
+          >
+            <Skeleton
+              variant="text"
+              width="40%"
+              height={20}
+              animation={animation}
+            />
+            <Skeleton
+              variant="text"
+              width="60%"
+              height={14}
+              animation={animation}
+            />
           </Box>
-          <Skeleton variant="rectangular" width={80} height={32} animation={animation} />
+          <Skeleton
+            variant="rectangular"
+            width={80}
+            height={32}
+            animation={animation}
+          />
         </Box>
       ))}
     </Box>
@@ -97,9 +208,25 @@ export function LoadingSkeleton({
 
   switch (variant) {
     case "circular":
-      return <Skeleton variant="circular" width={width ?? 40} height={height ?? 40} animation={animation} sx={sx} />;
+      return (
+        <Skeleton
+          variant="circular"
+          width={width ?? 40}
+          height={height ?? 40}
+          animation={animation}
+          sx={sx}
+        />
+      );
     case "rectangular":
-      return <Skeleton variant="rectangular" width={width ?? "100%"} height={height ?? 100} animation={animation} sx={sx} />;
+      return (
+        <Skeleton
+          variant="rectangular"
+          width={width ?? "100%"}
+          height={height ?? 100}
+          animation={animation}
+          sx={sx}
+        />
+      );
     case "table":
       return renderTable();
     case "card":

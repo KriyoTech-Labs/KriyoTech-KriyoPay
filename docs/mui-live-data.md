@@ -15,14 +15,14 @@ Installed from npm's `latest` release tags on 20 October 2026:
 
 `Frontend/src/components/live-data.tsx` provides near-live polling, not WebSocket or server-sent updates.
 
-| Screen | Normal interval |
-| --- | --- |
-| Invoices and extraction status | 5 seconds |
-| ERP sync runs and records | 10 seconds |
-| Overview, approvals, exceptions, payments | 15 seconds |
-| Fleet, dispatch, driver settlements, customer collections | 20 seconds |
-| Notifications, email intake logs, vendor follow-ups, financial notes | 20 seconds |
-| Needs attention | 30 seconds |
+| Screen                                                               | Normal interval |
+| -------------------------------------------------------------------- | --------------- |
+| Invoices and extraction status                                       | 5 seconds       |
+| ERP sync runs and records                                            | 10 seconds      |
+| Overview, approvals, exceptions, payments                            | 15 seconds      |
+| Fleet, dispatch, driver settlements, customer collections            | 20 seconds      |
+| Notifications, email intake logs, vendor follow-ups, financial notes | 20 seconds      |
+| Needs attention                                                      | 30 seconds      |
 
 Sidebar counts refresh alongside access information every 60 seconds and on window focus.
 

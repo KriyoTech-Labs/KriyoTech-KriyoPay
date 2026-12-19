@@ -48,7 +48,9 @@ it("filters customer accounts and saves zero free minutes with the workspace rat
 
   render(<FleetCustomersPage />);
   // Wait for data to load and table to appear
-  await waitFor(() => expect(screen.getByRole("table")).toBeTruthy(), { timeout: 10000 });
+  await waitFor(() => expect(screen.getByRole("table")).toBeTruthy(), {
+    timeout: 10000,
+  });
   const directory = within(screen.getByRole("table"));
   const statusFilters = within(
     screen.getByRole("group", { name: "Filter customers by status" }),

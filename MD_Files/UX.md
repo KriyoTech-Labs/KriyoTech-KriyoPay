@@ -99,6 +99,7 @@ Queues explain why an item is blocked, its age or due date, who owns it, and the
 - Financial and external actions have clear context, permission checks, and a visible result.
 - Pages remain usable at mobile widths and with keyboard-only navigation.
 - No static/demo records are presented as real workspace data.
+
 # Phase 3 surfaces
 
 - Tax review (`/compliance`) groups invoices with tax totals and screening flags. Reviewers record supplier status evidence, ITC decision/reason, TDS section/rate and certificate reference. The interface labels local checks as screening and avoids presenting them as government validation.

@@ -5,6 +5,7 @@
 The Celery configuration in `backend/config/celery.py` supports two modes:
 
 ### **1. Production Mode (Redis)**
+
 ```python
 # Uncomment these lines for production Redis deployment
 app.conf.broker_url = 'redis://localhost:6379/0'
@@ -12,6 +13,7 @@ app.conf.result_backend = 'redis://localhost:6379/1'
 ```
 
 ### **2. Development Mode (SQLite fallback - current)**
+
 ```python
 # Development default (no external dependencies required)
 app.conf.broker_url = 'db+sqlite:///celerydb.sqlite'
@@ -57,6 +59,7 @@ redis-cli ping
 ```
 
 ### **Option 3: Using Chocolatey (if available)**
+
 ```bash
 choco install redis-64
 redis-server --daemonize yes
@@ -65,6 +68,7 @@ redis-cli ping
 ```
 
 ### **Option 4: Docker (if Docker is running)**
+
 ```bash
 docker run -d --name redis-container -p 6379:6379 redis:alpine
 docker exec redis-container redis-cli ping
@@ -105,6 +109,7 @@ cd E:\Companies_Work\GearLogic_Automation\Projects\KriyoTech-CollectFlow\backend
 ```
 
 **Note**: Beat handles periodic tasks like:
+
 - `check-expiring-contracts` - Runs daily to find contracts expiring within 30 days
 - `send-obligation-reminders` - Runs daily to send due date reminders
 
@@ -127,6 +132,7 @@ cd E:\Companies_Work\GearLogic_Automation\Projects\KriyoTech-CollectFlow\backend
 ```
 
 **Worker Options Explained:**
+
 - `--loglevel=info` - Log level (debug, info, warning, error)
 - `--queues=contracts` - Listen to the contracts task queue
 - `--concurrency=4` - Number of concurrent worker processes
@@ -310,14 +316,14 @@ redis-cli LRU # Check Redis keys for task tracking
 
 ### **Common Issues and Solutions**
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| `ConnectionRefusedError` | Redis server not running | Start Redis: `redis-server --daemonize yes` |
-| `OperationalError: no such table: django_session` | Missing migrations | Run: `manage.py migrate` |
-| `ImportError: No module named contracts` | Wrong working directory | `cd` to backend directory first |
-| `Task timeout exceeded` | Task running > 5 minutes | Increase `task_time_limit` in celery.py or optimize task |
-| `Result backend not configured` | Celery can't save task results | Ensure `result_backend` is set in celery.py |
-| `Task not found` | Autodiscovery failed | Ensure `contracts` is in `INSTALLED_APPS` and `tasks.py` exists |
+| Issue                                             | Cause                          | Solution                                                        |
+| ------------------------------------------------- | ------------------------------ | --------------------------------------------------------------- |
+| `ConnectionRefusedError`                          | Redis server not running       | Start Redis: `redis-server --daemonize yes`                     |
+| `OperationalError: no such table: django_session` | Missing migrations             | Run: `manage.py migrate`                                        |
+| `ImportError: No module named contracts`          | Wrong working directory        | `cd` to backend directory first                                 |
+| `Task timeout exceeded`                           | Task running > 5 minutes       | Increase `task_time_limit` in celery.py or optimize task        |
+| `Result backend not configured`                   | Celery can't save task results | Ensure `result_backend` is set in celery.py                     |
+| `Task not found`                                  | Autodiscovery failed           | Ensure `contracts` is in `INSTALLED_APPS` and `tasks.py` exists |
 
 ### **Redis Windows-Specific Tips**
 
@@ -344,24 +350,28 @@ REDIS_URL = os.environ.get('REDIS_URL', 'db+sqlite:///celerydb.sqlite')
 ## **Production Deployment Checklist**
 
 ### **Infrastructure**
+
 - [ ] Redis server installed and running
 - [ ] Port 6379 accessible (firewall configured)
 - [ ] Redis data persistence configured (RDB/AOF backups)
 - [ ] Redis memory limits set appropriately for workload
 
 ### **Celery Workers**
+
 - [ ] Workers running with `--concurrency` appropriate for CPU cores
 - [ ] Workers configured with `--prefetch-multiplier=1` for fairness
 - [ ] Workers using `--acks-late` for reliability
 - [ ] Worker log levels set appropriately (info in prod, debug in dev)
 
 ### **Celery Beat**
+
 - [ ] Beat scheduler running for periodic tasks
 - [ ] Expiry check schedule: daily (86400 seconds)
 - [ ] Reminder schedule: daily or hourly as needed
 - [ ] Beat logs monitored for errors
 
 ### **Application**
+
 - [ ] `INSTALLED_APPS` includes `contracts`
 - [ ] Database migrations applied (`manage.py migrate`)
 - [ ] Admin user created (`manage.py createsuperuser`)
@@ -369,6 +379,7 @@ REDIS_URL = os.environ.get('REDIS_URL', 'db+sqlite:///celerydb.sqlite')
 - [ ] HTTPS/SSL configured if Redis exposed publicly
 
 ### **Security**
+
 - [ ] Redis `protected-mode` enabled (default)
 - [ ] No public Redis exposure without authentication
 - [ ] Firewall restricts Redis access to application servers only

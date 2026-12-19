@@ -10,11 +10,7 @@
       "Settle & reconcile payments",
       "Report with accountability"
     ],
-    "tags": [
-      "Finance teams",
-      "Transport operators",
-      "Business owners"
-    ],
+    "tags": ["Finance teams", "Transport operators", "Business owners"],
     "voice": "Meet KriyoConnect. Manage trips, invoices, and payments in one place."
   },
   {
@@ -22,32 +18,12 @@
     "section": "01 / DAILY WORK",
     "subtitle": "Overview & Needs attention",
     "kind": "table",
-    "headers": [
-      "Priority",
-      "Action needed",
-      "Owner"
-    ],
+    "headers": ["Priority", "Action needed", "Owner"],
     "rows": [
-      [
-        "High",
-        "Invoice extraction failed",
-        "Finance"
-      ],
-      [
-        "High",
-        "Approval overdue",
-        "Approver"
-      ],
-      [
-        "Today",
-        "Delivery proof missing",
-        "Fleet"
-      ],
-      [
-        "Today",
-        "Salary balance due",
-        "Finance"
-      ]
+      ["High", "Invoice extraction failed", "Finance"],
+      ["High", "Approval overdue", "Approver"],
+      ["Today", "Delivery proof missing", "Fleet"],
+      ["Today", "Salary balance due", "Finance"]
     ],
     "items": [
       "One attention inbox",
@@ -124,43 +100,19 @@
     "section": "05 / PAYMENTS",
     "subtitle": "Recorded payments & bank reconciliation",
     "kind": "table",
-    "headers": [
-      "Bank transaction",
-      "Recorded payment",
-      "Review"
-    ],
+    "headers": ["Bank transaction", "Recorded payment", "Review"],
     "rows": [
-      [
-        "Supplier debit",
-        "Invoice payment",
-        "Candidate"
-      ],
-      [
-        "Customer credit",
-        "Collection",
-        "Candidate"
-      ],
-      [
-        "Driver debit",
-        "Salary payment",
-        "Candidate"
-      ],
-      [
-        "Unmatched entry",
-        "Needs investigation",
-        "Review"
-      ]
+      ["Supplier debit", "Invoice payment", "Candidate"],
+      ["Customer credit", "Collection", "Candidate"],
+      ["Driver debit", "Salary payment", "Candidate"],
+      ["Unmatched entry", "Needs investigation", "Review"]
     ],
     "items": [
       "Payment allocations",
       "Duplicate protection",
       "Confirm bank matches"
     ],
-    "tags": [
-      "CSV / XLSX import",
-      "Customer collections",
-      "Driver payments"
-    ],
+    "tags": ["CSV / XLSX import", "Customer collections", "Driver payments"],
     "voice": "Record payments and allocations, then reconcile imported bank transactions against supplier payments, customer collections, and driver settlements, with duplicate protection."
   },
   {
@@ -174,11 +126,7 @@
       "Transport orders",
       "Create & assign trips"
     ],
-    "tags": [
-      "Dispatch board",
-      "Trip list",
-      "Dedicated feature pages"
-    ],
+    "tags": ["Dispatch board", "Trip list", "Dedicated feature pages"],
     "voice": "Manage trucks, drivers, and customers. Turn transport orders into assigned trips, and coordinate the day from the dispatch board."
   },
   {
@@ -192,11 +140,7 @@
       "Receipts & delivery proof",
       "Offline save & later sync"
     ],
-    "tags": [
-      "Delivery photo",
-      "Customer signature",
-      "Assigned trips"
-    ],
+    "tags": ["Delivery photo", "Customer signature", "Assigned trips"],
     "voice": "Drivers update trips from a phone: pickup and delivery, odometer readings, receipts, photos, and signatures. Save updates offline and sync later."
   },
   {
@@ -209,11 +153,7 @@
       "Mileage monitoring",
       "Profitability alerts"
     ],
-    "tags": [
-      "Trip reports",
-      "Low-margin alerts",
-      "Missing-record follow-ups"
-    ],
+    "tags": ["Trip reports", "Low-margin alerts", "Missing-record follow-ups"],
     "voice": "Track fuel and trip expenses against budgets. Review mileage, profitability, and low-margin alerts to investigate unusual costs and missing records."
   },
   {
@@ -263,11 +203,7 @@
       "Tax review & audit history",
       "Date-range exports"
     ],
-    "tags": [
-      "Operational reports",
-      "Tally export",
-      "Recorded user actions"
-    ],
+    "tags": ["Operational reports", "Tally export", "Recorded user actions"],
     "voice": "Review operational and financial reports. Export trip costs, salary balances, exceptions, and payment status, with tax review, Tally exports, and audit history."
   },
   {
@@ -294,43 +230,19 @@
     "section": "13 / ADMINISTRATION",
     "subtitle": "Workspace controls & internal admin console",
     "kind": "table",
-    "headers": [
-      "Workspace",
-      "Internal admin",
-      "Control"
-    ],
+    "headers": ["Workspace", "Internal admin", "Control"],
     "rows": [
-      [
-        "Users & roles",
-        "Company onboarding",
-        "Access"
-      ],
-      [
-        "Branches & settings",
-        "Plans & feature access",
-        "Setup"
-      ],
-      [
-        "Billing & plan",
-        "Subscriptions & usage",
-        "Billing"
-      ],
-      [
-        "Role permissions",
-        "Security & audit logs",
-        "History"
-      ]
+      ["Users & roles", "Company onboarding", "Access"],
+      ["Branches & settings", "Plans & feature access", "Setup"],
+      ["Billing & plan", "Subscriptions & usage", "Billing"],
+      ["Role permissions", "Security & audit logs", "History"]
     ],
     "items": [
       "View, edit, approve, pay & export",
       "Fleet feature access",
       "Company & subscription setup"
     ],
-    "tags": [
-      "Staff roles",
-      "Payment records",
-      "Feature overrides"
-    ],
+    "tags": ["Staff roles", "Payment records", "Feature overrides"],
     "voice": "Control workspace roles, branches, settings, and billing. Internal admins manage companies, fleet access, plans, subscriptions, usage, payment records, and security."
   },
   {
@@ -344,10 +256,7 @@
       "Earnings to settled balances",
       "Operations to useful reports"
     ],
-    "tags": [
-      "Book a guided walkthrough",
-      "Explore your own workflow"
-    ],
+    "tags": ["Book a guided walkthrough", "Explore your own workflow"],
     "voice": "KriyoConnect. Manage trips, invoices, and payments in one place. Book a guided walkthrough."
   }
 ]

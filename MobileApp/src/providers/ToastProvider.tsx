@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState } from 'react';
-import { Alert } from 'react-native';
+import React, { createContext, useContext, useState } from "react";
+import { Alert } from "react-native";
 
-type ToastType = 'success' | 'error' | 'warning' | 'info';
+type ToastType = "success" | "error" | "warning" | "info";
 
 interface Toast {
   id: string;
@@ -25,30 +25,36 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = (message: string, type: ToastType, duration = 3000) => {
     const id = Math.random().toString(36).substr(2, 9);
-    setToasts(prev => [...prev, { id, message, type, duration }]);
+    setToasts((prev) => [...prev, { id, message, type, duration }]);
 
     setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
+      setToasts((prev) => prev.filter((t) => t.id !== id));
     }, duration);
   };
 
-  const showSuccess = (message: string) => showToast(message, 'success');
-  const showError = (message: string) => showToast(message, 'error', 5000);
-  const showWarning = (message: string) => showToast(message, 'warning', 4000);
-  const showInfo = (message: string) => showToast(message, 'info');
+  const showSuccess = (message: string) => showToast(message, "success");
+  const showError = (message: string) => showToast(message, "error", 5000);
+  const showWarning = (message: string) => showToast(message, "warning", 4000);
+  const showInfo = (message: string) => showToast(message, "info");
 
   // For now, use React Native Alert as fallback
   // In production, you'd render a toast component
   const showToastNative = (message: string, type: ToastType) => {
-    Alert.alert(
-      type.charAt(0).toUpperCase() + type.slice(1),
-      message,
-      [{ text: 'OK' }]
-    );
+    Alert.alert(type.charAt(0).toUpperCase() + type.slice(1), message, [
+      { text: "OK" },
+    ]);
   };
 
   return (
-    <ToastContext.Provider value={{ showToast: showToastNative, showSuccess, showError, showWarning, showInfo }}>
+    <ToastContext.Provider
+      value={{
+        showToast: showToastNative,
+        showSuccess,
+        showError,
+        showWarning,
+        showInfo,
+      }}
+    >
       {children}
     </ToastContext.Provider>
   );
@@ -57,7 +63,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 export function useToast() {
   const context = useContext(ToastContext);
   if (!context) {
-    throw new Error('useToast must be used within ToastProvider');
+    throw new Error("useToast must be used within ToastProvider");
   }
   return context;
 }

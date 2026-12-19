@@ -9,7 +9,20 @@ import Box from "@mui/material/Box";
 import { axisClasses, chartsGridClasses, lineClasses } from "@mui/x-charts";
 import { LineChart } from "@mui/x-charts/LineChart";
 
-const monthlyLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthlyLabels = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const weeklyLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const monthlyData1 = [76, 85, 101, 98, 87, 105, 91, 114, 94, 86, 115, 35];
@@ -33,9 +46,24 @@ interface IncomeAreaChartProps {
   height?: number;
 }
 
-function Legend({ items, onToggle }: { items: SeriesItem[]; onToggle: (label: string) => void }) {
+function Legend({
+  items,
+  onToggle,
+}: {
+  items: SeriesItem[];
+  onToggle: (label: string) => void;
+}) {
   return (
-    <Stack direction="row" sx={{ gap: 2, alignItems: "center", justifyContent: "center", mt: 2.5, mb: 1.5 }}>
+    <Stack
+      direction="row"
+      sx={{
+        gap: 2,
+        alignItems: "center",
+        justifyContent: "center",
+        mt: 2.5,
+        mb: 1.5,
+      }}
+    >
       {items.map((item) => (
         <Stack
           key={item.label}
@@ -43,7 +71,14 @@ function Legend({ items, onToggle }: { items: SeriesItem[]; onToggle: (label: st
           sx={{ gap: 1.25, alignItems: "center", cursor: "pointer" }}
           onClick={() => onToggle(item.label)}
         >
-          <Box sx={{ width: 12, height: 12, bgcolor: item.visible ? item.color : "text.secondary", borderRadius: "50%" }} />
+          <Box
+            sx={{
+              width: 12,
+              height: 12,
+              bgcolor: item.visible ? item.color : "text.secondary",
+              borderRadius: "50%",
+            }}
+          />
           <Typography variant="body2" sx={{ color: "text.primary" }}>
             {item.label}
           </Typography>
@@ -53,7 +88,10 @@ function Legend({ items, onToggle }: { items: SeriesItem[]; onToggle: (label: st
   );
 }
 
-export function IncomeAreaChart({ view = "monthly", height = 450 }: IncomeAreaChartProps) {
+export function IncomeAreaChart({
+  view = "monthly",
+  height = 450,
+}: IncomeAreaChartProps) {
   const theme = useTheme();
 
   const [visibility, setVisibility] = useState<Record<string, boolean>>({
@@ -61,9 +99,18 @@ export function IncomeAreaChart({ view = "monthly", height = 450 }: IncomeAreaCh
     Sessions: true,
   });
 
-  const labels = useMemo(() => (view === "monthly" ? monthlyLabels : weeklyLabels), [view]);
-  const data1 = useMemo(() => (view === "monthly" ? monthlyData1 : weeklyData1), [view]);
-  const data2 = useMemo(() => (view === "monthly" ? monthlyData2 : weeklyData2), [view]);
+  const labels = useMemo(
+    () => (view === "monthly" ? monthlyLabels : weeklyLabels),
+    [view],
+  );
+  const data1 = useMemo(
+    () => (view === "monthly" ? monthlyData1 : weeklyData1),
+    [view],
+  );
+  const data2 = useMemo(
+    () => (view === "monthly" ? monthlyData2 : weeklyData2),
+    [view],
+  );
 
   const line = theme.palette.divider;
 
@@ -92,7 +139,7 @@ export function IncomeAreaChart({ view = "monthly", height = 450 }: IncomeAreaCh
         visible: visibility["Sessions"],
       },
     ],
-    [data1, data2, visibility, theme]
+    [data1, data2, visibility, theme],
   );
 
   const withAlpha = (color: string, alpha: number) => {
@@ -108,7 +155,9 @@ export function IncomeAreaChart({ view = "monthly", height = 450 }: IncomeAreaCh
       <LineChart
         hideLegend
         grid={{ horizontal: true, vertical: false }}
-        xAxis={[{ scaleType: "point", data: labels, tickSize: 7, disableLine: true }]}
+        xAxis={[
+          { scaleType: "point", data: labels, tickSize: 7, disableLine: true },
+        ]}
         yAxis={[{ tickSize: 7, disableLine: true }]}
         height={height}
         margin={{ top: 40, bottom: -5, right: 20, left: 5 }}
@@ -126,7 +175,10 @@ export function IncomeAreaChart({ view = "monthly", height = 450 }: IncomeAreaCh
             strokeWidth: 2,
           }))}
         sx={{
-          [`& .${chartsGridClasses.line}`]: { strokeDasharray: "4 4", stroke: line },
+          [`& .${chartsGridClasses.line}`]: {
+            strokeDasharray: "4 4",
+            stroke: line,
+          },
           [`& .${lineClasses.area}`]: {
             '&[data-series-id="page-views"]': {
               fill: `url('#myGradient1')`,
@@ -139,18 +191,32 @@ export function IncomeAreaChart({ view = "monthly", height = 450 }: IncomeAreaCh
               opacity: 0.8,
             },
           },
-          [`& .${axisClasses.root}.${axisClasses.directionX} .${axisClasses.tick}`]: { stroke: "transparent" },
-          [`& .${axisClasses.root}.${axisClasses.directionY} .${axisClasses.tick}`]: { stroke: "transparent" },
+          [`& .${axisClasses.root}.${axisClasses.directionX} .${axisClasses.tick}`]:
+            { stroke: "transparent" },
+          [`& .${axisClasses.root}.${axisClasses.directionY} .${axisClasses.tick}`]:
+            { stroke: "transparent" },
         }}
       >
         <defs>
           <linearGradient id="myGradient1" gradientTransform="rotate(90)">
-            <stop offset="10%" stopColor={withAlpha(theme.palette.primary.main, 0.4)} />
-            <stop offset="90%" stopColor={withAlpha(theme.palette.background.default, 0.4)} />
+            <stop
+              offset="10%"
+              stopColor={withAlpha(theme.palette.primary.main, 0.4)}
+            />
+            <stop
+              offset="90%"
+              stopColor={withAlpha(theme.palette.background.default, 0.4)}
+            />
           </linearGradient>
           <linearGradient id="myGradient2" gradientTransform="rotate(90)">
-            <stop offset="10%" stopColor={withAlpha(theme.palette.primary.dark, 0.4)} />
-            <stop offset="90%" stopColor={withAlpha(theme.palette.background.default, 0.4)} />
+            <stop
+              offset="10%"
+              stopColor={withAlpha(theme.palette.primary.dark, 0.4)}
+            />
+            <stop
+              offset="90%"
+              stopColor={withAlpha(theme.palette.background.default, 0.4)}
+            />
           </linearGradient>
         </defs>
       </LineChart>

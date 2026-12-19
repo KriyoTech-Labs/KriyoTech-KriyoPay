@@ -63,30 +63,35 @@ export interface DataTableProps<T> {
 }
 
 export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
-  function DataTable({
-    columns,
-    rows,
-    loading = false,
-    loadingRows = 5,
-    selectable = false,
-    selected = EMPTY_SELECTION,
-    onSelectionChange,
-    getRowId,
-    pagination,
-    emptyMessage = "No data available",
-    emptyAction,
-    stickyHeader = true,
-    stickyFirstColumn = false,
-    sx,
-    rowSx,
-    onRowClick,
-  }, ref) {
+  function DataTable(
+    {
+      columns,
+      rows,
+      loading = false,
+      loadingRows = 5,
+      selectable = false,
+      selected = EMPTY_SELECTION,
+      onSelectionChange,
+      getRowId,
+      pagination,
+      emptyMessage = "No data available",
+      emptyAction,
+      stickyHeader = true,
+      stickyFirstColumn = false,
+      sx,
+      rowSx,
+      onRowClick,
+    },
+    ref,
+  ) {
     const [order, setOrder] = useState<"asc" | "desc">("asc");
     const [orderBy, setOrderBy] = useState<string>(columns[0]?.id || "");
     const [selectedRows, setSelectedRows] = useState<Set<string>>(selected);
 
     useEffect(() => {
-      setSelectedRows((current) => sameSelection(current, selected) ? current : new Set(selected));
+      setSelectedRows((current) =>
+        sameSelection(current, selected) ? current : new Set(selected),
+      );
     }, [selected]);
 
     const handleRequestSort = (property: string) => {
@@ -95,7 +100,9 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
       setOrderBy(property);
     };
 
-    const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleSelectAllClick = (
+      event: React.ChangeEvent<HTMLInputElement>,
+    ) => {
       if (event.target.checked) {
         const newSelected = new Set(rows.map(getRowId));
         setSelectedRows(newSelected);
@@ -106,7 +113,10 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
       }
     };
 
-    const handleRowSelection = (rowId: string, event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleRowSelection = (
+      rowId: string,
+      event: React.ChangeEvent<HTMLInputElement>,
+    ) => {
       const newSelected = new Set(selectedRows);
       if (event.target.checked) {
         newSelected.add(rowId);
@@ -120,14 +130,22 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
     const sortedRows = useMemo(() => {
       if (!orderBy) return rows;
       return [...rows].sort((a, b) => {
-        const column = columns.find(c => c.id === orderBy);
+        const column = columns.find((c) => c.id === orderBy);
         if (!column?.sortable) return 0;
-        const aValue = column.render ? column.render(a, 0) : a[orderBy as keyof typeof a];
-        const bValue = column.render ? column.render(b, 0) : b[orderBy as keyof typeof b];
+        const aValue = column.render
+          ? column.render(a, 0)
+          : a[orderBy as keyof typeof a];
+        const bValue = column.render
+          ? column.render(b, 0)
+          : b[orderBy as keyof typeof b];
         if (aValue === bValue) return 0;
         if (aValue === null || aValue === undefined) return 1;
         if (bValue === null || bValue === undefined) return -1;
-        const comparison = String(aValue).localeCompare(String(bValue), undefined, { numeric: true });
+        const comparison = String(aValue).localeCompare(
+          String(bValue),
+          undefined,
+          { numeric: true },
+        );
         return order === "asc" ? comparison : -comparison;
       });
     }, [rows, orderBy, order, columns]);
@@ -136,14 +154,23 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
       <>
         <Paper variant="outlined" sx={sx} ref={ref}>
           <TableContainer sx={{ maxHeight: 600, overflow: "auto" }}>
-            <Table stickyHeader={stickyHeader} size="small" sx={{ minWidth: 750 }}>
+            <Table
+              stickyHeader={stickyHeader}
+              size="small"
+              sx={{ minWidth: 750 }}
+            >
               <TableHead>
                 <TableRow>
                   {selectable && (
                     <TableCell padding="checkbox" size="small">
                       <Checkbox
-                        indeterminate={selectedRows.size > 0 && selectedRows.size < rows.length}
-                        checked={rows.length > 0 && selectedRows.size === rows.length}
+                        indeterminate={
+                          selectedRows.size > 0 &&
+                          selectedRows.size < rows.length
+                        }
+                        checked={
+                          rows.length > 0 && selectedRows.size === rows.length
+                        }
                         onChange={handleSelectAllClick}
                         aria-label="select all rows"
                         sx={{ color: "primary.main" }}
@@ -158,10 +185,22 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                       size="small"
                       style={{ minWidth: column.minWidth }}
                       sx={{
-                        position: stickyFirstColumn && column.id === columns[0]?.id ? "sticky" : undefined,
-                        left: stickyFirstColumn && column.id === columns[0]?.id ? 0 : undefined,
-                        zIndex: stickyFirstColumn && column.id === columns[0]?.id ? 1 : undefined,
-                        backgroundColor: stickyFirstColumn && column.id === columns[0]?.id ? "inherit" : undefined,
+                        position:
+                          stickyFirstColumn && column.id === columns[0]?.id
+                            ? "sticky"
+                            : undefined,
+                        left:
+                          stickyFirstColumn && column.id === columns[0]?.id
+                            ? 0
+                            : undefined,
+                        zIndex:
+                          stickyFirstColumn && column.id === columns[0]?.id
+                            ? 1
+                            : undefined,
+                        backgroundColor:
+                          stickyFirstColumn && column.id === columns[0]?.id
+                            ? "inherit"
+                            : undefined,
                       }}
                     >
                       {column.sortable ? (
@@ -183,9 +222,18 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                 {loading ? (
                   Array.from({ length: loadingRows }).map((_, index) => (
                     <TableRow key={index} hover>
-                      {selectable && <TableCell padding="checkbox" size="small"><Checkbox disabled /></TableCell>}
+                      {selectable && (
+                        <TableCell padding="checkbox" size="small">
+                          <Checkbox disabled />
+                        </TableCell>
+                      )}
                       {columns.map((column) => (
-                        <TableCell key={column.id} align={column.align} padding={column.align === "right" ? "none" : "normal"} size="small">
+                        <TableCell
+                          key={column.id}
+                          align={column.align}
+                          padding={column.align === "right" ? "none" : "normal"}
+                          size="small"
+                        >
                           <span style={{ opacity: 0.5 }}>Loading...</span>
                         </TableCell>
                       ))}
@@ -193,9 +241,16 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                   ))
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={columns.length + (selectable ? 1 : 0)} align="center" size="small" sx={{ py: 4 }}>
+                    <TableCell
+                      colSpan={columns.length + (selectable ? 1 : 0)}
+                      align="center"
+                      size="small"
+                      sx={{ py: 4 }}
+                    >
                       <Box sx={{ textAlign: "center", py: 3 }}>
-                        <Typography variant="body2" color="text.secondary">{emptyMessage}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {emptyMessage}
+                        </Typography>
                         {emptyAction && <Box sx={{ mt: 2 }}>{emptyAction}</Box>}
                       </Box>
                     </TableCell>
@@ -206,15 +261,29 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                       <TableRow
                         key={getRowId(row)}
                         hover
-                        onClick={onRowClick ? (event) => onRowClick(row, event) : undefined}
-                        sx={rowSx ? rowSx(row, index) : { "&:last-child td, &:last-child th": { border: 0 } }}
+                        onClick={
+                          onRowClick
+                            ? (event) => onRowClick(row, event)
+                            : undefined
+                        }
+                        sx={
+                          rowSx
+                            ? rowSx(row, index)
+                            : {
+                                "&:last-child td, &:last-child th": {
+                                  border: 0,
+                                },
+                              }
+                        }
                         selected={selectedRows.has(getRowId(row))}
                       >
                         {selectable && (
                           <TableCell padding="checkbox" size="small">
                             <Checkbox
                               checked={selectedRows.has(getRowId(row))}
-                              onChange={(event) => handleRowSelection(getRowId(row), event)}
+                              onChange={(event) =>
+                                handleRowSelection(getRowId(row), event)
+                              }
                               aria-label={`select row ${index + 1}`}
                               sx={{ color: "primary.main" }}
                             />
@@ -224,20 +293,42 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                           <TableCell
                             key={column.id}
                             align={column.align}
-                            padding={column.align === "right" ? "none" : "normal"}
+                            padding={
+                              column.align === "right" ? "none" : "normal"
+                            }
                             size="small"
                             sx={{
-                              position: stickyFirstColumn && column.id === columns[0]?.id ? "sticky" : undefined,
-                              left: stickyFirstColumn && column.id === columns[0]?.id ? 0 : undefined,
-                              zIndex: stickyFirstColumn && column.id === columns[0]?.id ? 1 : undefined,
-                              backgroundColor: stickyFirstColumn && column.id === columns[0]?.id ? "inherit" : undefined,
+                              position:
+                                stickyFirstColumn &&
+                                column.id === columns[0]?.id
+                                  ? "sticky"
+                                  : undefined,
+                              left:
+                                stickyFirstColumn &&
+                                column.id === columns[0]?.id
+                                  ? 0
+                                  : undefined,
+                              zIndex:
+                                stickyFirstColumn &&
+                                column.id === columns[0]?.id
+                                  ? 1
+                                  : undefined,
+                              backgroundColor:
+                                stickyFirstColumn &&
+                                column.id === columns[0]?.id
+                                  ? "inherit"
+                                  : undefined,
                             }}
                           >
                             {column.render
                               ? column.render(row, index)
                               : column.format
-                              ? column.format(row[column.id as keyof typeof row])
-                              : String(row[column.id as keyof typeof row] ?? "—")}
+                                ? column.format(
+                                    row[column.id as keyof typeof row],
+                                  )
+                                : String(
+                                    row[column.id as keyof typeof row] ?? "—",
+                                  )}
                           </TableCell>
                         ))}
                       </TableRow>
@@ -245,24 +336,30 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                   </>
                 )}
               </TableBody>
-              </Table>
-            </TableContainer>
-            {pagination && (
-              <TablePagination
-                component="div"
-                count={pagination.total}
-                page={pagination.page}
-                onPageChange={(_, page) => pagination.onPageChange(page)}
-                rowsPerPage={pagination.pageSize}
-                onRowsPerPageChange={(event) => pagination.onPageSizeChange(Number(event.target.value))}
-                rowsPerPageOptions={pagination.pageSizeOptions ?? [10, 25, 50, 100]}
-                labelDisplayedRows={(paginationInfo) => `${paginationInfo.from}–${paginationInfo.to} of ${paginationInfo.count}`}
-                labelRowsPerPage="Rows per page"
-                sx={{ px: 2, pb: 1 }}
-              />
-            )}
-          </Paper>
-        </>
+            </Table>
+          </TableContainer>
+          {pagination && (
+            <TablePagination
+              component="div"
+              count={pagination.total}
+              page={pagination.page}
+              onPageChange={(_, page) => pagination.onPageChange(page)}
+              rowsPerPage={pagination.pageSize}
+              onRowsPerPageChange={(event) =>
+                pagination.onPageSizeChange(Number(event.target.value))
+              }
+              rowsPerPageOptions={
+                pagination.pageSizeOptions ?? [10, 25, 50, 100]
+              }
+              labelDisplayedRows={(paginationInfo) =>
+                `${paginationInfo.from}–${paginationInfo.to} of ${paginationInfo.count}`
+              }
+              labelRowsPerPage="Rows per page"
+              sx={{ px: 2, pb: 1 }}
+            />
+          )}
+        </Paper>
+      </>
     );
-  }
+  },
 );

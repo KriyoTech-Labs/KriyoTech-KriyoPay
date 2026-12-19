@@ -11,22 +11,22 @@
 
 ## 2. Existing capabilities to reuse
 
-| Requirement | Existing implementation |
-|---|---|
-| Tenants, memberships, roles, branches, auth | `accounts`, `tenants`, `HasTenantMembership`, `X-Workspace`, `X-Branch` |
-| Vendors, aliases, GSTIN | `vendors.Vendor`, `vendors.VendorAlias` |
-| Invoices, lines, extraction, versions, duplicates | `invoices.Invoice`, `InvoiceLine`, `ExtractionResult`, `DuplicateCheck` |
-| AI extraction | `vendors.services.NvidiaExtractionProvider`, queued through `invoices.tasks.extract_invoice` (Celery/Redis) |
-| PO, PO lines, revisions, GRN, GRN lines, quality status | `procurement.*`; `MatchingSetting` controls tolerances |
-| Rule-based matching | `matching.services.run_matching()` — exact/alias vendor, PO, GRN, qty/rate/tax, duplicate checks, deterministic exception codes |
-| Exceptions, SLA, escalation | `exceptions_app.InvoiceException`, `ExceptionSLA`, `ExceptionEscalation` |
-| Approvals | `approvals.ApprovalRule`, `ApprovalStep`, `AutoApprovalRule`, `workflow.submit_for_approval()` |
-| Payments, allocations, credit/debit notes | `payments.*` |
-| Bank reconciliation | `phase3.models.BankTransaction`, `phase3.reconciliation.suggestions()`, `BankReconciliation` API |
-| Supplier statements | `phase3.models.SupplierStatement`, `SupplierStatementLine`, `phase3.supplier_statements` |
-| Tax review / GST format checks | `phase3.TaxCompliance`, `TaxReview` |
-| Analytics / exports | `business_analytics.WorkspaceAnalytics`, `/analytics/overview`, CSV/XLSX/PDF export |
-| Audit | `audit.models.AuditLog` (immutable) |
+| Requirement                                             | Existing implementation                                                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Tenants, memberships, roles, branches, auth             | `accounts`, `tenants`, `HasTenantMembership`, `X-Workspace`, `X-Branch`                                                         |
+| Vendors, aliases, GSTIN                                 | `vendors.Vendor`, `vendors.VendorAlias`                                                                                         |
+| Invoices, lines, extraction, versions, duplicates       | `invoices.Invoice`, `InvoiceLine`, `ExtractionResult`, `DuplicateCheck`                                                         |
+| AI extraction                                           | `vendors.services.NvidiaExtractionProvider`, queued through `invoices.tasks.extract_invoice` (Celery/Redis)                     |
+| PO, PO lines, revisions, GRN, GRN lines, quality status | `procurement.*`; `MatchingSetting` controls tolerances                                                                          |
+| Rule-based matching                                     | `matching.services.run_matching()` — exact/alias vendor, PO, GRN, qty/rate/tax, duplicate checks, deterministic exception codes |
+| Exceptions, SLA, escalation                             | `exceptions_app.InvoiceException`, `ExceptionSLA`, `ExceptionEscalation`                                                        |
+| Approvals                                               | `approvals.ApprovalRule`, `ApprovalStep`, `AutoApprovalRule`, `workflow.submit_for_approval()`                                  |
+| Payments, allocations, credit/debit notes               | `payments.*`                                                                                                                    |
+| Bank reconciliation                                     | `phase3.models.BankTransaction`, `phase3.reconciliation.suggestions()`, `BankReconciliation` API                                |
+| Supplier statements                                     | `phase3.models.SupplierStatement`, `SupplierStatementLine`, `phase3.supplier_statements`                                        |
+| Tax review / GST format checks                          | `phase3.TaxCompliance`, `TaxReview`                                                                                             |
+| Analytics / exports                                     | `business_analytics.WorkspaceAnalytics`, `/analytics/overview`, CSV/XLSX/PDF export                                             |
+| Audit                                                   | `audit.models.AuditLog` (immutable)                                                                                             |
 
 ## 3. Gaps this module closes
 

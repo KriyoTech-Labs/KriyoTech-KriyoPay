@@ -82,14 +82,14 @@ Once running, access API documentation at:
 
 Environment variables:
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | Required |
-| `REDIS_URL` | Redis connection string | Required |
-| `KAFKA_BOOTSTRAP_SERVERS` | Kafka brokers | Required |
-| `JWT_SECRET_KEY` | JWT signing key | Required |
-| `LOG_LEVEL` | Logging level | INFO |
-| `OTLP_ENDPOINT` | OpenTelemetry endpoint | http://tempo:4317 |
+| Variable                  | Description                  | Default           |
+| ------------------------- | ---------------------------- | ----------------- |
+| `DATABASE_URL`            | PostgreSQL connection string | Required          |
+| `REDIS_URL`               | Redis connection string      | Required          |
+| `KAFKA_BOOTSTRAP_SERVERS` | Kafka brokers                | Required          |
+| `JWT_SECRET_KEY`          | JWT signing key              | Required          |
+| `LOG_LEVEL`               | Logging level                | INFO              |
+| `OTLP_ENDPOINT`           | OpenTelemetry endpoint       | http://tempo:4317 |
 
 See `.env.example` for all available options.
 

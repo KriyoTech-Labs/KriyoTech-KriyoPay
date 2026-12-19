@@ -10,10 +10,20 @@ export const navbarControl = {
   borderRadius: 1.5,
   color: "var(--brand-text)",
   "&:hover, &[aria-expanded='true']": { bgcolor: "var(--brand-subtle)" },
-  "&.Mui-focusVisible": { outline: "2px solid var(--brand-green)", outlineOffset: -2 },
+  "&.Mui-focusVisible": {
+    outline: "2px solid var(--brand-green)",
+    outlineOffset: -2,
+  },
 };
 
-export function NavbarButton({ label, description, expanded, showLabel = false, onClick, children }: {
+export function NavbarButton({
+  label,
+  description,
+  expanded,
+  showLabel = false,
+  onClick,
+  children,
+}: {
   label: string;
   description?: string;
   expanded?: boolean;
@@ -21,11 +31,24 @@ export function NavbarButton({ label, description, expanded, showLabel = false, 
   onClick: MouseEventHandler<HTMLButtonElement>;
   children?: ReactNode;
 }) {
-  return <Tooltip title={showLabel ? "" : label}>
-    <ButtonBase aria-label={label} aria-description={description}
-      aria-haspopup={expanded === undefined ? undefined : "dialog"} aria-expanded={expanded} type="button" onClick={onClick}
-      sx={{ ...navbarControl, gap: .75, px: showLabel ? 1 : 0 }}>
-      {children}{showLabel && <Box component="span" sx={{ fontSize: 13, fontWeight: 650 }}>{label}</Box>}
-    </ButtonBase>
-  </Tooltip>;
+  return (
+    <Tooltip title={showLabel ? "" : label}>
+      <ButtonBase
+        aria-label={label}
+        aria-description={description}
+        aria-haspopup={expanded === undefined ? undefined : "dialog"}
+        aria-expanded={expanded}
+        type="button"
+        onClick={onClick}
+        sx={{ ...navbarControl, gap: 0.75, px: showLabel ? 1 : 0 }}
+      >
+        {children}
+        {showLabel && (
+          <Box component="span" sx={{ fontSize: 13, fontWeight: 650 }}>
+            {label}
+          </Box>
+        )}
+      </ButtonBase>
+    </Tooltip>
+  );
 }

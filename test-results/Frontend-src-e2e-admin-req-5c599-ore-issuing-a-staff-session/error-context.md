@@ -22,7 +22,7 @@ Call log:
 
 ```ts
   1  | import { expect, expectNoPageOverflow, signIn, staffEmail, submitLogin, test } from './fixtures';
-  2  | 
+  2  |
   3  | test('requires a valid verification code before issuing a staff session', async ({ page }) => {
 > 4  |   await page.goto('/admin-login');
      |              ^ Error: page.goto: Protocol error (Page.navigate): Cannot navigate to invalid URL
@@ -36,7 +36,7 @@ Call log:
   12 |   await page.getByRole('button', { name: 'Verify and continue' }).click();
   13 |   await expect(page.getByRole('heading', { name: 'Your business, at a glance.' })).toBeVisible();
   14 | });
-  15 | 
+  15 |
   16 | test('keeps the admin dashboard and company navigation usable', async ({ page, isMobile }) => {
   17 |   await signIn(page, 'staff');
   18 |   await expect(page.getByText('Total companies', { exact: true })).toBeVisible();
@@ -47,7 +47,7 @@ Call log:
   23 |   await expect(page.getByRole('link', { name: 'Example Logistics', exact: true })).toBeVisible();
   24 |   await expectNoPageOverflow(page);
   25 | });
-  26 | 
+  26 |
   27 | test('opens staff billing, audit, and branding pages', async ({ page }) => {
   28 |   test.slow();
   29 |   await signIn(page, 'staff');
@@ -68,7 +68,7 @@ Call log:
   44 |   await expect(page.getByText('Company Name', { exact: true })).toBeVisible();
   45 |   await expectNoPageOverflow(page);
   46 | });
-  47 | 
+  47 |
   48 | test('finds the chatbot and manages its plan entitlement', async ({ page, api }) => {
   49 |   const plan = { id: 'starter', slug: 'starter', name: 'Starter', description: '', is_active: true, is_public: true,
   50 |     monthly_price: 249900, quarterly_price: 749700, annual_price: 2499000, invoice_limit: 200, user_limit: 10, trial_days: 14 };
@@ -98,5 +98,5 @@ Call log:
   74 |   await expect(page.getByText('AI Assistant Chatbot', { exact: true })).toHaveCount(0);
   75 |   await expectNoPageOverflow(page);
   76 | });
-  77 | 
+  77 |
 ```

@@ -24,11 +24,11 @@ This guide covers deploying KriyoConnect microservices to various environments.
 
 ## Environment Overview
 
-| Environment | Purpose | Kubernetes Namespace | Domain |
-|-------------|---------|---------------------|--------|
-| Development | Local dev | kriyo-dev | *.dev.kriyoconnect.com |
-| Staging | Integration testing | kriyo-staging | *.staging.kriyoconnect.com |
-| Production | Live traffic | kriyo-prod | *.kriyoconnect.com |
+| Environment | Purpose             | Kubernetes Namespace | Domain                     |
+| ----------- | ------------------- | -------------------- | -------------------------- |
+| Development | Local dev           | kriyo-dev            | *.dev.kriyoconnect.com     |
+| Staging     | Integration testing | kriyo-staging        | *.staging.kriyoconnect.com |
+| Production  | Live traffic        | kriyo-prod           | *.kriyoconnect.com         |
 
 ## Local Development
 
@@ -50,16 +50,16 @@ make dev-down
 
 ### Access Points
 
-| Service | URL |
-|---------|-----|
-| Web App | http://localhost:3000 |
-| Admin Console | http://localhost:3002 |
-| API Gateway | http://localhost:8000 |
-| Grafana | http://localhost:3001 (admin/admin) |
-| Prometheus | http://localhost:9090 |
-| Jaeger | http://localhost:16686 |
-| MinIO Console | http://localhost:9001 |
-| Kafka UI | http://localhost:8080 |
+| Service       | URL                                 |
+| ------------- | ----------------------------------- |
+| Web App       | http://localhost:3000               |
+| Admin Console | http://localhost:3002               |
+| API Gateway   | http://localhost:8000               |
+| Grafana       | http://localhost:3001 (admin/admin) |
+| Prometheus    | http://localhost:9090               |
+| Jaeger        | http://localhost:16686              |
+| MinIO Console | http://localhost:9001               |
+| Kafka UI      | http://localhost:8080               |
 
 ## Staging Deployment
 
@@ -224,14 +224,14 @@ kubectl exec -n kriyo-prod deploy/identity-service -- alembic downgrade -1
 
 ### Key Alerts
 
-| Alert | Severity | Action |
-|-------|----------|--------|
-| ServiceDown | Critical | Page on-call |
-| HighErrorRate | Critical | Investigate logs |
-| HighLatency | Warning | Check dependencies |
-| DatabaseConnectionsHigh | Warning | Scale DB |
-| KafkaConsumerLag | Warning | Scale consumers |
-| DiskSpaceLow | Warning | Clean up / expand |
+| Alert                   | Severity | Action             |
+| ----------------------- | -------- | ------------------ |
+| ServiceDown             | Critical | Page on-call       |
+| HighErrorRate           | Critical | Investigate logs   |
+| HighLatency             | Warning  | Check dependencies |
+| DatabaseConnectionsHigh | Warning  | Scale DB           |
+| KafkaConsumerLag        | Warning  | Scale consumers    |
+| DiskSpaceLow            | Warning  | Clean up / expand  |
 
 ### Access Monitoring
 
@@ -245,13 +245,13 @@ kubectl port-forward -n kriyo-monitoring svc/prometheus-kube-prometheus-promethe
 
 ### Backup Strategy
 
-| Component | Frequency | Retention |
-|-----------|-----------|-----------|
-| PostgreSQL | Daily + WAL | 30 days |
-| Redis | Hourly RDB | 7 days |
-| Kafka | Daily | 7 days |
-| MinIO | Daily | 30 days |
-| etcd | Hourly | 7 days |
+| Component  | Frequency   | Retention |
+| ---------- | ----------- | --------- |
+| PostgreSQL | Daily + WAL | 30 days   |
+| Redis      | Hourly RDB  | 7 days    |
+| Kafka      | Daily       | 7 days    |
+| MinIO      | Daily       | 30 days   |
+| etcd       | Hourly      | 7 days    |
 
 ### Restore Procedures
 
@@ -279,12 +279,12 @@ argocd admin generate-manifests | kubectl apply -f -
 
 ### RTO/RPO Targets
 
-| Component | RTO | RPO |
-|-----------|-----|-----|
-| Platform Services | 15 min | 1 hour |
-| Database | 30 min | 1 hour |
-| Kafka | 1 hour | 15 min |
-| Object Storage | 1 hour | 24 hours |
+| Component         | RTO    | RPO      |
+| ----------------- | ------ | -------- |
+| Platform Services | 15 min | 1 hour   |
+| Database          | 30 min | 1 hour   |
+| Kafka             | 1 hour | 15 min   |
+| Object Storage    | 1 hour | 24 hours |
 
 ## Security Checklist
 

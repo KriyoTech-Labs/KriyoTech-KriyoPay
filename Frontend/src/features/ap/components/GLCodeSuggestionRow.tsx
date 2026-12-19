@@ -11,7 +11,13 @@ export interface GLCodeSuggestionRowProps {
   onSelect?: (code: string) => void;
 }
 
-export function GLCodeSuggestionRow({ glCode, glName, confidence, alternatives, onSelect }: GLCodeSuggestionRowProps) {
+export function GLCodeSuggestionRow({
+  glCode,
+  glName,
+  confidence,
+  alternatives,
+  onSelect,
+}: GLCodeSuggestionRowProps) {
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
       <Chip
@@ -22,9 +28,23 @@ export function GLCodeSuggestionRow({ glCode, glName, confidence, alternatives, 
       />
       <Typography variant="body2">{glName}</Typography>
       <StatusBadge
-        status={confidence >= 0.8 ? "High confidence" : confidence >= 0.6 ? "Medium confidence" : "Low confidence"}
-        tone={confidence >= 0.8 ? "success" : confidence >= 0.6 ? "warning" : "critical"}
-        label={confidence >= 0.8 ? "High" : confidence >= 0.6 ? "Medium" : "Low"}
+        status={
+          confidence >= 0.8
+            ? "High confidence"
+            : confidence >= 0.6
+              ? "Medium confidence"
+              : "Low confidence"
+        }
+        tone={
+          confidence >= 0.8
+            ? "success"
+            : confidence >= 0.6
+              ? "warning"
+              : "critical"
+        }
+        label={
+          confidence >= 0.8 ? "High" : confidence >= 0.6 ? "Medium" : "Low"
+        }
       />
       {alternatives && alternatives.length > 0 && (
         <Stack direction="row" spacing={1}>

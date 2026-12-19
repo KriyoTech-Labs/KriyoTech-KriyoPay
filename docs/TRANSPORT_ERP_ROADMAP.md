@@ -61,16 +61,16 @@ Every branch-aware request must validate that the selected branch belongs to the
 
 ## Phased delivery
 
-| Phase | Focus | Exit condition |
-|---|---|---|
-| 1. Foundation | Tenant/branch data boundaries, RBAC model, shared shell, simple data-backed dashboard | Branch scope is enforced in API querysets and writes; permission matrix is documented; shell and dashboard show only authorized workflows; tenant-isolation tests pass. |
-| 2. Transport operations | Customer/supplier CRM, bookings/orders, trip lifecycle, LR, dispatch, delivery/POD | End-to-end booking-to-POD workflow persists and audits all transitions. |
-| 3. Fleet | Vehicle/driver completeness, tracking, routes, fuel, maintenance, documents | Asset histories and GPS state use real provider/device data and tenant-scoped access. |
-| 4. Finance | Transport invoices, collections, Razorpay preservation, expenses, ledgers/accounting | Reconciled financial records and audited statements; no subscription billing regression. |
-| 5. Inventory | Warehouses, items, stock ledger, parts, tyres, procurement integration | Stock movements are immutable/reconciled and support reorder reporting. |
-| 6. Business management | HR/payroll, notifications, customer portal, workflow configuration | Roles, approvals, and external-facing portal access are tested end to end. |
-| 7. Intelligence | AI assistant, OCR, automation, predictive reporting | AI output is labeled as suggestions and grounded in authorized records. |
-| 8. Enterprise readiness | Security, performance, exports, backup/recovery, deployment | Operational runbooks, observability, recovery checks, and release verification are complete. |
+| Phase                   | Focus                                                                                 | Exit condition                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation           | Tenant/branch data boundaries, RBAC model, shared shell, simple data-backed dashboard | Branch scope is enforced in API querysets and writes; permission matrix is documented; shell and dashboard show only authorized workflows; tenant-isolation tests pass. |
+| 2. Transport operations | Customer/supplier CRM, bookings/orders, trip lifecycle, LR, dispatch, delivery/POD    | End-to-end booking-to-POD workflow persists and audits all transitions.                                                                                                 |
+| 3. Fleet                | Vehicle/driver completeness, tracking, routes, fuel, maintenance, documents           | Asset histories and GPS state use real provider/device data and tenant-scoped access.                                                                                   |
+| 4. Finance              | Transport invoices, collections, Razorpay preservation, expenses, ledgers/accounting  | Reconciled financial records and audited statements; no subscription billing regression.                                                                                |
+| 5. Inventory            | Warehouses, items, stock ledger, parts, tyres, procurement integration                | Stock movements are immutable/reconciled and support reorder reporting.                                                                                                 |
+| 6. Business management  | HR/payroll, notifications, customer portal, workflow configuration                    | Roles, approvals, and external-facing portal access are tested end to end.                                                                                              |
+| 7. Intelligence         | AI assistant, OCR, automation, predictive reporting                                   | AI output is labeled as suggestions and grounded in authorized records.                                                                                                 |
+| 8. Enterprise readiness | Security, performance, exports, backup/recovery, deployment                           | Operational runbooks, observability, recovery checks, and release verification are complete.                                                                            |
 
 ## Phase 1 execution order
 

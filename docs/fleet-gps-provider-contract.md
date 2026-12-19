@@ -9,7 +9,12 @@ Workspace owners and fleet operators create/list mappings at `GET|POST /api/v1/f
 Create body:
 
 ```json
-{"provider":"ACME_TRACKER","device_id":"truck-901","vehicle_id":"<fleet vehicle UUID>","reason":"Register tracker for pilot vehicle"}
+{
+  "provider": "ACME_TRACKER",
+  "device_id": "truck-901",
+  "vehicle_id": "<fleet vehicle UUID>",
+  "reason": "Register tracker for pilot vehicle"
+}
 ```
 
 ## Signed event
@@ -26,16 +31,16 @@ The timestamp may be at most five minutes from server time. Event IDs are namesp
 
 ```json
 {
-  "provider":"ACME_TRACKER",
-  "device_id":"truck-901",
-  "event_id":"vendor-event-000091",
-  "captured_at":"2026-11-01T12:30:00Z",
-  "latitude":19.076,
-  "longitude":72.8777,
-  "accuracy_m":12,
-  "speed_kmh":42.5,
-  "heading_degrees":87,
-  "ignition_on":true
+  "provider": "ACME_TRACKER",
+  "device_id": "truck-901",
+  "event_id": "vendor-event-000091",
+  "captured_at": "2026-11-01T12:30:00Z",
+  "latitude": 19.076,
+  "longitude": 72.8777,
+  "accuracy_m": 12,
+  "speed_kmh": 42.5,
+  "heading_degrees": 87,
+  "ignition_on": true
 }
 ```
 

@@ -4,14 +4,26 @@ import { Chip, type ChipProps } from "@mui/material";
 
 export interface StatusBadgeProps {
   label: string;
-  variant?: "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed";
+  variant?:
+    | "default"
+    | "success"
+    | "warning"
+    | "error"
+    | "info"
+    | "pending"
+    | "processing"
+    | "completed"
+    | "failed";
   size?: "small" | "medium";
   clickable?: boolean;
   onClick?: () => void;
   icon?: React.ReactElement;
 }
 
-const variantColors: Record<NonNullable<StatusBadgeProps["variant"]>, ChipProps["color"]> = {
+const variantColors: Record<
+  NonNullable<StatusBadgeProps["variant"]>,
+  ChipProps["color"]
+> = {
   default: "default",
   success: "success",
   warning: "warning",
@@ -23,7 +35,14 @@ const variantColors: Record<NonNullable<StatusBadgeProps["variant"]>, ChipProps[
   failed: "error",
 };
 
-export function StatusBadge({ label, variant = "default", size = "small", clickable = false, onClick, icon }: StatusBadgeProps) {
+export function StatusBadge({
+  label,
+  variant = "default",
+  size = "small",
+  clickable = false,
+  onClick,
+  icon,
+}: StatusBadgeProps) {
   const color = variantColors[variant] || "default";
 
   return (

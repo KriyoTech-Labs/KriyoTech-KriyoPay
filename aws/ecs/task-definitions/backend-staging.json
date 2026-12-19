@@ -20,40 +20,100 @@
       "environment": [
         { "name": "DJANGO_SETTINGS_MODULE", "value": "config.settings" },
         { "name": "DJANGO_DEBUG", "value": "1" },
-        { "name": "ALLOWED_HOSTS", "value": "staging.kriyopay.example.com,api.staging.kriyopay.example.com" },
-        { "name": "CSRF_TRUSTED_ORIGINS", "value": "https://staging.kriyopay.example.com,https://api.staging.kriyopay.example.com" },
+        {
+          "name": "ALLOWED_HOSTS",
+          "value": "staging.kriyopay.example.com,api.staging.kriyopay.example.com"
+        },
+        {
+          "name": "CSRF_TRUSTED_ORIGINS",
+          "value": "https://staging.kriyopay.example.com,https://api.staging.kriyopay.example.com"
+        },
         { "name": "EXTRACTION_PROVIDER", "value": "nvidia" },
-        { "name": "NVIDIA_MODEL", "value": "nvidia/nemotron-3-ultra-550b-a55b" },
-        { "name": "CELERY_BROKER_URL", "value": "redis://${REDIS_ENDPOINT}:6379/0" },
-        { "name": "CELERY_RESULT_BACKEND", "value": "redis://${REDIS_ENDPOINT}:6379/0" },
+        {
+          "name": "NVIDIA_MODEL",
+          "value": "nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        {
+          "name": "CELERY_BROKER_URL",
+          "value": "redis://${REDIS_ENDPOINT}:6379/0"
+        },
+        {
+          "name": "CELERY_RESULT_BACKEND",
+          "value": "redis://${REDIS_ENDPOINT}:6379/0"
+        },
         { "name": "POSTGRES_HOST", "value": "${DB_HOST}" },
         { "name": "POSTGRES_PORT", "value": "5432" },
         { "name": "POSTGRES_DB", "value": "kriyopay_staging" },
         { "name": "POSTGRES_USER", "value": "kriyopay" },
         { "name": "REDIS_URL", "value": "redis://${REDIS_ENDPOINT}:6379/0" },
-        { "name": "FLEET_CACHE_URL", "value": "redis://${REDIS_ENDPOINT}:6379/1" },
+        {
+          "name": "FLEET_CACHE_URL",
+          "value": "redis://${REDIS_ENDPOINT}:6379/1"
+        },
         { "name": "DJANGO_LOG_LEVEL", "value": "DEBUG" },
         { "name": "DJANGO_LOG_FORMAT", "value": "console" },
         { "name": "SENTRY_DSN", "value": "${SENTRY_DSN}" },
         { "name": "SENTRY_ENVIRONMENT", "value": "staging" },
         { "name": "SENTRY_TRACES_SAMPLE_RATE", "value": "1.0" },
         { "name": "SENTRY_PROFILES_SAMPLE_RATE", "value": "1.0" },
-        { "name": "NEXT_PUBLIC_API_URL", "value": "https://api.staging.kriyopay.example.com/api/v1/" }
+        {
+          "name": "NEXT_PUBLIC_API_URL",
+          "value": "https://api.staging.kriyopay.example.com/api/v1/"
+        }
       ],
       "secrets": [
-        { "name": "SECRET_KEY", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/django_secret_key" },
-        { "name": "POSTGRES_PASSWORD", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/postgres_password" },
-        { "name": "NVIDIA_API_KEY", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/nvidia_api_key" },
-        { "name": "FIELD_ENCRYPTION_KEY", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/field_encryption_key" },
-        { "name": "WEBHOOK_FERNET_KEY", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/webhook_fernet_key" },
-        { "name": "RAZORPAY_KEY_SECRET", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/razorpay_key_secret" },
-        { "name": "RAZORPAY_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/razorpay_webhook_secret" },
-        { "name": "WHATSAPP_APP_SECRET", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/whatsapp_app_secret" },
-        { "name": "WHATSAPP_ACCESS_TOKEN", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/whatsapp_access_token" },
-        { "name": "WHATSAPP_VERIFY_TOKEN", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/whatsapp_verify_token" },
-        { "name": "GOOGLE_GMAIL_CLIENT_SECRET", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/gmail_client_secret" },
-        { "name": "GOOGLE_SIGNIN_CLIENT_SECRET", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/google_signin_client_secret" },
-        { "name": "FIELD_ENCRYPTION_KEY_V2", "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/field_encryption_key_v2" }
+        {
+          "name": "SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/django_secret_key"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/postgres_password"
+        },
+        {
+          "name": "NVIDIA_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/nvidia_api_key"
+        },
+        {
+          "name": "FIELD_ENCRYPTION_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/field_encryption_key"
+        },
+        {
+          "name": "WEBHOOK_FERNET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/webhook_fernet_key"
+        },
+        {
+          "name": "RAZORPAY_KEY_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/razorpay_key_secret"
+        },
+        {
+          "name": "RAZORPAY_WEBHOOK_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/razorpay_webhook_secret"
+        },
+        {
+          "name": "WHATSAPP_APP_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/whatsapp_app_secret"
+        },
+        {
+          "name": "WHATSAPP_ACCESS_TOKEN",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/whatsapp_access_token"
+        },
+        {
+          "name": "WHATSAPP_VERIFY_TOKEN",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/whatsapp_verify_token"
+        },
+        {
+          "name": "GOOGLE_GMAIL_CLIENT_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/gmail_client_secret"
+        },
+        {
+          "name": "GOOGLE_SIGNIN_CLIENT_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/google_signin_client_secret"
+        },
+        {
+          "name": "FIELD_ENCRYPTION_KEY_V2",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${ACCOUNT_ID}:secret:kriyopay/staging/field_encryption_key_v2"
+        }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",
@@ -64,7 +124,10 @@
         }
       },
       "healthCheck": {
-        "command": ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/health/live || exit 1"],
+        "command": [
+          "CMD-SHELL",
+          "curl -f http://localhost:8000/api/v1/health/live || exit 1"
+        ],
         "interval": 30,
         "timeout": 10,
         "retries": 3,

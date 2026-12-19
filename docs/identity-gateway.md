@@ -25,15 +25,15 @@ Native clients continue using the existing JSON JWT contract. Newly issued crede
 
 ## Implementation files and API
 
-| Area | Files and entry points |
-| --- | --- |
-| Shared authentication UI | `Frontend/src/features/auth/identity-frame.tsx`, `identity.css`, `identity.ts`, and `identity-gate.tsx` |
-| Public identity pages | `Frontend/src/app/(auth)/` login, forgot password, reset password, invitation and onboarding pages, and `Frontend/src/app/(admin)/admin-mfa/page.tsx` |
-| Frontend API and shell | `Frontend/src/lib/api.ts`, `src/lib/api/client.ts`, `src/features/auth/services/authService.ts`, `src/app/layout.tsx`, `src/components/workspace-shell.tsx`, and the admin console layout |
-| Session and password | `backend/accounts/auth.py`, `browser_sessions.py`, `password_reset.py`, `backend/partners/authentication.py`, `/api/v1/auth/{login,refresh,logout}`, and `/api/v1/auth/password-reset/{request,confirm}` |
-| Staff and Google | `backend/admin_console/{auth,mfa,totp}.py`, `backend/phase3/{views,google_gmail}.py`, existing admin MFA endpoints, and `/api/v1/auth/oauth/google/{start,callback/}` |
-| Invitation and signup | `backend/invoices/views.py`, `backend/partners/services.py`, `backend/admin_console/tasks.py`, `backend/config/onboarding.py`, and the existing invitation and onboarding endpoints |
-| Gateway and deployment | `backend/config/settings/base.py`, `backend/config/urls/{root,legacy}.py`, `backend/requirements.txt`, `Frontend/next.config.mjs`, and `nginx/nginx.conf` |
+| Area                     | Files and entry points                                                                                                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared authentication UI | `Frontend/src/features/auth/identity-frame.tsx`, `identity.css`, `identity.ts`, and `identity-gate.tsx`                                                                                                  |
+| Public identity pages    | `Frontend/src/app/(auth)/` login, forgot password, reset password, invitation and onboarding pages, and `Frontend/src/app/(admin)/admin-mfa/page.tsx`                                                    |
+| Frontend API and shell   | `Frontend/src/lib/api.ts`, `src/lib/api/client.ts`, `src/features/auth/services/authService.ts`, `src/app/layout.tsx`, `src/components/workspace-shell.tsx`, and the admin console layout                |
+| Session and password     | `backend/accounts/auth.py`, `browser_sessions.py`, `password_reset.py`, `backend/partners/authentication.py`, `/api/v1/auth/{login,refresh,logout}`, and `/api/v1/auth/password-reset/{request,confirm}` |
+| Staff and Google         | `backend/admin_console/{auth,mfa,totp}.py`, `backend/phase3/{views,google_gmail}.py`, existing admin MFA endpoints, and `/api/v1/auth/oauth/google/{start,callback/}`                                    |
+| Invitation and signup    | `backend/invoices/views.py`, `backend/partners/services.py`, `backend/admin_console/tasks.py`, `backend/config/onboarding.py`, and the existing invitation and onboarding endpoints                      |
+| Gateway and deployment   | `backend/config/settings/base.py`, `backend/config/urls/{root,legacy}.py`, `backend/requirements.txt`, `Frontend/next.config.mjs`, and `nginx/nginx.conf`                                                |
 
 ## Deployment
 

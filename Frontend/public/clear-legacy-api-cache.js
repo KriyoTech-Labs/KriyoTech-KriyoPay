@@ -1,3 +1,3 @@
-self.addEventListener("activate", event => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(caches.delete("api-cache"));
 });

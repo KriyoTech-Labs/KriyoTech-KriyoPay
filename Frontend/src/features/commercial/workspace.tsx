@@ -128,19 +128,28 @@ export function useCommercialList<T>(endpoint: string, filters: string) {
         if (controller.signal.aborted) return;
         // Accept the conventional DRF page shape and legacy unpaginated arrays.
         if (Array.isArray(result)) {
-          setData({ results: result, count: result.length, previous: null, next: null });
+          setData({
+            results: result,
+            count: result.length,
+            previous: null,
+            next: null,
+          });
           return;
         }
         if (result && Array.isArray(result.results)) {
           setData({
             ...result,
-            count: Number.isFinite(result.count) ? result.count : result.results.length,
+            count: Number.isFinite(result.count)
+              ? result.count
+              : result.results.length,
             previous: result.previous ?? null,
             next: result.next ?? null,
           });
           return;
         }
-        setError("The CRM API returned an unexpected list response. Refresh and try again.");
+        setError(
+          "The CRM API returned an unexpected list response. Refresh and try again.",
+        );
       })
       .catch((failure: Error) => {
         if (!controller.signal.aborted) setError(failure.message);
@@ -168,7 +177,10 @@ export function useCommercialList<T>(endpoint: string, filters: string) {
 
 export function useCommercialWriteAccess() {
   const access = useContext(WorkspaceAccessContext);
-  return access?.workspace_writable !== false && ["OWNER", "FINANCE", "FLEET"].includes(access?.role ?? "");
+  return (
+    access?.workspace_writable !== false &&
+    ["OWNER", "FINANCE", "FLEET"].includes(access?.role ?? "")
+  );
 }
 
 export function useCloseOnBranchChange(close: () => void) {
@@ -189,40 +201,124 @@ export function CommercialPage({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  return <EnterprisePage title={title} description={description} actions={actions}>{children}</EnterprisePage>;
+  return (
+    <EnterprisePage title={title} description={description} actions={actions}>
+      {children}
+    </EnterprisePage>
+  );
 }
 
-export function CommercialSearch({ onSearch, onClear, children }: { onSearch: (value: string) => void; onClear?: () => void; children?: ReactNode }) {
+export function CommercialSearch({
+  onSearch,
+  onClear,
+  children,
+}: {
+  onSearch: (value: string) => void;
+  onClear?: () => void;
+  children?: ReactNode;
+}) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
   function submit(event: FormEvent) {
     event.preventDefault();
     onSearch(query.trim());
   }
-  return <MainCard component="section" withContent={false} sx={{ overflow: "visible" }}>
-    <form onSubmit={submit} className="enterprise-toolbar">
-    <Input type="search" aria-label={t("Search records")} placeholder={t("Search records")} value={query} onChange={event => setQuery(event.target.value)} className="w-full sm:max-w-xs" maxLength={200} />
-    <Button type="submit" variant="outline">{t("Search")}</Button>
-    {children}
-    {(query || onClear) && <Button type="button" variant="ghost" onClick={() => { setQuery(""); onSearch(""); onClear?.(); }}>{t("Clear filters")}</Button>}
-    </form>
-  </MainCard>;
+  return (
+    <MainCard
+      component="section"
+      withContent={false}
+      sx={{ overflow: "visible" }}
+    >
+      <form onSubmit={submit} className="enterprise-toolbar">
+        <Input
+          type="search"
+          aria-label={t("Search records")}
+          placeholder={t("Search records")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="w-full sm:max-w-xs"
+          maxLength={200}
+        />
+        <Button type="submit" variant="outline">
+          {t("Search")}
+        </Button>
+        {children}
+        {(query || onClear) && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setQuery("");
+              onSearch("");
+              onClear?.();
+            }}
+          >
+            {t("Clear filters")}
+          </Button>
+        )}
+      </form>
+    </MainCard>
+  );
 }
 
-export function CommercialResults<T>({ data, error, refresh, setPage, filtered, children }: ReturnType<typeof useCommercialList<T>> & { filtered?: boolean; children: (items: T[]) => ReactNode }) {
+export function CommercialResults<T>({
+  data,
+  error,
+  refresh,
+  setPage,
+  filtered,
+  children,
+}: ReturnType<typeof useCommercialList<T>> & {
+  filtered?: boolean;
+  children: (items: T[]) => ReactNode;
+}) {
   const { t, locale } = useLanguage();
   const results = Array.isArray(data?.results) ? data.results : [];
-  if (!data || !results.length) return <MainCard component="section" withContent={false}>
-    <RegisterState loading={!data && !error} error={error} empty={true} filtered={filtered} onRetry={refresh}>{null}</RegisterState>
-  </MainCard>;
-  return <>
-    {children(results)}
-    <nav aria-label={t("Register pagination")} className="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span role="status">{t("{value1} records", { value1: new Intl.NumberFormat(locale).format(data.count) })}</span>
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" disabled={!data.previous} onClick={() => setPage(page => page - 1)}>{t("Previous")}</Button>
-        <Button type="button" variant="outline" disabled={!data.next} onClick={() => setPage(page => page + 1)}>{t("Next")}</Button>
-      </div>
-    </nav>
-  </>;
+  if (!data || !results.length)
+    return (
+      <MainCard component="section" withContent={false}>
+        <RegisterState
+          loading={!data && !error}
+          error={error}
+          empty={true}
+          filtered={filtered}
+          onRetry={refresh}
+        >
+          {null}
+        </RegisterState>
+      </MainCard>
+    );
+  return (
+    <>
+      {children(results)}
+      <nav
+        aria-label={t("Register pagination")}
+        className="flex flex-wrap items-center justify-between gap-3 text-sm"
+      >
+        <span role="status">
+          {t("{value1} records", {
+            value1: new Intl.NumberFormat(locale).format(data.count),
+          })}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!data.previous}
+            onClick={() => setPage((page) => page - 1)}
+          >
+            {t("Previous")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!data.next}
+            onClick={() => setPage((page) => page + 1)}
+          >
+            {t("Next")}
+          </Button>
+        </div>
+      </nav>
+    </>
+  );
 }

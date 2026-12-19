@@ -40,6 +40,7 @@ Patch dependencies, use least-privilege database/object-store identities, back u
 - Bind Meta phone-number IDs uniquely to a tenant. Deduplicate external message IDs per tenant, cap downloaded attachment bytes, allow only invoice MIME types, and keep provider URLs restricted to Meta media hosts.
 - Require explicit recorded recipient consent and a finance-user send action for every outbound message. Preserve draft, actor, delivery status, invoice link, and audit event. Do not auto-send AI output or expose a public approval action link until one-time, expiry, approver-binding, and replay protections are implemented.
 - Minimize conversation retention and avoid storing full provider webhook payloads, access tokens, or unnecessary contact data.
+
 # Phase 3 integration key handling
 
 - API keys are displayed once and stored as password hashes. Revoke a leaked key immediately; keys currently have invoice-read scope only.

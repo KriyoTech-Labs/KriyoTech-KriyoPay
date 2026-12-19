@@ -1,13 +1,20 @@
 "use client";
 
-import { useState } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { MenuItem, TextField } from '@mui/material'
-import { useCreateVehicle } from '@/features/fleet/hooks/useVehicles'
-import { toast } from 'sonner'
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { MenuItem, TextField } from "@mui/material";
+import { useCreateVehicle } from "@/features/fleet/hooks/useVehicles";
+import { toast } from "sonner";
 
 export function CreateVehicleDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -94,8 +101,19 @@ export function CreateVehicleDialog() {
               />
             </div>
             <div className="space-y-2">
-              <TextField select fullWidth label="Fuel Type" id="fuelType" value={formData.fuelType}
-                onChange={event => setFormData(prev => ({ ...prev, fuelType: event.target.value }))}>
+              <TextField
+                select
+                fullWidth
+                label="Fuel Type"
+                id="fuelType"
+                value={formData.fuelType}
+                onChange={(event) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    fuelType: event.target.value,
+                  }))
+                }
+              >
                 <MenuItem value="diesel">Diesel</MenuItem>
                 <MenuItem value="petrol">Petrol</MenuItem>
                 <MenuItem value="cng">CNG</MenuItem>

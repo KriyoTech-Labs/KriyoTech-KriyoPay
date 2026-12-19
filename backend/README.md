@@ -35,26 +35,28 @@ backend/
 ## Domain Structure
 
 ### Fleet Domain (14 Sub-apps)
+
 Each sub-app is a bounded context with its own models, views, serializers, services, and tests:
 
-| App | Responsibility | Branch | Team |
-|-----|----------------|--------|------|
-| `trips` | Trip lifecycle, dispatch, stops, manifests | `feature/extract-trips-domain` | Dispatch |
-| `vehicles` | Vehicle registry, maintenance, tyres, workshops | `feature/extract-vehicles-domain` | Fleet Ops |
-| `drivers` | Driver profiles, schedules, payroll, safety | `feature/extract-drivers-domain` | HR/Payroll |
-| `tracking` | GPS, geofencing, real-time location | `feature/extract-tracking-domain` | IoT/Tracking |
-| `compliance` | Documents, permits, fitness, PUC | `feature/extract-compliance-domain` | Compliance |
-| `billing` | Contracts, invoices, collections, revenue | `feature/extract-billing-domain` | Finance/AR |
-| `fuel` | Fuel indents, wallets, FASTag, fuel cards | `feature/extract-fuel-domain` | Finance/Ops |
-| `marketplace` | Loads, bids, shippers, transporters | `feature/extract-marketplace-domain` | Business Dev |
-| `ev` | EV charging, battery health, range | `feature/extract-ev-domain` | Sustainability |
-| `cold_chain` | Temperature monitoring, excursions | `feature/extract-cold-chain-domain` | Specialized |
-| `insurance` | Policies, claims, settlements | `feature/extract-insurance-domain` | Risk |
-| `predictive` | ML predictions, sensor readings | `feature/extract-predictive-domain` | Data Science |
-| `carbon` | Emissions tracking, green routing | `feature/extract-carbon-domain` | Sustainability |
-| `market_truck` | Owner-operator management | `feature/extract-market-truck-domain` | Owner-Ops |
+| App            | Responsibility                                  | Branch                                | Team           |
+| -------------- | ----------------------------------------------- | ------------------------------------- | -------------- |
+| `trips`        | Trip lifecycle, dispatch, stops, manifests      | `feature/extract-trips-domain`        | Dispatch       |
+| `vehicles`     | Vehicle registry, maintenance, tyres, workshops | `feature/extract-vehicles-domain`     | Fleet Ops      |
+| `drivers`      | Driver profiles, schedules, payroll, safety     | `feature/extract-drivers-domain`      | HR/Payroll     |
+| `tracking`     | GPS, geofencing, real-time location             | `feature/extract-tracking-domain`     | IoT/Tracking   |
+| `compliance`   | Documents, permits, fitness, PUC                | `feature/extract-compliance-domain`   | Compliance     |
+| `billing`      | Contracts, invoices, collections, revenue       | `feature/extract-billing-domain`      | Finance/AR     |
+| `fuel`         | Fuel indents, wallets, FASTag, fuel cards       | `feature/extract-fuel-domain`         | Finance/Ops    |
+| `marketplace`  | Loads, bids, shippers, transporters             | `feature/extract-marketplace-domain`  | Business Dev   |
+| `ev`           | EV charging, battery health, range              | `feature/extract-ev-domain`           | Sustainability |
+| `cold_chain`   | Temperature monitoring, excursions              | `feature/extract-cold-chain-domain`   | Specialized    |
+| `insurance`    | Policies, claims, settlements                   | `feature/extract-insurance-domain`    | Risk           |
+| `predictive`   | ML predictions, sensor readings                 | `feature/extract-predictive-domain`   | Data Science   |
+| `carbon`       | Emissions tracking, green routing               | `feature/extract-carbon-domain`       | Sustainability |
+| `market_truck` | Owner-operator management                       | `feature/extract-market-truck-domain` | Owner-Ops      |
 
 ### Other Domains
+
 - **Finance**: Invoices, Payments, Ledger, Settlements, Tax, Budgets
 - **Operations**: Dispatch, Scheduling, Routing, Docks, Customer Portal
 - **Compliance**: Documents, E-way Bills, E-Invoice, GSTR, Vehicle/Driver Docs
@@ -64,6 +66,7 @@ Each sub-app is a bounded context with its own models, views, serializers, servi
 ## Quick Start
 
 ### Prerequisites
+
 - Python 3.11+
 - PostgreSQL 15+
 - Redis 7+
@@ -129,6 +132,7 @@ NVIDIA_API_KEY=nvapi-xxx
 ## Development
 
 ### Code Quality
+
 ```bash
 # Format
 ruff format .
@@ -146,6 +150,7 @@ safety check
 ```
 
 ### Testing
+
 ```bash
 # Unit tests
 pytest tests/unit -v
@@ -158,6 +163,7 @@ pytest --cov=apps --cov-report=html --cov-report=term-missing
 ```
 
 ### Database Migrations
+
 ```bash
 # Create migration
 python manage.py makemigrations apps.fleet.vehicles
@@ -172,7 +178,9 @@ python manage.py showmigrations
 ## Project Structure Details
 
 ### App Structure (Standard)
+
 Each app follows this structure:
+
 ```
 apps/<domain>/<app>/
 ├── __init__.py           # default_app_config
@@ -189,6 +197,7 @@ apps/<domain>/<app>/
 ```
 
 ### Naming Conventions
+
 - **Models**: PascalCase, singular (`FleetVehicle`, `TripStop`)
 - **Views**: PascalCase, suffix `View` (`VehicleListView`)
 - **Serializers**: PascalCase, suffix `Serializer` (`VehicleSerializer`)
@@ -197,6 +206,7 @@ apps/<domain>/<app>/
 - **URLs**: kebab-case, plural (`vehicles`, `trip-stops`)
 
 ### Settings Structure
+
 ```
 config/settings/
 ├── __init__.py       # Auto-loads based on DJANGO_ENV
@@ -209,6 +219,7 @@ config/settings/
 ## Deployment
 
 ### Docker
+
 ```dockerfile
 # Multi-stage build
 FROM python:3.11-slim as builder
@@ -220,6 +231,7 @@ CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
 ```
 
 ### Kubernetes
+
 ```yaml
 # Deployment with HPA
 apiVersion: apps/v1
@@ -229,21 +241,22 @@ spec:
   template:
     spec:
       containers:
-      - name: backend
-        image: ghcr.io/org/kriyopay-backend:latest
-        envFrom:
-        - secretRef:
-            name: kriyopay-secrets
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "250m"
-          limits:
-            memory: "1Gi"
-            cpu: "1000m"
+        - name: backend
+          image: ghcr.io/org/kriyopay-backend:latest
+          envFrom:
+            - secretRef:
+                name: kriyopay-secrets
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
 ```
 
 ### Health Checks
+
 - **Liveness**: `GET /api/v1/health/live`
 - **Readiness**: `GET /api/v1/health/ready`
 - **Full**: `GET /api/v1/health/full`

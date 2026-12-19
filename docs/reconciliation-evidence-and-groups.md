@@ -62,17 +62,17 @@ Not supported in this stage: many-to-many groups, partial target allocations, to
 
 Base: `/api/v1/bank-reconciliation`.
 
-| Request | Purpose |
-| --- | --- |
-| GET `page`, `page_size`, `search`, `status`, `direction`, `from`, `to`, `account_id`, `sort` | Full filtered list and counts |
-| GET `target_type`, `target_id` | Direct single/group target lookup |
-| GET `suggestions_for=<bank_uuid>` | Reuse/create saved matching evidence for finance reviewers |
-| GET `history_for=<bank_uuid>&history_page=1` | Paginated retained review decisions, including cleared groups |
-| GET `group_for=<group_uuid>` | Authorized group evidence/status/revision |
-| PATCH `match`, `reconcile`, `unmatch` | Existing single-record actions with saved review history |
-| PATCH `reject_candidate` | Retain rejection with `candidate_id`, `reason`, `request_key` |
-| PATCH `group_preview`, `group_match` | Validate/record bounded exact groups |
-| PATCH `group_confirm`, `group_clear` | Review the complete group using `group_id`, `expected_revision`, reason and request key |
+| Request                                                                                      | Purpose                                                                                 |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| GET `page`, `page_size`, `search`, `status`, `direction`, `from`, `to`, `account_id`, `sort` | Full filtered list and counts                                                           |
+| GET `target_type`, `target_id`                                                               | Direct single/group target lookup                                                       |
+| GET `suggestions_for=<bank_uuid>`                                                            | Reuse/create saved matching evidence for finance reviewers                              |
+| GET `history_for=<bank_uuid>&history_page=1`                                                 | Paginated retained review decisions, including cleared groups                           |
+| GET `group_for=<group_uuid>`                                                                 | Authorized group evidence/status/revision                                               |
+| PATCH `match`, `reconcile`, `unmatch`                                                        | Existing single-record actions with saved review history                                |
+| PATCH `reject_candidate`                                                                     | Retain rejection with `candidate_id`, `reason`, `request_key`                           |
+| PATCH `group_preview`, `group_match`                                                         | Validate/record bounded exact groups                                                    |
+| PATCH `group_confirm`, `group_clear`                                                         | Review the complete group using `group_id`, `expected_revision`, reason and request key |
 
 Single actions use `transaction_id`; candidate acceptance additionally supplies `candidate_id` and the target identity. New UI requests use `expected_revision` and stable UUID `request_key`. Group creation uses `bank_ids`, `targets`, explicit zero `components`, reason/request key and the preview hash. Cross-tenant resources are not readable/usable; invalid or competing claims fail without partial posting.
 
@@ -82,14 +82,14 @@ Test: `phase3/test_reconciliation.py::test_labeled_rule_evaluation`.
 
 Twelve hand-labeled synthetic cases: four varied-format exact references, two true pairs with missing references, two true pairs with competing records, and four negatives with wrong date/account/currency or cancellation. Labels come from deliberately constructed fixture identities, not reviewer-labeled customer history. Evaluation policy recommends only a unique exact normalized-reference candidate. Actual reconciliation still requires human acceptance and confirmation in every case.
 
-| Metric | Result |
-| --- | --- |
-| True positives / false positives / false negatives / true negatives | 4 / 0 / 4 / 4 |
-| Recommendation precision | 100% (4/4) |
-| Recommendation recall | 50% (4/8) |
-| False-match rate among recommendations | 0% (0/4) |
-| Cases with no eligible candidates | 33.3% (4/12) |
-| Cases needing review without a unique exact-reference recommendation | 66.7% (8/12) |
+| Metric                                                               | Result        |
+| -------------------------------------------------------------------- | ------------- |
+| True positives / false positives / false negatives / true negatives  | 4 / 0 / 4 / 4 |
+| Recommendation precision                                             | 100% (4/4)    |
+| Recommendation recall                                                | 50% (4/8)     |
+| False-match rate among recommendations                               | 0% (0/4)      |
+| Cases with no eligible candidates                                    | 33.3% (4/12)  |
+| Cases needing review without a unique exact-reference recommendation | 66.7% (8/12)  |
 
 This tiny fixture set verifies deterministic behavior and conservative handling of ambiguity. It does not establish production accuracy, calibration or fraud detection. No fuzzy scorer was added without customer labels and evidence of improvement.
 
@@ -107,10 +107,10 @@ This tiny fixture set verifies deterministic behavior and conservative handling 
 
 Applied successfully to the local database on 26 October: `phase3.0014_banktransaction_revision_reconciliationgroup_and_more`. It adds tables/constraints and nullable group/default-zero revision fields. It does not alter historical financial amounts or assign assumed matching evidence.
 
-~~~powershell
+```powershell
 # From backend, after deploying the matching source:
 .\.venv\Scripts\python.exe manage.py migrate phase3 --noinput
-~~~
+```
 
 Reload the backend/frontend after deployment. Existing Step 1 worker/beat restart requirements remain; Step 3 adds no provider synchronization job. Direct database operators can bypass application immutability policies; this is not a claim of a tamper-proof ledger.
 

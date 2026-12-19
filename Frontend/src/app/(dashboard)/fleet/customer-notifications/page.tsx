@@ -101,14 +101,23 @@ const labels: Record<string, string> = {
   UNKNOWN: "Needs verification",
   CANCELLED: "Cancelled",
 };
-const labelText = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/^./, first => first.toUpperCase());
+const labelText = (value: string) =>
+  value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/^./, (first) => first.toUpperCase());
 const deliveryEvents: Record<string, string> = {
-  "attempt-failed": "Delivery attempt failed", "redelivery-scheduled": "Redelivery window scheduled",
+  "attempt-failed": "Delivery attempt failed",
+  "redelivery-scheduled": "Redelivery window scheduled",
   "redelivery-changed": "Redelivery window changed",
 };
-const eventLabel = (event: string) => deliveryEvents[event.split(":")[0]] ||
-  (event.startsWith("delay:") ? "Possible delivery delay" : labelText(event.replace(/^status:/, "")));
-const channelLabel = (channel: string) => channel === "WHATSAPP" ? "WhatsApp" : labelText(channel);
+const eventLabel = (event: string) =>
+  deliveryEvents[event.split(":")[0]] ||
+  (event.startsWith("delay:")
+    ? "Possible delivery delay"
+    : labelText(event.replace(/^status:/, "")));
+const channelLabel = (channel: string) =>
+  channel === "WHATSAPP" ? "WhatsApp" : labelText(channel);
 
 const number = new Intl.NumberFormat("en-IN");
 const timestamp = new Intl.DateTimeFormat("en-IN", {
@@ -171,7 +180,9 @@ export default function CustomerNotifications() {
     setLoading(true);
     setError("");
     try {
-      const response = await apiFetch("/fleet/customer-notifications", { cache: "no-store" });
+      const response = await apiFetch("/fleet/customer-notifications", {
+        cache: "no-store",
+      });
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error || "Could not load notification status.");
@@ -187,10 +198,15 @@ export default function CustomerNotifications() {
     }
   }, []);
   useEffect(() => {
-    const refreshBranch = () => { setData(null); setTarget(null); void load(); };
+    const refreshBranch = () => {
+      setData(null);
+      setTarget(null);
+      void load();
+    };
     void load();
     window.addEventListener("kriyopay:branch-change", refreshBranch);
-    return () => window.removeEventListener("kriyopay:branch-change", refreshBranch);
+    return () =>
+      window.removeEventListener("kriyopay:branch-change", refreshBranch);
   }, [load]);
   async function retry(id: string) {
     if (busy || !checked || !reason.trim()) return;
@@ -521,14 +537,110 @@ export default function CustomerNotifications() {
           />
         ) : page.rows.length ? (
           <>
-            <DataTable rows={page.rows} getRowId={notice => notice.id} stickyFirstColumn columns={[
-              { id: "event", label: t("Event and shipment"), minWidth: 230, render: notice => <Box><Typography sx={{ fontWeight: 700 }}>{eventLabel(notice.event)}</Typography><Typography variant="caption" color="text.secondary">{[notice.order_number && `Order ${notice.order_number}`, notice.trip_number && `Trip ${notice.trip_number}`].filter(Boolean).join(" · ") || "—"}</Typography></Box> },
-              { id: "channel", label: t("Channel"), minWidth: 120, render: notice => channelLabel(notice.channel) },
-              { id: "outcome", label: t("Outcome"), minWidth: 145, render: notice => { const tone = notice.status === "UNKNOWN" ? { bgcolor: "#F8ECD9", color: "#794310" } : outcomeFor(notice.status); return <Chip size="small" label={labels[notice.status] || labelText(notice.status)} sx={{ bgcolor: tone.bgcolor, color: tone.color, fontWeight: 700 }} />; } },
-              { id: "attempts", label: t("Attempts"), minWidth: 90, align: "right", sortable: true, render: notice => number.format(notice.attempts) },
-              { id: "updated", label: t("Last updated"), minWidth: 180, render: notice => notice.updated_at ? <time dateTime={notice.updated_at}>{timestamp.format(new Date(notice.updated_at))}</time> : "—" },
-              { id: "actions", label: t("Actions"), minWidth: 150, render: notice => (notice.status === "FAILED" || notice.status === "UNKNOWN") ? <Button variant="outlined" size="small" disabled={busy || loading} aria-haspopup="dialog" onClick={() => { setReason(""); setChecked(false); setRetryError(""); setTarget(notice); }}>{t("Review retry")}</Button> : "—" },
-            ]} sx={{ border: 0, borderRadius: 0 }} />
+            <DataTable
+              rows={page.rows}
+              getRowId={(notice) => notice.id}
+              stickyFirstColumn
+              columns={[
+                {
+                  id: "event",
+                  label: t("Event and shipment"),
+                  minWidth: 230,
+                  render: (notice) => (
+                    <Box>
+                      <Typography sx={{ fontWeight: 700 }}>
+                        {eventLabel(notice.event)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {[
+                          notice.order_number && `Order ${notice.order_number}`,
+                          notice.trip_number && `Trip ${notice.trip_number}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
+                      </Typography>
+                    </Box>
+                  ),
+                },
+                {
+                  id: "channel",
+                  label: t("Channel"),
+                  minWidth: 120,
+                  render: (notice) => channelLabel(notice.channel),
+                },
+                {
+                  id: "outcome",
+                  label: t("Outcome"),
+                  minWidth: 145,
+                  render: (notice) => {
+                    const tone =
+                      notice.status === "UNKNOWN"
+                        ? { bgcolor: "#F8ECD9", color: "#794310" }
+                        : outcomeFor(notice.status);
+                    return (
+                      <Chip
+                        size="small"
+                        label={
+                          labels[notice.status] || labelText(notice.status)
+                        }
+                        sx={{
+                          bgcolor: tone.bgcolor,
+                          color: tone.color,
+                          fontWeight: 700,
+                        }}
+                      />
+                    );
+                  },
+                },
+                {
+                  id: "attempts",
+                  label: t("Attempts"),
+                  minWidth: 90,
+                  align: "right",
+                  sortable: true,
+                  render: (notice) => number.format(notice.attempts),
+                },
+                {
+                  id: "updated",
+                  label: t("Last updated"),
+                  minWidth: 180,
+                  render: (notice) =>
+                    notice.updated_at ? (
+                      <time dateTime={notice.updated_at}>
+                        {timestamp.format(new Date(notice.updated_at))}
+                      </time>
+                    ) : (
+                      "—"
+                    ),
+                },
+                {
+                  id: "actions",
+                  label: t("Actions"),
+                  minWidth: 150,
+                  render: (notice) =>
+                    notice.status === "FAILED" ||
+                    notice.status === "UNKNOWN" ? (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        disabled={busy || loading}
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setReason("");
+                          setChecked(false);
+                          setRetryError("");
+                          setTarget(notice);
+                        }}
+                      >
+                        {t("Review retry")}
+                      </Button>
+                    ) : (
+                      "—"
+                    ),
+                },
+              ]}
+              sx={{ border: 0, borderRadius: 0 }}
+            />
             {filtered.length > 10 && page.controls}
           </>
         ) : (

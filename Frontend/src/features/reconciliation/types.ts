@@ -3,7 +3,7 @@
 export interface ReconciliationSession {
   id: string;
   name: string;
-  status: 'CREATED' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED';
+  status: "CREATED" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
   scope: {
     invoice_ids?: string[];
     branch_ids?: string[];
@@ -26,7 +26,7 @@ export interface ReconciliationMatchItem {
   expected: string;
   actual: string;
   difference: string;
-  status: 'PASS' | 'FAIL' | 'WARN' | 'MISSING' | 'INFO';
+  status: "PASS" | "FAIL" | "WARN" | "MISSING" | "INFO";
   source: string;
   explanation: string;
 }
@@ -37,13 +37,13 @@ export interface ReconciliationMatch {
   invoice_number: string;
   vendor_name: string;
   session: string;
-  outcome: 'MATCHED' | 'EXCEPTION' | 'REVIEW_REQUIRED' | 'REJECTED';
-  method: 'EXACT' | 'RULE' | 'FUZZY' | 'ML' | 'HYBRID';
+  outcome: "MATCHED" | "EXCEPTION" | "REVIEW_REQUIRED" | "REJECTED";
+  method: "EXACT" | "RULE" | "FUZZY" | "ML" | "HYBRID";
   confidence: string | null;
   confidence_source: string;
   confidence_band: string;
   explanation: Record<string, unknown>;
-  decision: 'PENDING' | 'SENT_FOR_REVIEW' | 'APPROVED' | 'REJECTED';
+  decision: "PENDING" | "SENT_FOR_REVIEW" | "APPROVED" | "REJECTED";
   decision_by?: string;
   decision_at?: string;
   decision_note: string;
@@ -61,7 +61,7 @@ export interface ReconciliationMatch {
 export interface MatchingCandidate {
   id: string;
   invoice: string;
-  candidate_type: 'INVOICE' | 'PO' | 'GRN' | 'VENDOR';
+  candidate_type: "INVOICE" | "PO" | "GRN" | "VENDOR";
   candidate_id: string;
   candidate_label: string;
   score: string | null;
@@ -70,7 +70,7 @@ export interface MatchingCandidate {
   rank: number;
   explanation: Record<string, unknown>;
   features: Record<string, unknown>;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
   reviewed_by?: string;
   reviewed_at?: string;
   created_at: string;
@@ -98,7 +98,7 @@ export interface QualityInspection {
   grn: string;
   grn_number: string;
   inspected_date?: string;
-  result: 'ACCEPTED' | 'PARTIAL' | 'REJECTED';
+  result: "ACCEPTED" | "PARTIAL" | "REJECTED";
   accepted_quantity: string;
   rejected_quantity: string;
   reference: string;
@@ -112,10 +112,10 @@ export interface SpendLeakageSignal {
   invoice: string;
   invoice_number: string;
   code: string;
-  classification: 'CONFIRMED' | 'POTENTIAL';
+  classification: "CONFIRMED" | "POTENTIAL";
   amount: string;
   evidence: Record<string, unknown>;
-  status: 'OPEN' | 'ACCEPTED' | 'DISMISSED' | 'RESOLVED';
+  status: "OPEN" | "ACCEPTED" | "DISMISSED" | "RESOLVED";
   note: string;
   decision_by?: string;
   decision_at?: string;
@@ -128,7 +128,7 @@ export interface VendorStatementReconciliation {
   supplier_statement: string;
   supplier_statement_id: string;
   vendor_name: string;
-  outcome: 'BALANCED' | 'DISCREPANCY' | 'PARTIAL';
+  outcome: "BALANCED" | "DISCREPANCY" | "PARTIAL";
   opening_balance_match: boolean;
   closing_balance_match: boolean;
   total_invoices_matched: number;
@@ -156,7 +156,7 @@ export interface VendorStatementEntryMatch {
   matched_payment?: string;
   payment_reference?: string;
   matched_credit_note?: string;
-  status: 'MATCHED' | 'UNMATCHED' | 'PARTIAL' | 'DISCREPANCY';
+  status: "MATCHED" | "UNMATCHED" | "PARTIAL" | "DISCREPANCY";
   discrepancy_amount: string;
   discrepancy_details: Record<string, unknown>;
   match_confidence?: string;
@@ -174,7 +174,13 @@ export interface PaymentReconciliation {
   payment_reference?: string;
   bank_transaction?: string;
   bank_txn_reference?: string;
-  outcome: 'FULLY_MATCHED' | 'PARTIAL' | 'UNMATCHED' | 'OVERPAYMENT' | 'UNDERPAYMENT' | 'DUPLICATE_PAYMENT';
+  outcome:
+    | "FULLY_MATCHED"
+    | "PARTIAL"
+    | "UNMATCHED"
+    | "OVERPAYMENT"
+    | "UNDERPAYMENT"
+    | "DUPLICATE_PAYMENT";
   invoice_amount: string;
   payment_amount: string;
   bank_amount: string;
@@ -194,7 +200,7 @@ export interface DuplicateClusterMember {
   invoice: string;
   invoice_number: string;
   vendor_name: string;
-  match_type: 'EXACT' | 'NEAR' | 'REUPLOAD' | 'MODIFIED';
+  match_type: "EXACT" | "NEAR" | "REUPLOAD" | "MODIFIED";
   similarity_score: string;
   matching_fields: string[];
   evidence: Record<string, unknown>;
@@ -208,7 +214,8 @@ export interface DuplicateCluster {
   primary_vendor_name: string;
   detection_method: string;
   cluster_score: string;
-  status: 'PENDING_REVIEW' | 'CONFIRMED_DUPLICATE' | 'FALSE_POSITIVE' | 'REVIEWED';
+  status:
+    "PENDING_REVIEW" | "CONFIRMED_DUPLICATE" | "FALSE_POSITIVE" | "REVIEWED";
   members: DuplicateClusterMember[];
   reviewed_by?: string;
   reviewed_at?: string;
@@ -251,7 +258,7 @@ export interface ReconciliationApprovalDecision {
   id: string;
   instance: string;
   step: string;
-  decision: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'ESCALATE';
+  decision: "APPROVE" | "REJECT" | "REQUEST_INFO" | "ESCALATE";
   comments: string;
   decided_by: string;
   decided_by_name: string;
@@ -268,7 +275,14 @@ export interface ReconciliationApprovalInstance {
   payment_reconciliation?: string;
   duplicate_cluster?: string;
   spend_leakage?: string;
-  status: 'PENDING' | 'IN_PROGRESS' | 'APPROVED' | 'REJECTED' | 'ESCALATED' | 'EXPIRED' | 'CANCELLED';
+  status:
+    | "PENDING"
+    | "IN_PROGRESS"
+    | "APPROVED"
+    | "REJECTED"
+    | "ESCALATED"
+    | "EXPIRED"
+    | "CANCELLED";
   current_step?: string;
   current_step_role?: string;
   exception_code?: string;
@@ -285,7 +299,7 @@ export interface ReconciliationApprovalInstance {
 
 export interface ReconciliationKPISnapshot {
   id: string;
-  period: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+  period: "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
   period_start: string;
   period_end: string;
   total_invoices_processed: number;
@@ -345,7 +359,11 @@ export interface ReconciliationOverview {
       value: string;
     }>;
     exception_categories: Array<{ code: string; count: number }>;
-    vendor_discrepancies: Array<{ vendor_id: string; vendor: string; count: number }>;
+    vendor_discrepancies: Array<{
+      vendor_id: string;
+      vendor: string;
+      count: number;
+    }>;
     duplicate_trends: Array<{ kind: string; count: number }>;
     spend_leakage: Array<{ code: string; count: number; amount: string }>;
   };
@@ -370,7 +388,7 @@ export interface ReconciliationTrends {
 }
 
 export interface ExceptionAging {
-  '0-24h': Array<{
+  "0-24h": Array<{
     id: string;
     invoice_number: string;
     vendor: string;
@@ -380,7 +398,7 @@ export interface ExceptionAging {
     age_days: number;
     assigned_to?: string;
   }>;
-  '1-3d': Array<{
+  "1-3d": Array<{
     id: string;
     invoice_number: string;
     vendor: string;
@@ -390,7 +408,7 @@ export interface ExceptionAging {
     age_days: number;
     assigned_to?: string;
   }>;
-  '3-7d': Array<{
+  "3-7d": Array<{
     id: string;
     invoice_number: string;
     vendor: string;
@@ -400,7 +418,7 @@ export interface ExceptionAging {
     age_days: number;
     assigned_to?: string;
   }>;
-  '1-2w': Array<{
+  "1-2w": Array<{
     id: string;
     invoice_number: string;
     vendor: string;
@@ -410,7 +428,7 @@ export interface ExceptionAging {
     age_days: number;
     assigned_to?: string;
   }>;
-  '2-4w': Array<{
+  "2-4w": Array<{
     id: string;
     invoice_number: string;
     vendor: string;
@@ -420,7 +438,7 @@ export interface ExceptionAging {
     age_days: number;
     assigned_to?: string;
   }>;
-  '4w+': Array<{
+  "4w+": Array<{
     id: string;
     invoice_number: string;
     vendor: string;

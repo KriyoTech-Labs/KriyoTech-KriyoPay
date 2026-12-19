@@ -4,25 +4,25 @@ Reviewed 6 November 2026. Rates are INR per company per month unless a source st
 
 ## Official-page evidence
 
-| Product / official source | Observed price and terms | How it informs KriyoConnect |
-| --- | --- | --- |
-| [Zoho Books India](https://www.zoho.com/in/books/pricing/) | Standard ₹899 monthly or ₹749/month paid annually, 3 users; Professional ₹1,799 or ₹1,499 annually, 5 users; Premium ₹3,599 or ₹2,999 annually, 10 users. Taxes extra. | Broad SME accounting is available below our former ₹7,500 entry price. KriyoConnect should charge for its approvals/reconciliation/transport value without requiring a high entry commitment. Supplier-invoice limits and AI automation are not equivalent across products. |
-| [Zoho Expense India](https://www.zoho.com/in/expense/pricing/) | Standard ₹99/user/month monthly or ₹79 annually; Premium ₹199 monthly or ₹149 annually; minimum 5 users. GST extra. | Expense workflows have affordable entry options. Per-user rates cannot be compared directly with our company fee without a user count. |
-| [SuperProcure](https://www.superprocure.com/pricing/) | Starter ₹7,200 monthly or ₹5,400/month billed annually, 50 trips; Professional ₹27,000 monthly or ₹22,140/month billed annually, 250 trips. Extra-trip and implementation charges are listed separately. | Provides a more advanced TMS benchmark, not a feature-equivalent substitute. KriyoConnect's current pilot-stage transport scope supports a materially lower launch price. |
-| [Fleetio](https://www.fleetio.com/pricing) | Essential US$5/vehicle/month monthly or US$4 billed annually; Professional US$7 and Premium US$10 billed annually. Contract and fleet-size conditions apply. | Per-vehicle economics justify monitoring the cost of serving larger fleets under a company fee. No INR conversion was used. |
-| [Simply Fleet](https://www.simplyfleet.app/pricing-plan) | Main cards show Essential US$3 and Advanced US$5 per vehicle/month; annual cards show US$30/US$50 per vehicle/year; minimum 5 vehicles. | Supports bundling basic fleet functions. The same page has inconsistent older FAQ rates and a September price-change banner; those conflicting values were excluded from numerical recommendations. |
+| Product / official source                                      | Observed price and terms                                                                                                                                                                                 | How it informs KriyoConnect                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Zoho Books India](https://www.zoho.com/in/books/pricing/)     | Standard ₹899 monthly or ₹749/month paid annually, 3 users; Professional ₹1,799 or ₹1,499 annually, 5 users; Premium ₹3,599 or ₹2,999 annually, 10 users. Taxes extra.                                   | Broad SME accounting is available below our former ₹7,500 entry price. KriyoConnect should charge for its approvals/reconciliation/transport value without requiring a high entry commitment. Supplier-invoice limits and AI automation are not equivalent across products. |
+| [Zoho Expense India](https://www.zoho.com/in/expense/pricing/) | Standard ₹99/user/month monthly or ₹79 annually; Premium ₹199 monthly or ₹149 annually; minimum 5 users. GST extra.                                                                                      | Expense workflows have affordable entry options. Per-user rates cannot be compared directly with our company fee without a user count.                                                                                                                                      |
+| [SuperProcure](https://www.superprocure.com/pricing/)          | Starter ₹7,200 monthly or ₹5,400/month billed annually, 50 trips; Professional ₹27,000 monthly or ₹22,140/month billed annually, 250 trips. Extra-trip and implementation charges are listed separately. | Provides a more advanced TMS benchmark, not a feature-equivalent substitute. KriyoConnect's current pilot-stage transport scope supports a materially lower launch price.                                                                                                   |
+| [Fleetio](https://www.fleetio.com/pricing)                     | Essential US$5/vehicle/month monthly or US$4 billed annually; Professional US$7 and Premium US$10 billed annually. Contract and fleet-size conditions apply.                                             | Per-vehicle economics justify monitoring the cost of serving larger fleets under a company fee. No INR conversion was used.                                                                                                                                                 |
+| [Simply Fleet](https://www.simplyfleet.app/pricing-plan)       | Main cards show Essential US$3 and Advanced US$5 per vehicle/month; annual cards show US$30/US$50 per vehicle/year; minimum 5 vehicles.                                                                  | Supports bundling basic fleet functions. The same page has inconsistent older FAQ rates and a September price-change banner; those conflicting values were excluded from numerical recommendations.                                                                         |
 
 Vyapar's fetched page showed USD rather than a verified India offer, so it was excluded from the INR comparison. No third-party directory estimates or competitor claims about other vendors were used as verified prices.
 
 ## Recommended and applied standard plans
 
-| Plan | Monthly | Quarterly total | Annual total | Existing monthly invoice / user limits |
-| --- | ---: | ---: | ---: | --- |
-| Trial | ₹0 | ₹0 | ₹0 | 20 / 2; 14-day trial |
-| Starter | ₹1,499 | ₹4,497 | ₹14,990 | 100 / 3 |
-| Growth | ₹3,499 | ₹10,497 | ₹34,990 | 400 / 10 |
-| Control | ₹5,999 | ₹17,997 | ₹59,990 | 1,200 / existing configured user policy |
-| Enterprise | Custom | Custom | Custom | Reviewed capacity and support agreement |
+| Plan       | Monthly | Quarterly total | Annual total | Existing monthly invoice / user limits  |
+| ---------- | ------: | --------------: | -----------: | --------------------------------------- |
+| Trial      |      ₹0 |              ₹0 |           ₹0 | 20 / 2; 14-day trial                    |
+| Starter    |  ₹1,499 |          ₹4,497 |      ₹14,990 | 100 / 3                                 |
+| Growth     |  ₹3,499 |         ₹10,497 |      ₹34,990 | 400 / 10                                |
+| Control    |  ₹5,999 |         ₹17,997 |      ₹59,990 | 1,200 / existing configured user policy |
+| Enterprise |  Custom |          Custom |       Custom | Reviewed capacity and support agreement |
 
 Annual payment equals ten monthly payments: approximately 16.7% less than twelve monthly payments. Quarterly is three monthly payments with no invented discount. Feature access and usage limits retain their existing configuration; a lower price is not a promise that every module is included in every plan.
 

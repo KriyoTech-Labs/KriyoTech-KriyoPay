@@ -13,11 +13,11 @@ interface AuthBackProps {
 
 export function AuthBack({ children, onClick, href, label }: AuthBackProps) {
   const backLabel = label || children || "Back to sign in";
-  
+
   if (href) {
     return (
-      <Button 
-        variant="text" 
+      <Button
+        variant="text"
         fullWidth
         startIcon={<ArrowLeft fontSize="small" />}
         component="a"
@@ -30,8 +30,8 @@ export function AuthBack({ children, onClick, href, label }: AuthBackProps) {
   }
 
   return (
-    <Button 
-      variant="text" 
+    <Button
+      variant="text"
       fullWidth
       startIcon={<ArrowLeft fontSize="small" />}
       onClick={onClick}

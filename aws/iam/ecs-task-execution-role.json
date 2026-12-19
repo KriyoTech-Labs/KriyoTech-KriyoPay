@@ -13,10 +13,7 @@
     },
     {
       "Effect": "Allow",
-      "Action": [
-        "logs:CreateLogStream",
-        "logs:PutLogEvents"
-      ],
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
       "Resource": [
         "arn:aws:logs:ap-south-1:${ACCOUNT_ID}:log-group:/ecs/kriyopay-*"
       ]
@@ -33,13 +30,8 @@
     },
     {
       "Effect": "Allow",
-      "Action": [
-        "ssm:GetParameters",
-        "ssm:GetParameter"
-      ],
-      "Resource": [
-        "arn:aws:ssm:ap-south-1:${ACCOUNT_ID}:parameter/kriyopay/*"
-      ]
+      "Action": ["ssm:GetParameters", "ssm:GetParameter"],
+      "Resource": ["arn:aws:ssm:ap-south-1:${ACCOUNT_ID}:parameter/kriyopay/*"]
     }
   ]
 }

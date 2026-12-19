@@ -2,12 +2,12 @@
 
 The Overview uses the shared MUI theme and responsive MUI X charts.
 
-| View | Data and interpretation |
-| --- | --- |
-| Daily invoice uploads | Line/area chart of invoice creation counts by local calendar day. Includes every day in the selected 7-, 30- or 90-day period, including zero-activity days. Comparison uses the preceding period of the same length. |
-| Current invoice workflow | Horizontal bars group current invoice statuses into processing, review, blocked, matching/approval, payment ready, exported and rejected. This is a current snapshot. |
+| View                          | Data and interpretation                                                                                                                                                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Daily invoice uploads         | Line/area chart of invoice creation counts by local calendar day. Includes every day in the selected 7-, 30- or 90-day period, including zero-activity days. Comparison uses the preceding period of the same length.                                                                      |
+| Current invoice workflow      | Horizontal bars group current invoice statuses into processing, review, blocked, matching/approval, payment ready, exported and rejected. This is a current snapshot.                                                                                                                      |
 | Approved balances by due date | Current approved/payment-ready/exported invoices with positive remaining balances, grouped into not overdue, 1–7, 8–30, 31+ overdue days and missing due dates. Remaining balance is the recorded invoice total minus payment allocations; cancelled and fully paid invoices are excluded. |
-| Open exception types | Donut chart of open/assigned exceptions, with counts, percentages and the most frequent issue. One invoice can have multiple exceptions. |
+| Open exception types          | Donut chart of open/assigned exceptions, with counts, percentages and the most frequent issue. One invoice can have multiple exceptions.                                                                                                                                                   |
 
 Charts include totals, units, tooltips, accessible data tables and meaningful empty states. Chart animations are disabled. Loading skeletons match the chart grid. Snapshot timestamps and upload-trend controls make the time scope explicit. Existing auto-refresh remains available.
 

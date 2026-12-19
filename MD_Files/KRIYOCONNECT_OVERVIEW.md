@@ -88,16 +88,16 @@ Its central product idea is **evidence-backed workflow**: an invoice should move
 
 ### Users, responsibilities, and product value
 
-| User | Typical work in KriyoConnect | Value they need |
-|---|---|---|
-| Owner / workspace administrator | Manage users, roles, settings, and workspace configuration | Oversight, controlled access, and a clear view of operational exposure |
-| Finance / accounts payable | Review invoices, matching results, exceptions, approvals, payment allocations, reconciliation, and exports | Fewer manual checks, reliable payable status, and supportable accounting handoff |
-| Purchase | Maintain supplier and PO data; investigate rate, supplier, and order differences | Early visibility when a bill does not reflect agreed purchasing terms |
-| Stores / receiving | Record receipts and investigate quantity, quality, or service acceptance issues | A practical way to connect what arrived with what was ordered and billed |
-| Approver | Review submitted invoice versions and make recorded decisions | Context and evidence at decision time, with separation from the invoice creator where policy requires it |
-| Auditor / read-only reviewer | Inspect permitted records, decisions, and audit history | Traceability without permission to change the underlying workflow |
-| Fleet operations and transport finance | Coordinate customer orders, dispatch, trips, proof, driver costs, billing, and collections | Shared operational records from freight execution through commercial follow-up |
-| KriyoTech internal staff | Onboard companies and administer plans, access, and platform operations | A separate, audited control plane for customer lifecycle management |
+| User                                   | Typical work in KriyoConnect                                                                               | Value they need                                                                                          |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Owner / workspace administrator        | Manage users, roles, settings, and workspace configuration                                                 | Oversight, controlled access, and a clear view of operational exposure                                   |
+| Finance / accounts payable             | Review invoices, matching results, exceptions, approvals, payment allocations, reconciliation, and exports | Fewer manual checks, reliable payable status, and supportable accounting handoff                         |
+| Purchase                               | Maintain supplier and PO data; investigate rate, supplier, and order differences                           | Early visibility when a bill does not reflect agreed purchasing terms                                    |
+| Stores / receiving                     | Record receipts and investigate quantity, quality, or service acceptance issues                            | A practical way to connect what arrived with what was ordered and billed                                 |
+| Approver                               | Review submitted invoice versions and make recorded decisions                                              | Context and evidence at decision time, with separation from the invoice creator where policy requires it |
+| Auditor / read-only reviewer           | Inspect permitted records, decisions, and audit history                                                    | Traceability without permission to change the underlying workflow                                        |
+| Fleet operations and transport finance | Coordinate customer orders, dispatch, trips, proof, driver costs, billing, and collections                 | Shared operational records from freight execution through commercial follow-up                           |
+| KriyoTech internal staff               | Onboard companies and administer plans, access, and platform operations                                    | A separate, audited control plane for customer lifecycle management                                      |
 
 Role names and available actions are enforced in the application. Specific capabilities can also depend on workspace feature entitlements and configuration.
 
@@ -138,11 +138,11 @@ The operational benefit is continuity: teams can relate freight execution to the
 
 ### Integrations and data handoff
 
-| Integration area | What the product supports | What the customer or implementer must validate |
-|---|---|---|
-| Gmail, inbound email, WhatsApp, vendor portal, API | Configurable invoice intake routes and related review workflows | Provider credentials, callbacks, consent, entitlement, endpoint setup, and operational monitoring |
-| Bank statements | CSV/XLSX import and candidate matching | Correct statement format and human confirmation; matching behavior is limited to supported evidence and rules |
-| AI extraction | Optional provider-assisted suggestions | Provider credentials, consent/settings, worker availability, and human verification of extracted values |
+| Integration area                                   | What the product supports                                       | What the customer or implementer must validate                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Gmail, inbound email, WhatsApp, vendor portal, API | Configurable invoice intake routes and related review workflows | Provider credentials, callbacks, consent, entitlement, endpoint setup, and operational monitoring             |
+| Bank statements                                    | CSV/XLSX import and candidate matching                          | Correct statement format and human confirmation; matching behavior is limited to supported evidence and rules |
+| AI extraction                                      | Optional provider-assisted suggestions                          | Provider credentials, consent/settings, worker availability, and human verification of extracted values       |
 
 External ERP connectors and Tally CSV/XML exports have been retired.
 
@@ -195,4 +195,4 @@ KriyoConnect helps Indian businesses connect invoice intake, purchasing and rece
 
 ---
 
-**KriyoConnect**  ·  A KriyoTech product
+**KriyoConnect** · A KriyoTech product

@@ -58,10 +58,19 @@ it("registers a vehicle and a driver through their respective Fleet directory vi
       return Response.json(drivers);
     }
     if (path === "/users") return Response.json([]);
-    if (path === "/fleet/dashboard") return Response.json({ active_vehicles: vehicles.length, active_drivers: drivers.length });
+    if (path === "/fleet/dashboard")
+      return Response.json({
+        active_vehicles: vehicles.length,
+        active_drivers: drivers.length,
+      });
     if (path === "/fleet/alerts") return Response.json({ alerts: [] });
-    if (path === "/fleet/orders") return Response.json({ results: [], count: 0 });
-    if (path === "/auth/me") return Response.json({ role: "OWNER", entitlements: { features: { fleet_management: { enabled: true } } } });
+    if (path === "/fleet/orders")
+      return Response.json({ results: [], count: 0 });
+    if (path === "/auth/me")
+      return Response.json({
+        role: "OWNER",
+        entitlements: { features: { fleet_management: { enabled: true } } },
+      });
     throw new Error(`Unexpected request to ${path}`);
   });
 
@@ -149,7 +158,9 @@ it("registers a vehicle and a driver through their respective Fleet directory vi
   );
   // Close the success dialog
   const driverSuccessDialog = screen.getByRole("dialog", { name: /Success/ });
-  fireEvent.click(within(driverSuccessDialog).getByRole("button", { name: "OK" }));
+  fireEvent.click(
+    within(driverSuccessDialog).getByRole("button", { name: "OK" }),
+  );
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: /Success/ })).toBeNull(),
   );

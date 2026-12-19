@@ -142,18 +142,18 @@ erDiagram
 
 ### Entity ownership
 
-| Entity | Owner and purpose |
-| --- | --- |
-| `FleetVehicle` | Fleet directory; registration identity, active state, and optional ownership/capacity details. |
-| `FleetDriver` | Driver directory; contact/reference details and optional link to a KriyoConnect user if a secure driver login is later introduced. |
-| `DriverPayPolicy` | Effective-dated agreed pay basis and rate. A calculation stores the policy/version and input snapshot used. |
-| `FleetTrip` | Truck/driver assignment, route, dates, customer reference, odometer readings, review state, and trip totals/projection inputs. |
-| `TripRevenueLine` | Evidence-backed trip revenue components; actual, estimated, and review state remain explicit. |
-| `TripExpenseLine` | Expense category, amount/date/payee, budget, payment reference, receipt, approval state, and exception data. |
-| `DriverLedgerEntry` | Append-only earning, advance, payment, deduction, and reversal entries. This is the source of driver balances. |
-| `DriverSettlement` | Pay-period workflow and reconciliation of eligible ledger entries into a payable amount. |
-| `FleetFollowUp` | Assigned, due-dated action with status, related fleet object, requested evidence, and resolution record. |
-| `FleetAssignmentHistory` | Optional dispatch/vehicle-driver assignment history independent of a single trip. |
+| Entity                   | Owner and purpose                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `FleetVehicle`           | Fleet directory; registration identity, active state, and optional ownership/capacity details.                                     |
+| `FleetDriver`            | Driver directory; contact/reference details and optional link to a KriyoConnect user if a secure driver login is later introduced. |
+| `DriverPayPolicy`        | Effective-dated agreed pay basis and rate. A calculation stores the policy/version and input snapshot used.                        |
+| `FleetTrip`              | Truck/driver assignment, route, dates, customer reference, odometer readings, review state, and trip totals/projection inputs.     |
+| `TripRevenueLine`        | Evidence-backed trip revenue components; actual, estimated, and review state remain explicit.                                      |
+| `TripExpenseLine`        | Expense category, amount/date/payee, budget, payment reference, receipt, approval state, and exception data.                       |
+| `DriverLedgerEntry`      | Append-only earning, advance, payment, deduction, and reversal entries. This is the source of driver balances.                     |
+| `DriverSettlement`       | Pay-period workflow and reconciliation of eligible ledger entries into a payable amount.                                           |
+| `FleetFollowUp`          | Assigned, due-dated action with status, related fleet object, requested evidence, and resolution record.                           |
+| `FleetAssignmentHistory` | Optional dispatch/vehicle-driver assignment history independent of a single trip.                                                  |
 
 Use typed relational fields for amounts, dates, states, references, and categories. JSON is appropriate for a bounded policy snapshot or audit metadata, not for replacing the ledger or line-item tables. Validate same-tenant parent links in service methods; add composite constraints where current Django patterns support them.
 
@@ -221,19 +221,19 @@ Approval engine may supply rules and maker-checker checks, but fleet services va
 
 Suggested REST resource families (confirm exact conventions from existing `API_SPEC.md` before implementation):
 
-| Resource | Main operations |
-| --- | --- |
-| `/api/v1/fleet/vehicles/` | List, create, update, deactivate, detail. |
-| `/api/v1/fleet/drivers/` | List, create, update, deactivate, detail. |
-| `/api/v1/fleet/pay-policies/` | Create and review effective-dated driver pay rules. |
-| `/api/v1/fleet/trips/` | List/filter, create draft, edit eligible fields, detail. |
-| `/api/v1/fleet/trips/{id}/submit` | Submit a trip and its evidence for review. |
-| `/api/v1/fleet/trips/{id}/approve` and `/reject` | Authorized, reasoned review transitions. |
-| `/api/v1/fleet/trips/{id}/revenue/` and `/expenses/` | Manage line items while state permits; upload/link evidence. |
-| `/api/v1/fleet/drivers/{id}/ledger/` | Read-only, paginated ledger and balance breakdown. |
-| `/api/v1/fleet/settlements/` | Create period draft, calculate eligible entries, submit, approve, record payment, reverse. |
-| `/api/v1/fleet/follow-ups/` | Create, assign, update status, resolve/waive with evidence/reason. |
-| `/api/v1/fleet/reports/*` | Tenant-scoped summaries with date, truck, driver, status, and category filters. |
+| Resource                                             | Main operations                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/api/v1/fleet/vehicles/`                            | List, create, update, deactivate, detail.                                                  |
+| `/api/v1/fleet/drivers/`                             | List, create, update, deactivate, detail.                                                  |
+| `/api/v1/fleet/pay-policies/`                        | Create and review effective-dated driver pay rules.                                        |
+| `/api/v1/fleet/trips/`                               | List/filter, create draft, edit eligible fields, detail.                                   |
+| `/api/v1/fleet/trips/{id}/submit`                    | Submit a trip and its evidence for review.                                                 |
+| `/api/v1/fleet/trips/{id}/approve` and `/reject`     | Authorized, reasoned review transitions.                                                   |
+| `/api/v1/fleet/trips/{id}/revenue/` and `/expenses/` | Manage line items while state permits; upload/link evidence.                               |
+| `/api/v1/fleet/drivers/{id}/ledger/`                 | Read-only, paginated ledger and balance breakdown.                                         |
+| `/api/v1/fleet/settlements/`                         | Create period draft, calculate eligible entries, submit, approve, record payment, reverse. |
+| `/api/v1/fleet/follow-ups/`                          | Create, assign, update status, resolve/waive with evidence/reason.                         |
+| `/api/v1/fleet/reports/*`                            | Tenant-scoped summaries with date, truck, driver, status, and category filters.            |
 
 Use explicit command endpoints for approval/settlement transitions rather than allowing arbitrary state updates in generic `PATCH` requests. Apply pagination, validated filter fields, structured errors, and idempotency keys for payment/settlement mutations.
 

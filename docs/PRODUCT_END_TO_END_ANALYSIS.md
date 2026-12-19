@@ -11,6 +11,7 @@
 **KriyoConnect** (codenamed `KriyoTech-CollectFlow`) is a cloud-native B2B SaaS platform engineered specifically for **Indian SMEs, manufacturers, distributors, and logistics/fleet operators**.
 
 The platform bridges two traditionally disconnected operational worlds into a unified operational command center:
+
 1. **Accounts Payable (AP) Control Tower:** An intelligent, audit-grade invoice-to-payment automation engine that ingests supplier invoices from multiple channels, extracts line-item data using AI OCR, performs deterministic 3-way matching against Purchase Orders (POs) and Goods Received Notes (GRNs), manages exceptions/approvals with maker-checker controls, and exports clean, balanced journal entries to Tally Prime and enterprise ERPs.
 2. **Transport & Fleet Management ERP:** A full-lifecycle logistics operations suite handling customer freight orders, lorry receipts (LR), automated dispatch planning, real-time GPS tracking and geofencing, trip lifecycle execution with proof of delivery (POD), driver payroll/advances, and customer freight billing.
 3. **Internal Admin Control Plane (`/admin-console`):** A dedicated, multi-tenant subscription and commercial governance plane for platform staff to manage customer workspaces, tiered billing plans, feature entitlements, Razorpay payments, and immutable audit logs.
@@ -108,6 +109,7 @@ The platform is structured as a decoupled full-stack architecture adhering to st
 ```
 
 ### Key Frameworks & Dependencies
+
 - **Frontend:** Next.js 14.2, React 18, TypeScript 5.7, Material UI v9 (`@mui/material`, `@mui/x-charts`, `@mui/x-data-grid`), Tailwind CSS, Radix UI primitives, Lucide React.
 - **Backend:** Django 5, DRF, SimpleJWT (with refresh token rotation and blacklisting), `django-filter`, Celery, Redis.
 - **AI & Integrations:** NVIDIA Nemotron 3 Ultra (`nvidia/nemotron-3-ultra`), Google Gmail OAuth2, Meta WhatsApp Cloud API, Razorpay Payment Gateway.
@@ -119,11 +121,13 @@ The platform is structured as a decoupled full-stack architecture adhering to st
 ### Pillar 1: AP Control Tower (Invoice-to-Payment Automation)
 
 #### 1. Multi-Channel Intake & AI Extraction
+
 - **Ingestion Channels:** Files can be uploaded manually (`InvoiceViewSet`), ingested via tokenized inbound emails (`inbound_email`), synced automatically via background Gmail polling (`GmailSync`), received via Meta WhatsApp Webhooks (`communications`), submitted via the Vendor Portal (`VendorPortalAccess`), or pushed via public REST API (`ExternalInvoiceAPI`).
 - **Deduplication:** Every file is hashed with SHA-256 upon ingestion (`documents.Document`). If an identical hash exists within the tenant, or if an invoice shares matching vendor GSTIN, invoice number, and date/amount within a configurable similarity threshold, a `DuplicateCheck` is generated, blocking financial progression until human review.
 - **AI Extraction Pipeline:** Uses Celery workers to call NVIDIA Nemotron 3 Ultra. Extracted fields (supplier name, GSTIN, invoice date, due date, PO number, line items, quantities, rates, HSN codes, CGST/SGST/IGST breakdown, TDS amounts) are recorded in `ExtractionResult` with confidence metrics. Operators can inspect the original document side-by-side with editable fields before finalizing version 1.
 
 #### 2. Deterministic 3-Way Matching Engine
+
 - Evaluates `Invoice` vs. `PurchaseOrder` vs. `GRN` line items.
 - Configurable tenant-level tolerances in `MatchingSetting`:
   - Rate tolerance (percentage & fixed amount).
@@ -133,23 +137,27 @@ The platform is structured as a decoupled full-stack architecture adhering to st
 - Supports **cumulative partial GRNs** (allowing multiple deliveries against a single PO) and requires **Service Acceptance** verification for service-based contracts.
 
 #### 3. Exception Engine & SLA Management
+
 - When match discrepancies occur (e.g., rate mismatch, over-billing, missing GRN, invalid GST calculation), an `InvoiceException` is generated.
 - Exceptions carry severity (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) and can be assigned to designated functional teams (`FINANCE`, `PURCHASE`, `STORE`).
 - `ExceptionSLA` tracks deadlines and automatically escalates overdue items to senior leadership (`ExceptionEscalation`).
 - Overrides require mandatory explanation notes and are permanently recorded in the immutable audit log.
 
 #### 4. Approval Workflows & Maker-Checker Separation
+
 - `ApprovalRule` defines dynamic criteria (invoice amount tiers, vendor risk, cost centers).
 - Enforces strict **Maker-Checker** separation of duties: the user who uploaded or created an invoice cannot approve it.
 - Supports multi-step approval chains (`ApprovalStep`) and time-bound delegations (`ApprovalDelegation`).
 - **Guarded Auto-Approval:** Opt-in automated approval rules (`AutoApprovalRule`) execute only when strict criteria are met (approved vendor, zero duplicate risk, 100% PO/GRN match, valid GST arithmetic, within spend limits). AI predictions can never approve invoices.
 
 #### 5. Payments, Credit/Debit Notes & Bank Reconciliation
+
 - `PayoutInstruction`: Maker-checker authorization for outgoing disbursement batches.
 - `CreditDebitNote`: Ties price adjustments, damaged goods, or quantity shortages directly to original invoices and GRNs.
 - `BankReconciliation`: Imports CSV/XLSX bank statements (`BankStatement`), extracts bank transaction rows, builds multi-entry reconciliation groups, and matches candidates against internal payment records with auditable sign-off.
 
 #### 6. Accounting & ERP Export
+
 - Maps tenant vendors, purchase categories, GST rates, and TDS sections to external chart of accounts using `TallyLedgerMapping`.
 - Pre-export balancing check verifies that total debits equal total credits.
 - Generates Tally-compatible CSVs, reviewed TallyPrime XML vouchers, and feeds data through adapters for Microsoft Dynamics 365 Finance, ERPNext, and Zoho Books (`erp`).
@@ -161,11 +169,13 @@ The platform is structured as a decoupled full-stack architecture adhering to st
 The transport platform (`backend/fleet/`) provides an operational backbone for freight movement and commercial fleet management:
 
 #### 1. Customer CRM & Transport Orders
+
 - **Master Directory:** Tenant-scoped transport customers (`FleetCustomer`), credit limits, and addresses.
 - **Transport Orders:** Captures customer, origin/destination, cargo weight, freight value, agreed SLA, and billing parameters (`TransportOrder`).
 - **Return Load Optimization:** `ReturnLoadOffer` engine suggests reverse haulage matches for returning empty vehicles to eliminate deadhead miles.
 
 #### 2. Lorry Receipts (LR / Consignment Notes)
+
 - Enterprise LR management module (`LorryReceipt`):
   - Generates tenant-scoped sequential LR numbers (`LorryReceiptSequence`).
   - Records consignor/consignee party details, invoice references, cargo descriptions, packages, and weight.
@@ -174,10 +184,12 @@ The transport platform (`backend/fleet/`) provides an operational backbone for f
   - Browser printable receipt layout.
 
 #### 3. Dispatch Planning & Dock Scheduling
+
 - **Dispatch Planner:** `FleetDispatchPlan` groups open transport orders, suggests truck and driver pairings, and organizes multi-stop delivery routes.
 - **Dock Management:** `FleetDock` and `DockAppointment` manage warehouse loading/unloading bays, dock check-in/out, and calculate detention charges when loading times exceed thresholds.
 
 #### 4. Trip Execution, Tracking & Geofencing
+
 - **Trip Lifecycle:** Transitions through `DRAFT` $\rightarrow$ `SCHEDULED` $\rightarrow$ `ASSIGNED` $\rightarrow$ `STARTED` $\rightarrow$ `LOADING` $\rightarrow$ `LOADED` $\rightarrow$ `IN_TRANSIT` $\rightarrow$ `UNLOADING` $\rightarrow$ `COMPLETED` $\rightarrow$ `SUBMITTED` $\rightarrow$ `APPROVED` $\rightarrow$ `BILLED`.
 - **Driver Mobile Experience:** Dedicated driver endpoints (`MyDriverTrips`) allow drivers to start trips, record start/end odometers, update stop statuses, report delays, and upload delivery signatures and photos.
 - **GPS & Telematics:** Hardware device intake (`FleetGpsDevice`), driver browser location logging, and breadcrumb tracking (`FleetTripLocationSample`).
@@ -185,6 +197,7 @@ The transport platform (`backend/fleet/`) provides an operational backbone for f
 - **Public Customer Portal:** Generates cryptographic tracking links (`ShipmentAccessLink`) allowing shippers and consignees to track shipments and view PODs without needing a system login.
 
 #### 5. Fleet Finance & Driver Settlements
+
 - **Customer Freight Invoicing:** Automatically aggregates completed trip revenue lines to generate customer transport invoices (`TransportInvoice`) and tracks collections (`TransportCollection`).
 - **Trip Cost Accounting:** Tracks line-item trip revenues and expenses (fuel, tolls, driver daily batta, loading/unloading, maintenance) in `TripRevenueLine` and `TripExpenseLine`.
 - **Driver Payroll & Advances:**
@@ -291,22 +304,22 @@ stateDiagram-v2
 
 The platform relies on 14 Celery Beat background jobs configured in `backend/config/settings.py`:
 
-| Schedule | Task Name | Function |
-|---|---|---|
-| Every 60s | `invoice-workflow-maintenance` | Evaluates SLA timers, pending steps, and stalled invoice transitions |
-| Every 60s | `extraction-queue-maintenance` | Reclaims orphaned or timed-out AI extraction jobs |
-| Every 60s | `billing-webhook-recovery` | Re-delivers failed Razorpay webhook notifications |
-| Every 60s | `invitation-delivery-recovery` | Retries failed owner email invitation deliveries |
-| Every 60s | `erp-stalled-job-maintenance` | Resets or fails stuck ERP synchronization runs |
-| Every 60s | `erp-scheduled-imports` | Triggers periodic PO/GRN imports from configured ERPs |
-| Every 60s | `fleet-customer-notices` | Dispatches queued WhatsApp/email shipment status updates |
-| Every 300s (5m) | `gmail-invoice-intake-poll` | Polls connected Gmail mailboxes for incoming invoice attachments |
-| Every 300s (5m) | `fleet-eta-risk-monitor` | Checks active trips for route delays and ETA breaches |
-| Every 300s (5m) | `fleet-exception-monitor` | Monitors fleet alerts (speeding, overdue stops, maintenance alerts) |
-| Every 300s (5m) | `fleet-google-route-monitor` | Updates real-time traffic and route snapshots |
-| Daily 08:00 | `daily-operations-digest` | Sends finance team summary of pending approvals and exceptions |
-| Daily Hourly | `fleet-daily-reminders` | Sends vehicle document renewal reminders (insurance, fitness, tax) |
-| Daily 02:35 | `fleet-location-history-retention` | Prunes high-frequency raw GPS coordinates based on retention policy |
+| Schedule        | Task Name                          | Function                                                             |
+| --------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| Every 60s       | `invoice-workflow-maintenance`     | Evaluates SLA timers, pending steps, and stalled invoice transitions |
+| Every 60s       | `extraction-queue-maintenance`     | Reclaims orphaned or timed-out AI extraction jobs                    |
+| Every 60s       | `billing-webhook-recovery`         | Re-delivers failed Razorpay webhook notifications                    |
+| Every 60s       | `invitation-delivery-recovery`     | Retries failed owner email invitation deliveries                     |
+| Every 60s       | `erp-stalled-job-maintenance`      | Resets or fails stuck ERP synchronization runs                       |
+| Every 60s       | `erp-scheduled-imports`            | Triggers periodic PO/GRN imports from configured ERPs                |
+| Every 60s       | `fleet-customer-notices`           | Dispatches queued WhatsApp/email shipment status updates             |
+| Every 300s (5m) | `gmail-invoice-intake-poll`        | Polls connected Gmail mailboxes for incoming invoice attachments     |
+| Every 300s (5m) | `fleet-eta-risk-monitor`           | Checks active trips for route delays and ETA breaches                |
+| Every 300s (5m) | `fleet-exception-monitor`          | Monitors fleet alerts (speeding, overdue stops, maintenance alerts)  |
+| Every 300s (5m) | `fleet-google-route-monitor`       | Updates real-time traffic and route snapshots                        |
+| Daily 08:00     | `daily-operations-digest`          | Sends finance team summary of pending approvals and exceptions       |
+| Daily Hourly    | `fleet-daily-reminders`            | Sends vehicle document renewal reminders (insurance, fitness, tax)   |
+| Daily 02:35     | `fleet-location-history-retention` | Prunes high-frequency raw GPS coordinates based on retention policy  |
 
 ---
 
@@ -315,6 +328,7 @@ The platform relies on 14 Celery Beat background jobs configured in `backend/con
 Based on the `docs/TRANSPORT_ERP_FEATURE_MATRIX.md` and repository audit:
 
 ### What Is Fully Functional & Verified
+
 - **AP Automation:** Multi-channel intake, Gemini AI extraction, SHA-256 deduplication, line-item GST/TDS arithmetic, 3-way PO/GRN matching, exception management with SLAs, maker-checker approvals, and Tally CSV/XML export.
 - **Transport Core:** Transport orders, return loads, sequential Lorry Receipts (LRs), dispatch planner, driver mobile workflow, GPS tracking, geofence event logging, dock appointments, trip expense/revenue lines, customer transport invoices, driver pay policies, and salary settlements.
 - **Administration & Security:** Multi-tenancy, staff MFA, company onboarding wizard, tiered plan and feature catalog, Razorpay subscription billing, and append-only audit logs.
@@ -325,6 +339,7 @@ Based on the `docs/TRANSPORT_ERP_FEATURE_MATRIX.md` and repository audit:
   - System Check: **0 issues** (`manage.py check`).
 
 ### Remaining Gaps & Strategic Roadmap
+
 1. **Branch Data Isolation Across All Records:** While `Branch` and `BranchMembership` models exist, operational records (invoices, POs, trips, vehicles) need consistent branch foreign keys and query filtering before a branch picker can be safely exposed.
 2. **Complete Accounting / General Ledger:** The product provides Tally/ERP interchange and bank reconciliation, but does not yet contain a native double-entry general ledger, chart of accounts, or P&L/Balance Sheet generation.
 3. **Spare Parts & Inventory Management:** Purchase orders and GRNs exist, but an inventory stock ledger (tyre lifecycles, vehicle spare parts, warehouse bin tracking) remains to be implemented.
@@ -335,17 +350,17 @@ Based on the `docs/TRANSPORT_ERP_FEATURE_MATRIX.md` and repository audit:
 
 ## 8. Summary Table of Endpoints and Frontend Routes
 
-| Domain | Primary Backend Endpoint | Primary Frontend Route | Key Roles |
-|---|---|---|---|
-| **Auth & Workspace** | `POST /api/v1/auth/login`<br>`GET /api/v1/auth/workspaces` | `/login`, `/signup`, `/invite/accept` | All |
-| **Invoices (AP)** | `/api/v1/invoices`<br>`/api/v1/external/invoices` | `/invoices`, `/invoices/[id]` | `OWNER`, `FINANCE`, `APPROVER` |
-| **Procurement** | `/api/v1/purchase-orders`<br>`/api/v1/grns` | `/purchase-orders`, `/grns` | `PURCHASE`, `STORE` |
-| **Matching & Exceptions** | `/api/v1/matching/run`<br>`/api/v1/exceptions` | `/exceptions`, `/attention` | `FINANCE`, `PURCHASE`, `STORE` |
-| **Approvals** | `/api/v1/approvals/pending`<br>`/api/v1/approval-rules` | `/approvals`, `/approval-rules` | `APPROVER`, `OWNER` |
-| **Tally & ERP** | `/api/v1/exports/tally-csv`<br>`/api/v1/erp/connections` | `/exports/settings`, `/integrations/erp` | `FINANCE`, `OWNER` |
-| **Bank Reconciliation** | `/api/v1/bank-reconciliation` | `/bank-reconciliation` | `FINANCE`, `AUDITOR` |
-| **Fleet & Trips** | `/api/v1/fleet/trips`<br>`/api/v1/fleet/orders` | `/fleet`, `/fleet/orders`, `/fleet/dispatch` | `FLEET`, `DRIVER`, `OWNER` |
-| **Lorry Receipts (LR)** | `/api/v1/fleet/lorry-receipts` | `/fleet/lrs` | `FLEET`, `FINANCE` |
-| **Driver Payroll** | `/api/v1/fleet/driver-salaries`<br>`/api/v1/fleet/driver-advances` | `/fleet/driver-salaries` | `FINANCE`, `OWNER` |
-| **Admin Console** | `/api/v1/admin/companies`<br>`/api/v1/admin/plans` | `/admin-console`, `/admin-login` | Internal Staff Only |
-| **Portals (External)** | `/api/v1/vendor-portal/access`<br>`/api/v1/fleet/public/shipment` | `/portal/[token]`, `/portal/shipment/[token]` | External Vendors / Shippers |
+| Domain                    | Primary Backend Endpoint                                           | Primary Frontend Route                        | Key Roles                      |
+| ------------------------- | ------------------------------------------------------------------ | --------------------------------------------- | ------------------------------ |
+| **Auth & Workspace**      | `POST /api/v1/auth/login`<br>`GET /api/v1/auth/workspaces`         | `/login`, `/signup`, `/invite/accept`         | All                            |
+| **Invoices (AP)**         | `/api/v1/invoices`<br>`/api/v1/external/invoices`                  | `/invoices`, `/invoices/[id]`                 | `OWNER`, `FINANCE`, `APPROVER` |
+| **Procurement**           | `/api/v1/purchase-orders`<br>`/api/v1/grns`                        | `/purchase-orders`, `/grns`                   | `PURCHASE`, `STORE`            |
+| **Matching & Exceptions** | `/api/v1/matching/run`<br>`/api/v1/exceptions`                     | `/exceptions`, `/attention`                   | `FINANCE`, `PURCHASE`, `STORE` |
+| **Approvals**             | `/api/v1/approvals/pending`<br>`/api/v1/approval-rules`            | `/approvals`, `/approval-rules`               | `APPROVER`, `OWNER`            |
+| **Tally & ERP**           | `/api/v1/exports/tally-csv`<br>`/api/v1/erp/connections`           | `/exports/settings`, `/integrations/erp`      | `FINANCE`, `OWNER`             |
+| **Bank Reconciliation**   | `/api/v1/bank-reconciliation`                                      | `/bank-reconciliation`                        | `FINANCE`, `AUDITOR`           |
+| **Fleet & Trips**         | `/api/v1/fleet/trips`<br>`/api/v1/fleet/orders`                    | `/fleet`, `/fleet/orders`, `/fleet/dispatch`  | `FLEET`, `DRIVER`, `OWNER`     |
+| **Lorry Receipts (LR)**   | `/api/v1/fleet/lorry-receipts`                                     | `/fleet/lrs`                                  | `FLEET`, `FINANCE`             |
+| **Driver Payroll**        | `/api/v1/fleet/driver-salaries`<br>`/api/v1/fleet/driver-advances` | `/fleet/driver-salaries`                      | `FINANCE`, `OWNER`             |
+| **Admin Console**         | `/api/v1/admin/companies`<br>`/api/v1/admin/plans`                 | `/admin-console`, `/admin-login`              | Internal Staff Only            |
+| **Portals (External)**    | `/api/v1/vendor-portal/access`<br>`/api/v1/fleet/public/shipment`  | `/portal/[token]`, `/portal/shipment/[token]` | External Vendors / Shippers    |

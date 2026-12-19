@@ -1,4 +1,4 @@
-import type { Theme } from '@mui/material/styles';
+import type { Theme } from "@mui/material/styles";
 
 // ==============================|| OVERRIDES - TABLE CELL ||============================== //
 
@@ -8,12 +8,12 @@ export default function TableHead(theme: Theme) {
       styleOverrides: {
         root: {
           backgroundColor: theme.palette.grey[50],
-          borderTop: '1px solid',
+          borderTop: "1px solid",
           borderTopColor: theme.palette.divider,
-          borderBottom: '2px solid',
-          borderBottomColor: theme.palette.divider
-        }
-      }
-    }
+          borderBottom: "2px solid",
+          borderBottomColor: theme.palette.divider,
+        },
+      },
+    },
   };
 }

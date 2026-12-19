@@ -1,7 +1,23 @@
-import { authSessionStorage, authStorage, partnerHeaders, partnerKey } from "@/lib/partner";
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api/v1").replace(/\/+$/, "");
-export function workspaceKey() { return typeof window === "undefined" ? "" : authStorage.getItem("kriyopay_workspace") || ""; }
-export function activeBranchId(): string { return typeof window === "undefined" ? "" : authStorage.getItem("kriyopay_branch") || ""; }
+import {
+  authSessionStorage,
+  authStorage,
+  partnerHeaders,
+  partnerKey,
+} from "@/lib/partner";
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api/v1").replace(
+  /\/+$/,
+  "",
+);
+export function workspaceKey() {
+  return typeof window === "undefined"
+    ? ""
+    : authStorage.getItem("kriyopay_workspace") || "";
+}
+export function activeBranchId(): string {
+  return typeof window === "undefined"
+    ? ""
+    : authStorage.getItem("kriyopay_branch") || "";
+}
 export function setActiveBranchId(branchId: string) {
   if (typeof window === "undefined") return;
   if (branchId) authStorage.setItem("kriyopay_branch", branchId);
@@ -15,22 +31,46 @@ export function setActiveBranchId(branchId: string) {
 let memoryAccess = "";
 export const browserSessionKey = "kriyo_browser_session_active";
 const browserHeaders = { "X-Kriyo-Browser-Session": "1" };
-export function hasBrowserSession() { return typeof window !== "undefined" && authStorage.getItem(browserSessionKey) === "1"; }
-export function accessToken() { return typeof window === "undefined" ? "" : memoryAccess || authStorage.getItem("kriyopay_access") || ""; }
-export function refreshToken() { return typeof window === "undefined" ? "" : authStorage.getItem("kriyopay_refresh") || ""; }
+export function hasBrowserSession() {
+  return (
+    typeof window !== "undefined" &&
+    authStorage.getItem(browserSessionKey) === "1"
+  );
+}
+export function accessToken() {
+  return typeof window === "undefined"
+    ? ""
+    : memoryAccess || authStorage.getItem("kriyopay_access") || "";
+}
+export function refreshToken() {
+  return typeof window === "undefined"
+    ? ""
+    : authStorage.getItem("kriyopay_refresh") || "";
+}
 
 let refreshInFlight: Promise<string | null> | null = null;
 let sessionVersion = 0;
 
-export function identityRequest(path: string, data?: object, token = "", workspace = "") {
+export function identityRequest(
+  path: string,
+  data?: object,
+  token = "",
+  workspace = "",
+) {
   // Browser credentials and the API share a single origin at the workspace gateway.
-  const headers: Record<string, string> = { ...browserHeaders, ...partnerHeaders() };
+  const headers: Record<string, string> = {
+    ...browserHeaders,
+    ...partnerHeaders(),
+  };
   if (data) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (workspace) headers["X-Workspace"] = workspace;
   return fetch(`${API_URL}${path}`, {
-    method: data ? "POST" : "GET", headers, credentials: "same-origin",
-    cache: "no-store", body: data ? JSON.stringify(data) : undefined,
+    method: data ? "POST" : "GET",
+    headers,
+    credentials: "same-origin",
+    cache: "no-store",
+    body: data ? JSON.stringify(data) : undefined,
   });
 }
 
@@ -49,7 +89,14 @@ export function clearIdentity() {
   recentReads.clear();
   readsInFlight.clear();
   authSessionStorage.removeItem("kriyopay_admin_mfa");
-  [browserSessionKey, "auth_token", "kriyopay_access", "kriyopay_refresh", "kriyopay_workspace", "kriyopay_branch"].forEach(key => authStorage.removeItem(key));
+  [
+    browserSessionKey,
+    "auth_token",
+    "kriyopay_access",
+    "kriyopay_refresh",
+    "kriyopay_workspace",
+    "kriyopay_branch",
+  ].forEach((key) => authStorage.removeItem(key));
 }
 
 export async function signOut(admin = false) {
@@ -61,15 +108,29 @@ export async function signOut(admin = false) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 5000);
   try {
-    await fetch(`${API_URL}${admin && !browser ? "/admin/auth/logout" : "/auth/logout"}`, {
-      method: "POST", keepalive: true, credentials: "same-origin", cache: "no-store",
-      headers: { "Content-Type": "application/json", ...(browser ? browserHeaders : {}),
-        ...(admin && !browser && access ? { Authorization: `Bearer ${access}` } : {}) },
-      body: JSON.stringify(browser ? {} : { refresh }),
-      signal: controller.signal,
-    });
-  } catch { /* The local session has already been cleared. */ }
-  finally { window.clearTimeout(timeout); }
+    await fetch(
+      `${API_URL}${admin && !browser ? "/admin/auth/logout" : "/auth/logout"}`,
+      {
+        method: "POST",
+        keepalive: true,
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          ...(browser ? browserHeaders : {}),
+          ...(admin && !browser && access
+            ? { Authorization: `Bearer ${access}` }
+            : {}),
+        },
+        body: JSON.stringify(browser ? {} : { refresh }),
+        signal: controller.signal,
+      },
+    );
+  } catch {
+    /* The local session has already been cleared. */
+  } finally {
+    window.clearTimeout(timeout);
+  }
   window.location.replace("/login");
 }
 
@@ -78,7 +139,9 @@ function expireSession() {
   clearIdentity();
   if (window.location.pathname === "/login") return;
   const next = `${window.location.pathname}${window.location.search}`;
-  window.location.assign(`/login?reason=session_expired&next=${encodeURIComponent(next)}`);
+  window.location.assign(
+    `/login?reason=session_expired&next=${encodeURIComponent(next)}`,
+  );
 }
 
 export function refreshAccessToken(): Promise<string | null> {
@@ -92,29 +155,49 @@ export function refreshAccessToken(): Promise<string | null> {
   }
   refreshInFlight = (async () => {
     try {
-      const request = () => fetch(`${API_URL}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...partnerHeaders(), ...(browser ? browserHeaders : {}) },
-        body: JSON.stringify(browser ? {} : { refresh }),
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const request = () =>
+        fetch(`${API_URL}/auth/refresh`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...partnerHeaders(),
+            ...(browser ? browserHeaders : {}),
+          },
+          body: JSON.stringify(browser ? {} : { refresh }),
+          credentials: "same-origin",
+          cache: "no-store",
+        });
       const locks = browser ? navigator.locks : undefined;
-      let response = locks ? await locks.request("kriyo-browser-refresh", request) : await request();
-      if (browser && !locks && response.status === 401 && version === sessionVersion) {
+      let response = locks
+        ? await locks.request("kriyo-browser-refresh", request)
+        : await request();
+      if (
+        browser &&
+        !locks &&
+        response.status === 401 &&
+        version === sessionVersion
+      ) {
         // Another tab can have rotated the shared cookie just as this request started.
-        await new Promise(resolve => window.setTimeout(resolve, 300));
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
         if (version !== sessionVersion || !hasBrowserSession()) return null;
         response = await request();
       }
-      if (version !== sessionVersion || (browser && !hasBrowserSession())) return null;
+      if (version !== sessionVersion || (browser && !hasBrowserSession()))
+        return null;
       if (!response.ok) {
         if ([400, 401, 403].includes(response.status)) expireSession();
         return null;
       }
-      const data = await response.json() as { access?: string; refresh?: string; browser_session?: boolean };
+      const data = (await response.json()) as {
+        access?: string;
+        refresh?: string;
+        browser_session?: boolean;
+      };
       if (version !== sessionVersion) return null;
-      if (!data.access) { expireSession(); return null; }
+      if (!data.access) {
+        expireSession();
+        return null;
+      }
       if (browser) memoryAccess = data.access;
       else {
         authStorage.setItem("kriyopay_access", data.access);
@@ -156,7 +239,13 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
     if (method !== "GET") recentReads.clear();
     return response;
   }
-  const key = JSON.stringify([partnerKey(), path, workspaceKey(), activeBranchId(), accessToken()]);
+  const key = JSON.stringify([
+    partnerKey(),
+    path,
+    workspaceKey(),
+    activeBranchId(),
+    accessToken(),
+  ]);
   const now = Date.now();
   for (const [cacheKey, entry] of recentReads) {
     if (entry.expiresAt <= now) recentReads.delete(cacheKey);
@@ -210,15 +299,34 @@ async function performFetch(path: string, init: RequestInit) {
   };
   try {
     const token = accessToken();
-    const first = await fetch(`${API_URL}${path}`, { ...init, headers: makeHeaders(token), cache: "no-store" });
-    if (first.status === 403 && path !== "/auth/me") window.dispatchEvent(new Event("kriyopay:access-check"));
-    if (requestVersion !== sessionVersion || first.status !== 401 || (!hasBrowserSession() && !accessToken() && !refreshToken())) return first;
-    const refreshed = accessToken() !== token && accessToken() ? accessToken() : await refreshAccessToken();
+    const first = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: makeHeaders(token),
+      cache: "no-store",
+    });
+    if (first.status === 403 && path !== "/auth/me")
+      window.dispatchEvent(new Event("kriyopay:access-check"));
+    if (
+      requestVersion !== sessionVersion ||
+      first.status !== 401 ||
+      (!hasBrowserSession() && !accessToken() && !refreshToken())
+    )
+      return first;
+    const refreshed =
+      accessToken() !== token && accessToken()
+        ? accessToken()
+        : await refreshAccessToken();
     if (!refreshed || requestVersion !== sessionVersion) return first;
-    const retry = await fetch(`${API_URL}${path}`, { ...init, headers: makeHeaders(refreshed), cache: "no-store" });
+    const retry = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: makeHeaders(refreshed),
+      cache: "no-store",
+    });
     if (retry.status === 401) expireSession();
     return retry;
   } catch {
-    throw new Error(`Cannot reach the KriyoConnect API at ${API_URL}. Start KriyoConnect with start-dev.ps1 and check that its backend address matches this URL. If it is already running, check its logs and CORS settings.`);
+    throw new Error(
+      `Cannot reach the KriyoConnect API at ${API_URL}. Start KriyoConnect with start-dev.ps1 and check that its backend address matches this URL. If it is already running, check its logs and CORS settings.`,
+    );
   }
 }

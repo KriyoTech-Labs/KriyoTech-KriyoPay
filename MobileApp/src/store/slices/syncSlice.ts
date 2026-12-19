@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface SyncState {
   pendingCount: number;
@@ -32,10 +32,15 @@ const initialState: SyncStateFull = {
 };
 
 const syncSlice = createSlice({
-  name: 'sync',
+  name: "sync",
   initialState,
   reducers: {
-    addPendingAction: (state, action: PayloadAction<Omit<PendingAction, 'id' | 'timestamp' | 'retries'>>) => {
+    addPendingAction: (
+      state,
+      action: PayloadAction<
+        Omit<PendingAction, "id" | "timestamp" | "retries">
+      >,
+    ) => {
       const actionItem: PendingAction = {
         ...action.payload,
         id: Math.random().toString(36).substr(2, 9),
@@ -46,11 +51,15 @@ const syncSlice = createSlice({
       state.pendingCount = state.pendingActions.length;
     },
     removePendingAction: (state, action: PayloadAction<string>) => {
-      state.pendingActions = state.pendingActions.filter(a => a.id !== action.payload);
+      state.pendingActions = state.pendingActions.filter(
+        (a) => a.id !== action.payload,
+      );
       state.pendingCount = state.pendingActions.length;
     },
     incrementRetries: (state, action: PayloadAction<string>) => {
-      const actionItem = state.pendingActions.find(a => a.id === action.payload);
+      const actionItem = state.pendingActions.find(
+        (a) => a.id === action.payload,
+      );
       if (actionItem) {
         actionItem.retries += 1;
       }

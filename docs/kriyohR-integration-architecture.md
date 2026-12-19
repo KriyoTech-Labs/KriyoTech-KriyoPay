@@ -182,4 +182,3 @@ Start with **KriyoHR product entitlement/pricing + employee directory/profile + 
 3. Initial workflow scope: recommended first slice above, with recruitment and advanced performance later.
 4. Which current driver roles are employees and which driver salary components belong to HR payroll.
 5. Which existing KriyoHR tenant data is production/customer data versus development/demo data.
-

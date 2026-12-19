@@ -47,7 +47,14 @@
     ".next-ui-audit/types/**/*.ts",
     ".next-analytics-verify/types/**/*.ts",
     ".next-mantis-e2e/types/**/*.ts",
-    ".next-mantis-prod/types/**/*.ts",
+    ".next-mantis-prod/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx", "src/features/contracts/**"]
+  "exclude": [
+    "node_modules",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "src/features/contracts/**"
+  ]
 }

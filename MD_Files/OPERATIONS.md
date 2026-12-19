@@ -21,6 +21,7 @@ Jobs should be idempotent and retry transient failures with bounded backoff. Per
 ## Data and support
 
 Support access is time-bound and audited. Export logs should contain job and tenant IDs without document contents. Remove tenant data only through an approved retention workflow that preserves records required by contract or law.
+
 # Webhook delivery operations
 
 The app writes webhook events to a tenant-scoped delivery outbox. To send due deliveries and process retries, schedule `python manage.py deliver_webhooks --limit 100` every minute using the host scheduler or a managed worker. The command is safe to run repeatedly; receivers should deduplicate on event ID because retries are at-least-once. After six failed attempts a delivery is marked `FAILED`; inspect delivery records in the API and correct/reactivate the endpoint before operational replay tooling is added.

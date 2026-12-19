@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface User {
   id: string;
@@ -27,7 +27,7 @@ const initialState: AuthState = {
 };
 
 const authSlice = createSlice({
-  name: 'auth',
+  name: "auth",
   initialState,
   reducers: {
     loginStart: (state) => {
@@ -56,7 +56,10 @@ const authSlice = createSlice({
         state.user = { ...state.user, ...action.payload };
       }
     },
-    setToken: (state, action: PayloadAction<{ token: string; refreshToken: string }>) => {
+    setToken: (
+      state,
+      action: PayloadAction<{ token: string; refreshToken: string }>,
+    ) => {
       if (state.user) {
         state.user.token = action.payload.token;
         state.user.refreshToken = action.payload.refreshToken;

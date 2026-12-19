@@ -71,7 +71,12 @@ it("opens the service record linked from a work order and saves repair notes whe
   const makeMaintenanceResponse = () => ({
     results: [repair, other],
     breakdowns: repairReturned ? [] : [repair],
-    counts: { total: 2, breakdown: repairReturned ? 0 : 1, soon: 0, overdue: 0 },
+    counts: {
+      total: 2,
+      breakdown: repairReturned ? 0 : 1,
+      soon: 0,
+      overdue: 0,
+    },
     count: 2,
     today: "2025-06-19",
     due_soon_through: "2025-06-26",
@@ -98,7 +103,10 @@ it("opens the service record linked from a work order and saves repair notes whe
     if (path.startsWith("/fleet/maintenance")) {
       const url = new URL(path, "http://localhost");
       const recordParam = url.searchParams.get("record");
-      const response = recordParam === repair.id ? makeFilteredResponse() : makeMaintenanceResponse();
+      const response =
+        recordParam === repair.id
+          ? makeFilteredResponse()
+          : makeMaintenanceResponse();
       return Response.json(response);
     }
     throw new Error(`Unexpected request to ${path}`);
@@ -113,7 +121,10 @@ it("opens the service record linked from a work order and saves repair notes whe
   expect(history.queryByText(other.description)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   // Wait for the table to show the second record
-  await waitFor(() => expect(screen.getByText(other.description)).toBeTruthy(), { timeout: 10000 });
+  await waitFor(
+    () => expect(screen.getByText(other.description)).toBeTruthy(),
+    { timeout: 10000 },
+  );
 
   const queueName = "Trucks awaiting repair";
   const queueHeading = screen.getByText(queueName);

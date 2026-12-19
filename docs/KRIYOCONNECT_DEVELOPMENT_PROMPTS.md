@@ -6,7 +6,7 @@ Use one prompt at a time. The supporting inventory, source evidence and verifica
 
 ## Prompt 0 — Corrected master prompt: inspect and plan
 
-~~~text
+```text
 Act as the architect and engineer for the existing KriyoConnect repository. Audit the current implementation, compare it with the requested financial/AI capabilities and propose the next small implementation stage. Do not implement application changes in this task.
 
 Use the actual stack: Next.js 14, React 18, TypeScript, MUI/MUI X, Django REST Framework, PostgreSQL, SimpleJWT, Celery and Redis. Verify installed versions from manifests. Do not replace the backend with FastAPI or build React Native without a separate requirement.
@@ -29,13 +29,13 @@ Create or update:
 - docs/KRIYOCONNECT_IMPLEMENTATION_PLAN.md
 
 Prioritize financial correctness and access controls before AI. For the next stage list affected files, services/models/migrations/APIs, dependencies, cost, acceptance tests, risks and exclusions. Present the plan for review and stop before major feature development.
-~~~
+```
 
 ## Prompt 1 — Fix foundation defects first
 
 **Recommended next implementation task.**
 
-~~~text
+```text
 Implement a focused financial-reliability repair stage in KriyoConnect's existing Django/PostgreSQL and Next.js/MUI codebase.
 
 Read docs/KRIYOCONNECT_PROMPT_COMPARISON.md and verify R1–R5 before editing. Reuse existing services and UI patterns. Do not add AI features, replace working workflows or mix subscription billing with workspace supplier payments.
@@ -52,11 +52,11 @@ Use additive, backward-compatible migrations where needed. Preserve processed re
 Add regression tests for enqueue failure/redelivery, duplicate webhook processing, concurrent refund reservations, ambiguous provider timeout, late/out-of-order refund events, approved note-adjusted balances, mixed-type candidate ties, invalid identifiers and concurrent matching. Use mocked provider transport and synthetic records; never call live payment/refund APIs.
 
 Run locking tests on isolated PostgreSQL. If unavailable, clearly leave that acceptance gate open. Report exact changed files, migration commands, test results and unresolved limitations.
-~~~
+```
 
 ## Prompt 2 — Add financial source provenance and settlement import foundations
 
-~~~text
+```text
 Extend the existing KriyoConnect financial models after foundation checks pass. Keep the Next.js/MUI frontend, Django/PostgreSQL backend and existing payment APIs.
 
 First inspect bank imports, supplier payments, fleet collections/payments, subscription billing and ERP staging. Define explicit source account and currency for records that can be reconciled. Preserve original references, source IDs, source date/time semantics, file hashes and authorized source-file access.
@@ -73,11 +73,11 @@ Start with reviewed CSV/XLSX settlement/refund-report imports. Reuse existing pa
 Implement import batches, source provenance, file/record idempotency, row-level errors, conflict review and auditable corrections/reversals. Do not silently overwrite verified financial facts. Leave live provider API ingestion disabled until account credentials and access policy are configured.
 
 Acceptance: repeated imports do not duplicate facts; foreign tenant/account data is inaccessible; invalid or oversized input does not partially post; component arithmetic is verifiable; currencies cannot be silently mixed; original evidence remains accessible only to authorized users. Add migrations and isolated tests. No live gateway operations.
-~~~
+```
 
 ## Prompt 3 — Extend smart reconciliation and reviewer feedback
 
-~~~text
+```text
 Improve the existing KriyoConnect BankReconciliation workflow; do not create a second matching application. Use Django services, PostgreSQL transactions and the current MUI reconciliation center.
 
 Inspect phase3/views.py, phase3/models.py, payments/services.py and the completed foundation/provenance changes. Preserve supplier-payment, customer-collection and driver-salary-payment support.
@@ -93,11 +93,11 @@ Add one-to-many/many-to-one allocation support only where account/currency/prove
 Add server-side pagination/filtering with total counts. Existing UI slices of 500 bank rows or 200 payments must not be used for all-record totals.
 
 Test missing/varied references, competing equal-score candidates, duplicates, cross-tenant/account/currency access, retries, stale state, reversals, supported group matches and PostgreSQL races. Measure precision, recall, false-match, unmatched and manual-review rates with dataset size and labeling method. Do not claim production accuracy from synthetic fixtures.
-~~~
+```
 
 ## Prompt 4 — Build a read-only finance copilot
 
-~~~text
+```text
 Add a small read-only finance assistant to the existing KriyoConnect Next.js/MUI and Django application. Reuse existing provider configuration where appropriate; the invoice-review suggestion screen is not already a general finance copilot.
 
 Start with allowlisted query services for unmatched bank transactions, outstanding invoices, pending approvals, recorded payments and invoice discrepancies. Add settlement questions only when authorized settlement ingestion actually exists.
@@ -111,11 +111,11 @@ Return scope, as-of timestamp, amounts/currency, authorized supporting record li
 Treat prompts, bank descriptions and documents as untrusted. Expose no tools for refunds, payments, approvals, editing verified records, sending messages or other side effects. Audit tool names, result scope and model/version metadata without retaining unnecessary raw sensitive prompts.
 
 Use existing MUI patterns. Do not add a vector database for the initial release. Test prompt injection, cross-tenant/branch queries, forbidden tool access, decimal totals, incomplete records, stale data labeling, provider outage and evidence grounding against authoritative database results. Report costs and limitations.
-~~~
+```
 
 ## Prompt 5 — Extend financial documents and related-record investigation
 
-~~~text
+```text
 Extend KriyoConnect's existing uploads, invoice extraction, bank/procurement imports, ERP staging and exception workflows. Do not rebuild them.
 
 Select one unsupported financial document format based on actual customer samples. Define fields and validation before implementing. Reuse CSV/XLSX parsers for tables; prefer text-PDF extraction before OCR. Add OCR or LLM processing only when needed, configured and approved for the data involved. Keep manual correction.
@@ -129,11 +129,11 @@ Use existing relational links for a bounded investigation view from invoice to P
 Allow evidence collection, discrepancy explanation drafts, report drafts and follow-up drafts through allowlisted services. Reuse human approval and notifications. Do not automatically send messages, change verified records or move money.
 
 Add malformed-file, parser accuracy, injection, tenancy, duplicate/retry and correction-history tests. Document unsupported formats and sample coverage.
-~~~
+```
 
 ## Prompt 6 — Add explainable discrepancy rules; gate ML on data readiness
 
-~~~text
+```text
 Improve KriyoConnect's financial investigations using the actual imported and reconciled records. Start with deterministic alerts rather than an unvalidated fraud model.
 
 For each rule define source records, exact calculation, expected condition, reason code, severity and recommended next step. Reuse exceptions/notifications where appropriate; justify any new discrepancy-case model.
@@ -147,11 +147,11 @@ Capture reviewed labels separately from model suggestions. Assess sample volume,
 For each AI proposal record: problem, inputs, outputs/confidence semantics, baseline, evaluation set, metric, operating cost, failure modes, human review and implement/defer/reject decision. Forecasting and calibrated risk probabilities remain deferred when data is insufficient. Do not retrain automatically from every reviewer click.
 
 Add rule/evidence/authorization tests. Publish evaluation results and limitations. No vector database, graph infrastructure or model-serving platform without a demonstrated need.
-~~~
+```
 
 ## Prompt 7 — Complete client-pilot readiness and measure performance
 
-~~~text
+```text
 Harden the existing KriyoConnect stack for a controlled client pilot. Reuse current CI, configuration and operational conventions. Local precompiled next start is not an internet production deployment.
 
 Verify and address:
@@ -168,7 +168,7 @@ Verify and address:
 Measure representative cold/warm navigation and API latency using synthetic data. Record payload size, query counts and p50/p95 results against a reproducible baseline. Do not equate a successful build with faster clicks.
 
 List acceptance gates and operational owners. Do not alter normal client records or call live financial APIs. Prepare deployment changes for review before exposing services or changing production access/security settings. Report completed, blocked and deferred work separately.
-~~~
+```
 
 ## Recommended sequence
 

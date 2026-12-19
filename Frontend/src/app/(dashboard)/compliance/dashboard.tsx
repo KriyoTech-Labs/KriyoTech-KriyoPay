@@ -133,100 +133,107 @@ export default function ComplianceDashboard() {
   const [drivers, setDrivers] = useState<DriverLicenseRow[]>([]);
   const [driverLoading, setDriverLoading] = useState(false);
 
-    const loadEwayBills = useCallback(async () => {
-        setEwayLoading(true);
-        try {
-            const res = await apiFetch("/compliance/eway-bills");
-            if (res.ok) {
-                const data = await res.json();
-                setEwayBills(data.results || []);
-            }
-        } catch (e) {
-            console.error("Failed to load E-Way Bills:", e);
-        } finally {
-            setEwayLoading(false);
-        }
-    }, []);
+  const loadEwayBills = useCallback(async () => {
+    setEwayLoading(true);
+    try {
+      const res = await apiFetch("/compliance/eway-bills");
+      if (res.ok) {
+        const data = await res.json();
+        setEwayBills(data.results || []);
+      }
+    } catch (e) {
+      console.error("Failed to load E-Way Bills:", e);
+    } finally {
+      setEwayLoading(false);
+    }
+  }, []);
 
-    const loadEinvoices = useCallback(async () => {
-        setEinvoiceLoading(true);
-        try {
-            const res = await apiFetch("/compliance/einvoices");
-            if (res.ok) {
-                const data = await res.json();
-                setEinvoices(data.results || []);
-            }
-        } catch (e) {
-            console.error("Failed to load E-Invoices:", e);
-        } finally {
-            setEinvoiceLoading(false);
-        }
-    }, []);
+  const loadEinvoices = useCallback(async () => {
+    setEinvoiceLoading(true);
+    try {
+      const res = await apiFetch("/compliance/einvoices");
+      if (res.ok) {
+        const data = await res.json();
+        setEinvoices(data.results || []);
+      }
+    } catch (e) {
+      console.error("Failed to load E-Invoices:", e);
+    } finally {
+      setEinvoiceLoading(false);
+    }
+  }, []);
 
-    const loadGSTR2B = useCallback(async () => {
-        setGstr2bLoading(true);
-        try {
-            const res = await apiFetch(`/compliance/gstr2b?period=${gstr2bPeriod}`);
-            if (res.ok) {
-                const data = await res.json();
-                setGstr2bMismatches(data.missing_in_gstr2b || []);
-            }
-        } catch (e) {
-            console.error("Failed to load GSTR-2B:", e);
-        } finally {
-            setGstr2bLoading(false);
-        }
-    }, [gstr2bPeriod]);
+  const loadGSTR2B = useCallback(async () => {
+    setGstr2bLoading(true);
+    try {
+      const res = await apiFetch(`/compliance/gstr2b?period=${gstr2bPeriod}`);
+      if (res.ok) {
+        const data = await res.json();
+        setGstr2bMismatches(data.missing_in_gstr2b || []);
+      }
+    } catch (e) {
+      console.error("Failed to load GSTR-2B:", e);
+    } finally {
+      setGstr2bLoading(false);
+    }
+  }, [gstr2bPeriod]);
 
-    const loadVehicles = useCallback(async () => {
-        setVehicleLoading(true);
-        try {
-            const res = await apiFetch("/compliance/vehicles");
-            if (res.ok) {
-                const data = await res.json();
-                setVehicles(data.results || []);
-            }
-        } catch (e) {
-            console.error("Failed to load vehicles:", e);
-        } finally {
-            setVehicleLoading(false);
-        }
-    }, []);
+  const loadVehicles = useCallback(async () => {
+    setVehicleLoading(true);
+    try {
+      const res = await apiFetch("/compliance/vehicles");
+      if (res.ok) {
+        const data = await res.json();
+        setVehicles(data.results || []);
+      }
+    } catch (e) {
+      console.error("Failed to load vehicles:", e);
+    } finally {
+      setVehicleLoading(false);
+    }
+  }, []);
 
-    const loadDrivers = useCallback(async () => {
-        setDriverLoading(true);
-        try {
-            const res = await apiFetch("/compliance/drivers");
-            if (res.ok) {
-                const data = await res.json();
-                setDrivers(data.results || []);
-            }
-        } catch (e) {
-            console.error("Failed to load drivers:", e);
-        } finally {
-            setDriverLoading(false);
-        }
-    }, []);
+  const loadDrivers = useCallback(async () => {
+    setDriverLoading(true);
+    try {
+      const res = await apiFetch("/compliance/drivers");
+      if (res.ok) {
+        const data = await res.json();
+        setDrivers(data.results || []);
+      }
+    } catch (e) {
+      console.error("Failed to load drivers:", e);
+    } finally {
+      setDriverLoading(false);
+    }
+  }, []);
 
-    useEffect(() => {
-        switch (activeTab) {
-            case "eway":
-                void loadEwayBills();
-                break;
-            case "einvoice":
-                void loadEinvoices();
-                break;
-            case "gstr2b":
-                void loadGSTR2B();
-                break;
-            case "vehicle":
-                void loadVehicles();
-                break;
-            case "driver":
-                void loadDrivers();
-                break;
-        }
-    }, [activeTab, loadEwayBills, loadEinvoices, loadGSTR2B, loadVehicles, loadDrivers]);
+  useEffect(() => {
+    switch (activeTab) {
+      case "eway":
+        void loadEwayBills();
+        break;
+      case "einvoice":
+        void loadEinvoices();
+        break;
+      case "gstr2b":
+        void loadGSTR2B();
+        break;
+      case "vehicle":
+        void loadVehicles();
+        break;
+      case "driver":
+        void loadDrivers();
+        break;
+    }
+  }, [
+    activeTab,
+    loadEwayBills,
+    loadEinvoices,
+    loadGSTR2B,
+    loadVehicles,
+    loadDrivers,
+  ]);
 
   async function verifyVehicle(registrationNumber: string) {
     try {
@@ -273,7 +280,15 @@ export default function ComplianceDashboard() {
   function getStatusBadge(status: string) {
     const variants: Record<
       string,
-      "default" | "success" | "warning" | "error" | "info" | "pending" | "processing" | "completed" | "failed"
+      | "default"
+      | "success"
+      | "warning"
+      | "error"
+      | "info"
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
     > = {
       VALID: "success",
       EXPIRING: "warning",
@@ -284,7 +299,11 @@ export default function ComplianceDashboard() {
       "N/A": "default",
     };
     return (
-      <StatusBadge label={t(status)} variant={variants[status] || "default"} size="small" />
+      <StatusBadge
+        label={t(status)}
+        variant={variants[status] || "default"}
+        size="small"
+      />
     );
   }
 
@@ -372,7 +391,13 @@ export default function ComplianceDashboard() {
               <tab.icon size={16} />
               <span>{tab.label}</span>
               {tab.badge > 0 && (
-                <span className="ml-1"><StatusBadge label={String(tab.badge)} variant="error" size="small" /></span>
+                <span className="ml-1">
+                  <StatusBadge
+                    label={String(tab.badge)}
+                    variant="error"
+                    size="small"
+                  />
+                </span>
               )}
             </UiTab>
           ))}
@@ -844,9 +869,17 @@ export default function ComplianceDashboard() {
                         </UiTd>
                         <UiTd className="px-4 py-3">
                           {row.issues.length > 0 ? (
-                            <StatusBadge label={`${row.issues.length} issue(s)`} variant="error" size="small" />
+                            <StatusBadge
+                              label={`${row.issues.length} issue(s)`}
+                              variant="error"
+                              size="small"
+                            />
                           ) : (
-                            <StatusBadge label={t("OK")} variant="success" size="small" />
+                            <StatusBadge
+                              label={t("OK")}
+                              variant="success"
+                              size="small"
+                            />
                           )}
                         </UiTd>
                         <UiTd className="px-4 py-3">

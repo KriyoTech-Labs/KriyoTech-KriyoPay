@@ -139,7 +139,13 @@ export default function EmailIntakePage() {
     setNotice("");
     let redirecting = false;
     try {
-      if (action === "disconnect" && !await confirm("Disconnect this Gmail inbox from the workspace? Previously imported invoices will stay in KriyoConnect.")) return;
+      if (
+        action === "disconnect" &&
+        !(await confirm(
+          "Disconnect this Gmail inbox from the workspace? Previously imported invoices will stay in KriyoConnect.",
+        ))
+      )
+        return;
       if (action === "connect") {
         const response = await apiFetch("/google/gmail", {
           method: "POST",

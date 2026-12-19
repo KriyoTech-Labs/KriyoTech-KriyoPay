@@ -1,12 +1,27 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, useRef, useEffect, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  ReactNode,
+} from "react";
 import { ConfirmDialog, AlertDialog } from "@/mantis/components/ConfirmDialog";
 
 interface DialogContextType {
   confirm: (message: string, options?: ConfirmOptions) => Promise<boolean>;
-  input: (message: string, initial?: string, options?: InputOptions) => Promise<string | null>;
-  notice: (message: string, severity?: "success" | "error" | "warning" | "info") => void;
+  input: (
+    message: string,
+    initial?: string,
+    options?: InputOptions,
+  ) => Promise<string | null>;
+  notice: (
+    message: string,
+    severity?: "success" | "error" | "warning" | "info",
+  ) => void;
 }
 
 interface ConfirmOptions {
@@ -44,49 +59,63 @@ interface PendingNotice {
 const DialogContext = createContext<DialogContextType | null>(null);
 
 export function DialogProvider({ children }: { children: ReactNode }) {
-  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
+    null,
+  );
   const [pendingInput, setPendingInput] = useState<PendingInput | null>(null);
   const [notices, setNotices] = useState<PendingNotice[]>([]);
   const noticeIdRef = useRef(0);
 
-  const confirm = useCallback((message: string, options: ConfirmOptions = {}) => {
-    return new Promise<boolean>((resolve) => {
-      setPendingConfirm({
-        message,
-        options: {
-          title: options.title ?? "Confirm action",
-          confirmLabel: options.confirmLabel ?? "Confirm",
-          cancelLabel: options.cancelLabel ?? "Cancel",
-          variant: options.variant ?? "primary",
-        },
-        resolve,
+  const confirm = useCallback(
+    (message: string, options: ConfirmOptions = {}) => {
+      return new Promise<boolean>((resolve) => {
+        setPendingConfirm({
+          message,
+          options: {
+            title: options.title ?? "Confirm action",
+            confirmLabel: options.confirmLabel ?? "Confirm",
+            cancelLabel: options.cancelLabel ?? "Cancel",
+            variant: options.variant ?? "primary",
+          },
+          resolve,
+        });
       });
-    });
-  }, []);
+    },
+    [],
+  );
 
-  const input = useCallback((message: string, initial = "", options: InputOptions = {}) => {
-    return new Promise<string | null>((resolve) => {
-      setPendingInput({
-        message,
-        initial,
-        options: {
-          title: options.title ?? "Enter details",
-          confirmLabel: options.confirmLabel ?? "Continue",
-          cancelLabel: options.cancelLabel ?? "Cancel",
-        },
-        resolve,
+  const input = useCallback(
+    (message: string, initial = "", options: InputOptions = {}) => {
+      return new Promise<string | null>((resolve) => {
+        setPendingInput({
+          message,
+          initial,
+          options: {
+            title: options.title ?? "Enter details",
+            confirmLabel: options.confirmLabel ?? "Continue",
+            cancelLabel: options.cancelLabel ?? "Cancel",
+          },
+          resolve,
+        });
       });
-    });
-  }, []);
+    },
+    [],
+  );
 
-  const notice = useCallback((message: string, severity: "success" | "error" | "warning" | "info" = "error") => {
-    const id = ++noticeIdRef.current;
-    setNotices((prev) => [...prev, { id, message, severity }]);
-    // Auto-remove after 5 seconds
-    setTimeout(() => {
-      setNotices((prev) => prev.filter((n) => n.id !== id));
-    }, 5000);
-  }, []);
+  const notice = useCallback(
+    (
+      message: string,
+      severity: "success" | "error" | "warning" | "info" = "error",
+    ) => {
+      const id = ++noticeIdRef.current;
+      setNotices((prev) => [...prev, { id, message, severity }]);
+      // Auto-remove after 5 seconds
+      setTimeout(() => {
+        setNotices((prev) => prev.filter((n) => n.id !== id));
+      }, 5000);
+    },
+    [],
+  );
 
   const handleConfirmClose = useCallback(() => {
     setPendingConfirm((prev) => {

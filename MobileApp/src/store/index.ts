@@ -1,11 +1,11 @@
-import { configureStore } from '@reduxjs/toolkit';
-import authSlice from './slices/authSlice';
-import tripsSlice from './slices/tripsSlice';
-import vehiclesSlice from './slices/vehiclesSlice';
-import driversSlice from './slices/driversSlice';
-import expensesSlice from './slices/expensesSlice';
-import syncSlice from './slices/syncSlice';
-import settingsSlice from './slices/settingsSlice';
+import { configureStore } from "@reduxjs/toolkit";
+import authSlice from "./slices/authSlice";
+import tripsSlice from "./slices/tripsSlice";
+import vehiclesSlice from "./slices/vehiclesSlice";
+import driversSlice from "./slices/driversSlice";
+import expensesSlice from "./slices/expensesSlice";
+import syncSlice from "./slices/syncSlice";
+import settingsSlice from "./slices/settingsSlice";
 
 export const store = configureStore({
   reducer: {
@@ -20,7 +20,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE'],
+        ignoredActions: ["persist/PERSIST", "persist/REHYDRATE"],
       },
     }),
 });
