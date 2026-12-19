@@ -125,13 +125,7 @@ export function FleetLiveMap({
           Math.max(...plotted.map((point) => point.longitude))) /
         2,
     };
-    // Coordinates are primitive values; updating the list refreshes the projection.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    vehicles
-      .map((vehicle) => `${vehicle.latitude},${vehicle.longitude}`)
-      .join("|"),
-  ]);
+  }, [plotted]);
   const {
     viewport,
     origin,

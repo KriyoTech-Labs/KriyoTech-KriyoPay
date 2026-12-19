@@ -5,7 +5,7 @@ import { useLanguage, translateLabel } from "@/components/language-provider";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { UiAlert, UiBox, UiButton, UiH1, UiH2, UiInput, UiLabel, UiSection, UiSelect, UiSmall, UiSpan, UiStrong, UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd, UiText } from "@/components/admin/admin-ui";
 import { apiFetch } from "@/lib/api";
-import { Search, Filter, ChevronUp, ChevronDown, TrendingUp, Users, Truck, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Eye, PauseCircle, RotateCcw, DollarSign, Activity, Download } from "lucide-react";
+import { Search, Filter, ChevronUp, ChevronDown, TrendingUp, Users, Truck, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, Eye, PauseCircle, RotateCcw, DollarSign, Activity, Download, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Company = {
@@ -400,7 +400,7 @@ export default function CompaniesDashboardPage() {
                 <Dialog open onOpenChange={next => { if (!next) { setGrantKriyohrOpen(false); setActionCompany(null); setActionType(null); } }}>
                     <DialogContent className="max-w-sm">
                         <DialogHeader>
-                            <DialogTitle>{t("Grant KriyoHR Trial to {name}", { name: actionCompany?.name })}</DialogTitle>
+                            <DialogTitle>{t("Grant KriyoHR Trial to {name}", { name: actionCompany?.name ?? "" })}</DialogTitle>
                             <DialogDescription>{t("Select trial duration and provide a reason for the grant.")}</DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4 p-4">

@@ -137,11 +137,6 @@ export function ReconciliationWorkspace() {
     loadOverview();
   }, []);
 
-  // Load matches when filters/page change
-  useEffect(() => {
-    loadMatches();
-  }, [page, pageSize, filters, search, revision]);
-
   const loadOverview = async () => {
     try {
       setLoading(true);
@@ -154,7 +149,7 @@ export function ReconciliationWorkspace() {
     }
   };
 
-  const loadMatches = async () => {
+  const loadMatches = useCallback(async () => {
     setMatchesLoading(true);
     try {
       const params = new URLSearchParams();
@@ -174,7 +169,12 @@ export function ReconciliationWorkspace() {
     } finally {
       setMatchesLoading(false);
     }
-  };
+  }, [page, pageSize, filters, search]);
+
+  // Load matches when filters/page change
+  useEffect(() => {
+    loadMatches();
+  }, [loadMatches, revision]);
 
   const handleOpenMatch = (match: ReconciliationMatch) => {
     setSelectedMatch(match);

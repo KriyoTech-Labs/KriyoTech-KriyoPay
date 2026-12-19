@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useAdminIdentity } from "@/components/admin/admin-context";
 import { useLanguage } from "@/components/language-provider";
 import { apiFetch } from "@/lib/api";
-import { RefreshCw, Server, KeyRound, Webhook, ListChecks, HeartPulse } from "lucide-react";
+import { RefreshCw, Server, KeyRound, Webhook, ListChecks, HeartPulse, ArrowRight } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 const statuses = {
   healthy: { label: "Healthy", color: "border-emerald-200 bg-emerald-50 text-emerald-800" },
@@ -23,7 +25,7 @@ type HealthCheck = {
   checked_at: string;
 };
 
-const featuresMap: Record<string, { name: string; icon: React.ComponentType; activity?: string }> = {
+const featuresMap: Record<string, { name: string; icon: LucideIcon; activity?: string }> = {
   api: { name: "API", icon: Server },
   sign_in: { name: "Sign-in", icon: KeyRound, activity: "Last successful staff sign-in" },
   payment_webhooks: { name: "Payment webhooks", icon: Webhook, activity: "Last processed webhook" },
@@ -39,27 +41,37 @@ function useFeaturesHealth(revision = 0) {
   const [checks, setChecks] = useState<HealthCheck[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     if (!canView) return;
-    return setInterval(async () => {
+    let active = true;
+    const load = async () => {
       setLoading(true);
       try {
         const response = await apiFetch("/admin/operations/features-health", { cache: "no-store" });
         if (!response.ok) throw new Error();
         const data: { checks: HealthCheck[] } = await response.json();
         if (!Array.isArray(data.checks)) throw new Error();
-        setChecks(data.checks);
-        setFailed(false);
+        if (active) {
+          setChecks(data.checks);
+          setFailed(false);
+        }
       } catch {
-        setFailed(true);
+        if (active) setFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    }, 60000);
-  }, [canView, revision]);
+    };
+    void load();
+    const interval = setInterval(load, 60000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [canView, revision, refreshKey]);
 
-  return { canView, checks, loading, failed };
+  return { canView, checks, loading, failed, refresh: () => setRefreshKey(key => key + 1) };
 }
 
 export function FeaturesHealthAttention({ revision }: { revision: number }) {
@@ -103,7 +115,7 @@ export function FeaturesHealthAttention({ revision }: { revision: number }) {
 
 export function AdminFeaturesHealth() {
   const { t } = useLanguage();
-  const { canView, checks, loading, failed } = useFeaturesHealth();
+  const { canView, checks, loading, failed, refresh } = useFeaturesHealth();
 
   if (!canView) {
     return <p role="alert" className="text-sm text-muted-foreground">{t("Features Health requires Super Admin access.")}</p>;

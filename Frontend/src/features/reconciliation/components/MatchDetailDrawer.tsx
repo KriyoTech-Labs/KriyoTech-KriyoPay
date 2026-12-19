@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Box,
   Typography,
@@ -77,13 +77,7 @@ export function MatchDetailDrawer({ match, open, onClose, onDecision }: MatchDet
   const [decisionDialog, setDecisionDialog] = useState<{ open: boolean; decision: ReconciliationMatch["decision"] }>({ open: false, decision: "APPROVED" });
   const [decisionNote, setDecisionNote] = useState("");
 
-  useEffect(() => {
-    if (match?.id && open) {
-      loadCandidates();
-    }
-  }, [match?.id, open]);
-
-  const loadCandidates = async () => {
+  const loadCandidates = useCallback(async () => {
     if (!match?.invoice) return;
     setCandidatesLoading(true);
     try {
@@ -94,7 +88,13 @@ export function MatchDetailDrawer({ match, open, onClose, onDecision }: MatchDet
     } finally {
       setCandidatesLoading(false);
     }
-  };
+  }, [match?.invoice]);
+
+  useEffect(() => {
+    if (match?.id && open) {
+      loadCandidates();
+    }
+  }, [match?.id, open, loadCandidates]);
 
   const handleDecision = (decision: ReconciliationMatch["decision"]) => {
     setDecisionDialog({ open: true, decision });
