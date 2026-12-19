@@ -1709,7 +1709,7 @@ export default function BankReconciliationPage() {
                 fullWidth
                 multiline
                 minRows={2}
-                inputProps={{ maxLength: 500 }}
+                InputProps={{ maxLength: 500 }}
                 sx={{ my: 2 }}
               />
               <FormControlLabel
