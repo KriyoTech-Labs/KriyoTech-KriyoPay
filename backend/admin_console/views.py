@@ -346,7 +346,11 @@ class CompanyDashboard(APIView):
             
             # Counts
             member_count=Count("memberships", filter=Q(memberships__is_active=True)),
-            vehicle_count=Count("fleet_vehicles", filter=Q(fleet_vehicles__is_active=True), distinct=True),
+            vehicle_count=Subquery(
+                Tenant.objects.filter(pk=OuterRef("pk")).annotate(
+                    vcount=Count("fleet_vehicles", filter=Q(fleet_vehicles__is_active=True))
+                ).values("vcount")[:1]
+            ),
             
             # Payment metrics
             total_paid=Sum("admin_payments__amount", filter=Q(admin_payments__status="PAID")),
