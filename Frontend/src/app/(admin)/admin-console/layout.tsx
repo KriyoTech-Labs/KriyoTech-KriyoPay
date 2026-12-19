@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Building2, ChevronRight, CreditCard, HeartPulse, LayoutDashboard, LogOut, Menu, Package, Palette, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { Activity, Building2, ChevronRight, CreditCard, HeartPulse, LayoutDashboard, ListChecks, LogOut, Menu, Package, Palette, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, UsersRound, UserCheck } from "lucide-react";
 import { Alert, Avatar, Box, Button, Chip, CssBaseline, Dialog, DialogContent, DialogTitle, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useLanguage } from "@/components/language-provider";
 import { LanguagePicker } from "@/components/language-picker";
@@ -23,19 +23,21 @@ const navigation = [
   { label: "Companies", href: "/admin-console/companies", icon: Building2, group: "Workspace", description: "Onboarding, access and company accounts" },
   { label: "White Label", href: "/admin-console/white-label", icon: Palette, group: "Workspace", description: "Branding, domains and partner configuration" },
   { label: "Plans & features", href: "/admin-console/plans", icon: Package, group: "Workspace", description: "Kriyo Products, pricing, limits, and access", keywords: iconProducts.map(product => product.name) },
+  { label: "KriyoHR Dashboard", href: "/admin-console/kriyohr-dashboard", icon: UserCheck, group: "Workspace", description: "HRMS clients, subscriptions and collected revenue" },
   { label: "Subscriptions", href: "/admin-console/subscriptions", icon: UsersRound, group: "Billing & revenue", description: "Subscription records and lifecycle" },
   { label: "Payments", href: "/admin-console/payments", icon: CreditCard, group: "Billing & revenue", description: "Payments, refunds and provider events" },
   { label: "Settlement sources", href: "/admin-console/settlements", icon: Activity, group: "Billing & revenue", description: "Reviewed platform settlement evidence" },
   { label: "Usage", href: "/admin-console/usage", icon: Activity, group: "Operations", description: "Company usage and limits" },
   { label: "System Health", href: "/admin-console/system-health", icon: HeartPulse, group: "Operations", description: "API, sign-in, payment webhooks and background jobs" },
+  { label: "Features Health", href: "/admin-console/features-health", icon: ListChecks, group: "Operations", description: "All features and their health status" },
   { label: "Audit log", href: "/admin-console/audit-logs", icon: ShieldCheck, group: "Governance", description: "Recorded administrative activity" },
   { label: "Security", href: "/admin-console/security", icon: Settings, group: "Governance", description: "Staff access, passwords and service health" },
 ];
 const roleNavigation: Record<string, string[]> = {
   SUPER_ADMIN: navigation.map(item => item.label),
-  ADMIN: ["Overview", "Companies", "Plans & features", "Subscriptions", "Usage", "Payments", "Audit log"],
+  ADMIN: ["Overview", "Companies", "Plans & features", "KriyoHR Dashboard", "Subscriptions", "Usage", "Payments", "Audit log"],
   SUPPORT: ["Overview", "Companies", "Subscriptions", "Usage"],
-  BILLING_ADMIN: ["Overview", "White Label", "Plans & features", "Subscriptions", "Usage", "Payments", "Settlement sources", "Audit log"],
+  BILLING_ADMIN: ["Overview", "White Label", "Plans & features", "KriyoHR Dashboard", "Subscriptions", "Usage", "Payments", "Settlement sources", "Audit log"],
   READ_ONLY: ["Overview", "Companies", "Subscriptions", "Usage", "Audit log"],
 };
 const groups = ["Workspace", "Billing & revenue", "Operations", "Governance"];

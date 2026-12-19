@@ -4,6 +4,7 @@ from .auth import AdminLoginView, AdminMFAVerifyView, AdminMFASetupView, AdminMF
 from .health import ExtractionHealth
 from .system_health import SystemHealth, SystemHealthHistory
 from .system_health_alerts import ReadSystemHealthAlert, SystemHealthAlerts
+from .views import FeaturesHealth
 from .company_checkout import CompanyCheckout, CompanyCheckoutVerify
 from .views import FeaturePricing
 from .product_access_views import ProductAccessView
@@ -13,7 +14,7 @@ from .company_operations import CompanyMemberAccess, CompanyOwnershipTransfer, C
 from .attention import AdminAttention
 from .views import AdminDashboard, AdminMe, AdminPasswordChange, AuditLogs, BillingInvoices, CompanyBulkLifecycleChange, CompanyDashboard, CompanyDetail, CompanyEntitlements, CompanyImpersonate, CompanyInvitationResend, CompanyLifecycle, CompanyLifecycleChange, CompanyListCreate, CompanySavedViews, SavedCompanyViewDetail, CompanyNotes, CompanyNoteComplete, APIKeyAuditLog, APIKeyDetail, APIKeyListCreate, APIKeyRotate, AnnouncementDetail, AnnouncementListCreate, AnnouncementReadLog, AnnouncementSend, CouponAuditLog, CouponDetail, CouponListCreate, CouponValidate, FailedLoginList, FailedLoginStats, AdminSessionList, AdminSessionRevoke, GDPRRequestListCreate, GDPRRequestDetail, SecurityAlertListCreate, SecurityAlertDetail, FeatureFlagAuditLog, FeatureFlagDetail, FeatureFlagListCreate, Features, OfflinePaymentRecord, PaymentRefundCreate, Payments, PlanDetail, PlanFeatures, Plans, RazorpayEvents, Refunds, SecurityDashboard, Subscriptions, SuperAdminCreate, Usage, WebhookDeliveryList, WebhookEndpointAuditLog, WebhookEndpointDetail, WebhookEndpointListCreate, WebhookTestSend
 from .views_billing_operations import DunningLogsList, DunningPaymentsList, DunningProcessView, DunningRetryPayment, DunningScheduleDetail, DunningScheduleList, DunningScheduleListCreate, DunningStats, DunningSuspendTenant
-from .views_analytics import RevenueOverview, MRRTrend, ChurnAnalysis, ExpansionRevenue, PlanDistribution, TopCompanies, PaymentHealth
+from .views_analytics import RevenueOverview, MRRTrend, ChurnAnalysis, ExpansionRevenue, PlanDistribution, TopCompanies, PaymentHealth, KriyoHRDashboard, KriyoHRPayments
 from .views_configuration import (
     ConfigurationView, PlanFeaturesView, TenantConfigurationView, ConfigurationHistoryView,
     ConfigurationCacheView
@@ -51,6 +52,7 @@ urlpatterns = [
     path('companies/<uuid:tenant_id>/products/kriyohr/trial', KriyoHRTrialGrant.as_view()),
     path("operations/system-health", SystemHealth.as_view()),
     path("operations/system-health/incidents", SystemHealthHistory.as_view()),
+    path("operations/features-health", FeaturesHealth.as_view()),
     path("operations/system-health/alerts", SystemHealthAlerts.as_view()),
     path("operations/system-health/alerts/<int:alert_id>/read", ReadSystemHealthAlert.as_view()),
     path("operations/extraction-health", ExtractionHealth.as_view()),
@@ -76,6 +78,9 @@ urlpatterns = [
     path("analytics/revenue/plan-distribution", PlanDistribution.as_view()),
     path("analytics/revenue/top-companies", TopCompanies.as_view()),
     path("analytics/revenue/payment-health", PaymentHealth.as_view()),
+    # KriyoHR Dashboard
+    path("analytics/kriyohr/dashboard", KriyoHRDashboard.as_view()),
+    path("analytics/kriyohr/subscriptions/<uuid:subscription_id>/payments", KriyoHRPayments.as_view()),
     path("companies", CompanyListCreate.as_view()),
     path("companies/saved-views", CompanySavedViews.as_view()),
     path("companies/saved-views/<uuid:view_id>", SavedCompanyViewDetail.as_view()),

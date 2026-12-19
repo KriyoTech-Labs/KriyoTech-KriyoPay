@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Employee Dashboard - KriyoTech</title>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h2>Employee Dashboard</h2>
+        
+        <div class="row">
+            <div class="col-md-4">
+                <h4>Leave Balances</h4>
+                <ul>
+                    {% for balance in leave_balances %}
+                        <li>{{ balance.leave_type.name }}: {{ balance.granted_days }} granted, {{ balance.used_days }} used</li>
+                    {% empty %}
+                        <li>No leave balances found</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <h4>Recent Leave Requests</h4>
+                <ul>
+                    {% for request in leave_requests %}
+                        <li>{{ request.get_status_display }}: {{ request.start_date }} - {{ request.end_date }}</li>
+                    {% empty %}
+                        <li>No leave requests found</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <h4>Recent Attendance</h4>
+                <ul>
+                    {% for attendance in recent_attendance %}
+                        <li>{{ attendance.attendance_date }}: {{ attendance.get_status_display }}</li>
+                    {% empty %}
+                        <li>No attendance records found</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <h4>Recent Payslips</h4>
+                <ul>
+                    {% for statement in payroll_statements %}
+                        <li>{{ statement.period_year }}-{{ statement.period_month }}: {{ statement.net_pay }}</li>
+                    {% empty %}
+                        <li>No payslips found</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+"

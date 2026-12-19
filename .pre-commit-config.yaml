@@ -1,0 +1,8 @@
+repos:
+  - repo: local
+    hooks:
+      - id: check-django-migration-index-names
+        name: Check Django migration index names
+        entry: .\.venv\Scripts\python.exe check_index_names.py
+        language: system
+        stages: [commit]

@@ -187,6 +187,77 @@ def test_invalid_pdf_fails_before_contacting_provider(monkeypatch):
         NvidiaExtractionProvider().extract(document)
 
 
+@override_settings(
+    EXTRACTION_PROVIDER='nvidia',
+    NVIDIA_API_KEY='unit-test-key',
+    NVIDIA_MODEL='nvidia/nemotron-3-ultra-550b-a55b',
+    NVIDIA_EXTRACTION_MODEL='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+)
+def test_nvidia_extraction_falls_back_to_pdf_text_on_503(monkeypatch):
+    import urllib.error
+
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        payload = json.loads(request.data.decode())
+        calls.append(payload)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(request.full_url, 503, 'Service Unavailable', {}, io.BytesIO(b'{}'))
+        return FakeResponse(
+            {
+                'choices': [
+                    {
+                        'message': {
+                            'content': json.dumps(
+                                {
+                                    'fields': {'invoice_number': 'FB-100', 'invoice_total': '118.00'},
+                                    'lines': [],
+                                    'warnings': [],
+                                }
+                            )
+                        }
+                    }
+                ]
+            }
+        )
+
+    monkeypatch.setattr('vendors.services.urllib.request.urlopen', fake_urlopen)
+    pdf = io.BytesIO()
+    canvas = Canvas(pdf)
+    canvas.drawString(100, 700, 'Synthetic Invoice FB-100 Total 118.00')
+    canvas.save()
+    document = SimpleNamespace(media_type='application/pdf', file=FakeDocumentFile(pdf.getvalue()))
+    output = NvidiaExtractionProvider().extract(document)
+
+    assert len(calls) == 2
+    assert calls[0]['model'] == 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning'
+    assert calls[1]['model'] == 'nvidia/nemotron-3-ultra-550b-a55b'
+    assert 'FB-100' in calls[1]['messages'][0]['content']
+    assert calls[1]['chat_template_kwargs'] == {'enable_thinking': False, 'reasoning_budget': 0}
+    assert output['fields'] == {'invoice_number': 'FB-100', 'invoice_total': '118.00'}
+    assert any('embedded PDF text' in w for w in output['warnings'])
+
+
+@override_settings(
+    EXTRACTION_PROVIDER='nvidia', NVIDIA_API_KEY='unit-test-key', NVIDIA_EXTRACTION_MODEL='nvidia-test-vision-model'
+)
+def test_nvidia_extraction_strips_markdown_json_fence(monkeypatch):
+    fenced = '```json\n' + json.dumps({'fields': {'invoice_number': 'INV-9'}, 'lines': []}) + '\n```'
+
+    def fake_urlopen(request, timeout):
+        return FakeResponse({'choices': [{'message': {'content': fenced}}]})
+
+    monkeypatch.setattr('vendors.services.urllib.request.urlopen', fake_urlopen)
+    pdf = io.BytesIO()
+    canvas = Canvas(pdf)
+    canvas.drawString(100, 700, 'Invoice INV-9')
+    canvas.save()
+    document = SimpleNamespace(media_type='application/pdf', file=FakeDocumentFile(pdf.getvalue()))
+    output = NvidiaExtractionProvider().extract(document)
+    assert output['fields'] == {'invoice_number': 'INV-9'}
+    assert output['lines'] == []
+
+
 @override_settings(EXTRACTION_PROVIDER='manual')
 def test_manual_extraction_provider_stays_available_as_fallback():
     assert isinstance(get_extraction_provider(), ManualExtractionProvider)

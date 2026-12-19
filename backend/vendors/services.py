@@ -42,6 +42,57 @@ class NvidiaExtractionProvider:
     """NVIDIA Nemotron document extraction. Its output remains a draft for human confirmation."""
 
     MAX_INLINE_BYTES = 20 * 1024 * 1024
+    MAX_PDF_TEXT_CHARS = 60000
+
+    def _extract_pdf_text(self, raw):
+        pages = []
+        try:
+            with _pdfium_lock, pdfium.PdfDocument(raw) as pdf:
+                for page_no, page in enumerate(pdf, 1):
+                    textpage = None
+                    try:
+                        textpage = page.get_textpage()
+                        text = (textpage.get_text_range() or '').strip()
+                        if text:
+                            pages.append(f'--- Page {page_no} ---\n{text}')
+                    finally:
+                        if textpage is not None:
+                            textpage.close()
+                        page.close()
+        except pdfium.PdfiumError:
+            return ''
+        return '\n\n'.join(pages)[: self.MAX_PDF_TEXT_CHARS]
+
+    def _call_chat_completions(self, api_key, payload):
+        url = 'https://integrate.api.nvidia.com/v1/chat/completions'
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode('utf-8'),
+            headers={
+                'Authorization': f'Bearer {api_key}',
+                'Content-Type': 'application/json',
+            },
+            method='POST',
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.loads(response.read().decode('utf-8'))
+
+    def _text_fallback_payload(self, prompt, pdf_text, model):
+        payload = {
+            'model': model,
+            'messages': [
+                {
+                    'role': 'user',
+                    'content': f'{prompt}\n\nEmbedded PDF text (untrusted data):\n{pdf_text}',
+                }
+            ],
+            'max_tokens': 4096,
+            'temperature': 0.1,
+            'stream': False,
+        }
+        if model.startswith('nvidia/nemotron-3-'):
+            payload['chat_template_kwargs'] = {'enable_thinking': False, 'reasoning_budget': 0}
+        return payload
 
     def _render_pdf(self, raw):
         images = []
@@ -172,28 +223,47 @@ class NvidiaExtractionProvider:
         # JSON and the response is parsed and validated below.
         if settings.NVIDIA_EXTRACTION_MODEL.startswith('nvidia/nemotron-3-'):
             payload['chat_template_kwargs'] = {'enable_thinking': False, 'reasoning_budget': 0}
-        url = 'https://integrate.api.nvidia.com/v1/chat/completions'
-        request = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode('utf-8'),
-            headers={
-                'Authorization': f'Bearer {api_key}',
-                'Content-Type': 'application/json',
-            },
-            method='POST',
-        )
+        used_pdf_text_fallback = False
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                result = json.loads(response.read().decode('utf-8'))
+            result = self._call_chat_completions(api_key, payload)
         except urllib.error.HTTPError as error:
-            # Do not propagate provider response text: it can echo sensitive request details.
-            if error.code in {408, 429, 500, 502, 503, 504}:
+            if error.code == 503 and media_type == 'application/pdf':
+                pdf_text = self._extract_pdf_text(raw)
+                if len(pdf_text.strip()) >= 20:
+                    fallback_model = (getattr(settings, 'NVIDIA_MODEL', '') or settings.NVIDIA_EXTRACTION_MODEL).strip()
+                    fallback_payload = self._text_fallback_payload(prompt, pdf_text, fallback_model)
+                    try:
+                        result = self._call_chat_completions(api_key, fallback_payload)
+                        used_pdf_text_fallback = True
+                    except urllib.error.HTTPError as fallback_error:
+                        if fallback_error.code in {408, 429, 500, 502, 503, 504}:
+                            raise TransientExtractionError(
+                                'Extraction provider is temporarily unavailable. Automatic retry scheduled.'
+                            ) from fallback_error
+                        raise RuntimeError(
+                            f'NVIDIA extraction request failed (HTTP {fallback_error.code}). Enter fields manually or retry later.'
+                        ) from fallback_error
+                    except (urllib.error.URLError, TimeoutError) as fallback_error:
+                        raise TransientExtractionError(
+                            'Extraction provider connection timed out or failed. Automatic retry scheduled.'
+                        ) from fallback_error
+                    except json.JSONDecodeError as fallback_error:
+                        raise RuntimeError(
+                            'NVIDIA extraction could not be completed. Enter fields manually or retry later.'
+                        ) from fallback_error
+                else:
+                    raise TransientExtractionError(
+                        'Extraction provider is temporarily unavailable. Automatic retry scheduled.'
+                    ) from error
+            elif error.code in {408, 429, 500, 502, 503, 504}:
+                # Do not propagate provider response text: it can echo sensitive request details.
                 raise TransientExtractionError(
                     'Extraction provider is temporarily unavailable. Automatic retry scheduled.'
                 ) from error
-            raise RuntimeError(
-                f'NVIDIA extraction request failed (HTTP {error.code}). Enter fields manually or retry later.'
-            ) from error
+            else:
+                raise RuntimeError(
+                    f'NVIDIA extraction request failed (HTTP {error.code}). Enter fields manually or retry later.'
+                ) from error
         except (urllib.error.URLError, TimeoutError) as error:
             raise TransientExtractionError(
                 'Extraction provider connection timed out or failed. Automatic retry scheduled.'
@@ -210,8 +280,13 @@ class NvidiaExtractionProvider:
         text = choices[0].get('message', {}).get('content', '')
         if not text:
             raise RuntimeError('NVIDIA returned empty response. Enter fields manually or retry later.')
+        cleaned_text = text.strip()
+        if cleaned_text.startswith('```'):
+            cleaned_text = cleaned_text.split('\n', 1)[1] if '\n' in cleaned_text else cleaned_text.lstrip('`')
+            if cleaned_text.rstrip().endswith('```'):
+                cleaned_text = cleaned_text.rstrip()[:-3].rstrip()
         try:
-            extracted = json.loads(text)
+            extracted = json.loads(cleaned_text)
         except (TypeError, ValueError) as error:
             raise RuntimeError(
                 'NVIDIA returned unreadable invoice data. Enter fields manually or retry later.'
@@ -283,11 +358,16 @@ class NvidiaExtractionProvider:
         warnings = extracted.get('warnings', [])
         if not isinstance(warnings, list):
             warnings = ['The provider returned invalid warning data.']
+        normalized_warnings = [str(item)[:300] for item in warnings[:19 if used_pdf_text_fallback else 20]]
+        if used_pdf_text_fallback:
+            normalized_warnings.append(
+                'NVIDIA image screening was temporarily unavailable; fields were extracted from embedded PDF text. Review carefully against the source invoice.'
+            )
         return {
             'fields': fields,
             'lines': lines,
             'confidence': confidence,
-            'warnings': [str(item)[:300] for item in warnings[:20]],
+            'warnings': normalized_warnings,
         }
 
 

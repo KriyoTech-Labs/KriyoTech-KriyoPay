@@ -79,7 +79,31 @@ class Invoice(models.Model):
             models.Index(fields=['tenant', 'branch', 'created_at']),
         ]
 
+    def clean(self):
+        """
+        Validate that invoice totals reconcile: taxable_total + gst_total - tds_total == invoice_total
+        within the 0.02 tolerance.
+        """
+        calculated = self.taxable_total + self.gst_total - self.tds_total
+        difference = calculated - self.invoice_total
+        abs_diff = abs(difference)
+
+        if abs_diff > 0.02:
+            from django.core.exceptions import ValidationError
+            raise ValidationError(
+                f'Invoice totals do not reconcile. '
+                f'Calculated: {calculated}, Invoice total: {self.invoice_total}, '
+                f'Difference: {difference:.2f}'
+            )
+
     def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+
+        try:
+            self.full_clean()
+        except ValidationError:
+            raise
+
         if self.branch_id and self.tenant_id:
             from tenants.models import Branch
 
@@ -236,3 +260,24 @@ class VendorFollowUpDraft(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+
+
+class UnifiedReconciliation(models.Model):
+    class ReconciliationType(models.TextChoices):
+        INTERNAL = 'INTERNAL'
+        BANK = 'BANK'
+        GST = 'GST'
+        TDS = 'TDS'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='unified_reconciliations')
+    invoice = models.ForeignKey('invoices.Invoice', on_delete=models.CASCADE, related_name='unified_reconciliations')
+    reconciliation_type = models.CharField(max_length=12, choices=ReconciliationType.choices, default=ReconciliationType.INTERNAL)
+    status = models.CharField(max_length=20, default='PENDING')
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'invoice'], name='uniq_tenant_invoice_reconciliation')
+        ]

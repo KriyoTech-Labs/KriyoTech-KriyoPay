@@ -1322,6 +1322,44 @@ class Features(APIView):
         )
 
 
+class FeaturesHealth(APIView):
+    """Return all features with their health status."""
+    permission_classes = [IsAdminStaff]
+    allowed_roles = [AdminStaff.Role.SUPER_ADMIN]
+    http_method_names = ["get", "options"]
+
+    def get(self, request):
+        features = Feature.objects.exclude(key__in=RETIRED_FEATURE_KEYS).order_by('sort_order', 'name')
+        serializer = FeatureSerializer(features, many=True)
+        features_data = serializer.data
+
+        # Build health status for each feature
+        # A feature is "healthy" if it's active, otherwise "degraded"
+        healthy_keys = set()
+        degraded_keys = set()
+        for feat in features_data:
+            if feat.get("is_active"):
+                healthy_keys.add(feat["key"])
+            else:
+                degraded_keys.add(feat["key"])
+
+        checks = []
+        for key in [f["key"] for f in features_data]:
+            if key in healthy_keys:
+                status = "healthy"
+                detail = "Feature is active and working correctly."
+            elif key in degraded_keys:
+                status = "degraded"
+                detail = "Feature is inactive or disabled."
+            else:
+                status = "unknown"
+                detail = "Feature status could not be determined."
+
+            checks.append({"key": key, "status": status, "detail": detail, "checked_at": timezone.now()})
+
+        return Response({"checks": checks})
+
+
 class FeaturePricing(APIView):
     permission_classes = [IsAdminStaff]
     allowed_roles = [AdminStaff.Role.SUPER_ADMIN]

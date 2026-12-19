@@ -58,6 +58,7 @@ type Invoice = {
     extraction_confidence?: Record<string, number>;
     extraction_status?: string;
     extraction_error?: string;
+    extraction_warnings?: string[];
     automation?: {status?:string;message?:string;version?:number};
     financial_locked_at?: string | null;
     payment_status?: string;
@@ -345,21 +346,165 @@ function InvoiceRegister() {
     function setLine(index: number, key: keyof InvoiceLine, value: string) { setEditingLines(lines => lines.map((line, i) => i === index ? { ...line, [key]: value } : line)); }
     function addLine() { setEditingLines(lines => [...lines, { description: "", item_code: "", hsn_sac: "", quantity: 1, uom: "", rate: 0, taxable_value: 0, gst_rate: 0, gst_amount: 0, cgst_rate: 0, cgst_amount: 0, sgst_rate: 0, sgst_amount: 0, igst_rate: 0, igst_amount: 0, tds_amount: 0 }]); }
     const editingTotals = editingLines.reduce((totals, line) => {
-        const componentTax = Number(line.cgst_amount || 0) + Number(line.sgst_amount || 0) + Number(line.igst_amount || 0);
+        const cgst = Number(line.cgst_amount) || 0;
+        const sgst = Number(line.sgst_amount) || 0;
+        const igst = Number(line.igst_amount) || 0;
+        const componentTax = cgst + sgst + igst;
         const hasComponentTax = componentTax !== 0;
+        const unsplitGst = hasComponentTax ? 0 : (Number(line.gst_amount) || 0);
         return {
             taxable: totals.taxable + (Number(line.taxable_value) || 0),
-            tax: totals.tax + (hasComponentTax ? componentTax : Number(line.gst_amount) || 0),
+            cgst: totals.cgst + cgst,
+            sgst: totals.sgst + sgst,
+            igst: totals.igst + igst,
+            unsplitGst: totals.unsplitGst + unsplitGst,
+            tax: totals.tax + (hasComponentTax ? componentTax : unsplitGst),
+            tds: totals.tds + (Number(line.tds_amount) || 0),
         };
-    }, { taxable: 0, tax: 0 });
+    }, { taxable: 0, cgst: 0, sgst: 0, igst: 0, unsplitGst: 0, tax: 0, tds: 0 });
     const calculatedInvoiceTotal = editingTotals.taxable + editingTotals.tax;
+    const netPayableAfterTds = calculatedInvoiceTotal - editingTotals.tds;
     const invoiceTotalForComparison = Number(editing?.invoice_total) || 0;
     const invoiceTotalDifference = invoiceTotalForComparison - calculatedInvoiceTotal;
     const hasInvoiceTotalMismatch = Math.abs(invoiceTotalDifference) > 0.01;
+    const hasGstComponentBreakdown = editingTotals.cgst > 0 || editingTotals.sgst > 0 || editingTotals.igst > 0;
+    const gstBreakdownParts = [
+        editingTotals.cgst > 0 ? "CGST" : "",
+        editingTotals.sgst > 0 ? "SGST" : "",
+        editingTotals.igst > 0 ? "IGST" : "",
+        editingTotals.unsplitGst > 0 ? "Unsplit GST" : "",
+    ].filter(Boolean);
     const hasMissingTaxBreakdown = editingLines.some(line =>
         Number(line.gst_amount) > 0 &&
         Number(line.cgst_amount || 0) + Number(line.sgst_amount || 0) + Number(line.igst_amount || 0) === 0
     );
+    const reviewWarnings: string[] = [];
+    const moneyMismatches: { id: string; label: string; leftLabel: string; leftValue: number; rightLabel: string; rightValue: number; diff: number }[] = [];
+    const seenWarningPairs = new Set<string>();
+    if (editing) {
+        if (editingLines.length > 0 && hasInvoiceTotalMismatch) {
+            const diff = Math.abs(invoiceTotalDifference);
+            moneyMismatches.push({
+                id: "header-vs-lines",
+                label: t("Header invoice total vs calculated line total"),
+                leftLabel: t("Entered total"),
+                leftValue: invoiceTotalForComparison,
+                rightLabel: t("Calculated"),
+                rightValue: calculatedInvoiceTotal,
+                diff,
+            });
+            reviewWarnings.push(
+                `${t("Invoice total")} (${money(invoiceTotalForComparison.toFixed(2))}) ${t("differs from calculated line total")} (${money(calculatedInvoiceTotal.toFixed(2))}). ${t("Money mismatch")}: ${money(diff.toFixed(2))}.`
+            );
+        }
+        editingLines.forEach((line, index) => {
+            const lineLabel = `${t("Line")} ${index + 1}${line.description?.trim() ? ` (${line.description.trim()})` : ""}`;
+            const qty = Number(line.quantity);
+            const rate = Number(line.rate);
+            const taxable = Number(line.taxable_value);
+            if (Number.isFinite(qty) && Number.isFinite(rate) && qty > 0 && rate >= 0 && Number.isFinite(taxable) && line.taxable_value !== "") {
+                const expectedTaxable = qty * rate;
+                const diff = Math.abs(expectedTaxable - taxable);
+                if (diff > 0.01) {
+                    moneyMismatches.push({
+                        id: `line-${index}-taxable`,
+                        label: `${lineLabel} — ${t("Qty × Rate vs taxable value")}`,
+                        leftLabel: t("Qty × Rate"),
+                        leftValue: expectedTaxable,
+                        rightLabel: t("Taxable"),
+                        rightValue: taxable,
+                        diff,
+                    });
+                    reviewWarnings.push(
+                        `${lineLabel}: ${t("Qty × Rate")} (${money(expectedTaxable.toFixed(2))}) ${t("differs from taxable value")} (${money(taxable.toFixed(2))}). ${t("Mismatch")}: ${money(diff.toFixed(2))}.`
+                    );
+                }
+            }
+            const gstAmount = Number(line.gst_amount || 0);
+            const componentTax = Number(line.cgst_amount || 0) + Number(line.sgst_amount || 0) + Number(line.igst_amount || 0);
+            if (componentTax > 0 && gstAmount > 0) {
+                const diff = Math.abs(componentTax - gstAmount);
+                if (diff > 0.01) {
+                    moneyMismatches.push({
+                        id: `line-${index}-gst-split`,
+                        label: `${lineLabel} — ${t("GST components vs GST amount")}`,
+                        leftLabel: t("CGST+SGST+IGST"),
+                        leftValue: componentTax,
+                        rightLabel: t("GST amount"),
+                        rightValue: gstAmount,
+                        diff,
+                    });
+                    reviewWarnings.push(
+                        `${lineLabel}: ${t("CGST + SGST + IGST")} (${money(componentTax.toFixed(2))}) ${t("differs from GST amount")} (${money(gstAmount.toFixed(2))}). ${t("Mismatch")}: ${money(diff.toFixed(2))}.`
+                    );
+                }
+            }
+            const gstRate = Number(line.gst_rate || 0);
+            const actualTax = componentTax > 0 ? componentTax : gstAmount;
+            if (taxable > 0 && gstRate > 0 && actualTax >= 0) {
+                const expectedTax = (taxable * gstRate) / 100;
+                const diff = Math.abs(expectedTax - actualTax);
+                if (diff > 0.05) {
+                    moneyMismatches.push({
+                        id: `line-${index}-gst-rate`,
+                        label: `${lineLabel} — ${t("Expected GST vs line GST")} (${gstRate}%)`,
+                        leftLabel: t("Expected GST"),
+                        leftValue: expectedTax,
+                        rightLabel: t("Line GST"),
+                        rightValue: actualTax,
+                        diff,
+                    });
+                    reviewWarnings.push(
+                        `${lineLabel}: ${t("Expected GST at")} ${gstRate}% (${money(expectedTax.toFixed(2))}) ${t("differs from line GST")} (${money(actualTax.toFixed(2))}). ${t("Mismatch")}: ${money(diff.toFixed(2))}.`
+                    );
+                }
+            }
+        });
+        const conflictRegex = /(?:₹\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)[^0-9A-Za-z]{0,20}\b(?:vs\.?|conflicts?\s+with|differs?\s+from)\b[^0-9]{0,45}(?:₹\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i;
+        for (const warning of editing.extraction_warnings || []) {
+            const text = String(warning || "").trim();
+            if (!text) continue;
+            if (/(total|footer|conflict|mismatch|differs)/i.test(text)) {
+                const match = text.match(conflictRegex);
+                if (match) {
+                    const leftVal = Number(match[1].replaceAll(",", ""));
+                    const rightVal = Number(match[2].replaceAll(",", ""));
+                    const diff = Math.abs(leftVal - rightVal);
+                    const pairKey = [Math.min(leftVal, rightVal).toFixed(2), Math.max(leftVal, rightVal).toFixed(2)].join(":");
+                    if (Number.isFinite(leftVal) && Number.isFinite(rightVal) && diff > 0.01 && !seenWarningPairs.has(pairKey)) {
+                        seenWarningPairs.add(pairKey);
+                        const matchesHeaderPair = editingLines.length > 0 && hasInvoiceTotalMismatch &&
+                            Math.abs(diff - Math.abs(invoiceTotalDifference)) <= 0.01;
+                        if (!matchesHeaderPair) {
+                            moneyMismatches.push({
+                                id: `document-conflict-${pairKey}`,
+                                label: t("Source invoice total conflict (footer vs calculated)"),
+                                leftLabel: t("Printed"),
+                                leftValue: leftVal,
+                                rightLabel: t("Calculated"),
+                                rightValue: rightVal,
+                                diff,
+                            });
+                        }
+                    }
+                }
+            }
+            if (!reviewWarnings.includes(text)) {
+                reviewWarnings.push(text);
+            }
+        }
+    }
+    const hasAnyMoneyMismatch = moneyMismatches.length > 0;
+    const primaryDocumentConflict = moneyMismatches.find(item => item.id.startsWith("document-conflict-")) || null;
+    const printedDocumentTotal = primaryDocumentConflict
+        ? (Math.abs(primaryDocumentConflict.rightValue - calculatedInvoiceTotal) <= 0.01
+            ? primaryDocumentConflict.leftValue
+            : primaryDocumentConflict.rightValue)
+        : null;
+    const printedVsCalculatedDiff = printedDocumentTotal !== null ? printedDocumentTotal - calculatedInvoiceTotal : 0;
+    const headlineMismatchAmount = hasAnyMoneyMismatch
+        ? (hasInvoiceTotalMismatch ? Math.abs(invoiceTotalDifference) : Math.max(...moneyMismatches.map(item => item.diff)))
+        : 0;
 
     function actionsFor(invoice: Invoice) {
         if (["QUEUED","RUNNING","RETRY"].includes(invoice.automation?.status||"")) return [];
@@ -607,6 +752,28 @@ function InvoiceRegister() {
                             </Box>
                             <InvoiceProgress status={editing.status}/>
                             <WorkflowFeedback message={message} />
+                            {reviewWarnings.length > 0 && (
+                                <Alert severity="warning" className="mt-4" role="alert">
+                                    <Box className="flex flex-wrap items-center justify-between gap-2">
+                                        <Typography variant="subtitle2" className="font-semibold">
+                                            {t("Warnings & mismatches detected — review before saving")}
+                                        </Typography>
+                                        {hasAnyMoneyMismatch && (
+                                            <Chip
+                                                size="small"
+                                                color="warning"
+                                                label={`${t("Money mismatch")}: ${money(headlineMismatchAmount.toFixed(2))}`}
+                                                sx={{ fontWeight: 700 }}
+                                            />
+                                        )}
+                                    </Box>
+                                    <Box component="ul" className="mt-1 list-disc space-y-1 pl-5 text-xs">
+                                        {reviewWarnings.map((warning, idx) => (
+                                            <li key={idx}>{warning}</li>
+                                        ))}
+                                    </Box>
+                                </Alert>
+                            )}
                             {Object.keys(editing.extraction_confidence || {}).length > 0 && (
                                 <Box className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
                                     <Typography variant="caption" className="text-xs font-semibold text-amber-900">{t("Model-reported confidence (uncalibrated)")}</Typography>
@@ -765,19 +932,184 @@ function InvoiceRegister() {
                                     />
                                 )}
                             </Box>
-                            <Box className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-slate-50 px-4 py-3">
-                                <Box>
-                                    <Typography variant="caption" className="block text-slate-600">{t("Taxable subtotal")}: {money(editingTotals.taxable.toFixed(2))}</Typography>
-                                    <Typography variant="caption" className="block text-slate-600">{t("GST total")}: {money(editingTotals.tax.toFixed(2))}</Typography>
+                            <Box className="mt-4 rounded-lg border border-line bg-slate-50 p-4">
+                                <Box className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+                                    <Box>
+                                        <Typography variant="subtitle2" className="text-sm font-bold text-slate-900">
+                                            {t("Calculation summary")}
+                                        </Typography>
+                                        <Typography variant="caption" className="text-[11px] text-slate-500">
+                                            {editingLines.length} {editingLines.length === 1 ? t("line item") : t("line items")}
+                                        </Typography>
+                                    </Box>
+                                    {editingLines.length === 0 && !hasAnyMoneyMismatch ? (
+                                        <Chip size="small" label={t("No line items")} color="default" variant="outlined" />
+                                    ) : hasAnyMoneyMismatch ? (
+                                        <Chip size="small" label={`${t("Mismatch")}: ${money(headlineMismatchAmount.toFixed(2))}`} color="warning" sx={{ fontWeight: 700 }} />
+                                    ) : (
+                                        <Chip size="small" label={t("Totals match")} color="success" />
+                                    )}
                                 </Box>
-                                <Box className="text-right">
-                                    <Typography variant="caption" className="block text-slate-600">{t("Invoice total")}: {money(editing.invoice_total)}</Typography>
-                                    <Typography variant="subtitle1" className="font-bold text-forest">{t("Calculated total (₹)")}: {money(calculatedInvoiceTotal.toFixed(2))}</Typography>
+                                <Box className="mt-3 space-y-1.5 text-xs">
+                                    <Box className="flex items-center justify-between gap-4">
+                                        <Typography variant="body2" className="text-xs text-slate-600">
+                                            {t("Taxable subtotal (sum of line taxable values)")}
+                                        </Typography>
+                                        <Typography variant="body2" className="font-mono text-xs font-medium text-slate-900">
+                                            {money(editingTotals.taxable.toFixed(2))}
+                                        </Typography>
+                                    </Box>
+                                    {editingTotals.cgst > 0 && (
+                                        <Box className="flex items-center justify-between gap-4 pl-3">
+                                            <Typography variant="body2" className="text-xs text-slate-500">{t("CGST total")}</Typography>
+                                            <Typography variant="body2" className="font-mono text-xs text-slate-700">
+                                                {money(editingTotals.cgst.toFixed(2))}
+                                            </Typography>
+                                        </Box>
+                                    )}
+                                    {editingTotals.sgst > 0 && (
+                                        <Box className="flex items-center justify-between gap-4 pl-3">
+                                            <Typography variant="body2" className="text-xs text-slate-500">{t("SGST total")}</Typography>
+                                            <Typography variant="body2" className="font-mono text-xs text-slate-700">
+                                                {money(editingTotals.sgst.toFixed(2))}
+                                            </Typography>
+                                        </Box>
+                                    )}
+                                    {editingTotals.igst > 0 && (
+                                        <Box className="flex items-center justify-between gap-4 pl-3">
+                                            <Typography variant="body2" className="text-xs text-slate-500">{t("IGST total")}</Typography>
+                                            <Typography variant="body2" className="font-mono text-xs text-slate-700">
+                                                {money(editingTotals.igst.toFixed(2))}
+                                            </Typography>
+                                        </Box>
+                                    )}
+                                    {editingTotals.unsplitGst > 0 && (
+                                        <Box className="flex items-center justify-between gap-4 pl-3">
+                                            <Typography variant="body2" className="text-xs text-slate-500">{t("GST (unsplit lines)")}</Typography>
+                                            <Typography variant="body2" className="font-mono text-xs text-slate-700">
+                                                {money(editingTotals.unsplitGst.toFixed(2))}
+                                            </Typography>
+                                        </Box>
+                                    )}
+                                    <Box className="flex items-center justify-between gap-4">
+                                        <Typography variant="body2" className="text-xs text-slate-600">
+                                            {hasGstComponentBreakdown && gstBreakdownParts.length > 0
+                                                ? `${t("Total GST")} (${gstBreakdownParts.join(" + ")})`
+                                                : t("Total GST")}
+                                        </Typography>
+                                        <Typography variant="body2" className="font-mono text-xs font-medium text-slate-900">
+                                            {money(editingTotals.tax.toFixed(2))}
+                                        </Typography>
+                                    </Box>
+                                    <Box className="my-2 border-t border-line pt-2 flex items-center justify-between gap-4">
+                                        <Typography variant="body2" className="text-xs font-semibold text-slate-900">
+                                            {t("Calculated grand total (Taxable + GST)")}
+                                        </Typography>
+                                        <Typography variant="subtitle2" className="font-mono text-sm font-bold text-forest">
+                                            {money(calculatedInvoiceTotal.toFixed(2))}
+                                        </Typography>
+                                    </Box>
+                                    {editingTotals.tds > 0 && (
+                                        <>
+                                            <Box className="flex items-center justify-between gap-4">
+                                                <Typography variant="body2" className="text-xs text-slate-600">
+                                                    {t("Less: TDS deducted")}
+                                                </Typography>
+                                                <Typography variant="body2" className="font-mono text-xs font-medium text-slate-700">
+                                                    -{money(editingTotals.tds.toFixed(2))}
+                                                </Typography>
+                                            </Box>
+                                            <Box className="flex items-center justify-between gap-4">
+                                                <Typography variant="body2" className="text-xs font-semibold text-slate-800">
+                                                    {t("Net payable after TDS")}
+                                                </Typography>
+                                                <Typography variant="body2" className="font-mono text-xs font-semibold text-slate-900">
+                                                    {money(netPayableAfterTds.toFixed(2))}
+                                                </Typography>
+                                            </Box>
+                                        </>
+                                    )}
+                                    <Box className="mt-2 rounded-md border border-slate-200 bg-white px-3 py-2 space-y-1">
+                                        <Box className="flex items-center justify-between gap-4">
+                                            <Typography variant="body2" className="text-xs text-slate-600">
+                                                {t("Entered invoice total (header field)")}
+                                            </Typography>
+                                            <Typography variant="body2" className="font-mono text-xs font-semibold text-slate-900">
+                                                {money(invoiceTotalForComparison.toFixed(2))}
+                                            </Typography>
+                                        </Box>
+                                        <Box className="flex items-center justify-between gap-4">
+                                            <Typography variant="body2" className="text-xs text-slate-600">
+                                                {t("Entered vs Calculated (Header − Lines)")}
+                                            </Typography>
+                                            <Typography
+                                                variant="body2"
+                                                className={`font-mono text-xs font-semibold ${hasInvoiceTotalMismatch || hasAnyMoneyMismatch ? "text-amber-700" : "text-emerald-700"}`}
+                                            >
+                                                {editingLines.length === 0
+                                                    ? "—"
+                                                    : !hasInvoiceTotalMismatch
+                                                        ? hasAnyMoneyMismatch
+                                                            ? `${money("0")} (${t("Header matches lines; conflict found")})`
+                                                            : `${money("0")} (${t("Exact match")})`
+                                                        : `${invoiceTotalDifference > 0 ? "+" : "-"}${money(Math.abs(invoiceTotalDifference).toFixed(2))} (${invoiceTotalDifference > 0 ? t("Header higher") : t("Header lower")})`}
+                                            </Typography>
+                                        </Box>
+                                        {printedDocumentTotal !== null && (
+                                            <Box className="mt-1.5 border-t border-slate-200 pt-1.5 space-y-1">
+                                                <Box className="flex items-center justify-between gap-4">
+                                                    <Typography variant="body2" className="text-xs text-slate-600">
+                                                        {t("Printed total on source invoice")}
+                                                    </Typography>
+                                                    <Typography variant="body2" className="font-mono text-xs font-semibold text-slate-900">
+                                                        {money(printedDocumentTotal.toFixed(2))}
+                                                    </Typography>
+                                                </Box>
+                                                <Box className="flex items-center justify-between gap-4">
+                                                    <Typography variant="body2" className="text-xs font-semibold text-slate-700">
+                                                        {t("Difference (Printed − Calculated)")}
+                                                    </Typography>
+                                                    <Typography variant="body2" className="font-mono text-xs font-bold text-rose-700">
+                                                        {`${printedVsCalculatedDiff >= 0 ? "+" : "-"}${money(Math.abs(printedVsCalculatedDiff).toFixed(2))} (${printedVsCalculatedDiff >= 0 ? t("Document higher") : t("Document lower")})`}
+                                                    </Typography>
+                                                </Box>
+                                            </Box>
+                                        )}
+                                    </Box>
+                                    {hasAnyMoneyMismatch && (
+                                        <Box className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5">
+                                            <Box className="flex items-center justify-between gap-2 pb-1.5 border-b border-amber-200">
+                                                <Typography variant="caption" className="font-bold text-amber-950">
+                                                    {t("Money mismatch breakdown")}
+                                                </Typography>
+                                                <Typography variant="caption" className="font-mono font-bold text-amber-900">
+                                                    {t("Largest mismatch")}: {money(headlineMismatchAmount.toFixed(2))}
+                                                </Typography>
+                                            </Box>
+                                            <Box className="mt-1.5 space-y-1.5">
+                                                {moneyMismatches.map((item) => (
+                                                    <Box key={item.id} className="flex items-baseline justify-between gap-4 text-xs">
+                                                        <Box className="text-amber-900">
+                                                            <Typography variant="body2" className="text-xs font-semibold text-amber-950">
+                                                                {item.label}
+                                                            </Typography>
+                                                            <Typography variant="caption" className="block text-[11px] text-amber-800">
+                                                                {`${item.leftLabel}: ${money(item.leftValue.toFixed(2))} vs ${item.rightLabel}: ${money(item.rightValue.toFixed(2))}`}
+                                                            </Typography>
+                                                        </Box>
+                                                        <Typography variant="body2" className="font-mono text-xs font-bold text-rose-700 shrink-0">
+                                                            {money(item.diff.toFixed(2))}
+                                                        </Typography>
+                                                    </Box>
+                                                ))}
+                                            </Box>
+                                        </Box>
+                                    )}
                                 </Box>
                             </Box>
                             {hasInvoiceTotalMismatch && (
                                 <Alert severity="warning" className="mt-2">
-                                    {t("Invoice total")}: {money(invoiceTotalForComparison.toFixed(2))}; {t("calculated from line items")}: {money(calculatedInvoiceTotal.toFixed(2))}. {t("Difference")}: {money(Math.abs(invoiceTotalDifference).toFixed(2))}. {t("Review the source invoice before approval.")}
+                                    {t("Entered invoice total")}: {money(invoiceTotalForComparison.toFixed(2))}; {t("calculated from line items (Taxable + GST)")}: {money(calculatedInvoiceTotal.toFixed(2))}. {t("Difference")}: {invoiceTotalDifference > 0 ? "+" : "-"}{money(Math.abs(invoiceTotalDifference).toFixed(2))}. {t("Review the source invoice before approval.")}
                                 </Alert>
                             )}
                             <Box className="mt-6 flex justify-end gap-2">

@@ -9,8 +9,8 @@ from .views import (
     RecordDetail,
     RecordDownload,
     RecordReconcile,
-    Records,
     RecordSend,
+    RecordUnlock,
     SyncRuns,
 )
 
@@ -26,4 +26,5 @@ urlpatterns = [
     path('records/<uuid:record_id>/send', RecordSend.as_view()),
     path('records/<uuid:record_id>/reconcile', RecordReconcile.as_view()),
     path('records/<uuid:record_id>/review-conflict', RecordConflictReview.as_view()),
+    path('records/<uuid:record_id>/unlock', RecordUnlock.as_view()),
 ]

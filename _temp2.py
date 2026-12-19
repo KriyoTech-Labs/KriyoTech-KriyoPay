@@ -1,0 +1,2 @@
+
+class VendorFollowUpDraft(models.Model):

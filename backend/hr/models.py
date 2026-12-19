@@ -30,12 +30,13 @@ class HRDepartment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_departments')
     name = models.CharField(max_length=120)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['name']
+        indexes = [models.Index(fields=['tenant', 'is_active'], name='hr_dept_tenant_active_idx')]
         constraints = [models.UniqueConstraint(Lower('name'), 'tenant', name='uniq_hr_department_name_tenant_ci')]
 
 
@@ -43,7 +44,7 @@ class HRDesignation(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_designations')
     name = models.CharField(max_length=120)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -55,16 +56,16 @@ class HRDesignation(models.Model):
 class HRLeaveType(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_leave_types')
-    name = models.CharField(max_length=80)
-    description = models.CharField(max_length=255, blank=True)
-    is_paid = models.BooleanField(default=True)
+    name = models.CharField(max_length=80, help_text='Leave type name (e.g., Casual, Sick, Annual, Maternity, Paternity)')
+    description = models.CharField(max_length=255, blank=True, help_text='Description of the payroll component and its calculation logic')
+    is_paid = models.BooleanField(default=True, help_text='Whether this leave type is paid or unpaid')
     annual_allowance_days = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
         help_text='Optional annual paid leave allowance. Null means balances are not configured.')
     monthly_accrual_days = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
         help_text='Optional leave days accrued per completed month. Null keeps this leave type on manual annual grants.')
     carry_forward_limit_days = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True,
         help_text='Optional maximum unused days carried into the next leave year. Null disables carry-forward.')
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -141,8 +142,8 @@ class HREmployeeSalary(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_salary_revisions')
     employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='salary_revisions')
-    base_salary = models.DecimalField(max_digits=12, decimal_places=2)
-    currency = models.CharField(max_length=3, default='INR')
+    base_salary = models.DecimalField(max_digits=12, decimal_places=2, help_text='Employee base salary for the payroll period')
+    currency = models.CharField(max_length=3, default='INR', help_text='Currency code (e.g., INR, USD, EUR)')
     grade = models.CharField(max_length=50, blank=True)
     effective_from = models.DateField()
     effective_to = models.DateField(null=True, blank=True)
@@ -170,14 +171,15 @@ class HRSalaryComponent(models.Model):
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_salary_components')
     name = models.CharField(max_length=120)
     component_type = models.CharField(max_length=10, choices=ComponentType.choices)
-    description = models.CharField(max_length=255, blank=True)
-    is_active = models.BooleanField(default=True)
+    description = models.CharField(max_length=255, blank=True, help_text='Description of the payroll component and its calculation logic')
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_salary_components_created')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['component_type', 'name']
+        indexes = [models.Index(fields=['tenant', 'name'], name='hr_salcomp_tenant_name_idx')]
         constraints = [models.UniqueConstraint(Lower('name'), 'tenant', name='uniq_hr_salary_component_tenant_ci')]
 
     def __str__(self):
@@ -191,7 +193,7 @@ class HREmployeeSalaryComponent(models.Model):
     component = models.ForeignKey(HRSalaryComponent, on_delete=models.PROTECT, related_name='employee_assignments')
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     is_fixed = models.BooleanField(default=True)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     effective_from = models.DateField(default=timezone.localdate)
     effective_to = models.DateField(null=True, blank=True)
     assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_employee_salary_components_assigned')
@@ -220,18 +222,18 @@ class HRPayrollRun(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_payroll_runs')
-    period_month = models.PositiveSmallIntegerField()
-    period_year = models.PositiveSmallIntegerField()
-    currency = models.CharField(max_length=3, default='INR')
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
-    employee_count = models.PositiveIntegerField(default=0)
-    total_base_salary = models.DecimalField(max_digits=16, decimal_places=2, default=0)
-    total_earnings = models.DecimalField(max_digits=16, decimal_places=2, default=0)
-    total_deductions = models.DecimalField(max_digits=16, decimal_places=2, default=0)
-    total_tax = models.DecimalField(max_digits=16, decimal_places=2, default=0)
-    total_net_pay = models.DecimalField(max_digits=16, decimal_places=2, default=0)
-    calculation_basis = models.CharField(max_length=120, default='FULL_MONTH_NO_ATTENDANCE_PRORATION')
-    payroll_config_id = models.ForeignKey('HRStatutoryConfiguration', null=True, blank=True, on_delete=models.SET_NULL)
+    period_month = models.PositiveSmallIntegerField(help_text='Payment period month (1-12)')
+    period_year = models.PositiveSmallIntegerField(help_text='Payment period year (e.g., 2024)')
+    currency = models.CharField(max_length=3, default='INR', help_text='Currency code (e.g., INR, USD, EUR)')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, help_text='Status: DRAFT, PROCESSING, COMPLETED, LOCKED')
+    employee_count = models.PositiveIntegerField(default=0, help_text='Number of employees in the payroll run')
+    total_base_salary = models.DecimalField(max_digits=16, decimal_places=2, default=0, help_text='Total base salary for the payroll period')
+    total_earnings = models.DecimalField(max_digits=16, decimal_places=2, default=0, help_text='Total earnings (allowances, bonuses, etc.) for the payroll period')
+    total_deductions = models.DecimalField(max_digits=16, decimal_places=2, default=0, help_text='Total deductions (tax, provident fund, etc.) for the payroll period')
+    total_tax = models.DecimalField(max_digits=16, decimal_places=2, default=0, help_text='Total tax amount for the payroll period')
+    total_net_pay = models.DecimalField(max_digits=16, decimal_places=2, default=0, help_text='Total net pay (total earnings minus total deductions minus total tax) for the payroll period')
+    calculation_basis = models.CharField(max_length=120, default='FULL_MONTH_NO_ATTENDANCE_PRORATION', help_text='Basis for payroll calculation (e.g., FULL_MONTH, ATTENDANCE_BASED, PRORATED)')
+    payroll_config_id = models.ForeignKey('HRStatutoryConfiguration', null=True, blank=True, on_delete=models.SET_NULL, help_text='Payroll configuration ID')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_payroll_runs_created')
     created_at = models.DateTimeField(auto_now_add=True)
     processed_at = models.DateTimeField(null=True, blank=True)
@@ -251,21 +253,21 @@ class HRPayrollStatement(models.Model):
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_payroll_statements')
     payroll_run = models.ForeignKey(HRPayrollRun, on_delete=models.PROTECT, related_name='statements')
     employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='payroll_statements')
-    employee_code_snapshot = models.CharField(max_length=40, blank=True)
-    employee_name_snapshot = models.CharField(max_length=201)
-    base_salary = models.DecimalField(max_digits=12, decimal_places=2)
-    gross_earnings = models.DecimalField(max_digits=12, decimal_places=2)
-    total_deductions = models.DecimalField(max_digits=12, decimal_places=2)
-    total_tax = models.DecimalField(max_digits=12, decimal_places=2)
-    net_pay = models.DecimalField(max_digits=12, decimal_places=2)
-    workdays_in_period = models.PositiveSmallIntegerField(default=0)
-    eligible_workdays = models.PositiveSmallIntegerField(default=0)
-    attendance_days = models.DecimalField(max_digits=6, decimal_places=2, default=0)
-    paid_leave_days = models.DecimalField(max_digits=6, decimal_places=2, default=0)
-    credited_days = models.DecimalField(max_digits=6, decimal_places=2, default=0)
-    component_snapshot = models.JSONField(default=dict)
-    leave_deduction_days = models.DecimalField(max_digits=6, decimal_places=2, default=0)
-    statutory_deductions = models.JSONField(default=dict)
+    employee_code_snapshot = models.CharField(max_length=40, blank=True, help_text='Employee code at the time of payroll generation')
+    employee_name_snapshot = models.CharField(max_length=201, help_text='Employee name at the time of payroll generation')
+    base_salary = models.DecimalField(max_digits=12, decimal_places=2, help_text='Employee base salary for the payroll period')
+    gross_earnings = models.DecimalField(max_digits=12, decimal_places=2, help_text='Total gross earnings for the payroll period')
+    total_deductions = models.DecimalField(max_digits=12, decimal_places=2, help_text='Total deductions for the payroll period')
+    total_tax = models.DecimalField(max_digits=12, decimal_places=2, help_text='Total tax amount for the payroll period')
+    net_pay = models.DecimalField(max_digits=12, decimal_places=2, help_text='Total net pay for the payroll period')
+    workdays_in_period = models.PositiveSmallIntegerField(default=0, help_text='Number of workdays in the payroll period')
+    eligible_workdays = models.PositiveSmallIntegerField(default=0, help_text='Number of eligible workdays in the payroll period')
+    attendance_days = models.DecimalField(max_digits=6, decimal_places=2, default=0, help_text='Number of attendance days in the payroll period')
+    paid_leave_days = models.DecimalField(max_digits=6, decimal_places=2, default=0, help_text='Number of paid leave days in the payroll period')
+    credited_days = models.DecimalField(max_digits=6, decimal_places=2, default=0, help_text='Number of credited days in the payroll period')
+    component_snapshot = models.JSONField(default=dict, help_text='JSON snapshot of payroll component breakdown')
+    leave_deduction_days = models.DecimalField(max_digits=6, decimal_places=2, default=0, help_text='Number of leave deduction days in the payroll period')
+    statutory_deductions = models.JSONField(default=dict, help_text='JSON field for statutory deduction breakdown')
     created_at = models.DateTimeField(auto_now_add=True)
     generated_at = models.DateTimeField(null=True, blank=True)
 
@@ -460,16 +462,17 @@ class HRPayrollComponent(models.Model):
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_payroll_components')
-    name = models.CharField(max_length=120)
-    category = models.CharField(max_length=10, choices=ComponentCategory.choices)
-    description = models.CharField(max_length=255, blank=True)
-    is_active = models.BooleanField(default=True)
+    name = models.CharField(max_length=120, help_text='Payroll component name (e.g., Basic Salary, HRA, Conveyance Allowance)')
+    category = models.CharField(max_length=10, choices=ComponentCategory.choices, help_text='Payroll component category (BASIC, HRA, DA, etc.)')
+    description = models.CharField(max_length=255, blank=True, help_text='Description of the payroll component and its calculation logic')
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_payroll_components_created')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['category', 'name']
+        indexes = [models.Index(fields=['tenant', 'name'], name='hr_paycomp_tenant_name_idx')]
         constraints = [models.UniqueConstraint(Lower('name'), 'tenant', name='uniq_hr_payroll_component_tenant_ci')]
 
     def __str__(self):
@@ -494,12 +497,12 @@ class HRPayrollComponentAssignment(models.Model):
 
     class Meta:
         ordering = ['-effective_from']
+        indexes = [models.Index(fields=['tenant', 'employee'], name='hr_paycomp_tenant_employee_idx')]
         constraints = [
             models.UniqueConstraint(fields=['tenant', 'employee', 'component', 'effective_from'], name='uniq_hr_payroll_component_assignment'),
             models.CheckConstraint(condition=models.Q(amount__gt=0), name='hr_payroll_component_amount_positive'),
             models.CheckConstraint(condition=models.Q(effective_to__isnull=True) | models.Q(effective_to__gte=models.F('effective_from')), name='hr_payroll_component_dates_ordered'),
         ]
-        indexes = [models.Index(fields=['tenant', 'employee'])]
 
     def __str__(self):
         return f'{self.employee.get_full_name()} - {self.component.name}'
@@ -516,8 +519,8 @@ class HRPayrollRevision(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_payroll_revisions')
     employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='payroll_revisions')
-    base_salary = models.DecimalField(max_digits=12, decimal_places=2)
-    currency = models.CharField(max_length=3, default='INR')
+    base_salary = models.DecimalField(max_digits=12, decimal_places=2, help_text='Employee base salary for the payroll period')
+    currency = models.CharField(max_length=3, default='INR', help_text='Currency code (e.g., INR, USD, EUR)')
     effective_from = models.DateField()
     effective_to = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=RevisionStatus.choices, default=RevisionStatus.DRAFT)
@@ -562,7 +565,7 @@ class HROnboardingStage(models.Model):
     name = models.CharField(max_length=50)
     stage_type = models.CharField(max_length=30, choices=StageType.choices)
     display_order = models.PositiveSmallIntegerField(help_text='Order in the onboarding workflow')
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     description = models.CharField(max_length=200, blank=True)
     estimated_duration_days = models.PositiveSmallIntegerField(default=1, help_text='Estimated days to complete this stage')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_onboarding_stages_created')
@@ -621,7 +624,7 @@ class HROffboardingStage(models.Model):
     name = models.CharField(max_length=50)
     stage_type = models.CharField(max_length=30, choices=StageType.choices)
     display_order = models.PositiveSmallIntegerField(help_text='Order in the offboarding workflow')
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     description = models.CharField(max_length=200, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_offboarding_stages_created')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -671,23 +674,40 @@ class HREmployee(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_employees')
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_employee_profiles')
-    employee_code = models.CharField(max_length=40, blank=True)
-    first_name = models.CharField(max_length=100)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='hr_employee_profiles', help_text='Django user account associated with this employee'
+    )
+    employee_code = models.CharField(
+        max_length=40, blank=True, help_text='Employee code identifier (format: [A-Z0-9-_/]+)'
+    )
+    first_name = models.CharField(max_length=100, help_text='Employee first name')
     middle_name = models.CharField(blank=True, max_length=100, verbose_name='Middle Name')
-    last_name = models.CharField(max_length=100, blank=True)
-    date_of_birth = models.DateField(blank=True, null=True, verbose_name='Date of Birth')
-    gender = models.CharField(blank=True, max_length=20, verbose_name='Gender')
-    marital_status = models.CharField(blank=True, max_length=50, verbose_name='Marital Status')
-    nationality = models.CharField(blank=True, max_length=100, verbose_name='Nationality')
-    personal_email = models.EmailField(blank=True, max_length=254, verbose_name='Personal Email')
-    work_email = models.EmailField(max_length=254, blank=True)
-    phone = models.CharField(max_length=32, blank=True)
-    emergency_contact_name = models.CharField(blank=True, max_length=100, verbose_name='Emergency Contact Name')
-    emergency_contact_phone = models.CharField(blank=True, max_length=32, verbose_name='Emergency Contact Phone')
-    present_address = models.CharField(blank=True, max_length=255, verbose_name='Present Address')
-    permanent_address = models.CharField(blank=True, max_length=255, verbose_name='Permanent Address')
-    job_title = models.CharField(blank=True, max_length=120, verbose_name='Job Title')
+    last_name = models.CharField(max_length=100, blank=True, help_text='Employee last name')
+    date_of_birth = models.DateField(blank=True, null=True, verbose_name='Date of Birth', help_text='Employee date of birth (YYYY-MM-DD)')
+    gender = models.CharField(blank=True, max_length=20, verbose_name='Gender', help_text='Employee gender')
+    marital_status = models.CharField(blank=True, max_length=50, verbose_name='Marital Status', help_text='Employee marital status')
+    nationality = models.CharField(blank=True, max_length=100, verbose_name='Nationality', help_text='Employee nationality')
+    personal_email = models.EmailField(blank=True, max_length=254, verbose_name='Personal Email', help_text='Employee personal email address')
+    work_email = models.EmailField(max_length=254, blank=True, help_text='Employee work email address')
+    phone = models.CharField(max_length=32, blank=True, help_text='Work telephone number including country code')
+    emergency_contact_name = models.CharField(
+        blank=True, max_length=100, verbose_name='Emergency Contact Name',
+        help_text='Name of emergency contact person'
+    )
+    emergency_contact_phone = models.CharField(
+        blank=True, max_length=32, verbose_name='Emergency Contact Phone',
+        help_text='Emergency contact telephone number'
+    )
+    present_address = models.CharField(
+        blank=True, max_length=255, verbose_name='Present Address',
+        help_text='Employee current permanent address'
+    )
+    permanent_address = models.CharField(
+        blank=True, max_length=255, verbose_name='Permanent Address',
+        help_text='Employee permanent address'
+    )
+    job_title = models.CharField(blank=True, max_length=120, verbose_name='Job Title', help_text='Employee job title/position')
     employment_type = models.CharField(
         blank=True, 
         max_length=50, 
@@ -698,16 +718,20 @@ class HREmployee(models.Model):
             ('CONTRACT', 'Contract'),
             ('INTERN', 'Intern'),
             ('TEMPORARY', 'Temporary'),
-        ]
+        ],
+        help_text='Type of employment: FULLTIME, CONTRACT, PARTTIME, INTERN'
     )
-    work_location = models.CharField(blank=True, max_length=120, verbose_name='Work Location')
-    branch = models.CharField(blank=True, max_length=120, verbose_name='Branch')
-    notice_period_months = models.PositiveSmallIntegerField(blank=True, null=True, verbose_name='Notice Period (months)')
-    resignation_date = models.DateField(blank=True, null=True, verbose_name='Resignation Date')
-    last_working_day = models.DateField(blank=True, null=True, verbose_name='Last Working Day')
-    bank_name = models.CharField(blank=True, max_length=120, verbose_name='Bank Name')
-    bank_account_number = models.CharField(blank=True, max_length=50, verbose_name='Account Number')
-    ifsc_code = models.CharField(blank=True, max_length=15, verbose_name='IFSC Code')
+    work_location = models.CharField(blank=True, max_length=120, verbose_name='Work Location', help_text='Employee work location/office')
+    branch = models.CharField(blank=True, max_length=120, verbose_name='Branch', help_text='Branch/location where employee works')
+    notice_period_months = models.PositiveSmallIntegerField(
+        blank=True, null=True, verbose_name='Notice Period (months)',
+        help_text='Notice period in months as per employment contract'
+    )
+    resignation_date = models.DateField(blank=True, null=True, verbose_name='Resignation Date', help_text='Resignation date (YYYY-MM-DD)')
+    last_working_day = models.DateField(blank=True, null=True, verbose_name='Last Working Day', help_text='Last working day (YYYY-MM-DD)')
+    bank_name = models.CharField(blank=True, max_length=120, verbose_name='Bank Name', help_text='Employee bank name')
+    bank_account_number = models.CharField(blank=True, max_length=50, verbose_name='Account Number', help_text='Employee bank account number')
+    ifsc_code = models.CharField(blank=True, max_length=15, verbose_name='IFSC Code', help_text='IFSC code for bank branch')
     pan_number = models.CharField(
         blank=True, 
         max_length=10, 
@@ -763,13 +787,13 @@ class HRLeaveRequest(models.Model):
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_leave_requests')
     employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='leave_requests')
     leave_type = models.ForeignKey(HRLeaveType, on_delete=models.PROTECT, related_name='requests')
-    start_date = models.DateField()
-    end_date = models.DateField()
+    start_date = models.DateField(help_text='Leave start date (YYYY-MM-DD)')
+    end_date = models.DateField(help_text='Leave end date (YYYY-MM-DD)')
     reason = models.CharField(max_length=1000, blank=True, help_text='Sensitive employee-provided leave context')
-    deducted_days = models.DecimalField(max_digits=6, decimal_places=2, default=0)
-    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
-    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_leave_decisions')
-    decided_at = models.DateTimeField(null=True, blank=True)
+    deducted_days = models.DecimalField(max_digits=6, decimal_places=2, default=0, help_text='Number of leave days deducted from balance')
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, help_text='Status: PENDING, APPROVED, REJECTED, CANCELLED')
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_leave_decisions', help_text='Who decided on this request')
+    decided_at = models.DateTimeField(null=True, blank=True, help_text='When the decision was made')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -849,11 +873,11 @@ class HRAttendance(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_attendance')
     employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='attendance_records')
-    attendance_date = models.DateField()
-    check_in_at = models.DateTimeField(null=True, blank=True)
-    check_out_at = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PRESENT)
-    notes = models.CharField(max_length=500, blank=True)
+    attendance_date = models.DateField(help_text='Date of attendance record (YYYY-MM-DD)')
+    check_in_at = models.DateTimeField(null=True, blank=True, help_text='Check-in time (HH:MM 24-hour format)')
+    check_out_at = models.DateTimeField(null=True, blank=True, help_text='Check-out time (HH:MM 24-hour format)')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PRESENT, help_text='Status: PRESENT, ABSENT, LATE, WORK_FROM_HOME, HALF_DAY')
+    notes = models.CharField(max_length=500, blank=True, help_text='Additional notes about the attendance record')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -866,16 +890,17 @@ class HRAttendance(models.Model):
 class HRShift(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_shifts')
-    name = models.CharField(max_length=120)
-    start_time = models.TimeField()
-    end_time = models.TimeField()
-    grace_period_minutes = models.PositiveSmallIntegerField(default=0)
-    is_active = models.BooleanField(default=True)
+    name = models.CharField(max_length=120, help_text='Shift name/identifier (e.g., MORNING, NIGHT, EVENING)')
+    start_time = models.TimeField(help_text='Shift start time (HH:MM 24-hour format)')
+    end_time = models.TimeField(help_text='Shift end time (HH:MM 24-hour format)')
+    grace_period_minutes = models.PositiveSmallIntegerField(default=0, help_text='Grace period in minutes for late arrival')
+    is_active = models.BooleanField(default=True, help_text='Whether this shift is currently active')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['name']
+        indexes = [models.Index(fields=['tenant', 'is_active'], name='hr_shift_tenant_active_idx')]
         constraints = [models.UniqueConstraint(Lower('name'), 'tenant', name='uniq_hr_shift_name_tenant_ci')]
 
 
@@ -886,7 +911,7 @@ class HREmployeeShiftAssignment(models.Model):
     shift = models.ForeignKey(HRShift, on_delete=models.PROTECT, related_name='assignments')
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -989,7 +1014,7 @@ class HRRecruitmentStage(models.Model):
     name = models.CharField(max_length=50)
     stage_type = models.CharField(max_length=20, choices=StageType.choices)
     display_order = models.PositiveSmallIntegerField(help_text='Order in the pipeline')
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     description = models.CharField(max_length=200, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_recruitment_stages_created')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1143,7 +1168,7 @@ class HRTrainingCourse(models.Model):
     description = models.CharField(max_length=1000, blank=True)
     instructor = models.CharField(max_length=120, blank=True)
     duration_hours = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_training_courses_created')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1160,7 +1185,7 @@ class HRFormTemplate(models.Model):
     name = models.CharField(max_length=120)
     description = models.CharField(max_length=1000, blank=True)
     schema_json = models.CharField(max_length=5000)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_form_templates_created')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1168,7 +1193,7 @@ class HRFormTemplate(models.Model):
     class Meta:
         ordering = ['-created_at']
         constraints = [models.UniqueConstraint(fields=['tenant', 'name'], name='uniq_hr_form_template_name')]
-        indexes = [models.Index(fields=['tenant', 'is_active', 'created_at'])]
+        indexes = [models.Index(fields=['tenant', 'is_active', 'created_at'], name='hr_formt_tenant_idx')]
 
 
 class HREmployeeAsset(models.Model):
@@ -1265,7 +1290,7 @@ class HRPerformanceAppraisal(models.Model):
     employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='performance_appraisals')
     reviewer = models.ForeignKey(HREmployee, null=True, blank=True, on_delete=models.PROTECT, related_name='performance_reviews_given')
     review_period = models.CharField(max_length=100)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, help_text='Status: DRAFT, PROCESSING, COMPLETED, LOCKED')
     review_date = models.DateField(null=True, blank=True)
     rating = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     goals_achieved = models.CharField(max_length=2000, blank=True)
@@ -1292,7 +1317,7 @@ class HRAnnouncement(models.Model):
     content = models.CharField(max_length=2000)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='hr_announcements')
     priority = models.CharField(max_length=8, choices=Priority.choices, default=Priority.NORMAL)
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this payroll component is active and available for use')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1507,7 +1532,7 @@ class HRReimbursementClaim(models.Model):
     category = models.CharField(max_length=12, choices=Category.choices)
     expense_date = models.DateField()
     amount = models.DecimalField(max_digits=12, decimal_places=2)
-    currency = models.CharField(max_length=3, default='INR')
+    currency = models.CharField(max_length=3, default='INR', help_text='Currency code (e.g., INR, USD, EUR)')
     description = models.CharField(max_length=2000)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_reimbursement_decisions')

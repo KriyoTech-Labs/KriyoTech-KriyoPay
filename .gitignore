@@ -18,6 +18,8 @@ Frontend/public/workbox-*.js
 dist/
 coverage/
 *.sqlite3
+celerybeat-schedule
+celerybeat-schedule-*
 *.tsbuildinfo
 media/
 private_media/

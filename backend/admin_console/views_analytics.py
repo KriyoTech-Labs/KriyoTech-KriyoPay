@@ -2,7 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from django.db import models
-from django.db.models import Count, Sum, Q, F, Case, When, IntegerField, Avg
+from django.db.models import Count, Sum, Q, F, Case, When, IntegerField, Avg, Max
 from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from accounts.models import Membership
 from tenants.models import Tenant
-from .models import AdminStaff, Payment, Subscription, Plan, BillingInvoice, AdminAuditLog
+from .models import AdminStaff, Payment, Subscription, Plan, BillingInvoice, AdminAuditLog, KriyoHRSubscription, KriyoHRPrice
 from .permissions import IsAdminStaff
 
 
@@ -411,4 +411,249 @@ class PaymentHealth(APIView):
         return Response({
             "monthly": list(reversed(monthly)),
             "overdue_invoices": overdue_invoices,
+        })
+
+
+class KriyoHRDashboard(APIView):
+    """
+    Super Admin: Dashboard for KriyoHR (HRMS) companies with collected money data.
+    Shows all companies with KriyoHR subscription, their status, total collected, MRR, and last payment.
+    """
+    permission_classes = [IsSuperAdmin]
+
+    def get(self, request):
+        # Parse query params
+        status_filter = request.query_params.get("status")  # ACTIVE, TRIAL, PAST_DUE, GRACE_PERIOD, SUSPENDED, CANCELLED, EXPIRED, ONBOARDING
+        plan_filter = request.query_params.get("plan")  # plan_code
+        search = request.query_params.get("q", "").strip()
+        sort_by = request.query_params.get("sort", "-created_at")
+        page = int(request.query_params.get("page", 1))
+        page_size = min(100, max(1, int(request.query_params.get("page_size", 25))))
+        
+        # Date range filters for subscription creation date
+        from django.utils.dateparse import parse_date
+        created_from_param = request.query_params.get("created_from", "").strip()
+        created_to_param = request.query_params.get("created_to", "").strip()
+        created_from = parse_date(created_from_param) if created_from_param else None
+        created_to = parse_date(created_to_param) if created_to_param else None
+
+        # Base queryset - companies with KriyoHR subscription
+        queryset = KriyoHRSubscription.objects.filter(
+            tenant__is_deleted=False
+        ).select_related("tenant", "granted_by")
+
+        # Search by company name or workspace key
+        if search:
+            queryset = queryset.filter(
+                Q(tenant__name__icontains=search) | Q(tenant__workspace_key__icontains=search)
+            )
+
+        # Status filter
+        if status_filter:
+            queryset = queryset.filter(status=status_filter.upper())
+
+        # Plan filter
+        if plan_filter:
+            queryset = queryset.filter(plan_code=plan_filter)
+
+        # Date range filters (on tenant created_at)
+        if created_from:
+            queryset = queryset.filter(tenant__created_at__date__gte=created_from)
+        if created_to:
+            queryset = queryset.filter(tenant__created_at__date__lte=created_to)
+
+        # Sorting
+        valid_sorts = {
+            "name": "tenant__name", "-name": "-tenant__name",
+            "created": "-created_at", "-created": "created_at",
+            "total_collected": "-total_collected", "-total_collected": "total_collected",
+            "last_payment": "-last_paid_at", "-last_payment": "last_paid_at",
+        }
+        sort_field = valid_sorts.get(sort_by, "-created_at")
+        
+        # Annotate with payment metrics (MRR calculated in Python after query)
+        queryset = queryset.annotate(
+            total_collected=Sum("payments__amount", filter=Q(payments__status="PAID")),
+            failed_payments=Count("payments", filter=Q(payments__status="FAILED")),
+            last_paid_at=Max("payments__paid_at", filter=Q(payments__status="PAID")),
+            paid_payments_count=Count("payments", filter=Q(payments__status="PAID")),
+        )
+
+        # Apply sort for annotated fields
+        if sort_field in ("-total_collected", "total_collected"):
+            queryset = queryset.order_by("-total_collected" if sort_field == "-total_collected" else "total_collected")
+        elif sort_field in ("-last_paid_at", "last_paid_at"):
+            queryset = queryset.order_by("-last_paid_at" if sort_field == "-last_paid_at" else "last_paid_at")
+        else:
+            queryset = queryset.order_by(sort_field)
+
+        # Get all results first to compute MRR and sort if needed
+        all_subs = list(queryset)
+        
+        # Calculate MRR for each subscription
+        for sub in all_subs:
+            mrr_paise = 0
+            if sub.status == KriyoHRSubscription.Status.ACTIVE and sub.price_amount:
+                if sub.billing_cycle == "MONTHLY":
+                    mrr_paise = sub.price_amount
+                elif sub.billing_cycle == "QUARTERLY":
+                    mrr_paise = sub.price_amount // 3
+                elif sub.billing_cycle == "SEMI_ANNUAL":
+                    mrr_paise = sub.price_amount // 6
+                elif sub.billing_cycle == "ANNUAL":
+                    mrr_paise = sub.price_amount // 12
+            sub._computed_mrr = mrr_paise
+
+        # Sort by MRR if requested
+        if sort_by in ("mrr", "-mrr"):
+            all_subs.sort(key=lambda s: s._computed_mrr, reverse=(sort_by == "-mrr"))
+
+        # Paginate
+        from django.core.paginator import Paginator
+        paginator = Paginator(all_subs, page_size)
+        page_obj = paginator.get_page(page)
+
+        # Serialize results
+        results = []
+        for sub in page_obj.object_list:
+            tenant = sub.tenant
+            
+            # Use computed MRR
+            mrr_paise = sub._computed_mrr
+
+            # Get plan name from price catalog
+            plan_name = sub.plan_name
+            if not plan_name and sub.plan_code:
+                price = KriyoHRPrice.objects.first()
+                if price and price.plan_catalog:
+                    plan = next((p for p in price.plan_catalog if p.get('code') == sub.plan_code), None)
+                    if plan:
+                        plan_name = plan.get('name', sub.plan_code)
+
+            results.append({
+                "id": str(sub.id),
+                "tenant_id": str(tenant.id),
+                "company_name": tenant.name,
+                "workspace_key": tenant.workspace_key,
+                "created_at": tenant.created_at,
+                "kriyohr_subscription": {
+                    "id": str(sub.id),
+                    "status": sub.status,
+                    "plan_code": sub.plan_code,
+                    "plan_name": plan_name,
+                    "employee_limit": sub.employee_limit,
+                    "billing_cycle": sub.billing_cycle,
+                    "currency": sub.currency,
+                    "price_amount_paise": sub.price_amount,
+                    "mrr_paise": mrr_paise,
+                    "starts_at": sub.starts_at,
+                    "current_period_end": sub.current_period_end,
+                    "trial_ends_at": sub.trial_ends_at,
+                    "grace_ends_at": sub.grace_ends_at,
+                    "next_billing_at": sub.next_billing_at,
+                },
+                "financial": {
+                    "total_collected_paise": sub.total_collected or 0,
+                    "failed_payments": sub.failed_payments or 0,
+                    "last_payment_date": sub.last_paid_at,
+                    "paid_payments_count": sub.paid_payments_count or 0,
+                },
+                "granted_by": sub.granted_by.email if sub.granted_by else None,
+                "grant_reason": sub.grant_reason,
+            })
+
+        # Summary stats
+        all_kriyohr_subs = KriyoHRSubscription.objects.filter(tenant__is_deleted=False)
+        total_companies = all_kriyohr_subs.count()
+        active_count = all_kriyohr_subs.filter(status=KriyoHRSubscription.Status.ACTIVE).count()
+        trial_count = all_kriyohr_subs.filter(status=KriyoHRSubscription.Status.TRIAL).count()
+        past_due_count = all_kriyohr_subs.filter(status__in=[KriyoHRSubscription.Status.PAST_DUE, KriyoHRSubscription.Status.GRACE_PERIOD]).count()
+        suspended_count = all_kriyohr_subs.filter(status=KriyoHRSubscription.Status.SUSPENDED).count()
+        cancelled_count = all_kriyohr_subs.filter(status__in=[KriyoHRSubscription.Status.CANCELLED, KriyoHRSubscription.Status.EXPIRED]).count()
+        onboarding_count = all_kriyohr_subs.filter(status=KriyoHRSubscription.Status.ONBOARDING).count()
+
+        # Total collected this month
+        current_month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        this_month_collected = Payment.objects.filter(
+            kriyohr_subscription__isnull=False,
+            status="PAID",
+            paid_at__gte=current_month_start
+        ).aggregate(total=Sum("amount"))["total"] or 0
+
+        # Total MRR
+        active_subs = all_kriyohr_subs.filter(status=KriyoHRSubscription.Status.ACTIVE).select_related("tenant")
+        total_mrr = 0
+        for sub in active_subs:
+            if sub.price_amount:
+                if sub.billing_cycle == "MONTHLY":
+                    total_mrr += sub.price_amount
+                elif sub.billing_cycle == "QUARTERLY":
+                    total_mrr += sub.price_amount // 3
+                elif sub.billing_cycle == "SEMI_ANNUAL":
+                    total_mrr += sub.price_amount // 6
+                elif sub.billing_cycle == "ANNUAL":
+                    total_mrr += sub.price_amount // 12
+
+        return Response({
+            "results": results,
+            "page": page_obj.number,
+            "pages": paginator.num_pages,
+            "total": paginator.count,
+            "summary": {
+                "total_companies": total_companies,
+                "active": active_count,
+                "trial": trial_count,
+                "past_due": past_due_count,
+                "suspended": suspended_count,
+                "cancelled": cancelled_count,
+                "onboarding": onboarding_count,
+                "this_month_collected_paise": this_month_collected,
+                "total_mrr_paise": total_mrr,
+            },
+        })
+
+
+class KriyoHRPayments(APIView):
+    """
+    Super Admin: Get payment history for a specific KriyoHR subscription.
+    """
+    permission_classes = [IsSuperAdmin]
+
+    def get(self, request, subscription_id):
+        from .models import Payment, KriyoHRSubscription
+        
+        # Verify subscription exists
+        sub = KriyoHRSubscription.objects.filter(pk=subscription_id).first()
+        if not sub:
+            return Response({"error": "KriyoHR subscription not found."}, status=404)
+        
+        payments = Payment.objects.filter(
+            kriyohr_subscription=sub
+        ).order_by("-created_at")
+        
+        results = []
+        for p in payments:
+            results.append({
+                "id": str(p.id),
+                "amount_paise": p.amount,
+                "currency": p.currency,
+                "status": p.status,
+                "payment_method": p.payment_method,
+                "razorpay_order_id": p.razorpay_order_id,
+                "razorpay_payment_id": p.razorpay_payment_id,
+                "offline_reference": p.offline_reference,
+                "billing_cycle": p.billing_cycle,
+                "plan_code": p.kriyohr_plan_code,
+                "plan_name": p.kriyohr_plan_name,
+                "employee_limit": p.kriyohr_employee_limit,
+                "price_revision": p.kriyohr_price_revision,
+                "created_at": p.created_at,
+                "paid_at": p.paid_at,
+                "failure_reason": p.failure_reason,
+            })
+        
+        return Response({
+            "subscription_id": str(sub.id),
+            "tenant_name": sub.tenant.name,
+            "results": results,
         })

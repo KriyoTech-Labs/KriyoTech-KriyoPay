@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Leave Requests - KriyoTech</title>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h2>Leave Requests</h2>
+        <a href="{% url 'hr_self_service:leave_request_create' %}" class="btn btn-primary">Create New Request</a>
+        <br><br>
+        <ul>
+            {% for request in leave_requests %}
+                <li>{{ request.get_status_display }}: {{ request.start_date }} - {{ request.end_date }} 
+                    (<a href="{% url 'hr_self_service:leave_request_detail' request.id %}">details</a>)</li>
+            {% empty %}
+                <li>No leave requests found</li>
+            {% endfor %}
+        </ul>
+    </div>
+</body>
+</html>
+"

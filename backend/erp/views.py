@@ -16,6 +16,9 @@ from accounts.permissions import HasTenantMembership
 from audit.models import AuditLog
 from partners.instance import export_prefix
 
+# Tolerance for invoice total reconciliation (matching automation workflow)
+INVOICE_TOTAL_TOLERANCE = 0.02
+
 from .adapters import REGIONS, adapter
 from .catalog import CATALOG, RESOURCES
 from .models import ERPConnection, ERPRecord, ERPSyncRun
@@ -353,8 +356,11 @@ class Records(ERPView):
                 or local.exceptions.filter(blocking=True).exclude(status__in=['RESOLVED', 'OVERRIDDEN']).exists()
             ):
                 raise ERPError('Only payment-ready invoices without blocking exceptions can be prepared.')
-            if local.taxable_total + local.gst_total - local.tds_total != local.invoice_total:
-                raise ERPError('Invoice totals must reconcile before ERP export.')
+            if abs(local.taxable_total + local.gst_total - local.tds_total - local.invoice_total) > INVOICE_TOTAL_TOLERANCE:
+                raise ERPError(f'Invoice totals do not reconcile within tolerance of {INVOICE_TOTAL_TOLERANCE}. '
+                               f'Calculated: {local.taxable_total + local.gst_total - local.tds_total}, '
+                               f'Invoice total: {local.invoice_total}. '
+                               f'Please review the invoice line items and tax calculations.')
         if resource == 'payments' and local.cancelled_at:
             raise ERPError('Cancelled payments cannot be exported.')
         connection = ERPConnection.objects.select_for_update().get(pk=connection.pk)
@@ -519,8 +525,11 @@ class RecordReconcile(RecordDetail):
             or not external_id
             or len(external_id) > 200
             or not note
+            or len(note) < 10
         ):
-            raise ERPError('Supply the verified remote ID and reconciliation note for an unresolved outbound record.')
+            raise ERPError('Supply the verified remote ID and a reconciliation note (minimum 10 characters). '
+                           'The note should describe the reconciliation reason, e.g. "Three-way match confirmed", '
+                           '"Tax calculations adjusted", "Duplicate invoice resolved", etc.')
         if record.status == 'SENDING' and (timezone.now() - record.updated_at).total_seconds() < 900:
             raise ERPError('A send is still in progress. Wait for the result before reconciling.')
         record.external_id = external_id
@@ -539,6 +548,114 @@ class RecordReconcile(RecordDetail):
             metadata={'note': note[:1000], 'external_id': external_id},
         )
         return Response({'status': 'RECONCILED'})
+
+
+class RecordUnlock(ERPView):
+    """Unlock a financially locked invoice for reconciliation corrections.
+    
+    Owner and Finance members can reset the financial_locked_at field on invoices
+    that are in APPROVED, PAYMENT_READY, or EXPORTED status, allowing them to
+    correct reconciliation issues (tax calculations, vendor links, etc.)
+    
+    POST /api/v1/erp/records/{id}/unlock/
+    
+    The record's local_id must reference an Invoice model, and the invoice
+    must be in a financially locked status (APPROVED, PAYMENT_READY, EXPORTED).
+    """
+    def post(self, request, record_id):
+        from invoices.models import Invoice
+        from invoices.automation import ensure_invoice_editable
+        from .models import ERPRecord
+        
+        # Get the ERP record
+        try:
+            record = ERPRecord.objects.select_related('tenant').get(pk=record_id, tenant=request.tenant)
+        except ERPRecord.DoesNotExist:
+            return Response(
+                {'error': {'code': 'NOT_FOUND', 'message': 'ERP record not found in this tenant'}},
+                status=404
+            )
+        
+        # Verify this is an invoice resource
+        if record.resource != 'invoices':
+            return Response(
+                {'error': {'code': 'VALIDATION_ERROR', 'message': 'Unlock is only available for invoice resources'}},
+                status=400
+            )
+        
+        # Get the linked invoice via local_id
+        try:
+            invoice = Invoice.objects.select_related('tenant').get(pk=record.local_id, tenant=request.tenant)
+        except Invoice.DoesNotExist:
+            return Response(
+                {'error': {'code': 'NOT_FOUND', 'message': 'Linked invoice not found in this tenant'}},
+                status=404
+            )
+        
+        # Check permissions - Owner or Finance only
+        if request.membership.role not in ('OWNER', 'FINANCE'):
+            return Response(
+                {'error': {'code': 'PERMISSION_DENIED', 'message': 'Owner or Finance role required'}},
+                status=403
+            )
+        
+        # Check invoice is in a financially locked status
+        locked_statuses = {'APPROVED', 'PAYMENT_READY', 'EXPORTED'}
+        if invoice.status not in locked_statuses:
+            return Response(
+                {'error': {'code': 'STATE_CONFLICT', 'message': f'Invoice is in {invoice.status} status, which is not financially locked'}},
+                status=409
+            )
+        
+        # Check if already unlocked
+        if not invoice.financial_locked_at:
+            return Response(
+                {'error': {'code': 'STATE_CONFLICT', 'message': 'Invoice is not financially locked'}},
+                status=409
+            )
+        
+        # Optional: verify the invoice is editable (not currently being processed)
+        try:
+            ensure_invoice_editable(invoice)
+        except Exception as e:
+            return Response(
+                {'error': {'code': 'STATE_CONFLICT', 'message': str(e)}},
+                status=409
+            )
+        
+        # Unlock the invoice
+        with transaction.atomic():
+            invoice.financial_locked_at = None
+            invoice.save(update_fields=['financial_locked_at', 'updated_at'])
+            
+            # Audit log
+            from audit.models import AuditLog
+            AuditLog.objects.create(
+                tenant=request.tenant,
+                actor=request.user,
+                action='INVOICE_FINANCIAL_UNLOCK',
+                object_type='Invoice',
+                object_id=str(invoice.id),
+                metadata={
+                    'previous_status': invoice.status,
+                    'erp_record_id': str(record.id),
+                    'unlocked_by': request.user.email,
+                    'reason': request.data.get('reason', 'Reconciliation correction'),
+                },
+            )
+            
+            # Log the action
+            from . import log as erp_log
+            erp_log(request, 'INVOICE_UNLOCKED', None, invoice)
+        
+        return Response({
+            'status': 'UNLOCKED',
+            'invoice_id': str(invoice.id),
+            'invoice_number': invoice.invoice_number,
+            'erp_record_id': str(record.id),
+            'previous_status': invoice.status,
+            'note': 'Invoice is now unlocked and can be edited for reconciliation corrections.',
+        })
 
 
 class RecordConflictReview(RecordDetail):

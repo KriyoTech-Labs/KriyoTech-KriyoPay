@@ -91,8 +91,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
         latest = self.latest_extraction(instance)
         data['extraction_status'] = latest.status if latest else None
         warnings = latest.output.get('warnings', []) if latest and isinstance(latest.output, dict) else []
+        normalized_warnings = [str(warning).strip() for warning in warnings if str(warning).strip()] if isinstance(warnings, list) else []
+        data['extraction_warnings'] = normalized_warnings
         data['extraction_error'] = (
-            ' '.join(str(warning) for warning in warnings) if latest and latest.status == 'FAILED' else ''
+            ' '.join(normalized_warnings) if latest and latest.status == 'FAILED' else ''
         )
         return data
 

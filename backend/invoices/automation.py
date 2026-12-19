@@ -204,7 +204,10 @@ def advance_workflow(invoice_id, run_id):
         return _state(
             invoice,
             'NEEDS_ATTENTION',
-            'Invoice totals or tax calculations differ from the line items. Review discounts, rounding and taxes.',
+            'Invoice totals or tax calculations differ from the line items. '
+            f'Line total: {line_total}, Invoice total: {invoice.invoice_total}. '
+            f'Difference: {abs(line_total - invoice.invoice_total):.2f}. '
+            f'Review discounts, rounding and taxes.',
         )
     if not invoice.vendor_id or not reviewed and invoice.vendor_match_method != 'MANUAL_REVIEW':
         candidates = (
