@@ -557,7 +557,7 @@ kong:
         port: 443
         targetPort: 8443
   ingress:
-    enabled: false  # Kong is the ingress
+    enabled: false # Kong is the ingress
   resources:
     limits:
       cpu: "1000m"
@@ -573,13 +573,13 @@ kong:
 # =============================================================================
 
 postgresql:
-  enabled: false  # Managed by Cloud SQL / RDS
+  enabled: false # Managed by Cloud SQL / RDS
 
 redis:
-  enabled: false  # Managed by ElastiCache / Memorystore
+  enabled: false # Managed by ElastiCache / Memorystore
 
 kafka:
-  enabled: false  # Managed by MSK / Confluent Cloud
+  enabled: false # Managed by MSK / Confluent Cloud
 
 minio:
-  enabled: false  # Managed by S3 / GCS
+  enabled: false # Managed by S3 / GCS

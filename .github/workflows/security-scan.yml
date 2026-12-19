@@ -1,12 +1,12 @@
 name: Weekly Security Scan
 on:
   schedule:
-    - cron: '0 3 * * 1'  # Weekly on Monday at 3 AM UTC
+    - cron: "0 3 * * 1" # Weekly on Monday at 3 AM UTC
   workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
-      - '.github/workflows/security-scan.yml'
+      - ".github/workflows/security-scan.yml"
 
 jobs:
   backend-security:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: "pip"}
+        with: { python-version: "3.12", cache: "pip" }
       - name: Run pip-audit
         run: |
           pip install pip-audit
@@ -31,11 +31,16 @@ jobs:
 
   frontend-security:
     runs-on: ubuntu-latest
-    defaults: {run: {working-directory: Frontend}}
+    defaults: { run: { working-directory: Frontend } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: 24, cache: npm, cache-dependency-path: Frontend/package-lock.json}
+        with:
+          {
+            node-version: 24,
+            cache: npm,
+            cache-dependency-path: Frontend/package-lock.json,
+          }
       - run: npm ci
       - name: Run npm audit
         run: npm audit --audit-level=high --json > npm-audit-report.json

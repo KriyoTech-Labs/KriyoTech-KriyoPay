@@ -88,11 +88,9 @@ test("moves from the attention queue to a billing explanation, editable follow-u
   await expect(
     page.getByRole("heading", { name: "Ready to Bill", exact: true }),
   ).toBeVisible();
-  const card = page
-    .getByRole("article")
-    .filter({
-      has: page.getByRole("heading", { name: "TRIP-104", exact: true }),
-    });
+  const card = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "TRIP-104", exact: true }),
+  });
   const assistant = card.getByRole("region", { name: "Billing assistance" });
   await assistant.getByRole("button", { name: "Explain blocker" }).click();
   await expect(assistant.getByText(nextStep)).toBeVisible();

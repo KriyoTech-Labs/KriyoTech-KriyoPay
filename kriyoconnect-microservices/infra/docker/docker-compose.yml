@@ -1,4 +1,4 @@
-version: '3.9'
+version: "3.9"
 
 # =============================================================================
 # KriyoConnect Microservices - Local Development Docker Compose
@@ -35,10 +35,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
 
   redis:
@@ -59,10 +59,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
 
   kafka:
@@ -89,7 +89,13 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      test:
+        [
+          "CMD",
+          "kafka-broker-api-versions",
+          "--bootstrap-server",
+          "localhost:9092",
+        ]
       interval: 10s
       timeout: 10s
       retries: 5
@@ -98,10 +104,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 3G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 1G
 
   zookeeper:
@@ -144,11 +150,11 @@ services:
     image: prom/prometheus:v2.48.0
     container_name: kriyo-prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=30d'
-      - '--web.enable-lifecycle'
-      - '--web.enable-admin-api'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+      - "--web.enable-admin-api"
     ports:
       - "9090:9090"
     volumes:
@@ -160,7 +166,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
 
   grafana:
@@ -212,12 +218,12 @@ services:
     image: grafana/tempo:2.4.0
     container_name: kriyo-tempo
     command:
-      - '-config.file=/etc/tempo.yaml'
+      - "-config.file=/etc/tempo.yaml"
     ports:
-      - "3200:3200"   # Tempo
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
-      - "9411:9411"   # Zipkin
+      - "3200:3200" # Tempo
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP
+      - "9411:9411" # Zipkin
     volumes:
       - ./observability/tempo/tempo.yaml:/etc/tempo.yaml:ro
       - tempo_data:/tmp/tempo
@@ -272,10 +278,10 @@ services:
       KONG_LOG_LEVEL: info
       KONG_PLUGINS: "request-transformer,response-transformer,rate-limiting,jwt,cors,ip-restriction,bot-detection,request-size-limiting"
     ports:
-      - "8000:8000"   # Proxy
-      - "8443:8443"   # Proxy SSL
-      - "8001:8001"   # Admin API
-      - "8444:8444"   # Admin API SSL
+      - "8000:8000" # Proxy
+      - "8443:8443" # Proxy SSL
+      - "8001:8001" # Admin API
+      - "8444:8444" # Admin API SSL
     volumes:
       - ./platform/api-gateway/kong/kong.yml:/kong/kong.yml:ro
       - ./platform/api-gateway/kong/plugins:/kong/plugins:ro
@@ -288,7 +294,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
 
   # ===========================================================================
@@ -331,10 +337,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
     command: uvicorn identity_service.main:app --host 0.0.0.0 --port 8000 --reload
 
@@ -797,7 +803,7 @@ services:
       - OTLP_ENDPOINT=http://tempo:4317
     ports:
       - "8010:8000"
-      - "8011:8001"  # WebSocket port
+      - "8011:8001" # WebSocket port
     volumes:
       - ../../services/tracking-service/src:/app/src:ro
       - ../../platform/shared-kernel/kriyo-shared:/app/kriyo-shared:ro
@@ -934,10 +940,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 8G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 2G
 
   ai-ml-worker:

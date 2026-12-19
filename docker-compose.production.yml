@@ -21,7 +21,16 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
     volumes:
       - redis_data:/data
     healthcheck:
@@ -48,14 +57,18 @@ services:
       REDIS_URL: redis://redis:6379/0
       FLEET_CACHE_URL: redis://redis:6379/2
     depends_on:
-      db: {condition: service_healthy}
-      redis: {condition: service_healthy}
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
     expose: ["8000"]
     volumes:
       - media_files:/app/media
       - static_files:/app/staticfiles
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/v1/health/live || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8000/api/v1/health/live || exit 1",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -78,9 +91,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-kriyopay}
       REDIS_URL: redis://redis:6379/0
     depends_on:
-      db: {condition: service_healthy}
-      redis: {condition: service_healthy}
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput"]
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    command:
+      [
+        "sh",
+        "-c",
+        "python manage.py migrate --noinput && python manage.py collectstatic --noinput",
+      ]
     networks: [app]
 
   worker:
@@ -100,10 +118,22 @@ services:
       REDIS_URL: redis://redis:6379/0
       FLEET_CACHE_URL: redis://redis:6379/2
     depends_on:
-      db: {condition: service_healthy}
-      redis: {condition: service_healthy}
-      backend: {condition: service_healthy}
-    command: ["celery", "-A", "config", "worker", "-P", "solo", "-l", "info", "-Q", "celery,default,extraction,webhook,email,reconciliation,fleet"]
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    command:
+      [
+        "celery",
+        "-A",
+        "config",
+        "worker",
+        "-P",
+        "solo",
+        "-l",
+        "info",
+        "-Q",
+        "celery,default,extraction,webhook,email,reconciliation,fleet",
+      ]
     volumes:
       - media_files:/app/media
     networks: [app]
@@ -124,10 +154,20 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-kriyopay}
       REDIS_URL: redis://redis:6379/0
     depends_on:
-      db: {condition: service_healthy}
-      redis: {condition: service_healthy}
-      backend: {condition: service_healthy}
-    command: ["celery", "-A", "config", "beat", "-l", "info", "--scheduler", "django_celery_beat.schedulers:DatabaseScheduler"]
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    command:
+      [
+        "celery",
+        "-A",
+        "config",
+        "beat",
+        "-l",
+        "info",
+        "--scheduler",
+        "django_celery_beat.schedulers:DatabaseScheduler",
+      ]
     networks: [app]
 
   frontend:
@@ -139,7 +179,7 @@ services:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
     depends_on:
-      backend: {condition: service_healthy}
+      backend: { condition: service_healthy }
     expose: ["3000"]
     networks: [app]
 
@@ -159,8 +199,8 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      backend: {condition: service_healthy}
-      frontend: {condition: service_started}
+      backend: { condition: service_healthy }
+      frontend: { condition: service_started }
     networks: [app]
 
 volumes:

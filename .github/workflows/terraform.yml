@@ -4,24 +4,24 @@ on:
   push:
     branches: [main]
     paths:
-      - 'aws/terraform/**'
+      - "aws/terraform/**"
   pull_request:
     branches: [main]
     paths:
-      - 'aws/terraform/**'
-      - 'aws/ecs/task-definitions/**'
-      - '.github/workflows/terraform.yml'
+      - "aws/terraform/**"
+      - "aws/ecs/task-definitions/**"
+      - ".github/workflows/terraform.yml"
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Target environment'
+        description: "Target environment"
         required: true
         type: choice
         options:
           - staging
           - production
       action:
-        description: 'Terraform action'
+        description: "Terraform action"
         required: true
         type: choice
         options:

@@ -4,23 +4,23 @@
 
 /* CSS Variables for Driver Theme */
 :root {
-  --driver-primary: #16734A;
-  --driver-primary-dark: #115C3B;
-  --driver-primary-light: #E2F0E5;
-  --driver-secondary: #3E647C;
-  --driver-background: #F5F7F5;
-  --driver-surface: #FFFFFF;
-  --driver-text: #1F3D2B;
+  --driver-primary: #16734a;
+  --driver-primary-dark: #115c3b;
+  --driver-primary-light: #e2f0e5;
+  --driver-secondary: #3e647c;
+  --driver-background: #f5f7f5;
+  --driver-surface: #ffffff;
+  --driver-text: #1f3d2b;
   --driver-text-muted: #526458;
-  --driver-border: #DCE5E0;
-  --driver-error: #9C272D;
-  --driver-error-bg: #FDEBEC;
+  --driver-border: #dce5e0;
+  --driver-error: #9c272d;
+  --driver-error-bg: #fdebec;
   --driver-warning: #854708;
-  --driver-warning-bg: #FFF1D8;
-  --driver-success: #17633D;
-  --driver-success-bg: #EAF6EE;
-  --driver-info: #3C546E;
-  --driver-info-bg: #EAF0F6;
+  --driver-warning-bg: #fff1d8;
+  --driver-success: #17633d;
+  --driver-success-bg: #eaf6ee;
+  --driver-info: #3c546e;
+  --driver-info-bg: #eaf0f6;
 
   --driver-nav-height: 64px;
   --driver-header-height: 56px;
@@ -469,7 +469,7 @@
 }
 
 .camera-capture-btn::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 6px;
   border-radius: 50%;
@@ -558,7 +558,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Modal */
@@ -585,8 +587,12 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
@@ -731,8 +737,12 @@
 }
 
 @keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* Utility */

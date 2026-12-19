@@ -106,6 +106,6 @@ jobs:
           release_name: Release ${{ github.ref }}
           body: |
             ## ${service_class} Service Release ${{ github.ref }}
-            
+
             ### Changes
             - See commit history for details

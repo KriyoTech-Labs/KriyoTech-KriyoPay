@@ -27,8 +27,8 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-          cache: 'pip'
+          python-version: "3.12"
+          cache: "pip"
 
       - name: Install dependencies
         id: dependencies
@@ -46,7 +46,7 @@ jobs:
       - name: Run MyPy (type check)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         env:
-          DJANGO_TEST_SQLITE: '1'
+          DJANGO_TEST_SQLITE: "1"
           DJANGO_SECRET_KEY: ci-type-check
         run: mypy --config-file pyproject.toml .
 
@@ -63,7 +63,7 @@ jobs:
           POSTGRES_DB: kriyopay_test
           POSTGRES_USER: kriyopay
           POSTGRES_PASSWORD: kriyopay
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U kriyopay -d kriyopay_test"
           --health-interval 10s
@@ -71,7 +71,7 @@ jobs:
           --health-retries 5
       redis:
         image: redis:7-alpine
-        ports: ['6379:6379']
+        ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - name: Checkout code
@@ -80,8 +80,8 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-          cache: 'pip'
+          python-version: "3.12"
+          cache: "pip"
 
       - name: Install dependencies
         run: |
@@ -137,8 +137,8 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-          cache: 'pip'
+          python-version: "3.12"
+          cache: "pip"
 
       - name: Install dependencies
         run: |
@@ -174,8 +174,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          cache: 'npm'
+          node-version: "24"
+          cache: "npm"
           cache-dependency-path: Frontend/package-lock.json
 
       - name: Install dependencies
@@ -203,8 +203,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          cache: 'npm'
+          node-version: "24"
+          cache: "npm"
           cache-dependency-path: Frontend/package-lock.json
 
       - name: Install dependencies
@@ -233,8 +233,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          cache: 'npm'
+          node-version: "24"
+          cache: "npm"
           cache-dependency-path: Frontend/package-lock.json
 
       - name: Install dependencies
@@ -342,27 +342,27 @@ jobs:
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/${{ steps.ghcr.outputs.repository }}/backend:sha-${{ github.sha }}'
-          format: 'sarif'
-          output: 'trivy-backend.sarif'
-          severity: 'CRITICAL,HIGH'
+          image-ref: "ghcr.io/${{ steps.ghcr.outputs.repository }}/backend:sha-${{ github.sha }}"
+          format: "sarif"
+          output: "trivy-backend.sarif"
+          severity: "CRITICAL,HIGH"
 
       - name: Upload Trivy results (backend)
         uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: 'trivy-backend.sarif'
+          sarif_file: "trivy-backend.sarif"
           category: backend
 
       - name: Run Trivy vulnerability scanner (frontend)
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'ghcr.io/${{ steps.ghcr.outputs.repository }}/frontend:sha-${{ github.sha }}'
-          format: 'sarif'
-          output: 'trivy-frontend.sarif'
-          severity: 'CRITICAL,HIGH'
+          image-ref: "ghcr.io/${{ steps.ghcr.outputs.repository }}/frontend:sha-${{ github.sha }}"
+          format: "sarif"
+          output: "trivy-frontend.sarif"
+          severity: "CRITICAL,HIGH"
 
       - name: Upload Trivy results (frontend)
         uses: github/codeql-action/upload-sarif@v3
         with:
-          sarif_file: 'trivy-frontend.sarif'
+          sarif_file: "trivy-frontend.sarif"
           category: frontend

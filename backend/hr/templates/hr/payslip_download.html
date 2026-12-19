@@ -1,23 +1,28 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<head>
+  <head>
     <title>Payslip Download - KriyoTech</title>
-    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
-</head>
-<body>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}" />
+  </head>
+  <body>
     <div class="container">
-        <h2>Payslip Download</h2>
-        <p>Payslip for {{ payslip.period_year }}-{{ payslip.period_month }}</p>
-        <p>Employee: {{ payslip.employee.user.get_full_name }}</p>
-        <p>Base Salary: {{ payslip.base_salary }}</p>
-        <p>Gross Earnings: {{ payslip.gross_earnings }}</p>
-        <p>Total Deductions: {{ payslip.total_deductions }}</p>
-        <p>Net Pay: {{ payslip.net_pay }}</p>
-        <br>
-        <p>This is a downloadable payslip. In a production environment, this would serve a PDF file.</p>
-        <br>
-        <a href="{% url 'hr_self_service:payslip_list' %}" class="btn btn-primary">Back to Payslips List</a>
+      <h2>Payslip Download</h2>
+      <p>Payslip for {{ payslip.period_year }}-{{ payslip.period_month }}</p>
+      <p>Employee: {{ payslip.employee.user.get_full_name }}</p>
+      <p>Base Salary: {{ payslip.base_salary }}</p>
+      <p>Gross Earnings: {{ payslip.gross_earnings }}</p>
+      <p>Total Deductions: {{ payslip.total_deductions }}</p>
+      <p>Net Pay: {{ payslip.net_pay }}</p>
+      <br />
+      <p>
+        This is a downloadable payslip. In a production environment, this would
+        serve a PDF file.
+      </p>
+      <br />
+      <a href="{% url 'hr_self_service:payslip_list' %}" class="btn btn-primary"
+        >Back to Payslips List</a
+      >
     </div>
-</body>
+  </body>
 </html>
 "

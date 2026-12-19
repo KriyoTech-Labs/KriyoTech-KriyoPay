@@ -4,29 +4,29 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Target environment'
+        description: "Target environment"
         required: true
         type: choice
         options:
           - staging
           - production
       image_tag:
-        description: 'Docker image tag to deploy'
+        description: "Docker image tag to deploy"
         required: false
         type: string
-        default: 'latest'
+        default: "latest"
       run_migrations:
-        description: 'Run database migrations'
+        description: "Run database migrations"
         required: false
         type: boolean
         default: true
       rollback:
-        description: 'Roll back production to the previous task definition'
+        description: "Roll back production to the previous task definition"
         type: boolean
         default: false
 
   workflow_run:
-    workflows: ['CI - Continuous Integration']
+    workflows: ["CI - Continuous Integration"]
     types: [completed]
     branches: [main]
 

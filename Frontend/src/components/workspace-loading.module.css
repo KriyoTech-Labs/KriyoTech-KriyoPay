@@ -24,31 +24,32 @@
   border: 1px solid var(--brand-border);
   border-radius: 1.125rem;
   background: var(--brand-surface);
-  box-shadow: 0 .75rem 2.5rem color-mix(in srgb, var(--brand-text) 8%, transparent);
+  box-shadow: 0 0.75rem 2.5rem
+    color-mix(in srgb, var(--brand-text) 8%, transparent);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: .75rem;
+  gap: 0.75rem;
   font: 700 1.25rem/1.2 var(--font-display);
 }
 
 .brand img {
   flex: none;
-  border-radius: .625rem;
+  border-radius: 0.625rem;
 }
 
 .message {
   margin: 0;
   color: var(--brand-muted);
-  font-size: .9375rem;
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
 }
 
 .track {
   display: block;
-  block-size: .25rem;
+  block-size: 0.25rem;
   inline-size: 100%;
   overflow: hidden;
   border-radius: 999px;
@@ -68,9 +69,9 @@
 .retry {
   justify-self: start;
   min-block-size: 2.75rem;
-  padding: .5rem 1rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--brand-green);
-  border-radius: .5rem;
+  border-radius: 0.5rem;
   color: var(--brand-green);
   font-weight: 600;
 }
@@ -80,8 +81,12 @@
 }
 
 @keyframes travel {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

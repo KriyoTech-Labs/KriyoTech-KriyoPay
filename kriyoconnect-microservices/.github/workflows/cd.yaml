@@ -71,7 +71,7 @@ jobs:
       - name: Deploy to staging
         run: |
           kubectl config set-context --current --namespace=kriyo-staging
-          
+
           # Deploy platform services first
           helm upgrade --install kriyoconnect-platform ./infra/kubernetes/helm/kriyoconnect \
             --namespace kriyo-staging \
@@ -84,7 +84,7 @@ jobs:
         run: |
           # Wait for services to be ready
           sleep 60
-          
+
           # Run health checks
           kubectl exec -n kriyo-staging deploy/identity-service -- curl -f http://localhost:8000/health/live
           kubectl exec -n kriyo-staging deploy/tenant-service -- curl -f http://localhost:8000/health/live
@@ -138,7 +138,7 @@ jobs:
       - name: Deploy to production (canary)
         run: |
           kubectl config set-context --current --namespace=kriyo-prod
-          
+
           # Deploy with canary strategy using Argo Rollouts or Flagger
           # For now, standard rolling update with increased replicas
           helm upgrade --install kriyoconnect-prod ./infra/kubernetes/helm/kriyoconnect \
@@ -151,7 +151,7 @@ jobs:
       - name: Run production smoke tests
         run: |
           sleep 120
-          
+
           # Comprehensive health checks
           SERVICES=("identity-service" "tenant-service" "ap-automation-service" "fleet-core-service" "trip-dispatch-service" "driver-service" "tracking-service")
           for service in "${SERVICES[@]}"; do
@@ -168,10 +168,10 @@ jobs:
           release_name: Release ${{ github.ref }}
           body: |
             ## KriyoConnect Release ${{ github.ref }}
-            
+
             ### Changes
             - See commit history for details
-            
+
             ### Deployment
             - Deployed to production on ${{ github.event.repository.pushed_at }}
             - Images: ghcr.io/${{ github.repository }}/*:${{ github.ref }}

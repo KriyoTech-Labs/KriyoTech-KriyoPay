@@ -1,23 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<head>
+  <head>
     <title>Payslips List - KriyoTech</title>
-    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
-</head>
-<body>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}" />
+  </head>
+  <body>
     <div class="container">
-        <h2>Payslips List</h2>
-        <ul>
-            {% for statement in payroll_statements %}
-                <li>{{ statement.period_year }}-{{ statement.period_month }}: {{ statement.net_pay }} 
-                    <a href="{% url 'hr_self_service:payslip_download' statement.period_year %}">Download</a>
-                </li>
-            {% empty %}
-                <li>No payslips found</li>
-            {% endfor %}
-        </ul>
-        <a href="{% url 'hr_self_service:dashboard' %}" class="btn btn-primary">Back to Dashboard</a>
+      <h2>Payslips List</h2>
+      <ul>
+        {% for statement in payroll_statements %}
+        <li>
+          {{ statement.period_year }}-{{ statement.period_month }}: {{
+          statement.net_pay }}
+          <a
+            href="{% url 'hr_self_service:payslip_download' statement.period_year %}"
+            >Download</a
+          >
+        </li>
+        {% empty %}
+        <li>No payslips found</li>
+        {% endfor %}
+      </ul>
+      <a href="{% url 'hr_self_service:dashboard' %}" class="btn btn-primary"
+        >Back to Dashboard</a
+      >
     </div>
-</body>
+  </body>
 </html>
 "

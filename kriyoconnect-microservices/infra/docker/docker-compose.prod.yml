@@ -1,4 +1,4 @@
-version: '3.9'
+version: "3.9"
 
 # =============================================================================
 # KriyoConnect Microservices - Production Docker Compose
@@ -23,7 +23,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./init-multi-db.sh:/docker-entrypoint-initdb.d/init-multi-db.sh:ro
     ports:
-      - "127.0.0.1:5432:5432"  # Only expose locally, use internal networking for services
+      - "127.0.0.1:5432:5432" # Only expose locally, use internal networking for services
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
@@ -34,10 +34,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 4G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
     restart: unless-stopped
 
@@ -59,10 +59,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 3G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
     restart: unless-stopped
 
@@ -91,7 +91,13 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      test:
+        [
+          "CMD",
+          "kafka-broker-api-versions",
+          "--bootstrap-server",
+          "localhost:9092",
+        ]
       interval: 10s
       timeout: 10s
       retries: 5
@@ -100,10 +106,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 6G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 2G
     restart: unless-stopped
 
@@ -145,10 +151,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
     restart: unless-stopped
 
@@ -160,13 +166,13 @@ services:
     image: prom/prometheus:v2.48.0
     container_name: kriyo-prometheus-prod
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=90d'
-      - '--storage.tsdb.retention.size=50GB'
-      - '--web.enable-lifecycle'
-      - '--web.enable-admin-api'
-      - '--web.external-url=https://prometheus.kriyoconnect.com'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=90d"
+      - "--storage.tsdb.retention.size=50GB"
+      - "--web.enable-lifecycle"
+      - "--web.enable-admin-api"
+      - "--web.external-url=https://prometheus.kriyoconnect.com"
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
@@ -178,10 +184,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 4G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
     restart: unless-stopped
 
@@ -229,7 +235,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
     restart: unless-stopped
 
@@ -250,7 +256,7 @@ services:
     image: grafana/tempo:2.4.0
     container_name: kriyo-tempo-prod
     command:
-      - '-config.file=/etc/tempo.yaml'
+      - "-config.file=/etc/tempo.yaml"
     ports:
       - "127.0.0.1:3200:3200"
       - "127.0.0.1:4317:4317"
@@ -264,7 +270,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
     restart: unless-stopped
 
@@ -336,10 +342,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
     restart: unless-stopped
 
@@ -378,10 +384,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -422,10 +428,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -476,10 +482,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 4G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
       replicas: 3
       restart_policy:
@@ -515,10 +521,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -560,10 +566,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -609,10 +615,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -642,10 +648,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
       replicas: 3
       restart_policy:
@@ -692,10 +698,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -743,10 +749,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -793,10 +799,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '3'
+          cpus: "3"
           memory: 3G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
       replicas: 3
       restart_policy:
@@ -826,10 +832,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -873,10 +879,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -906,10 +912,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
       replicas: 3
       restart_policy:
@@ -955,10 +961,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 4G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
       replicas: 3
       restart_policy:
@@ -988,10 +994,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 5
       restart_policy:
@@ -1036,10 +1042,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -1092,10 +1098,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '8'
+          cpus: "8"
           memory: 16G
         reservations:
-          cpus: '2'
+          cpus: "2"
           memory: 4G
       replicas: 2
       restart_policy:
@@ -1131,10 +1137,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '4'
+          cpus: "4"
           memory: 8G
         reservations:
-          cpus: '1'
+          cpus: "1"
           memory: 2G
       replicas: 2
       restart_policy:
@@ -1184,10 +1190,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -1217,10 +1223,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
       replicas: 5
       restart_policy:
@@ -1266,10 +1272,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 2G
         reservations:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 512M
       replicas: 3
       restart_policy:
@@ -1299,10 +1305,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
       replicas: 3
       restart_policy:
@@ -1336,10 +1342,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
       replicas: 3
       restart_policy:
@@ -1364,10 +1370,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
         reservations:
-          cpus: '0.25'
+          cpus: "0.25"
           memory: 256M
       replicas: 2
       restart_policy:

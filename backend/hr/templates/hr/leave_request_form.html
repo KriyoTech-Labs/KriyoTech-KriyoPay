@@ -1,34 +1,38 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<head>
+  <head>
     <title>Create Leave Request - KriyoTech</title>
-    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
-</head>
-<body>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}" />
+  </head>
+  <body>
     <div class="container">
-        <h2>Create Leave Request</h2>
-        <form method="post">
-            {% csrf_token %}
-            <div class="form-group">
-                <label>Leave Type</label>
-                {{ form.leave_type }}
-            </div>
-            <div class="form-group">
-                <label>Start Date</label>
-                {{ form.start_date }}
-            </div>
-            <div class="form-group">
-                <label>End Date</label>
-                {{ form.end_date }}
-            </div>
-            <div class="form-group">
-                <label>Reason</label>
-                {{ form.reason }}
-            </div>
-            <button type="submit" class="btn btn-primary">Submit</button>
-            <a href="{% url 'hr_self_service:leave_request_list' %}" class="btn btn-secondary">Cancel</a>
-        </form>
+      <h2>Create Leave Request</h2>
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label>Leave Type</label>
+          {{ form.leave_type }}
+        </div>
+        <div class="form-group">
+          <label>Start Date</label>
+          {{ form.start_date }}
+        </div>
+        <div class="form-group">
+          <label>End Date</label>
+          {{ form.end_date }}
+        </div>
+        <div class="form-group">
+          <label>Reason</label>
+          {{ form.reason }}
+        </div>
+        <button type="submit" class="btn btn-primary">Submit</button>
+        <a
+          href="{% url 'hr_self_service:leave_request_list' %}"
+          class="btn btn-secondary"
+          >Cancel</a
+        >
+      </form>
     </div>
-</body>
+  </body>
 </html>
 "
