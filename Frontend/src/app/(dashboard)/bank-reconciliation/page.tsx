@@ -1701,7 +1701,6 @@ export default function BankReconciliationPage() {
                   <ProviderMessage message={mutationError} />
                 </Alert>
               )}
-              {/* @ts-expect-error - MUI TextField multiline accepts inputProps */}
               <MuiTextField
                 label={t("Review / correction reason")}
                 value={reason}
