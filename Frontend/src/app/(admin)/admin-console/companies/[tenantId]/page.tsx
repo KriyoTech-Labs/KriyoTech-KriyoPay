@@ -565,6 +565,7 @@ export default function CompanyDetailPage() {
           <ProductAccessControls
             key={tenantId}
             companyId={tenantId}
+            onGranted={() => void load()}
             summary={{
               planName: subscription?.plan_name,
               status: subscription?.status,

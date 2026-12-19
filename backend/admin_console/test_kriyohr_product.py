@@ -134,6 +134,29 @@ def test_hr_api_requires_hr_entitlement_then_enforces_role_and_tenant(kriyohr_wo
     assert HREmployee.objects.filter(tenant=tenant).count() == 1
 
 
+def test_hr_trial_enables_modules_independently_of_connect_plan(kriyohr_workspace):
+    from .models import Feature, PlanFeature, TenantFeatureOverride
+    from .services import entitlements_for
+
+    admin, _, hr, tenant, _ = kriyohr_workspace
+    plan = Plan.objects.create(name='Connect only', slug='connect-only')
+    Subscription.objects.create(tenant=tenant, plan=plan, status=Subscription.Status.ACTIVE)
+    feature, _ = Feature.objects.update_or_create(
+        key='employee_management', defaults={'name': 'Employee management', 'solution_name': 'KriyoHR', 'is_active': True}
+    )
+    PlanFeature.objects.update_or_create(plan=plan, feature=feature, defaults={'enabled': False})
+    assert not entitlements_for(tenant)['features'][feature.key]['enabled']
+    response = admin.post(f'/api/v1/admin/companies/{tenant.pk}/products/kriyohr/trial', {
+        'trial_days': 14, 'reason': 'Approved HR pilot',
+    }, format='json')
+    assert response.status_code == 200
+    assert entitlements_for(tenant)['features'][feature.key]['enabled']
+    assert hr.get('/api/v1/hr/employees').status_code == 200
+    TenantFeatureOverride.objects.create(tenant=tenant, feature=feature, enabled=False, reason='Module disabled')
+    assert not entitlements_for(tenant)['features'][feature.key]['enabled']
+    assert hr.get('/api/v1/hr/employees').status_code == 403
+
+
 def test_hr_entitlement_and_payment_do_not_change_connect_subscription(kriyohr_workspace):
     admin, owner, _, tenant, _ = kriyohr_workspace
     plan = Plan.objects.create(name='Connect plan', slug='hr-isolation')

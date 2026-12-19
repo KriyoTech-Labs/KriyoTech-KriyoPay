@@ -37,18 +37,29 @@ def entitlements_for(tenant, *, include_products=False):
     from .solution_catalog import FLEET_KEYS
 
     catalog = Feature.objects.filter(is_active=True)
+    hr_access = None
     for feature in catalog:
+        if feature.solution_name == "KriyoHR":
+            if hr_access is None:
+                from .kriyohr_products import subscription_access, workspace_hr_subscription
+
+                hr_access = subscription_access(workspace_hr_subscription(tenant))
+            # KriyoHR has its own subscription. Company feature overrides still apply.
+            override = values.get(feature.key)
+            if not override or override.get("source") != "override":
+                values[feature.key] = {
+                    "enabled": hr_access, "limit_value": None,
+                    "source": "KriyoHR subscription" if hr_access else "not included",
+                }
+            elif not hr_access:
+                values[feature.key]["enabled"] = False
         if feature.key not in values:
             inherited = feature.key in FLEET_KEYS and values.get("fleet_management", {}).get("enabled", False)
             if feature.key == "settlement_review":
                 inherited = values.get("payment_tracking", {}).get("enabled", False)
-            if feature.solution_name == "KriyoHR":
-                from .kriyohr_products import subscription_access, workspace_hr_subscription
-
-                inherited = subscription_access(workspace_hr_subscription(tenant))
             values[feature.key] = {
                 "enabled": bool(inherited), "limit_value": None,
-                "source": "KriyoHR subscription" if inherited and feature.solution_name == "KriyoHR" else "legacy fleet" if inherited else "not included",
+                "source": "legacy fleet" if inherited else "not included",
             }
         values[feature.key].update({"name": feature.name, "solution_name": feature.solution_name,
             "monthly_price": feature.monthly_price, "price_basis": feature.price_basis})
@@ -60,7 +71,7 @@ def entitlements_for(tenant, *, include_products=False):
         from .kriyohr_products import subscription_access, workspace_hr_subscription
 
         result["products"]["kriyohr"] = {
-            "enabled": subscription_access(workspace_hr_subscription(tenant)),
+            "enabled": hr_access if hr_access is not None else subscription_access(workspace_hr_subscription(tenant)),
             "source": "product_subscription",
         }
     return result

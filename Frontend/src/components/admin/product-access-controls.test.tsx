@@ -29,6 +29,29 @@ const defaults: ProductAccess = Object.fromEntries(
 );
 const identity = { email: "admin@example.test", role: "SUPER_ADMIN" };
 
+it("grants a KriyoHR trial to the selected company and updates access", async () => {
+  const products: ProductAccess = {
+    ...defaults,
+    kriyohr: { enabled: false, source: "product_subscription" },
+  };
+  const onSaved = vi.fn();
+  vi.mocked(apiFetch).mockResolvedValueOnce(Response.json({ status: "TRIAL" }));
+  render(
+    <AdminIdentityContext.Provider value={identity}>
+      <ProductAccessControls companyId="company-1" summary={{ products }} onSaved={onSaved} />
+    </AdminIdentityContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Grant a KriyoHR trial to activate" }));
+  fireEvent.change(screen.getByLabelText("Grant reason"), { target: { value: "Approved HR pilot" } });
+  fireEvent.click(screen.getByRole("button", { name: "Grant KriyoHR Trial" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith({
+    ...products, kriyohr: { enabled: true, source: "product_subscription" },
+  }));
+  expect(apiFetch).toHaveBeenCalledWith("/admin/companies/company-1/products/kriyohr/trial", {
+    method: "POST", body: JSON.stringify({ trial_days: 14, reason: "Approved HR pilot" }),
+  });
+});
+
 it("updates an individual plan switch and keeps the other products enabled", async () => {
   vi.mocked(apiFetch)
     .mockResolvedValueOnce(Response.json(defaults))
@@ -93,7 +116,7 @@ it("lets a company return a product override to its subscription plan", async ()
   );
 });
 
-it("summarizes the current subscription and all five product sources, then reflects a saved override", async () => {
+it("summarizes the current subscription and all six products, then reflects a saved override", async () => {
   const products: ProductAccess = {
     ...defaults,
     kriyobill: { enabled: true, source: "plan" },
@@ -145,7 +168,7 @@ it("summarizes the current subscription and all five product sources, then refle
     await screen.findByRole("heading", { name: "Activity timeline" }),
   ).toBeTruthy();
   expect(screen.getByText("Owner accepted workspace invitation")).toBeTruthy();
-  expect(summary.getAllByRole("listitem")).toHaveLength(5);
+  expect(summary.getAllByRole("listitem")).toHaveLength(6);
   const row = (name: string) => within(summary.getByText(name).closest("li")!);
   expect(row("KriyoBill").getByText("Subscription plan")).toBeTruthy();
   expect(row("KriyoRoute").getByText("Company override")).toBeTruthy();
