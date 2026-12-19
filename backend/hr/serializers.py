@@ -963,6 +963,13 @@ class HRFormTemplateSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'description', 'schema_json', 'is_active', 'created_at', 'updated_at']
         read_only_fields = ['id', 'is_active', 'created_at', 'updated_at']
 
+    def validate_schema_json(self, value):
+        try:
+            json.loads(value)
+        except (TypeError, ValueError):
+            raise serializers.ValidationError('Form schema must be valid JSON.')
+        return value
+
     def validate_name(self, value):
         value = value.strip()
         if not value:
@@ -1117,14 +1124,6 @@ class HRTaxDeclarationSerializer(serializers.ModelSerializer):
     def get_can_review(self, obj):
         request = self.context.get('request')
         return bool(request and getattr(request, 'hr_leave_admin', False) and obj.status == HRTaxDeclaration.Status.SUBMITTED and obj.employee.user_id != request.user.pk)
-
-    def validate_schema_json(self, value):
-        try:
-            json.loads(value)
-        except (TypeError, ValueError):
-            raise serializers.ValidationError('Form schema must be valid JSON.')
-        return value
-
 
 class HREmployeeTrainingSerializer(serializers.ModelSerializer):
     course_id = serializers.UUIDField(read_only=True)

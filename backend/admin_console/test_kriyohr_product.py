@@ -237,7 +237,8 @@ def test_employee_leave_is_tenant_scoped_audited_and_manager_approved(kriyohr_wo
     employee_client.credentials(HTTP_X_WORKSPACE=tenant.workspace_key)
     assert employee_client.get('/api/v1/auth/me').status_code == 200
     from datetime import date, timedelta
-    start = date.today() + timedelta(days=10)
+    # Keep both requests in the same leave-balance year near New Year's Day.
+    start = date(date.today().year + 1, 1, 10)
     payload = {
         'leave_type_id': str(leave_type_response.data['id']),
         'start_date': start.isoformat(), 'end_date': (start + timedelta(days=1)).isoformat(),
