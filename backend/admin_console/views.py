@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 from accounts.models import Invitation, Membership
 from business_analytics.exports import csv_cell
 from tenants.models import Tenant
+from fleet_vehicles.models import FleetVehicle
 from .models import AdminAuditLog, AdminStaff, AdminSession, BillingInvoice, CompanyProductAccess, APIKey, APIKeyAudit, Announcement, AnnouncementRead, Coupon, CouponAudit, CouponUsage, FailedLoginAttempt, Feature, FeatureFlag, FeatureFlagAudit, GDPRRequest, InvitationDelivery, KriyoProduct, Notification, NotificationTemplate, Payment, PaymentRefund, Plan, PlanFeature, PlanProductAccess, SecurityAlert, Subscription, TenantFeatureOverride, TenantUsage, WebhookEndpoint, WebhookDelivery, WebhookEndpointAudit
 from accounts.permissions import HasTenantMembership
 from tenants.models import Tenant
@@ -346,11 +347,6 @@ class CompanyDashboard(APIView):
             
             # Counts
             member_count=Count("memberships", filter=Q(memberships__is_active=True)),
-            vehicle_count=Subquery(
-                Tenant.objects.filter(pk=OuterRef("pk")).annotate(
-                    vcount=Count("fleet_vehicles", filter=Q(fleet_vehicles__is_active=True))
-                ).values("vcount")[:1]
-            ),
             
             # Payment metrics
             total_paid=Sum("admin_payments__amount", filter=Q(admin_payments__status="PAID")),
@@ -359,6 +355,17 @@ class CompanyDashboard(APIView):
             
             # Usage
             current_month=Value(timezone.localdate().replace(day=1)),
+        ).annotate(
+            # Vehicle count via raw subquery to avoid ORM reverse FK filter issues
+            vehicle_count=Subquery(
+                FleetVehicle.objects.filter(
+                    tenant=OuterRef("pk"),
+                    is_active=True
+                ).values("tenant").annotate(
+                    cnt=Count("id")
+                ).values("cnt")[:1],
+                output_field=IntegerField()
+            ),
         ).annotate(
             # Monthly recurring revenue equivalent
             mrr_paise=Case(
