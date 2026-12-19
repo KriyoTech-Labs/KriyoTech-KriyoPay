@@ -1709,6 +1709,7 @@ export default function BankReconciliationPage() {
                 fullWidth
                 multiline
                 minRows={2}
+                // @ts-expect-error - MUI TextField multiline uses InputProps for native textarea props
                 InputProps={{ maxLength: 500 }}
                 sx={{ my: 2 }}
               />
@@ -1788,7 +1789,6 @@ export default function BankReconciliationPage() {
               <ProviderMessage message={candidateError} />
             </Alert>
           )}
-          {/* @ts-expect-error - MUI TextField multiline accepts inputProps */}
           <MuiTextField
             label={t("Rejection reason")}
             value={feedbackReason}
@@ -1796,7 +1796,8 @@ export default function BankReconciliationPage() {
             fullWidth
             multiline
             minRows={2}
-            inputProps={{ maxLength: 500 }}
+            // @ts-expect-error - MUI TextField multiline uses InputProps for native textarea props
+            InputProps={{ maxLength: 500 }}
             required
           />
         </DialogContent>
@@ -1861,13 +1862,13 @@ export default function BankReconciliationPage() {
                 {t("Manage source accounts")}
               </Button>
             )}
-            {/* @ts-expect-error - MUI TextField accepts inputProps */}
             <MuiTextField
               type="file"
               fullWidth
               required
               disabled={busy}
-              inputProps={{
+              // @ts-expect-error - MUI TextField type="file" uses InputProps for native input props
+              InputProps={{
                 accept: ".csv,.xlsx",
                 "aria-label": "Bank statement file",
               }}
@@ -1892,6 +1893,7 @@ export default function BankReconciliationPage() {
                   {Object.entries(columns).map(([key, value]) => (
                     <TextField
                       key={key}
+                      name={key}
                       label={t("{value1} column header", {
                         value1: String(key[0].toUpperCase() + key.slice(1)),
                       })}

@@ -204,6 +204,8 @@ export const FEATURE_DETAILS: Record<
     dependencies?: string[];
     tags?: string[];
     solution_name?: string;
+    price_basis?: string;
+    monthly_price?: number;
   }
 > = {
   // InvoiceFlow
@@ -1162,7 +1164,9 @@ export function FeatureCatalogPricing({
             }}
             className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
           >
-            <Image src={product.iconSrc} alt="" width={18} height={18} />
+            {product.iconSrc && (
+              <Image src={product.iconSrc} alt="" width={18} height={18} />
+            )}
             {product.label}
           </button>
         ))}
