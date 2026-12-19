@@ -128,25 +128,21 @@ const productGroups: Array<{
     ),
   ),
 }));
+const kriyohrFeatureKeys = new Set([
+  "employee_management", "payroll_processing", "attendance_tracking",
+  "performance_review", "leave_management", "hr_reports", "onboarding",
+  "offboarding", "compensation_management", "employee_self_service",
+  "recruitment_management",
+]);
 productGroups.push({
   name: "kriyohr",
   label: "KriyoHR",
   description: SOLUTION_DESCRIPTIONS.KriyoHR,
   iconSrc: "/product-icons/kriyohr.svg",
-  featureKeys: new Set([
-    "employee_management",
-    "payroll_processing",
-    "attendance_tracking",
-    "performance_review",
-    "leave_management",
-    "hr_reports",
-    "onboarding",
-    "offboarding",
-    "compensation_management",
-    "employee_self_service",
-    "recruitment_management",
-  ]),
+  featureKeys: kriyohrFeatureKeys,
 });
+// Keep the HR controls near the top of the company access panel.
+productGroups.unshift(...productGroups.splice(productGroups.findIndex(group => group.name === "kriyohr"), 1));
 const productFeatureKeys = new Set(
   productGroups.flatMap((group) => [...group.featureKeys]),
 );
@@ -775,6 +771,7 @@ export function GroupedFeatureAccess({
 }) {
   const { t } = useLanguage();
   const [search, setSearch] = useState("");
+  const missingHrFeatures = [...kriyohrFeatureKeys].filter(key => !features.some(feature => feature.key === key));
   const [expandedGroups, setExpandedGroups] = useState(
     () => new Set(["kriyobill", "kriyohr", "Transport", "DriverFinance"]),
   );
@@ -812,6 +809,11 @@ export function GroupedFeatureAccess({
 
   return (
     <div className="mt-5 space-y-4">
+      {missingHrFeatures.length > 0 && (
+        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {t("The KriyoHR feature catalog is incomplete. Apply the backend migrations and reload this page to manage all HR modules.")}
+        </p>
+      )}
       <div className="flex items-center gap-3 mb-4">
         <Search className="size-4 text-slate-400" />
         <input

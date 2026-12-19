@@ -25,6 +25,12 @@ afterEach(() => {
 
 const features: CatalogFeature[] = [
   {
+    key: "employee_management",
+    name: "Employee management",
+    description: "Manage employee profiles",
+    solution_name: "KriyoHR",
+  },
+  {
     key: "fleet_customer_billing",
     name: "Customer invoices & collections",
     description: "Customer billing",
@@ -69,7 +75,7 @@ const features: CatalogFeature[] = [
   },
 ];
 
-it("groups existing feature keys under the five products and keeps additional fleet and custom features available", () => {
+it("groups HR and other product features while keeping custom features available", () => {
   const result = Object.fromEntries(
     groupFeatures(features).map((group) => [
       group.label,
@@ -77,6 +83,7 @@ it("groups existing feature keys under the five products and keeps additional fl
     ]),
   );
   expect(result).toEqual({
+    KriyoHR: ["employee_management"],
     KriyoBill: ["fleet_customer_billing"],
     KriyoRoute: ["fleet_reports"],
     KriyoVerify: [

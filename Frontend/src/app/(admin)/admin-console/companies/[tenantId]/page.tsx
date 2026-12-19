@@ -685,7 +685,7 @@ export default function CompanyDetailPage() {
         </UiText>
       </UiSection>
       <UiBox className="mt-5 grid gap-4 xl:grid-cols-2">
-        <UiSection className="rounded-xl border border-line bg-white p-5">
+        <UiSection className="rounded-xl border border-line bg-white p-5 xl:col-span-2">
           <UiH2 className="font-bold">{t("Feature access")}</UiH2>
           <UiText className="mt-1 text-xs text-slate-500">
             {t(
@@ -739,6 +739,8 @@ export default function CompanyDetailPage() {
                       <option value="STORE">STORE</option>
                       <option value="APPROVER">APPROVER</option>
                       <option value="AUDITOR">AUDITOR</option>
+                      <option value="HR">HR</option>
+                      <option value="EMPLOYEE">EMPLOYEE</option>
                       <option value="DRIVER">DRIVER</option>
                       <option value="FLEET">FLEET</option>
                     </select>
