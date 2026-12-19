@@ -354,7 +354,7 @@ class CompanyDashboard(APIView):
             last_payment_date=Max("admin_payments__paid_at", filter=Q(admin_payments__status="PAID")),
             
             # Usage
-            current_month=timezone.localdate().replace(day=1),
+            current_month=Value(timezone.localdate().replace(day=1)),
         ).annotate(
             # Monthly recurring revenue equivalent
             mrr_paise=Case(
