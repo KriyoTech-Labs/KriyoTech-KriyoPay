@@ -73,14 +73,14 @@ repos:
     hooks:
       - id: helm-lint
         args: ["--strict"]
-        files: "infra/kubernetes/helm/.*\.yaml$"
+        files: "infra/kubernetes/helm/.*\\.yaml$"
 
   - repo: https://github.com/ibraheemdev/kube-linter
     rev: v0.6.0
     hooks:
       - id: kube-linter
         args: ["lint"]
-        files: "infra/kubernetes/.*\.yaml$"
+        files: "infra/kubernetes/.*\\.yaml$"
 
   # =============================================================================
   # Terraform
