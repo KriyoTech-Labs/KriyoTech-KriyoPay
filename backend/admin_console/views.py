@@ -302,7 +302,7 @@ class CompanyDashboard(APIView):
         queryset = Tenant.objects.filter(is_deleted=False).select_related(
             "admin_subscriptions__plan"
         ).prefetch_related(
-            "memberships__user", "admin_subscriptions", "admin_payments"
+            "memberships__user", "admin_subscriptions", "admin_payments", "fleet_vehicles"
         )
 
         # Search
@@ -346,7 +346,7 @@ class CompanyDashboard(APIView):
             
             # Counts
             member_count=Count("memberships", filter=Q(memberships__is_active=True)),
-            vehicle_count=Count("memberships__user__fleet_vehicles", distinct=True),  # adjust based on actual model
+            vehicle_count=Count("fleet_vehicles", filter=Q(fleet_vehicles__is_active=True), distinct=True),
             
             # Payment metrics
             total_paid=Sum("admin_payments__amount", filter=Q(admin_payments__status="PAID")),
@@ -416,14 +416,6 @@ class CompanyDashboard(APIView):
         for tenant in page_obj.object_list:
             sub = tenant.admin_subscriptions.first()
             plan = sub.plan if sub else None
-            
-            # Calculate vehicle count from fleet if available
-            vehicle_count = 0
-            try:
-                from fleet.models import FleetVehicle
-                vehicle_count = FleetVehicle.objects.filter(tenant=tenant, is_active=True).count()
-            except:
-                pass
 
             results.append({
                 "id": str(tenant.id),
@@ -433,7 +425,7 @@ class CompanyDashboard(APIView):
                 "is_deleted": tenant.is_deleted,
                 "settings": tenant.settings,
                 "member_count": tenant.member_count,
-                "vehicle_count": vehicle_count,
+                "vehicle_count": tenant.vehicle_count or 0,
                 
                 # Subscription
                 "subscription": {
