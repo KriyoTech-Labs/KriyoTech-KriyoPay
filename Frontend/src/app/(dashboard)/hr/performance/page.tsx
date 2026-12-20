@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ClipboardCheck, FileText, Search, Star, Users } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -36,6 +36,7 @@ export default function HRPerformancePage() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Review[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [view, setView] = useState<"records" | "create">("records");
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -90,6 +91,7 @@ export default function HRPerformancePage() {
           body.detail || body.error || "Could not create review.",
         );
       form.reset();
+      setView("records");
       setMessage(t("Performance review created."));
       await load();
     } catch (error) {
@@ -148,7 +150,7 @@ export default function HRPerformancePage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Performance reviews"
         description="Manage review periods, ratings, and employee feedback."
         metrics={[
@@ -169,6 +171,10 @@ export default function HRPerformancePage() {
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Review records", icon: FileText },
+        ...(canManage ? [{ id: "create", label: "Create review", icon: ClipboardCheck } as const] : []),
+      ]} />
       {loading ? (
         <ContentSkeleton
           variant="cards"
@@ -176,13 +182,9 @@ export default function HRPerformancePage() {
         />
       ) : (
         <div
-          className={
-            canManage
-              ? "grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.5fr)]"
-              : "grid gap-5"
-          }
+          className="grid gap-5"
         >
-          {canManage && (
+          {canManage && view === "create" && (
             <section className={hrCard}>
               <HRPanelHeading
                 title="Create performance review"
@@ -274,7 +276,7 @@ export default function HRPerformancePage() {
               </form>
             </section>
           )}
-          <section className={hrCard}>
+          {view === "records" && <section className={hrCard}>
             <HRPanelHeading
               title="Reviews"
               description="Browse review outcomes and feedback."
@@ -372,7 +374,7 @@ export default function HRPerformancePage() {
                 {t("Average rating")} · {average} / 5
               </p>
             )}
-          </section>
+          </section>}
         </div>
       )}
     </main>

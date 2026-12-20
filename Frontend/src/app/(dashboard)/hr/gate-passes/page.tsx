@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { DoorOpen, Clock, CheckCircle2, CircleAlert } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRSearch,
   hrCard,
   hrField as field,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -99,6 +99,7 @@ export default function HRGatePassesPage() {
           data.detail || data.error || "Could not create gate pass request.",
         );
       form.reset();
+      setView("records");
       setMessage(t("Gate pass request submitted."));
       await load();
     } catch (error) {
@@ -140,6 +141,7 @@ export default function HRGatePassesPage() {
     }
   }
 
+  const [view, setView] = useState<"records" | "create">("records");
   const [search, setSearch] = useState("");
   const visible = rows.filter((row) =>
     [row.category, row.employee_name, row.status].some((value) =>
@@ -149,7 +151,7 @@ export default function HRGatePassesPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Gate passes"
         description="Request gate passes and review workspace decisions."
         metrics={[
@@ -172,13 +174,15 @@ export default function HRGatePassesPage() {
         ]}
       />
       <WorkflowFeedback message={message} />
-      <details className={hrCard}>
-        <summary className="cursor-pointer text-sm font-semibold text-emerald-800">
-          {t("Request gate pass")}
-        </summary>
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Gate pass requests", icon: DoorOpen },
+        { id: "create", label: "Request gate pass", icon: DoorOpen },
+      ]} />
+      {view === "create" && <section className={hrCard}>
+        <h2 className="text-lg font-semibold text-slate-900">{t("Request gate pass")}</h2>
         <form
           onSubmit={requestPass}
-          className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 md:grid-cols-2"
+          className="mt-4 grid gap-4 md:grid-cols-2"
         >
           {canManage && (
             <label className="text-sm">
@@ -236,7 +240,9 @@ export default function HRGatePassesPage() {
             {t("Request gate pass")}
           </button>
         </form>
-      </details>
+      </section>}
+      {view === "records" && <>
+
       <section className={hrCard}>
         <h2 className="mb-3 text-lg font-semibold text-slate-900">
           {t("Gate pass requests")}
@@ -311,6 +317,7 @@ export default function HRGatePassesPage() {
           </p>
         )}
       </section>
+      </>}
     </main>
   );
 }

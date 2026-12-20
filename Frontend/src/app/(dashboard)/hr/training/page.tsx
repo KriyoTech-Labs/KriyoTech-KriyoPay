@@ -10,6 +10,7 @@ import {
   Search,
   Users,
 } from "lucide-react";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -152,82 +153,20 @@ export default function HRTrainingPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#123c31] px-5 py-6 text-white shadow-[0_14px_40px_rgba(15,55,43,0.13)] sm:px-7 sm:py-7">
-        <div
-          aria-hidden="true"
-          className="absolute -right-20 -top-32 -z-10 size-80 rounded-full border-[42px] border-white/[0.045]"
-        />
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-medium">
-          <GraduationCap size={14} />
-          {t("People operations")}
-        </div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
-          {t("Training & development")}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-50/75">
-          {t(
-            "Explore courses, manage enrollments, and track learning progress.",
-          )}
-        </p>
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 lg:grid-cols-4">
-          {[
-            {
-              label: "Active courses",
-              value: courses.filter((course) => course.is_active).length,
-              icon: BookOpen,
-            },
-            { label: "Enrollments", value: enrollments.length, icon: Users },
-            { label: "In progress", value: ongoing, icon: ListChecks },
-            { label: "Completed", value: completed, icon: CheckCircle2 },
-          ].map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-[#123c31]/90 px-3.5 py-3"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-emerald-100">
-                <Icon size={17} />
-              </span>
-              <div>
-                <p className="text-[11px] text-emerald-50/70">{t(label)}</p>
-                <p className="text-lg font-semibold">{value}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </header>
+      <HRPageOverview title="Training & development" description="Explore courses, manage enrollments and track learning progress."
+        metrics={[
+          { label: "Active courses", value: courses.filter(course => course.is_active).length, icon: BookOpen },
+          { label: "Enrollments", value: enrollments.length, icon: Users },
+          { label: "In progress", value: ongoing, icon: ListChecks },
+          { label: "Completed", value: completed, icon: CheckCircle2 },
+        ]} />
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
-      <nav
-        aria-label={t("Training sections")}
-        className="flex gap-1 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm"
-      >
-        {(
-          [
-            { id: "courses", label: "Course catalog", icon: BookOpen },
-            { id: "enrollments", label: "Enrollments", icon: Users },
-          ] as const
-        ).map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            onClick={() => {
-              setTab(id);
-              setSearch("");
-              setStatus("ALL");
-            }}
-            className={
-              tab === id
-                ? "inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#155a45] px-3.5 text-sm font-semibold text-white"
-                : "inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
-            }
-          >
-            <Icon size={16} />
-            {t(label)}
-          </button>
-        ))}
-      </nav>
+      <HRPageTabs value={tab} onChange={value => { setTab(value); setSearch(""); setStatus("ALL"); }} items={[
+        { id: "courses", label: "Course catalog", icon: BookOpen },
+        { id: "enrollments", label: "Enrollments", icon: Users },
+      ]} />
       {loading ? (
         <ContentSkeleton
           variant="cards"

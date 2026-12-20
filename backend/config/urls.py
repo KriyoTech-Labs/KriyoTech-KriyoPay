@@ -24,6 +24,7 @@ from config.onboarding import (
     SelectPlanView,
 )
 from config.whitelabel_views import TenantThemeView
+from hr.kriyoconnect_integration import KriyoConnectIntegrationViewSet
 import logging
 import json
 
@@ -108,4 +109,18 @@ urlpatterns = [
     path('api/v1/fleet/', include('fleet.urls')),
     path('api/v1/fleet/trips/', include('fleet_trips.urls')),
     path('api/v1/fleet/vehicles/', include('fleet_vehicles.urls')),
+    path('api/v1/hr/', include('hr.urls')),
+    # KriyoConnect Integration API
+    path('api/v1/kriyoconnect/integrations', KriyoConnectIntegrationViewSet.as_view({'get': 'list', 'post': 'create'}), name='kriyoconnect-integrations'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>', KriyoConnectIntegrationViewSet.as_view({
+        'get': 'retrieve', 
+        'put': 'update', 
+        'patch': 'partial_update',
+        'delete': 'destroy'
+    }), name='kriyoconnect-integration-detail'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/test-connection', KriyoConnectIntegrationViewSet.as_view({'post': 'test_connection'}), name='kriyoconnect-test-connection'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/disconnect', KriyoConnectIntegrationViewSet.as_view({'post': 'disconnect'}), name='kriyoconnect-disconnect'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-employees', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_employees'}), name='kriyoconnect-sync-employees'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-departments', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_departments'}), name='kriyoconnect-sync-departments'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-designations', KriyoConnectIntegrationViewSet.as_view({'post': 'sync-designations'}), name='kriyoconnect-sync-designations'),
 ]

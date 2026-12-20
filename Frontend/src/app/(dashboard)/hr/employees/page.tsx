@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Users, UserRound, Building2 } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
 } from "@/components/hr-workspace";
 import { useLanguage } from "@/components/language-provider";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { apiFetch } from "@/lib/api";
 
@@ -119,7 +119,7 @@ export default function HREmployeesPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Employee directory"
         description="Find and manage employee profiles in your workspace."
         metrics={[
@@ -143,7 +143,11 @@ export default function HREmployeesPage() {
           <WorkflowFeedback message={message} onRefresh={() => void load()} />
         </div>
       )}
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <HRPageTabs value={creating ? "create" : "records"} onChange={(value) => setCreating(value === "create")} items={[
+        { id: "records", label: "Employee directory", icon: Users },
+        ...(canEdit ? [{ id: "create" as const, label: "Add employee", icon: UserRound }] : []),
+      ]} />
+      {!creating && <div className="mt-5 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <label className="min-w-[240px] flex-1 text-xs font-semibold text-slate-600">
           {t("Search employees")}
           <input
@@ -153,19 +157,11 @@ export default function HREmployeesPage() {
             placeholder={t("Name, email, code, department")}
           />
         </label>
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => setCreating((open) => !open)}
-            className="min-h-10 rounded-lg bg-[#155a45] px-4 py-2 text-sm font-semibold text-white"
-          >
-            {creating ? t("Cancel") : t("Add employee")}
-          </button>
-        )}
+
         <span className="pb-2 text-xs text-slate-500">
           {t("{value1} employees", { value1: data.count })}
         </span>
-      </div>
+      </div>}
       {creating && canEdit && (
         <form
           onSubmit={(event) => void createEmployee(event)}
@@ -257,7 +253,7 @@ export default function HREmployeesPage() {
           </div>
         </form>
       )}
-      <section
+      {!creating && <section
         className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card"
         aria-label={t("Employee list")}
       >
@@ -330,7 +326,7 @@ export default function HREmployeesPage() {
             </p>
           </div>
         )}
-      </section>
+      </section>}
     </main>
   );
 }

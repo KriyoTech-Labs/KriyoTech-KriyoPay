@@ -52,6 +52,7 @@ const features: Record<string, string> = {
   "/hr/loans": "leave_management",
   "/hr/recruitment": "recruitment_management",
   "/hr/onboarding": "onboarding",
+  "/hr/offboarding": "offboarding",
   "/hr/training": "performance_review",
   "/hr/performance": "performance_review",
   "/hr/goals": "performance_review",

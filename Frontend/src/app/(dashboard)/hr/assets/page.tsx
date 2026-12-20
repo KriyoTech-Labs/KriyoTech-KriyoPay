@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Boxes, ClipboardList, Laptop, Search, Wrench } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -37,6 +37,7 @@ type Employee = {
 export default function HREmployeeAssetsPage() {
   const { t } = useLanguage();
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [view, setView] = useState<"records" | "new">("records");
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -103,6 +104,9 @@ export default function HREmployeeAssetsPage() {
         throw new Error(body.detail || body.error || "Could not save asset.");
       form.reset();
       setMessage(t("Employee asset saved."));
+      setView("records");
+      setSearch("");
+      setStatus("ALL");
       await load();
     } catch (error) {
       setMessage(
@@ -152,7 +156,7 @@ export default function HREmployeeAssetsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Employee assets"
         description="Track HR equipment and employee assignments across your workspace."
         metrics={[
@@ -174,21 +178,20 @@ export default function HREmployeeAssetsPage() {
             icon: Wrench,
           },
         ]}
+        action={canManage && <button type="button" className={hrButton} onClick={() => setView("new")}>{t("Add asset")}</button>}
       />
+      {canManage && <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Inventory", icon: Boxes },
+        { id: "new", label: "Add asset", icon: Laptop },
+      ]} />}
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
       {loading ? (
         <ContentSkeleton variant="cards" label={t("Loading assets")} />
       ) : (
-        <div
-          className={
-            canManage
-              ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.8fr)]"
-              : "grid gap-5"
-          }
-        >
-          <section className={hrCard}>
+        <div className="space-y-5">
+          {(!canManage || view === "records") && <section className={hrCard}>
             <HRPanelHeading
               title="Inventory"
               description="Review equipment details, assignments, and status."
@@ -322,9 +325,9 @@ export default function HREmployeeAssetsPage() {
                 </p>
               )}
             </div>
-          </section>
-          {canManage && (
-            <section className={hrCard}>
+          </section>}
+          {canManage && view === "new" && (
+            <section className={hrCard + " max-w-3xl"}>
               <HRPanelHeading
                 title="Add HR asset"
                 description="Register equipment and optionally assign it."

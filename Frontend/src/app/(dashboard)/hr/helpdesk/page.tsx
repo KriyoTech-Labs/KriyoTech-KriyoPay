@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Headset, CircleAlert, CheckCircle2, Clock } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRSearch,
   hrCard,
   hrField as field,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -95,6 +95,7 @@ export default function HRHelpdeskPage() {
           body.detail || body.error || "Could not create ticket.",
         );
       form.reset();
+      setView("records");
       setMessage(t("Helpdesk ticket created."));
       await load();
     } catch (error) {
@@ -129,6 +130,7 @@ export default function HRHelpdeskPage() {
     }
   }
 
+  const [view, setView] = useState<"records" | "create">("records");
   const [search, setSearch] = useState("");
   const visible = rows.filter((row) =>
     [row.subject, row.employee_name, row.category, row.status].some((value) =>
@@ -138,7 +140,7 @@ export default function HRHelpdeskPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="HR helpdesk"
         description="Submit support tickets and track their resolution."
         metrics={[
@@ -165,17 +167,16 @@ export default function HRHelpdeskPage() {
           <WorkflowFeedback message={message} onRefresh={() => void load()} />
         </div>
       )}
-      <details className={hrCard}>
-        <summary className="cursor-pointer text-sm font-semibold text-emerald-800">
-          {t("Open a ticket")}
-        </summary>
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Ticket queue", icon: Headset },
+        { id: "create", label: "Open a ticket", icon: Headset },
+      ]} />
+      {view === "create" && <section className={hrCard}>
+        <h2 className="text-lg font-semibold text-slate-900">{t("Open a ticket")}</h2>
         <form
           onSubmit={(event) => void create(event)}
-          className="mt-5 grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:grid-cols-2"
+          className="mt-5 grid gap-4 sm:grid-cols-2"
         >
-          <h2 className="text-lg font-semibold text-slate-900 sm:col-span-2">
-            {t("Open a ticket")}
-          </h2>
           {canManage && (
             <label className="text-xs font-semibold text-slate-600">
               {t("Employee (optional)")}
@@ -229,7 +230,9 @@ export default function HRHelpdeskPage() {
             {t("Submit ticket")}
           </button>
         </form>
-      </details>
+      </section>}
+      {view === "records" && <>
+
       <section className={hrCard}>
         <h2 className="mb-3 text-lg font-semibold text-slate-900">
           {t("Ticket queue")}
@@ -290,6 +293,7 @@ export default function HRHelpdeskPage() {
           )}
         </section>
       )}
+      </>}
     </main>
   );
 }

@@ -460,6 +460,9 @@ def test_attendance_self_service_is_tenant_scoped_and_audited(kriyohr_workspace)
     duplicate = client.post('/api/v1/hr/attendance', {'action': 'CHECK_IN'}, format='json')
     assert duplicate.status_code == 409
     assert client.get('/api/v1/hr/attendance').data['today']['id'] == checked_in.data['id']
+    assert client.get('/api/v1/hr/attendance', {'date': 'not-a-date'}).status_code == 400
+    attendance_day = checked_in.data['attendance_date']
+    assert len(client.get('/api/v1/hr/attendance', {'date': attendance_day}).data['results']) == 1
 
     checked_out = client.post('/api/v1/hr/attendance', {'action': 'CHECK_OUT'}, format='json')
     assert checked_out.status_code == 200, checked_out.data
@@ -1802,3 +1805,31 @@ def test_onboarding_plan_is_tenant_scoped_and_cannot_complete_open_tasks(kriyohr
     audit = AuditLog.objects.filter(tenant=tenant, action='HR_ONBOARDING_PLAN_CREATED').first()
     assert 'Review handbook' not in str(audit.metadata)
     assert HROnboardingPlan.objects.filter(tenant=tenant, employee=employee, status=HROnboardingPlan.Status.COMPLETED).count() == 1
+
+
+def test_offboarding_clearance_and_access_are_scoped(kriyohr_workspace):
+    admin, _, hr, tenant, _ = kriyohr_workspace
+    admin.post(f'/api/v1/admin/companies/{tenant.pk}/products/kriyohr/trial', {
+        'trial_days': 14, 'reason': 'Offboarding workflow verification',
+    }, format='json')
+    user = User.objects.create_user(username='exiting-employee')
+    Membership.objects.create(user=user, tenant=tenant, role=Membership.Role.EMPLOYEE)
+    employee = HREmployee.objects.create(tenant=tenant, user=user, first_name='Exit', last_name='Employee')
+    employee_client = APIClient()
+    employee_client.force_authenticate(user=user)
+    employee_client.credentials(HTTP_X_WORKSPACE=tenant.workspace_key)
+    assert employee_client.get('/api/v1/hr/offboarding').status_code == 403
+    created = hr.post('/api/v1/hr/offboarding', {'employee_id': str(employee.pk),
+        'resignation_date': '2027-01-01', 'last_working_day': '2027-01-31'}, format='json')
+    assert created.status_code == 201, created.data
+    assert len(created.data['checklist']) > 0
+    assert hr.post('/api/v1/hr/offboarding', {'employee_id': str(employee.pk)}, format='json').status_code == 409
+    url = f"/api/v1/hr/offboarding/{created.data['id']}"
+    assert hr.patch(url, {'status': 'COMPLETED'}, format='json').status_code == 400
+    tasks = [{**task, 'done': True} for task in created.data['checklist']]
+    finished = hr.patch(url, {'status': 'COMPLETED', 'checklist': tasks}, format='json')
+    assert finished.status_code == 200 and finished.data['completed_at']
+    assert hr.patch(url, {'status': 'IN_PROGRESS'}, format='json').status_code == 400
+    foreign = Tenant.objects.create(name='Other offboarding tenant', workspace_key='other-offboarding')
+    foreign_employee = HREmployee.objects.create(tenant=foreign, first_name='Other', last_name='Employee')
+    assert hr.post('/api/v1/hr/offboarding', {'employee_id': str(foreign_employee.pk)}, format='json').status_code == 404

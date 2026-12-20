@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Megaphone, Radio, Flag } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRSearch,
   hrCard,
   hrField as field,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -77,6 +77,7 @@ export default function HRAnnouncementsPage() {
           body.detail || body.error || "Could not publish announcement.",
         );
       form.reset();
+      setView("records");
       setMessage(t("Announcement published."));
       await load();
     } catch (error) {
@@ -115,6 +116,7 @@ export default function HRAnnouncementsPage() {
     }
   }
 
+  const [view, setView] = useState<"records" | "create">("records");
   const [search, setSearch] = useState("");
   const visible = rows.filter((row) =>
     [row.title, row.author_name, row.priority].some((value) =>
@@ -124,7 +126,7 @@ export default function HRAnnouncementsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="People announcements"
         description="Publish and review workspace announcements."
         metrics={[
@@ -146,18 +148,16 @@ export default function HRAnnouncementsPage() {
           <WorkflowFeedback message={message} onRefresh={() => void load()} />
         </div>
       )}
-      {canManage && (
-        <details className={hrCard}>
-          <summary className="cursor-pointer text-sm font-semibold text-emerald-800">
-            {t("Publish announcement")}
-          </summary>
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Announcement board", icon: Radio },
+        ...(canManage ? [{ id: "create", label: "Publish announcement", icon: Megaphone } as const] : []),
+      ]} />
+      {view === "create" && <section className={hrCard}>
+          <h2 className="text-lg font-semibold text-slate-900">{t("Publish announcement")}</h2>
           <form
             onSubmit={(event) => void create(event)}
-            className="mt-5 grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:grid-cols-2"
+            className="mt-5 grid gap-4 sm:grid-cols-2"
           >
-            <h2 className="text-lg font-semibold text-slate-900 sm:col-span-2">
-              {t("Publish announcement")}
-            </h2>
             <label className="text-xs font-semibold text-slate-600">
               {t("Title")}
               <input name="title" required maxLength={200} className={field} />
@@ -187,8 +187,9 @@ export default function HRAnnouncementsPage() {
               {t("Publish")}
             </button>
           </form>
-        </details>
-      )}
+        </section>}
+      {view === "records" && <>
+
       <section className={hrCard}>
         <h2 className="mb-3 text-lg font-semibold text-slate-900">
           {t("Announcement board")}
@@ -244,6 +245,7 @@ export default function HRAnnouncementsPage() {
           )}
         </section>
       )}
+      </>}
     </main>
   );
 }

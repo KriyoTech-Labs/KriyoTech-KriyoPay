@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import {
+  Plus,
   BadgeIndianRupee,
   CalendarDays,
   Check,
@@ -19,8 +20,8 @@ import {
   Send,
   ShieldAlert,
   Upload,
-  Wallet,
 } from "lucide-react";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -63,6 +64,7 @@ export default function HRReimbursementsPage() {
   const { t } = useLanguage();
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"records" | "new">("records");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -116,6 +118,9 @@ export default function HRReimbursementsPage() {
         );
       form.reset();
       setMessage(t("Reimbursement claim submitted for review."));
+      setView("records");
+      setFilter("ALL");
+      setSearch("");
       await load();
     } catch (error) {
       setMessage(
@@ -245,65 +250,25 @@ export default function HRReimbursementsPage() {
     [claims, filter, search],
   );
   const filters = ["ALL", "PENDING", "APPROVED", "REJECTED"] as const;
-  const todayLabel = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#123c31] px-5 py-6 text-white shadow-[0_14px_40px_rgba(15,55,43,0.13)] sm:px-7 sm:py-7">
-        <div
-          className="absolute -right-20 -top-32 -z-10 size-80 rounded-full border-[42px] border-white/[0.045]"
-          aria-hidden="true"
-        />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-emerald-50">
-              <Wallet size={14} />
-              {t("People operations")}
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
-              {t("Reimbursements")}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-50/75">
-              {t(
-                "Submit expense claims, attach receipts, and keep reviews moving.",
-              )}
-            </p>
-          </div>
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 text-sm text-emerald-50">
-            <CalendarDays size={16} />
-            {todayLabel}
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-4">
-          {[
-            { label: "Total claims", value: claims.length, icon: FileText },
-            { label: "Pending review", value: pending, icon: CircleAlert },
-            { label: "Approved", value: approved, icon: CheckCheck },
-            { label: "Rejected", value: rejected, icon: ShieldAlert },
-          ].map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-[#123c31]/90 px-3.5 py-3 sm:px-4"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-emerald-100">
-                <Icon size={17} />
-              </span>
-              <div>
-                <p className="text-[11px] leading-4 text-emerald-50/65">
-                  {t(label)}
-                </p>
-                <p className="mt-0.5 text-lg font-semibold leading-5">
-                  {value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </header>
+      <HRPageOverview title="Reimbursements" description="Manage expense claims, receipts and approvals." metrics={[
+          { label: "Total claims", value: claims.length, icon: FileText },
+          { label: "Pending review", value: pending, icon: CircleAlert },
+          { label: "Approved", value: approved, icon: CheckCheck },
+          { label: "Rejected", value: rejected, icon: ShieldAlert },
+        ]}
+        action={<button type="button" onClick={() => setView("new")}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#155a45] px-4 text-sm font-semibold text-white hover:bg-[#104a39]">
+          <Plus size={16} /> {t("Submit a reimbursement claim")}
+        </button>} />
+      <div className="mt-5">
+        <HRPageTabs value={view} onChange={setView} items={[
+          { id: "records", label: "Claims", icon: FileText },
+          { id: "new", label: "Submit a reimbursement claim", icon: Plus },
+        ]} />
+      </div>
       <WorkflowFeedback message={message} onRefresh={() => void load()} />
       {loading ? (
         <ContentSkeleton
@@ -312,6 +277,7 @@ export default function HRReimbursementsPage() {
         />
       ) : (
         <div className="space-y-5">
+          {view === "new" && (
           <section className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
             <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_3px_16px_rgba(15,23,42,0.035)] sm:p-6">
               <div className="flex items-start gap-3">
@@ -334,7 +300,7 @@ export default function HRReimbursementsPage() {
               </div>
               <form
                 onSubmit={(event) => void submit(event)}
-                className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
               >
                 <label className="text-xs font-semibold text-slate-600">
                   {t("Category")}
@@ -385,7 +351,7 @@ export default function HRReimbursementsPage() {
                     required
                   />
                 </label>
-                <label className="text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-4">
+                <label className="text-xs font-semibold text-slate-600 sm:col-span-2">
                   {t("Description")}
                   <textarea
                     className={`${field} min-h-24 py-2`}
@@ -395,7 +361,7 @@ export default function HRReimbursementsPage() {
                     placeholder={t("What was the expense for?")}
                   />
                 </label>
-                <div className="sm:col-span-2 xl:col-span-4">
+                <div className="sm:col-span-2">
                   <button
                     disabled={busy}
                     className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#155a45] px-4 text-sm font-semibold text-white transition hover:bg-[#104a39] disabled:opacity-50"
@@ -406,7 +372,7 @@ export default function HRReimbursementsPage() {
                 </div>
               </form>
             </article>
-            <aside className="rounded-2xl border border-[#e6dcc5] bg-[#faf7ef] p-5 sm:p-6">
+            <aside className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-amber-800">
                   <ShieldAlert size={19} />
@@ -457,7 +423,9 @@ export default function HRReimbursementsPage() {
               </div>
             </aside>
           </section>
+          )}
 
+          {view === "records" && (
           <section
             aria-label={t("Reimbursement claims")}
             className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_3px_16px_rgba(15,23,42,0.035)]"
@@ -690,6 +658,7 @@ export default function HRReimbursementsPage() {
               </span>
             </footer>
           </section>
+          )}
         </div>
       )}
     </main>

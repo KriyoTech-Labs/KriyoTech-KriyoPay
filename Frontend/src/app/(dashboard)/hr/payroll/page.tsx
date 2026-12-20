@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  CalendarDays,
   CircleDollarSign,
   Clock3,
   FileClock,
@@ -11,8 +10,8 @@ import {
   ShieldAlert,
   UserRound,
   Users,
-  Wallet,
 } from "lucide-react";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -110,6 +109,7 @@ export default function HRPayrollPage() {
     d.setMonth(d.getMonth() - 1);
     return { month: String(d.getMonth() + 1), year: String(d.getFullYear()) };
   });
+  const [view, setView] = useState<"salaries" | "runs" | "setup">("salaries");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -403,11 +403,6 @@ export default function HRPayrollPage() {
 
   const activeComponents = components.filter((row) => row.is_active).length;
   const activeAssignments = assignments.filter((row) => row.is_active).length;
-  const todayLabel = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
   const card =
     "rounded-2xl border border-slate-200/80 bg-white shadow-[0_3px_16px_rgba(15,23,42,0.035)]";
   const headingIcon =
@@ -415,75 +410,24 @@ export default function HRPayrollPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#123c31] px-5 py-6 text-white shadow-[0_14px_40px_rgba(15,55,43,0.13)] sm:px-7 sm:py-7">
-        <div
-          className="absolute -right-20 -top-32 -z-10 size-80 rounded-full border-[42px] border-white/[0.045]"
-          aria-hidden="true"
-        />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-emerald-50">
-              <Wallet size={14} />
-              {t("People & HR")}
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
-              {t("Employee compensation")}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-50/75">
-              {t(
-                "Manage salary records, compensation components, and monthly payroll drafts in one place.",
-              )}
-            </p>
-          </div>
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 text-sm text-emerald-50">
-            <CalendarDays size={16} />
-            {todayLabel}
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-4">
-          {[
-            { label: "Salary records", value: rows.length, icon: UserRound },
-            {
-              label: "Active components",
-              value: activeComponents,
-              icon: Layers3,
-            },
-            {
-              label: "Active assignments",
-              value: activeAssignments,
-              icon: Users,
-            },
-            {
-              label: canManage ? "Payroll drafts" : "My statements",
-              value: canManage ? payrollRuns.length : statements.length,
-              icon: FileClock,
-            },
-          ].map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-[#123c31]/90 px-3.5 py-3 sm:px-4"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-emerald-100">
-                <Icon size={17} />
-              </span>
-              <div>
-                <p className="text-[11px] leading-4 text-emerald-50/65">
-                  {t(label)}
-                </p>
-                <p className="mt-0.5 text-lg font-semibold leading-5">
-                  {value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </header>
+      <HRPageOverview title="Payroll" description="Review compensation, payroll drafts and employee statements."
+        metrics={[
+          { label: "Salary records", value: rows.length, icon: UserRound },
+          { label: "Active components", value: activeComponents, icon: Layers3 },
+          { label: "Active assignments", value: activeAssignments, icon: Users },
+          { label: canManage ? "Payroll runs" : "My statements", value: canManage ? payrollRuns.length : statements.length, icon: FileClock },
+        ]} />
+      {canManage && <HRPageTabs value={view} onChange={setView} items={[
+        { id: "salaries", label: "Salary records", icon: UserRound },
+        { id: "runs", label: "Payroll runs", icon: FileClock },
+        { id: "setup", label: "Compensation setup", icon: Layers3 },
+      ]} />}
       <WorkflowFeedback message={message} onRefresh={() => void load()} />
       {loading ? (
         <ContentSkeleton variant="cards" label={t("Loading HR compensation")} />
       ) : (
         <div className="space-y-5">
-          {canManage && (
+          {canManage && view === "runs" && (
             <section className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(350px,0.8fr)]">
               <article className={`${card} p-5 sm:p-6`}>
                 <div className="flex items-start gap-3">
@@ -774,7 +718,7 @@ export default function HRPayrollPage() {
               )}
             </section>
           )}
-          {canManage && (
+          {canManage && view === "setup" && (
             <section className="grid gap-5 xl:grid-cols-2">
               <form onSubmit={addRevision} className={`${card} p-5 sm:p-6`}>
                 <div className="flex items-start gap-3">
@@ -925,7 +869,7 @@ export default function HRPayrollPage() {
               </form>
             </section>
           )}
-          {canManage && (
+          {canManage && view === "setup" && (
             <section className="grid gap-5 xl:grid-cols-[minmax(320px,0.72fr)_minmax(0,1.28fr)]">
               <form onSubmit={assignComponent} className={`${card} p-5 sm:p-6`}>
                 <div className="flex items-start gap-3">
@@ -1063,6 +1007,7 @@ export default function HRPayrollPage() {
               </article>
             </section>
           )}
+          {(canManage && view === "setup") && (
           <section className={`${card} overflow-hidden`}>
             <div className="p-5 sm:p-6">
               <h2 className="text-lg font-semibold text-slate-900">
@@ -1117,6 +1062,8 @@ export default function HRPayrollPage() {
               </p>
             )}
           </section>
+          )}
+          {(!canManage || view === "salaries") && (
           <section className={`${card} overflow-hidden`}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 sm:px-6">
               <div>
@@ -1177,6 +1124,7 @@ export default function HRPayrollPage() {
               </p>
             )}
           </section>
+          )}
         </div>
       )}
     </main>

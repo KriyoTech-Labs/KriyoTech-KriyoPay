@@ -9,13 +9,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -48,6 +48,7 @@ export default function HRCertificationsPage() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Certification[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [view, setView] = useState<"records" | "create">("records");
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -115,6 +116,7 @@ export default function HRCertificationsPage() {
           body.detail || body.error || "Could not save certification.",
         );
       form.reset();
+      setView("records");
       setMessage(t("Certification saved."));
       await load();
     } catch (error) {
@@ -201,7 +203,7 @@ export default function HRCertificationsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Certifications"
         description="Track certification records, expiry dates, and workspace verification."
         metrics={[
@@ -242,11 +244,15 @@ export default function HRCertificationsPage() {
           </p>
         </div>
       )}
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Certification records", icon: ShieldCheck },
+        { id: "create", label: "Add certification", icon: Award },
+      ]} />
       {loading ? (
         <ContentSkeleton variant="cards" label={t("Loading certifications")} />
       ) : (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.5fr)]">
-          <section className={hrCard}>
+        <div className="grid gap-5">
+          {view === "create" && <section className={hrCard}>
             <HRPanelHeading
               title="Add a certification"
               description="Record certification metadata and dates."
@@ -309,8 +315,8 @@ export default function HRCertificationsPage() {
                 {t("Save certification")}
               </button>
             </form>
-          </section>
-          <section className={hrCard}>
+          </section>}
+          {view === "records" && <section className={hrCard}>
             <HRPanelHeading
               title="Certification records"
               description="Verify records and manage expiry dates."
@@ -407,7 +413,7 @@ export default function HRCertificationsPage() {
                 </p>
               )}
             </div>
-          </section>
+          </section>}
         </div>
       )}
     </main>

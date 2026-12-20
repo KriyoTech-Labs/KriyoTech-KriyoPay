@@ -1,4 +1,10 @@
 from django.urls import path
+from .offboarding import OffboardingCollection, OffboardingDetail
+from .ai_views import HRAIOverview, HRAIResources
+from .voice_views import HRVoiceQuery
+from .workflow_views import HRWorkflowBuilder
+from .workflow_execution import HRWorkflowPublish, HRWorkflowRuns, HRWorkflowDecision
+from .ai_execution import HRAIExecutions, HRAIExecutionDecision
 
 from .views import (
     HRAccessView, HRDashboard, HRAttendanceCollection, HRAttendanceCorrectionCollection, HRAttendanceCorrectionDecision,
@@ -39,6 +45,20 @@ from .views import (
 from admin_console.kriyohr_products import WorkspaceKriyoHRCreateOrder, WorkspaceKriyoHRVerifyPayment
 
 urlpatterns = [
+    path('workflows/runs', HRWorkflowRuns.as_view(), name='hr-workflow-runs'),
+    path('workflows/<uuid:workflow_id>/publish', HRWorkflowPublish.as_view(), name='hr-workflow-publish'),
+    path('workflows/<uuid:workflow_id>/run', HRWorkflowRuns.as_view(), name='hr-workflow-run'),
+    path('workflows/runs/<uuid:instance_id>/decision', HRWorkflowDecision.as_view(), name='hr-workflow-decision'),
+    path('ai/executions', HRAIExecutions.as_view(), name='hr-ai-executions'),
+    path('ai/executions/<uuid:execution_id>/decision', HRAIExecutionDecision.as_view(), name='hr-ai-execution-decision'),
+    path('workflows', HRWorkflowBuilder.as_view(), name='hr-workflows'),
+    path('workflows/<uuid:workflow_id>', HRWorkflowBuilder.as_view(), name='hr-workflow'),
+    path('voice/query', HRVoiceQuery.as_view(), name='hr-voice-query'),
+    path('ai/overview', HRAIOverview.as_view(), name='hr-ai-overview'),
+    path('ai/resources/<str:kind>', HRAIResources.as_view(), name='hr-ai-resources'),
+    path('ai/resources/<str:kind>/<uuid:resource_id>', HRAIResources.as_view(), name='hr-ai-resource'),
+    path('offboarding', OffboardingCollection.as_view(), name='hr-offboarding'),
+    path('offboarding/<uuid:plan_id>', OffboardingDetail.as_view(), name='hr-offboarding-detail'),
     path('access', HRAccessView.as_view(), name='hr-access'),
     path('dashboard', HRDashboard.as_view(), name='hr-dashboard'),
     path('attendance', HRAttendanceCollection.as_view(), name='hr-attendance'),

@@ -651,6 +651,7 @@ class HROffboardingPlan(models.Model):
     employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='offboarding_plans')
     resignation_date = models.DateField(null=True, blank=True)
     last_working_day = models.DateField(null=True, blank=True)
+    checklist = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.INITIATED)
     completed_at = models.DateTimeField(null=True, blank=True)
     exit_interview_notes = models.TextField(blank=True)
@@ -1209,7 +1210,7 @@ class HREmployeeAsset(models.Model):
     name = models.CharField(max_length=200)
     category = models.CharField(max_length=100)
     serial_number = models.CharField(max_length=120, blank=True)
-    employee = models.ForeignKey(HREmployee, null=True, blank=True, on_delete=models.PROTECT, related_name='assigned_assets')
+    employee = models.ForeignKey('HREmployee', null=True, blank=True, on_delete=models.PROTECT, related_name='assigned_assets')
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.AVAILABLE)
     assigned_on = models.DateTimeField(null=True, blank=True)
     notes = models.CharField(max_length=2000, blank=True)
@@ -1232,7 +1233,7 @@ class HRTaxDeclaration(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_tax_declarations')
-    employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='tax_declarations')
+    employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='tax_declarations')
     financial_year = models.PositiveSmallIntegerField()
     category = models.CharField(max_length=120)
     declared_amount = models.DecimalField(max_digits=12, decimal_places=2)
@@ -1256,6 +1257,9 @@ class HRTaxDeclaration(models.Model):
         ]
         indexes = [models.Index(fields=['tenant', 'financial_year', 'status']), models.Index(fields=['tenant', 'employee', 'financial_year'])]
 
+    def __str__(self):
+        return f'Tax Declaration - {self.employee}'
+
 
 class HREmployeeTraining(models.Model):
     class Status(models.TextChoices):
@@ -1267,7 +1271,7 @@ class HREmployeeTraining(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_employee_trainings')
     employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='training_enrollments')
-    course = models.ForeignKey(HRTrainingCourse, on_delete=models.PROTECT, related_name='enrollments')
+    course = models.ForeignKey('HRTrainingCourse', on_delete=models.PROTECT, related_name='enrollments')
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ENROLLED)
     completion_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1510,7 +1514,9 @@ class HRSurveyAnswer(models.Model):
     rating_value = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['response', 'question'], name='uniq_hr_survey_answer_question')]
+        constraints = [
+            models.UniqueConstraint(fields=['response', 'question'], name='uniq_hr_survey_answer_question')
+        ]
 
 
 class HRReimbursementClaim(models.Model):
@@ -1528,7 +1534,7 @@ class HRReimbursementClaim(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_reimbursement_claims')
-    employee = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='reimbursement_claims')
+    employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='reimbursement_claims')
     category = models.CharField(max_length=12, choices=Category.choices)
     expense_date = models.DateField()
     amount = models.DecimalField(max_digits=12, decimal_places=2)
@@ -1606,7 +1612,7 @@ class HRShiftSwapRequest(models.Model):
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_shift_swap_requests')
     requested_by = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='hr_shift_swap_requests_created')
     assigned_to = models.ForeignKey(HREmployee, on_delete=models.PROTECT, related_name='hr_shift_swap_requests_assigned')
-    shift_assignment = models.ForeignKey(HREmployeeShiftAssignment, on_delete=models.PROTECT, related_name='hr_shift_swap_requests')
+    shift_assignment = models.ForeignKey('HREmployeeShiftAssignment', on_delete=models.PROTECT, related_name='hr_shift_swap_requests')
     reason = models.CharField(max_length=1000, blank=True)
     status = models.CharField(max_length=12, default='PENDING')
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_shift_swap_approvals')
@@ -1637,3 +1643,361 @@ class HRHalfDayRequest(models.Model):
         indexes = [models.Index(fields=['tenant', 'employee', 'date'])]
 
 
+# --- Kriyo AI Memory and Agent Infrastructure ---
+
+from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
+
+
+class KriyoAIMemory(models.Model):
+    """Persistent, permission-scoped memory for Kriyo AI agents.
+
+    Capabilities:
+    - Conversation history
+    - Employee-specific context
+    - Department-specific context
+    - Company policy knowledge
+    - Previous HR requests
+    - Historical decisions
+    - Pending tasks
+    - Context retrieval
+    - Semantic search via vector store
+    - Knowledge base management
+
+    Vector search using PostgreSQL with pgvector where appropriate.
+    Ensures employee-private information is never exposed to unauthorized users.
+    Configurable memory retention and deletion controls.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='kriyo_ai_memories')
+    employee = models.ForeignKey('HREmployee', null=True, blank=True, on_delete=models.SET_NULL, related_name='ai_memories')
+    department = models.ForeignKey('HRDepartment', null=True, blank=True, on_delete=models.SET_NULL, related_name='ai_memories')
+
+    # Conversation context
+    context_key = models.CharField(max_length=200, help_text='Unique key for the context (e.g., "leave_balance_query")')
+    context_data = models.JSONField(default=dict, blank=True, help_text='Serialized context data (employee info, query params, etc.)')
+    query_text = models.TextField(blank=True, help_text='Original natural language query')
+    intent = models.CharField(max_length=100, blank=True, help_text='Detected intent category')
+    entities = models.JSONField(default=dict, blank=True, help_text='Extracted entities (leave types, dates, employee IDs, etc.)')
+
+    # Response and history
+    response_summary = models.CharField(max_length=500, blank=True, help_text='Summary of the AI response')
+    token_usage = models.PositiveIntegerField(default=0, help_text='Token count for this memory entry')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text='Auto-deletion timestamp')
+
+    # Access control
+    access_level = models.CharField(max_length=20, default='employee', choices=[
+        ('employee', 'Employee'),
+        ('manager', 'Department Manager'),
+        ('hr_admin', 'HR Administrator'),
+        ('platform_admin', 'Platform Super Admin'),
+    ])
+    is_active = models.BooleanField(default=True, help_text='Whether this memory entry is active')
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['tenant', 'employee', 'context_key']),
+            models.Index(fields=['tenant', 'context_key', 'is_active']),
+            models.Index(fields=['tenant', 'created_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'employee', 'context_key'], 
+                name='uniq_kriyo_ai_memory_tenant_employee_context',
+                condition=models.Q(is_active=True)
+            )
+        ]
+
+    def __str__(self):
+        return f'Kriyo AI Memory - {self.context_key} - {self.employee}'
+
+    def soft_delete(self):
+        """Soft delete the memory entry."""
+        self.is_active = False
+        self.save(update_fields=['is_active'])
+
+
+class AIAgent(models.Model):
+    """Individual AI agent definition.
+
+    Each agent has:
+    - Unique identifier
+    - Agent name
+    - Description
+    - Instructions/system prompt
+    - Authorized tools
+    - Required permissions
+    - Supported tasks
+    - Execution status
+    - Input/output validation
+    - Error handling configuration
+    - Execution history tracking
+    - Audit logging
+    - Token usage tracking
+    - Configurable model provider
+    """
+    class TaskChoice(models.TextChoices):
+        LEAVE_BALANCE = 'leave_balance', 'Check leave balance'
+        APPLY_LEAVE = 'apply_leave', 'Apply for leave'
+        VIEW_PAYSLIP = 'view_payslip', 'View payslip'
+        REQUEST_LEAVE = 'request_leave', 'Request leave'
+        CREATE_TICKET = 'create_ticket', 'Create HR ticket'
+        VIEW_POLICY = 'view_policy', 'View company policy'
+        CHECK_ATTENDANCE = 'check_attendance', 'Check attendance'
+
+    class ModelProviderChoices(models.TextChoices):
+        NVIDIA = 'nvidia', 'NVIDIA/API'
+        GEMINI = 'gemini', 'Google Gemini'
+        OPENAI = 'openai', 'OpenAI'
+        LOCAL = 'local', 'Local/LLama'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='kriyo_ai_agents')
+    agent_name = models.CharField(max_length=100, unique=True, help_text='Unique agent name within tenant')
+    description = models.CharField(max_length=500, blank=True, help_text='Human-readable description of agent purpose')
+    instructions = models.TextField(help_text='System prompt/instructions for the agent')
+
+    # Agent configuration
+    model_provider = models.CharField(
+        max_length=20, choices=ModelProviderChoices.choices, default=ModelProviderChoices.NVIDIA
+    )
+    model_name = models.CharField(max_length=200, default='nvidia/nemotron-3-ultra-550b-a55b')
+    temperature = models.FloatField(default=0.7)
+    max_tokens = models.PositiveIntegerField(default=4000)
+    max_steps = models.PositiveIntegerField(default=10)
+
+    # Authorization
+    authorized_tools = models.JSONField(default=list, help_text='List of tool names this agent can call')
+    required_permissions = models.JSONField(default=list, help_text="Permissions such as hr.leave.view and hr.payroll.view")
+    excluded_permissions = models.JSONField(default=list, help_text="Permissions to exclude, such as hr.employee.delete")
+
+    # Execution control
+    supported_tasks = models.JSONField(default=list, help_text='Task identifiers this agent can handle')
+    execution_status = models.CharField(max_length=20, default='idle', choices=[
+        ('idle', 'Idle'),
+        ('active', 'Active'),
+        ('busy', 'Busy'),
+        ('error', 'Error'),
+        ('paused', 'Paused'),
+    ])
+    require_human_approval = models.BooleanField(default=True, help_text='Whether agent decisions need human approval')
+    auto_approve = models.BooleanField(default=False, help_text='Whether agent can act without human approval')
+
+    # Input/Output validation
+    input_schema = models.JSONField(default=dict, blank=True, help_text='JSON Schema for input validation')
+    output_schema = models.JSONField(default=dict, blank=True, help_text='JSON Schema for output validation')
+
+    # Audit and monitoring
+    execution_history = models.JSONField(default=dict, blank=True, help_text='JSON string for execution logs')
+
+    # Lifecycle
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='ai_agents_created')
+
+    class Meta:
+        ordering = ['agent_name']
+        indexes = [
+            models.Index(fields=['tenant', 'agent_name']),
+            models.Index(fields=['tenant', 'execution_status']),
+            models.Index(fields=['tenant', 'model_provider']),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'agent_name'], name='uniq_ai_agent_tenant_name'),
+        ]
+
+    def __str__(self):
+        return f'{self.agent_name} (Tenant: {self.tenant})'
+
+
+class AgentExecution(models.Model):
+    """Execution history for AI agent actions.
+
+    Tracks every AI agent execution for audit, monitoring, and error recovery.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='kriyo_ai_executions')
+    agent = models.ForeignKey(AIAgent, on_delete=models.PROTECT, related_name='executions')
+    employee = models.ForeignKey('HREmployee', null=True, blank=True, on_delete=models.SET_NULL, related_name='ai_executions')
+
+    # Execution details
+    task_id = models.CharField(max_length=100, help_text='Unique task identifier')
+    natural_language_input = models.TextField(help_text='The original user query')
+    resolved_task = models.CharField(max_length=100, blank=True, help_text='The task that was executed')
+
+    # Input/Output
+    validated_input = models.JSONField(default=dict, blank=True)
+    ai_output = models.JSONField(default=dict, blank=True)
+    output_validated = models.BooleanField(default=False)
+
+    # Status and monitoring
+    status = models.CharField(max_length=20, default='pending', choices=[
+        ('pending', 'Pending'),
+        ('running', 'Running'),
+        ('completed', 'Completed'),
+        ('failed', 'Failed'),
+        ('cancelled', 'Cancelled'),
+    ])
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    execution_time_seconds = models.PositiveIntegerField(null=True, blank=True)
+
+    # Error handling
+    error_message = models.TextField(blank=True)
+    error_type = models.CharField(max_length=100, blank=True)
+    retry_count = models.PositiveIntegerField(default=0)
+    max_retries = models.PositiveIntegerField(default=3)
+
+    # Approval tracking
+    human_approved = models.BooleanField(default=False)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_ai_requests')
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='hr_ai_approvals')
+    approval_id = models.UUIDField(null=True, blank=True)
+    approval_timestamp = models.DateTimeField(null=True, blank=True)
+
+    # Token usage
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    total_tokens = models.PositiveIntegerField(default=0)
+
+    # Audit
+    audit_log_id = models.UUIDField(null=True, blank=True)
+    notes = models.TextField(blank=True, help_text='Human notes on execution')
+
+    class Meta:
+        ordering = ['-started_at']
+        indexes = [
+            models.Index(fields=['tenant', 'agent', 'status']),
+            models.Index(fields=['tenant', 'employee', 'started_at']),
+            models.Index(fields=['tenant', 'status', 'started_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'agent', 'task_id'], 
+                name='uniq_ai_execution_tenant_agent_task',
+                condition=models.Q(status='completed')
+            )
+        ]
+
+    def __str__(self):
+        return f'AI Execution - {self.agent.agent_name} - {self.task_id}'
+
+
+class KnowledgeBase(models.Model):
+    """Knowledge base for Kriyo AI - company policies, procedures, FAQs.
+
+    Stores company policies, procedures, FAQs, and regulatory information
+    that AI agents can query for accurate responses.
+    """
+    class ContentTypeChoices(models.TextChoices):
+        POLICY = 'policy', 'Company Policy'
+        FAQ = 'faq', ' frequently asked questions'
+        PROCEDURE = 'procedure', 'Procedure/Workflow'
+        REGULATION = 'regulation', 'Regulatory Compliance'
+        ANNOUNCEMENT = 'announcement', 'Company Announcement'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='kriyo_ai_knowledge')
+
+    title = models.CharField(max_length=200, help_text='Knowledge base entry title')
+    content = models.TextField(help_text='Full text content (will be embedded for semantic search)')
+    content_type = models.CharField(max_length=20, choices=ContentTypeChoices.choices, default=ContentTypeChoices.POLICY)
+
+    # Metadata
+    version = models.CharField(max_length=20, default='1.0', help_text='Version of this knowledge entry')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='ai_knowledge_created')
+    is_published = models.BooleanField(default=True, help_text='Whether this entry is available to AI agents')
+
+    # Vector embedding reference (pgvector would store this as float[])
+    embedding_index = models.CharField(max_length=64, blank=True, help_text='pgvector index name for semantic search')
+
+    # Access control
+    audience = models.CharField(max_length=20, default='all', choices=[
+        ('all', 'All employees'),
+        ('management', 'Management'),
+        ('hr', 'HR team'),
+        ('department', 'Specific department'),
+    ])
+
+    # Lifecycle
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-is_published', 'title']
+        indexes = [
+            models.Index(fields=['tenant', 'content_type', 'is_active']),
+            models.Index(fields=['tenant', 'is_published', 'is_active']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'title'], 
+                name='uniq_ai_knowledge_tenant_title'
+            )
+        ]
+
+    def __str__(self):
+        return f'KB: {self.title} ({self.get_content_type_display()})'
+
+
+class AgentTool(models.Model):
+    """Tool definitions that AI agents can call.
+
+    Defines the tools (API calls, database queries, file operations, etc.)
+    that AI agents are authorized to use, with safety checks and approval workflows.
+    """
+    class ToolTypeChoices(models.TextChoices):
+        API_CALL = 'api_call', 'API Call'
+        DATABASE_QUERY = 'db_query', 'Database Query'
+        FILE_OPERATION = 'file_op', 'File Operation'
+        EMAIL_SEND = 'email_send', 'Send Email'
+        SMS_SEND = 'sms_send', 'Send SMS'
+        VOICE_CALL = 'voice_call', 'Voice Call'
+        CALENDAR = 'calendar', 'Calendar Operations'
+        REPORT_GENERATION = 'report_gen', 'Report Generation'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='kriyo_ai_tools')
+
+    tool_name = models.CharField(max_length=100, unique=True, help_text='Unique tool identifier within tenant')
+    tool_type = models.CharField(max_length=20, choices=ToolTypeChoices.choices)
+    description = models.CharField(max_length=500, help_text='Description of what this tool does')
+
+    # Tool configuration
+    endpoint_url = models.URLField(max_length=500, blank=True, help_text='API endpoint for external calls')
+    request_schema = models.JSONField(default=dict, help_text='JSON Schema for request validation')
+    response_schema = models.JSONField(default=dict, help_text='JSON Schema for response validation')
+
+    # Permissions and access
+    required_role = models.CharField(max_length=20, default='hr_admin', help_text='Minimum role required')
+    tenant_scoped = models.BooleanField(default=True, help_text='Whether tool respects tenant isolation')
+
+    # Safety
+    requires_approval = models.BooleanField(default=False, help_text='Whether this tool requires human approval')
+    is_safe = models.BooleanField(default=True, help_text='Whether tool is read-only/safe operation')
+    is_active = models.BooleanField(default=True)
+
+    # Lifecycle
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['tool_name']
+        indexes = [
+            models.Index(fields=['tenant', 'tool_type', 'is_active']),
+            models.Index(fields=['tenant', 'is_active']),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'tool_name'], name='uniq_ai_tool_tenant_name'),
+        ]
+
+    def __str__(self):
+        return f'{self.tool_name} ({self.get_tool_type_display()})'
+
+
+from .integration_models import (KriyoConnectIntegration, KriyoConnectEmployeeSync, KriyoConnectDepartmentSync, KriyoConnectDesignationSync)
+from .workflow_engine import (WorkflowDefinition, WorkflowNode, WorkflowConnection, WorkflowInstance, WorkflowExecutionLog, WorkflowEvent)

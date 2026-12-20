@@ -1344,11 +1344,21 @@ class HRAttendanceCollection(APIView):
         today_row = None
         if getattr(request, 'hr_employee', None):
             today_row = rows.filter(employee=request.hr_employee, attendance_date=timezone.localdate()).first()
+        summary = rows.filter(attendance_date=timezone.localdate()).aggregate(
+            present=Count('pk', filter=Q(status=HRAttendance.Status.PRESENT)),
+            remote=Count('pk', filter=Q(status=HRAttendance.Status.WORK_FROM_HOME)),
+            in_progress=Count('pk', filter=Q(check_in_at__isnull=False, check_out_at__isnull=True)),
+        )
         date_filter = request.query_params.get('date')
         if date_filter:
-            rows = rows.filter(attendance_date=date_filter)
+            try:
+                selected_date = date.fromisoformat(date_filter)
+            except ValueError:
+                return Response({'error': 'Date must use YYYY-MM-DD format.'}, status=400)
+            rows = rows.filter(attendance_date=selected_date)
         return Response({'employee_id': str(request.hr_employee.pk) if getattr(request, 'hr_employee', None) else None,
                          'today': HRAttendanceSerializer(today_row).data if today_row else None,
+                         'summary': summary,
                          'results': HRAttendanceSerializer(rows[:200], many=True).data})
 
     @transaction.atomic
@@ -2249,6 +2259,8 @@ class HROnboardingCollection(APIView):
             owner = membership.user
         record = HROnboardingPlan.objects.create(tenant=request.tenant, employee=employee, owner=owner, created_by=request.user, **values)
         audit_hr_dimension(request, 'HR_ONBOARDING_PLAN_CREATED', record, 'HROnboardingPlan', ('employee', 'owner', 'probation_end_date', 'checklist', 'status'))
+        from .workflow_actions import schedule_hr_event
+        schedule_hr_event(request.tenant.pk, 'onboarding_start', record.pk, employee.pk, request.user.pk)
         return Response(HROnboardingPlanSerializer(record).data, status=201)
 
 
@@ -2410,6 +2422,8 @@ class HRLeaveRequestCollection(APIView):
         audit_hr_dimension(request, 'HR_LEAVE_REQUEST_CREATED', record, 'HRLeaveRequest', ('leave_type_id', 'start_date', 'end_date'))
         record = HRLeaveRequest.objects.select_related('employee', 'employee__user', 'employee__manager', 'employee__manager__user', 'leave_type').get(pk=record.pk)
         notify_hr_reviewers(request.tenant, record.employee, 'Leave request needs review', 'An employee submitted a leave request.', '/hr/leave')
+        from .workflow_actions import schedule_hr_event
+        schedule_hr_event(request.tenant.pk, 'leave_request', record.pk, employee.pk, request.user.pk)
         return Response(HRLeaveRequestSerializer(record, context={'request': request}).data, status=201)
 
 
@@ -2674,6 +2688,9 @@ class HREmployeeCollection(APIView):
                     defaults={'granted_days': leave_type.annual_allowance_days, 'used_days': Decimal('0')},
                 )
         audit_hr(request, 'HR_EMPLOYEE_CREATED', employee, serializer.validated_data.keys())
+        if employee.status == HREmployee.Status.ACTIVE:
+            from .workflow_actions import schedule_hr_event
+            schedule_hr_event(request.tenant.pk, 'employee_join', employee.pk, employee.pk, request.user.pk)
         return Response(HREmployeeSerializer(employee, context={'tenant': request.tenant}).data, status=201)
 
 

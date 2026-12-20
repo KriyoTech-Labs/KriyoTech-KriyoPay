@@ -2,7 +2,6 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from accounts.models import Membership
-from admin_console.kriyohr_products import subscription_access, workspace_hr_subscription
 from admin_console.services import entitlements_for
 from tenants.models import Tenant
 
@@ -13,6 +12,8 @@ class KriyoHRBillingMembership(BasePermission):
     message = 'Workspace owner, finance, or HR role required.'
 
     def has_permission(self, request, view):
+        from admin_console.kriyohr_products import workspace_hr_subscription
+
         if not request.user or not request.user.is_authenticated:
             return False
         memberships = Membership.objects.filter(user=request.user, is_active=True, tenant__is_deleted=False)
@@ -36,6 +37,8 @@ class KriyoHREntitlement(KriyoHRBillingMembership):
     message = 'An active KriyoHR subscription or trial is required.'
 
     def has_permission(self, request, view):
+        from admin_console.kriyohr_products import subscription_access
+
         if not super().has_permission(request, view):
             return False
         if request.membership.role == Membership.Role.FINANCE:
@@ -75,6 +78,8 @@ class KriyoHRLeaveAccess(BasePermission):
     message = 'An active KriyoHR subscription and a linked employee profile are required.'
 
     def has_permission(self, request, view):
+        from admin_console.kriyohr_products import subscription_access, workspace_hr_subscription
+
         if not request.user or not request.user.is_authenticated:
             return False
         workspace = request.headers.get('X-Workspace')

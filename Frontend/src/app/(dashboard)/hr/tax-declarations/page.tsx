@@ -9,13 +9,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -41,6 +41,7 @@ export default function HRTaxDeclarationsPage() {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
   const [declarations, setDeclarations] = useState<Declaration[]>([]);
+  const [view, setView] = useState<"records" | "create">("records");
   const [canCreate, setCanCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -118,6 +119,7 @@ export default function HRTaxDeclarationsPage() {
       form.reset();
       setEditing(null);
       setProofFile(null);
+      setView("records");
       setMessage(t("Declaration draft saved."));
       await load();
     } catch (error) {
@@ -193,7 +195,7 @@ export default function HRTaxDeclarationsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Tax declarations"
         description="Submit and review declared amounts and supporting proof. Reviewed declarations do not change payroll or calculate tax."
         metrics={[
@@ -232,6 +234,10 @@ export default function HRTaxDeclarationsPage() {
           />
         </label>
       </div>
+      <HRPageTabs value={view} onChange={(next) => { setView(next); setEditing(null); setProofFile(null); }} items={[
+        { id: "records", label: "Declaration records", icon: FileText },
+        ...(canCreate ? [{ id: "create" as const, label: "New declaration", icon: IndianRupee }] : []),
+      ]} />
       {loading ? (
         <ContentSkeleton
           variant="cards"
@@ -239,13 +245,9 @@ export default function HRTaxDeclarationsPage() {
         />
       ) : (
         <div
-          className={
-            canCreate
-              ? "grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.5fr)]"
-              : "grid gap-5"
-          }
+          className="grid gap-5"
         >
-          {canCreate && (
+          {canCreate && view === "create" && (
             <section className={hrCard}>
               <HRPanelHeading
                 title={editing ? "Edit declaration" : "New declaration"}
@@ -308,6 +310,7 @@ export default function HRTaxDeclarationsPage() {
                       onClick={() => {
                         setEditing(null);
                         setProofFile(null);
+                        setView("records");
                       }}
                       className={hrSecondary}
                     >
@@ -318,7 +321,7 @@ export default function HRTaxDeclarationsPage() {
               </form>
             </section>
           )}
-          <section className={hrCard}>
+          {view === "records" && <section className={hrCard}>
             <HRPanelHeading
               title="Declaration records"
               description="Review declarations for the selected financial year."
@@ -414,6 +417,7 @@ export default function HRTaxDeclarationsPage() {
                       <button
                         type="button"
                         onClick={() => {
+                          setView("create");
                           setEditing(row);
                           setProofFile(null);
                         }}
@@ -456,8 +460,8 @@ export default function HRTaxDeclarationsPage() {
                 </p>
               )}
             </div>
-          </section>
-          {reviewing && (
+          </section>}
+          {reviewing && view === "records" && (
             <section className={hrCard + " xl:col-span-2"}>
               <HRPanelHeading
                 title="Review declaration"

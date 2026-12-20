@@ -45,6 +45,7 @@ from config.workspace_registers import (
     WarehouseLocations,
 )
 from settlements.urls import platform_patterns
+from hr.kriyoconnect_integration import KriyoConnectIntegrationViewSet
 
 
 @csrf_exempt
@@ -169,6 +170,15 @@ urlpatterns = [
     # path("api/v1/integrations/banking/", include("apps.integrations.banking.urls")),
     # Legacy fleet URLs (current)
     path('api/v1/hr/', include('hr.urls')),
+    path('api/v1/kriyoconnect/integrations', KriyoConnectIntegrationViewSet.as_view({'get': 'list', 'post': 'create'}), name='kriyoconnect-integrations'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>', KriyoConnectIntegrationViewSet.as_view({
+        'get': 'retrieve', 'patch': 'partial_update', 'put': 'update', 'delete': 'destroy',
+    }), name='kriyoconnect-integration-detail'),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/test-connection', KriyoConnectIntegrationViewSet.as_view({'post': 'test_connection'})),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/disconnect', KriyoConnectIntegrationViewSet.as_view({'post': 'disconnect'})),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-employees', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_employees'})),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-departments', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_departments'})),
+    path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-designations', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_designations'})),
     path("api/v1/fleet/", include("fleet.urls")),
     path("api/v1/warehouse/items", WarehouseItems.as_view()),
     path("api/v1/commercial/", include("commercial.urls")),

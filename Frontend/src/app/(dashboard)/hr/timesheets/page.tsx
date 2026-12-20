@@ -23,6 +23,7 @@ import {
   Send,
   TimerReset,
 } from "lucide-react";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -121,6 +122,7 @@ export default function HRTimesheetsPage() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Timesheet[]>([]);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"records" | "new">("records");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -173,6 +175,9 @@ export default function HRTimesheetsPage() {
         throw new Error(body.detail || body.error || JSON.stringify(body));
       form.reset();
       setMessage(t("Timesheet draft saved."));
+      setView("records");
+      setFilter("ALL");
+      setSearch("");
       await load();
     } catch (error) {
       setMessage(
@@ -293,68 +298,22 @@ export default function HRTimesheetsPage() {
 
   return (
     <main className="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#123c31] px-5 py-6 text-white shadow-[0_14px_40px_rgba(15,55,43,0.13)] sm:px-7 sm:py-7">
-        <div
-          className="absolute -right-20 -top-32 -z-10 size-80 rounded-full border-[42px] border-white/[0.045]"
-          aria-hidden="true"
-        />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-emerald-50">
-              <Clock3 size={14} />
-              {t("People operations")}
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
-              {t("Timesheets")}
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-emerald-50/75">
-              {t(
-                "Capture completed work, send it for review, and keep approvals moving.",
-              )}
-            </p>
-          </div>
-          <a
-            href="#new-entry"
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#e7c687] px-4 text-sm font-semibold text-[#173a30] transition hover:bg-[#f0d9a9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <Plus size={16} />
-            {t("New time entry")}
-          </a>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-4">
-          {[
-            { label: "Entries", value: rows.length, icon: FileClock },
-            {
-              label: "Hours logged",
-              value: totalHours.toFixed(2),
-              icon: TimerReset,
-            },
-            {
-              label: "Awaiting review",
-              value: pendingReviews,
-              icon: CheckCheck,
-            },
-            { label: "Approved", value: counts.APPROVED, icon: Check },
-          ].map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-[#123c31]/90 px-3.5 py-3 sm:px-4"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-emerald-100">
-                <Icon size={17} />
-              </span>
-              <div>
-                <p className="text-[11px] leading-4 text-emerald-50/65">
-                  {t(label)}
-                </p>
-                <p className="mt-0.5 text-lg font-semibold leading-5">
-                  {value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </header>
+      <HRPageOverview title="Timesheets" description="Track work entries, hours and review decisions." metrics={[
+          { label: "Entries", value: rows.length, icon: FileClock },
+          { label: "Hours logged", value: totalHours.toFixed(2), icon: TimerReset },
+          { label: "Awaiting review", value: pendingReviews, icon: CheckCheck },
+          { label: "Approved", value: counts.APPROVED, icon: Check },
+        ]}
+        action={<button type="button" onClick={() => setView("new")}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#155a45] px-4 text-sm font-semibold text-white hover:bg-[#104a39]">
+          <Plus size={16} /> {t("New time entry")}
+        </button>} />
+      <div className="mt-5">
+        <HRPageTabs value={view} onChange={setView} items={[
+          { id: "records", label: "Time entries", icon: FileClock },
+          { id: "new", label: "New time entry", icon: Plus },
+        ]} />
+      </div>
 
       {message && (
         <div className="mt-5">
@@ -367,6 +326,7 @@ export default function HRTimesheetsPage() {
         </div>
       ) : (
         <div className="mt-6 space-y-5">
+          {view === "new" && (
           <section className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
             <article
               id="new-entry"
@@ -380,7 +340,7 @@ export default function HRTimesheetsPage() {
               />
               <form
                 onSubmit={(event) => void createDraft(event)}
-                className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
               >
                 <label className="text-xs font-semibold text-slate-600">
                   {t("Work date")}
@@ -424,7 +384,7 @@ export default function HRTimesheetsPage() {
                     className={field}
                   />
                 </label>
-                <div className="sm:col-span-2 xl:col-span-4">
+                <div className="sm:col-span-2">
                   <button disabled={busy} className={primaryButton}>
                     <Plus size={16} />
                     {busy ? t("Saving…") : t("Save draft")}
@@ -432,7 +392,7 @@ export default function HRTimesheetsPage() {
                 </div>
               </form>
             </article>
-            <article className="rounded-2xl border border-[#e6dcc5] bg-[#faf7ef] p-5 sm:p-6">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <PanelHeading
                 eyebrow="Review overview"
                 title="Time entry status"
@@ -475,7 +435,9 @@ export default function HRTimesheetsPage() {
               </p>
             </article>
           </section>
+          )}
 
+          {view === "records" && (
           <section
             className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_3px_16px_rgba(15,23,42,0.035)]"
             aria-label={t("Timesheet entries")}
@@ -745,6 +707,7 @@ export default function HRTimesheetsPage() {
               </span>
             </footer>
           </section>
+          )}
         </div>
       )}
     </main>

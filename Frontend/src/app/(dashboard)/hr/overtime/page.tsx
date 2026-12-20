@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Plus,
   AlarmClock,
   CalendarDays,
   Check,
@@ -22,6 +23,7 @@ import {
   ShieldCheck,
   TimerReset,
 } from "lucide-react";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -116,6 +118,7 @@ export default function HROvertimePage() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<OvertimeRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"records" | "new">("records");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("ALL");
@@ -169,6 +172,9 @@ export default function HROvertimePage() {
         throw new Error(body.detail || body.error || JSON.stringify(body));
       form.reset();
       setMessage(t("Overtime request submitted for review."));
+      setView("records");
+      setFilter("ALL");
+      setSearch("");
       await load();
     } catch (error) {
       setMessage(
@@ -242,76 +248,26 @@ export default function HROvertimePage() {
       }),
     [rows, filter, search],
   );
-  const todayLabel = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
   const filters: StatusFilter[] = ["ALL", "PENDING", "APPROVED", "REJECTED"];
 
   return (
     <main className="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#123c31] px-5 py-6 text-white shadow-[0_14px_40px_rgba(15,55,43,0.13)] sm:px-7 sm:py-7">
-        <div
-          className="absolute -right-20 -top-32 -z-10 size-80 rounded-full border-[42px] border-white/[0.045]"
-          aria-hidden="true"
-        />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-emerald-50">
-              <AlarmClock size={14} />
-              {t("People operations")}
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
-              {t("Overtime requests")}
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-emerald-50/75">
-              {t("Capture extra hours worked and keep manager reviews moving.")}
-            </p>
-          </div>
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 text-sm text-emerald-50">
-            <CalendarDays size={16} />
-            {todayLabel}
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-4">
-          {[
-            { label: "Requests", value: counts.ALL, icon: FileClock },
-            {
-              label: "Total hours",
-              value: totalHours.toFixed(2),
-              icon: TimerReset,
-            },
-            {
-              label: "Pending review",
-              value: counts.PENDING,
-              icon: CircleAlert,
-            },
-            {
-              label: "Hours to review",
-              value: reviewHours.toFixed(2),
-              icon: CheckCheck,
-            },
-          ].map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-[#123c31]/90 px-3.5 py-3 sm:px-4"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-emerald-100">
-                <Icon size={17} />
-              </span>
-              <div>
-                <p className="text-[11px] leading-4 text-emerald-50/65">
-                  {t(label)}
-                </p>
-                <p className="mt-0.5 text-lg font-semibold leading-5">
-                  {value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </header>
+      <HRPageOverview title="Overtime requests" description="Track extra hours and manage review decisions." metrics={[
+          { label: "Requests", value: counts.ALL, icon: FileClock },
+          { label: "Total hours", value: totalHours.toFixed(2), icon: TimerReset },
+          { label: "Pending review", value: counts.PENDING, icon: CircleAlert },
+          { label: "Hours to review", value: reviewHours.toFixed(2), icon: CheckCheck },
+        ]}
+        action={<button type="button" onClick={() => setView("new")}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#155a45] px-4 text-sm font-semibold text-white hover:bg-[#104a39]">
+          <Plus size={16} /> {t("New overtime request")}
+        </button>} />
+      <div className="mt-5">
+        <HRPageTabs value={view} onChange={setView} items={[
+          { id: "records", label: "History & approvals", icon: FileClock },
+          { id: "new", label: "New overtime request", icon: Plus },
+        ]} />
+      </div>
 
       {message && (
         <div className="mt-5">
@@ -327,6 +283,7 @@ export default function HROvertimePage() {
         </div>
       ) : (
         <div className="mt-6 space-y-5">
+          {view === "new" && (
           <section className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
             <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_3px_16px_rgba(15,23,42,0.035)] sm:p-6">
               <PanelHeading
@@ -337,7 +294,7 @@ export default function HROvertimePage() {
               />
               <form
                 onSubmit={(event) => void submit(event)}
-                className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
               >
                 <label className="text-xs font-semibold text-slate-600">
                   {t("Work date")}
@@ -371,7 +328,7 @@ export default function HROvertimePage() {
                     className={field}
                   />
                 </label>
-                <div className="sm:col-span-2 xl:col-span-4">
+                <div className="sm:col-span-2">
                   <button disabled={busy} className={primaryButton}>
                     <Send size={15} />
                     {busy ? t("Submitting…") : t("Submit request")}
@@ -379,7 +336,7 @@ export default function HROvertimePage() {
                 </div>
               </form>
             </article>
-            <article className="rounded-2xl border border-[#e6dcc5] bg-[#faf7ef] p-5 sm:p-6">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <PanelHeading
                 eyebrow="Approval policy"
                 title="How overtime review works"
@@ -416,7 +373,9 @@ export default function HROvertimePage() {
               </div>
             </article>
           </section>
+          )}
 
+          {view === "records" && (
           <section
             className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_3px_16px_rgba(15,23,42,0.035)]"
             aria-label={t("Overtime history and approvals")}
@@ -588,6 +547,7 @@ export default function HROvertimePage() {
               </span>
             </footer>
           </section>
+          )}
         </div>
       )}
     </main>

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, Clock, CheckCircle2, Wallet } from "lucide-react";
-import { HRWorkspaceHeader, hrField as field } from "@/components/hr-workspace";
+import { hrField as field } from "@/components/hr-workspace";
 import { useLanguage } from "@/components/language-provider";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { apiFetch } from "@/lib/api";
 
@@ -389,9 +390,18 @@ export default function HRLeavePage() {
     "requests",
   );
 
+  useEffect(() => {
+    const openCompOff = () => {
+      if (window.location.hash === "#comp-off") setTab("comp");
+    };
+    openCompOff();
+    window.addEventListener("hashchange", openCompOff);
+    return () => window.removeEventListener("hashchange", openCompOff);
+  }, []);
+
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Leave & approvals"
         description="Submit leave and comp-off requests, review decisions, and manage balances."
         metrics={[
@@ -420,36 +430,12 @@ export default function HRLeavePage() {
           <WorkflowFeedback message={message} onRefresh={() => void load()} />
         </div>
       )}
-      <nav
-        aria-label={t("Leave sections")}
-        className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5"
-      >
-        {(
-          [
-            { id: "requests", label: "Leave requests" },
-            { id: "comp", label: "Comp-off" },
-            { id: "balances", label: "Balances" },
-            ...(canManage
-              ? [{ id: "types", label: "Leave types" } as const]
-              : []),
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={
-              "min-h-10 shrink-0 rounded-xl px-4 text-sm font-semibold " +
-              (tab === item.id
-                ? "bg-[#155a45] text-white"
-                : "text-slate-600 hover:bg-slate-100")
-            }
-          >
-            {t(item.label)}
-          </button>
-        ))}
-      </nav>
+      <HRPageTabs value={tab} onChange={setTab} items={[
+        { id: "requests", label: "Leave requests", icon: CalendarDays },
+        { id: "comp", label: "Comp-off", icon: Clock },
+        { id: "balances", label: "Balances", icon: Wallet },
+        ...(canManage ? [{ id: "types" as const, label: "Leave types", icon: CheckCircle2 }] : []),
+      ]} />
       {loading ? (
         <div className="mt-5">
           <ContentSkeleton

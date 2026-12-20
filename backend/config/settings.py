@@ -30,6 +30,7 @@ MIN_FEEDBACK_FOR_RETRAIN = 20  # Minimum approved feedback items before model re
 
 INSTALLED_APPS = [
     'partners',
+    'hr',  # KriyoHR - Enterprise Human Resource Management System
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -161,6 +162,7 @@ USE_I18N = True
 USE_TZ = True
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "hr-workflow-event-recovery": {"task": "hr.tasks.retry_workflow_events", "schedule": 60.0},
     "fleet-operating-kpi-alerts": {"task": "fleet.tasks.check_operating_kpi_targets", "schedule": 300.0},
     "fleet-maintenance-work-orders": {"task": "fleet.tasks.prepare_maintenance_work_orders", "schedule": 900.0},
     "fleet-invoice-draft-recovery": {"task": "fleet.tasks.prepare_pending_transport_drafts", "schedule": 300.0},
@@ -705,3 +707,42 @@ WHATSAPP_BASE_URL = os.getenv('WHATSAPP_BASE_URL', 'https://graph.facebook.com/v
 AI_ROUTE_COST_ENABLED = os.getenv('AI_ROUTE_COST_ENABLED', 'true').lower() == 'true'
 AI_FUEL_ANOMALY_ENABLED = os.getenv('AI_FUEL_ANOMALY_ENABLED', 'true').lower() == 'true'
 AI_COPILOT_ENABLED = os.getenv('AI_COPILOT_ENABLED', 'true').lower() == 'true'
+
+# Kriyo AI Infrastructure
+KRIYO_AI_ENABLED = os.getenv('KRIYO_AI_ENABLED', 'true').lower() == 'true'
+KRIYO_LLM_PROVIDER = os.getenv('KRIYO_LLM_PROVIDER', 'nvidia').lower()  # nvidia, gemini, openai, local
+KRIYO_DEFAULT_MODEL = os.getenv('KRIYO_DEFAULT_MODEL', 'nvidia/nemotron-3-ultra-550b-a55b')
+KRIYO_EMBEDDING_MODEL = os.getenv('KRIYO_EMBEDDING_MODEL', 'nvidia/nv-embedqa-mistral-7b-v2')
+KRIYO_AI_TEMPERATURE = float(os.getenv('KRIYO_AI_TEMPERATURE', '0.7'))
+KRIYO_AI_MAX_TOKENS = int(os.getenv('KRIYO_AI_MAX_TOKENS', '4000'))
+KRIYO_AI_TIMEOUT_SECONDS = int(os.getenv('KRIYO_AI_TIMEOUT_SECONDS', '60'))
+
+# AI Memory Configuration
+KRIYO_MEMORY_ENABLED = os.getenv('KRIYO_MEMORY_ENABLED', 'true').lower() == 'true'
+KRIYO_MEMORY_VECTOR_STORE = os.getenv('KRIYO_MEMORY_VECTOR_STORE', 'pgvector').lower()  # pgvector, milvus, redis
+KRIYO_MEMORY_RETENTION_DAYS = int(os.getenv('KRIYO_MEMORY_RETENTION_DAYS', '90'))
+KRIYO_MEMORY_ENCRYPT_AT_REST = os.getenv('KRIYO_MEMORY_ENCRYPT_AT_REST', 'true').lower() == 'true'
+KRIYO_MEMORY_ENCRYPT_IN_TRANSIT = os.getenv('KRIYO_MEMORY_ENCRYPT_IN_TRANSIT', 'true').lower() == 'true'
+
+# AI Agent Configuration
+KRIYO_AGENT_ENABLED = os.getenv('KRIYO_AGENT_ENABLED', 'true').lower() == 'true'
+KRIYO_AGENT_AUTO_APPROVE = os.getenv('KRIYO_AGENT_AUTO_APPROVE', 'false').lower() == 'true'
+KRIYO_AGENT_REQUIRE_HUMAN_APPROVAL = os.getenv('KRIYO_AGENT_REQUIRE_HUMAN_APPROVAL', 'true').lower() == 'true'
+KRIYO_AGENT_MAX_STEPS = int(os.getenv('KRIYO_AGENT_MAX_STEPS', '10'))
+KRIYO_AGENT_CONTEXT_WINDOW = int(os.getenv('KRIYO_AGENT_CONTEXT_WINDOW', '20'))
+
+# AI Workflow Configuration
+KRIYO_WORKFLOW_ENABLED = os.getenv('KRIYO_WORKFLOW_ENABLED', 'true').lower() == 'true'
+KRIYO_VISUAL_BUILDER_ENABLED = os.getenv('KRIYO_VISUAL_BUILDER_ENABLED', 'true').lower() == 'true')
+KRIYO_WORKFLOW_EXECUTION_HISTORY = os.getenv('KRIYO_WORKFLOW_EXECUTION_HISTORY', 'true').lower() == 'true')
+
+# Email & Calling Automation
+KRIYO_EMAIL_AUTOMATION_ENABLED = os.getenv('KRIYO_EMAIL_AUTOMATION_ENABLED', 'true').lower() == 'true')
+KRIYO_CALLING_AUTOMATION_ENABLED = os.getenv('KRIYO_CALLING_AUTOMATION_ENABLED', 'false').lower() == 'true')
+KRIYO_STT_PROVIDER = os.getenv('KRIYO_STT_PROVIDER', 'openai').lower()  # openai, azure, google, local
+KRIYO_TTS_PROVIDER = os.getenv('KRIYO_TTS_PROVIDER', 'openai').lower()  # openai, azure, google, local
+KRIYO_CONSENT_OPT_OUT = os.getenv('KRIYO_CONSENT_OPT_OUT', '').lower() == 'true'
+
+# AI Routing & Cost optimization
+AI_ROUTE_COST_ENABLED = os.getenv('AI_ROUTE_COST_ENABLED', 'true').lower() == 'true'
+AI_FUEL_ANOMALY_ENABLED = os.getenv('AI_FUEL_ANOMALY_ENABLED', 'true').lower() == 'true'

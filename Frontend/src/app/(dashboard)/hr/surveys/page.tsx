@@ -9,13 +9,13 @@ import {
   Users,
 } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -60,6 +60,7 @@ const blankQuestion = (): DraftQuestion => ({
 export default function HRSurveysPage() {
   const { t } = useLanguage();
   const [surveys, setSurveys] = useState<Survey[]>([]);
+  const [view, setView] = useState<"records" | "create">("records");
   const [canManage, setCanManage] = useState(false);
   const [questions, setQuestions] = useState<DraftQuestion[]>([
     blankQuestion(),
@@ -135,6 +136,7 @@ export default function HRSurveysPage() {
         );
       form.reset();
       setQuestions([blankQuestion()]);
+      setView("records");
       setMessage(t("Survey created as draft."));
       await load();
     } catch (error) {
@@ -255,7 +257,7 @@ export default function HRSurveysPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Employee surveys"
         description="Create surveys, collect responses, and review privacy-protected aggregates."
         metrics={[
@@ -285,11 +287,12 @@ export default function HRSurveysPage() {
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
-      {canManage && (
-        <details className={hrCard + " mt-4"}>
-          <summary className="cursor-pointer text-sm font-semibold text-emerald-800">
-            {t("Create survey")}
-          </summary>
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Survey records", icon: ClipboardList },
+        ...(canManage ? [{ id: "create" as const, label: "Create survey", icon: MessageSquare }] : []),
+      ]} />
+      {canManage && view === "create" && (
+        <section className={hrCard}>
           <form onSubmit={(event) => void create(event)} className="mt-4">
             <HRPanelHeading
               title="Create survey"
@@ -429,9 +432,10 @@ export default function HRSurveysPage() {
               </button>
             </div>
           </form>
-        </details>
+        </section>
       )}
 
+      {view === "records" && <>
       <section className={hrCard}>
         <HRPanelHeading
           title="Survey workspace"
@@ -670,6 +674,7 @@ export default function HRSurveysPage() {
           )}
         </section>
       )}
+      </>}
     </main>
   );
 }

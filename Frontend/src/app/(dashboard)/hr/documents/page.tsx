@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, FolderLock, Search, Upload } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -31,6 +31,7 @@ export default function HRDocumentsPage() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Document[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [view, setView] = useState<"records" | "upload">("records");
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -95,6 +96,7 @@ export default function HRDocumentsPage() {
           data.detail || data.error || "Could not upload document.",
         );
       form.reset();
+      setView("records");
       setMessage(t("Document uploaded privately."));
       await load();
     } catch (error) {
@@ -142,7 +144,7 @@ export default function HRDocumentsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Employee documents"
         description="Store and access documents through private, workspace-authorized downloads."
         metrics={[
@@ -162,8 +164,12 @@ export default function HRDocumentsPage() {
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.5fr)]">
-        <section className={hrCard}>
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Document records", icon: FolderLock },
+        { id: "upload", label: "Upload document", icon: Upload },
+      ]} />
+      <div className="grid gap-5">
+        {view === "upload" && <section className={hrCard}>
           <HRPanelHeading
             title="Upload document"
             description="PDF, JPG, PNG, WEBP or TXT. Maximum 10 MB."
@@ -222,8 +228,8 @@ export default function HRDocumentsPage() {
               {busy ? t("Working…") : t("Upload privately")}
             </button>
           </form>
-        </section>
-        <section className={hrCard}>
+        </section>}
+        {view === "records" && <section className={hrCard}>
           <HRPanelHeading
             title="Available documents"
             description="Search and download authorized employee documents."
@@ -284,7 +290,7 @@ export default function HRDocumentsPage() {
               )}
             </div>
           )}
-        </section>
+        </section>}
       </div>
     </main>
   );

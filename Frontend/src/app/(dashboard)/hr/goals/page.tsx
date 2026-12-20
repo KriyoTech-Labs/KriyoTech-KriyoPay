@@ -9,13 +9,13 @@ import {
   ChartNoAxesCombined,
 } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
   hrSecondary,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -121,6 +121,7 @@ export default function HRGoalsPage() {
           body.detail || body.error || "Could not save performance record.",
         );
       form.reset();
+      setView("records");
       setMessage(t(success));
       await load();
     } catch (error) {
@@ -159,6 +160,7 @@ export default function HRGoalsPage() {
     }
   }
 
+  const [view, setView] = useState<"records" | "create">("records");
   const [tab, setTab] = useState<"goals" | "kpis">("goals");
   const [search, setSearch] = useState("");
   const match = (title: string, employee: string) =>
@@ -172,7 +174,7 @@ export default function HRGoalsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Goals & KPIs"
         description="Set employee goals, define performance indicators, and track achievement."
         metrics={[
@@ -193,40 +195,19 @@ export default function HRGoalsPage() {
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
-      <nav
-        aria-label={t("Performance sections")}
-        className="flex gap-1 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm"
-      >
-        {(["goals", "kpis"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={tab === value}
-            onClick={() => {
-              setTab(value);
-              setSearch("");
-            }}
-            className={
-              "inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold " +
-              (tab === value
-                ? "bg-[#155a45] text-white"
-                : "text-slate-600 hover:bg-slate-100")
-            }
-          >
-            {value === "goals" ? (
-              <Target size={16} />
-            ) : (
-              <ChartNoAxesCombined size={16} />
-            )}
-            {t(value === "goals" ? "Goals" : "Key performance indicators")}
-          </button>
-        ))}
-      </nav>
+      <HRPageTabs value={view === "create" ? "create" : tab} onChange={(value) => {
+        if (value === "create") { setView("create"); return; }
+        setView("records"); setTab(value); setSearch("");
+      }} items={[
+        { id: "goals", label: "Goals", icon: Target },
+        { id: "kpis", label: "Key performance indicators", icon: ChartNoAxesCombined },
+        ...((tab === "goals" || canManage) ? [{ id: "create" as const, label: tab === "goals" ? "Create goal" : "Create KPI", icon: Target }] : []),
+      ]} />
       {loading ? (
         <ContentSkeleton variant="cards" label={t("Loading goals and KPIs")} />
       ) : (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.4fr)]">
-          {(tab === "goals" || canManage) && (
+        <div className="grid gap-5">
+          {view === "create" && (
             <section className={hrCard}>
               <HRPanelHeading
                 title={tab === "goals" ? "Create goal" : "Create KPI"}
@@ -396,11 +377,7 @@ export default function HRGoalsPage() {
               )}
             </section>
           )}
-          <section
-            className={
-              hrCard + (tab === "kpis" && !canManage ? " xl:col-span-2" : "")
-            }
-          >
+          {view === "records" && <section className={hrCard}>
             <HRPanelHeading
               title={tab === "goals" ? "Goals" : "Key performance indicators"}
               description="Review targets and achievement progress."
@@ -506,7 +483,7 @@ export default function HRGoalsPage() {
                 </p>
               )}
             </div>
-          </section>
+          </section>}
         </div>
       )}
     </main>

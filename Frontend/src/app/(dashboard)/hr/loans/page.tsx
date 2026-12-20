@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import {
+  Plus,
   BadgeIndianRupee,
   Check,
   CheckCheck,
@@ -20,6 +21,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { ContentSkeleton } from "@/components/content-skeleton";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { useLanguage } from "@/components/language-provider";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { apiFetch } from "@/lib/api";
@@ -49,6 +51,7 @@ const money = (value: string) =>
 export default function HRLoansPage() {
   const { t } = useLanguage();
   const [applications, setApplications] = useState<LoanApplication[]>([]);
+  const [view, setView] = useState<"records" | "new">("records");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [canManage, setCanManage] = useState(false);
@@ -111,6 +114,9 @@ export default function HRLoansPage() {
         );
       form.reset();
       setMessage(t("Loan application submitted for HR review."));
+      setFilter("ALL");
+      setSearch("");
+      setView("records");
       await load();
     } catch (error) {
       setMessage(
@@ -208,76 +214,20 @@ export default function HRLoansPage() {
     "REJECTED",
     "CANCELLED",
   ] as const;
-  const todayLabel = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#123c31] px-5 py-6 text-white shadow-[0_14px_40px_rgba(15,55,43,0.13)] sm:px-7 sm:py-7">
-        <div
-          className="absolute -right-20 -top-32 -z-10 size-80 rounded-full border-[42px] border-white/[0.045]"
-          aria-hidden="true"
-        />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-emerald-50">
-              <HandCoins size={14} />
-              {t("People operations")}
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
-              {t("Loans & advances")}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-50/75">
-              {t(
-                "Submit employee loan requests and review applications within the HR workspace.",
-              )}
-            </p>
-          </div>
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3 text-sm text-emerald-50">
-            {t(todayLabel)}
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-4">
-          {[
-            { label: "Total applications", value: counts.ALL, icon: FileText },
-            {
-              label: "Pending review",
-              value: counts.PENDING,
-              icon: CircleAlert,
-            },
-            {
-              label: "Approved for finance review",
-              value: counts.APPROVED,
-              icon: CheckCheck,
-            },
-            {
-              label: "Pending amount",
-              value: money(String(pendingAmount)),
-              icon: BadgeIndianRupee,
-            },
-          ].map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-[#123c31]/90 px-3.5 py-3 sm:px-4"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-emerald-100">
-                <Icon size={17} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] leading-4 text-emerald-50/65">
-                  {t(label)}
-                </p>
-                <p className="mt-0.5 truncate text-lg font-semibold leading-5">
-                  {value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </header>
+      <HRPageOverview title="Loans & advances" description="Track employee loan applications and review decisions."
+        metrics={[
+          { label: "Total applications", value: counts.ALL, icon: FileText },
+          { label: "Pending review", value: counts.PENDING, icon: CircleAlert },
+          { label: "Approved for finance review", value: counts.APPROVED, icon: CheckCheck },
+          { label: "Pending amount", value: money(String(pendingAmount)), icon: BadgeIndianRupee },
+        ]}
+        action={<button type="button" onClick={() => setView("new")} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#155a45] px-4 text-sm font-semibold text-white hover:bg-[#104a39]"><Plus size={16} /> {t("New application")}</button>} />
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Applications", icon: FileText },
+        { id: "new", label: "New application", icon: HandCoins },
+      ]} />
       <WorkflowFeedback message={message} onRefresh={() => void load()} />
       {loading ? (
         <ContentSkeleton
@@ -286,6 +236,7 @@ export default function HRLoansPage() {
         />
       ) : (
         <div className="space-y-5">
+          {view === "new" && (
           <section className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
             <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_3px_16px_rgba(15,23,42,0.035)] sm:p-6">
               <div className="flex items-start gap-3">
@@ -380,7 +331,7 @@ export default function HRLoansPage() {
                 </div>
               </form>
             </article>
-            <aside className="rounded-2xl border border-[#e6dcc5] bg-[#faf7ef] p-5 sm:p-6">
+            <aside className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-amber-800">
                   <ShieldAlert size={19} />
@@ -433,7 +384,9 @@ export default function HRLoansPage() {
               </div>
             </aside>
           </section>
+          )}
 
+          {view === "records" && (
           <section
             aria-label={t("Loan applications")}
             className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_3px_16px_rgba(15,23,42,0.035)]"
@@ -630,6 +583,7 @@ export default function HRLoansPage() {
               </span>
             </footer>
           </section>
+          )}
         </div>
       )}
     </main>

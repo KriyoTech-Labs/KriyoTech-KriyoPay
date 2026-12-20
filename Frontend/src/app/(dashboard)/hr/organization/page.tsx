@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Building2, Network, CheckCircle2 } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrCard,
   hrField as field,
 } from "@/components/hr-workspace";
 import { useLanguage } from "@/components/language-provider";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { apiFetch } from "@/lib/api";
 
@@ -17,6 +17,7 @@ type Dimension = { id: string; name: string; is_active: boolean };
 
 export default function HROrganizationPage() {
   const { t } = useLanguage();
+  const [tab, setTab] = useState<"departments" | "designations">("departments");
   const [departments, setDepartments] = useState<Dimension[]>([]);
   const [designations, setDesignations] = useState<Dimension[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,7 +189,7 @@ export default function HROrganizationPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="Departments & designations"
         description="Manage the organization values used in employee profiles."
         metrics={[
@@ -208,6 +209,10 @@ export default function HROrganizationPage() {
           <WorkflowFeedback message={message} onRefresh={() => void load()} />
         </div>
       )}
+      <HRPageTabs value={tab} onChange={setTab} items={[
+        { id: "departments", label: "Departments", icon: Building2 },
+        { id: "designations", label: "Designations", icon: Network },
+      ]} />
       {loading ? (
         <div className="mt-5">
           <ContentSkeleton
@@ -216,9 +221,8 @@ export default function HROrganizationPage() {
           />
         </div>
       ) : (
-        <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          {section("Departments", "departments", departments)}
-          {section("Designations", "designations", designations)}
+        <div className="mt-5">
+          {tab === "departments" ? section("Departments", "departments", departments) : section("Designations", "designations", designations)}
         </div>
       )}
       <p className="mt-4 text-xs text-slate-500">

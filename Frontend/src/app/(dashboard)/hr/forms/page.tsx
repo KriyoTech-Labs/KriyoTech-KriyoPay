@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ClipboardList, FileJson, FileText, Search } from "lucide-react";
 import {
-  HRWorkspaceHeader,
   HRPanelHeading,
   hrField as field,
   hrCard,
   hrButton,
 } from "@/components/hr-workspace";
+import { HRPageOverview, HRPageTabs } from "@/components/hr-page-overview";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { WorkflowFeedback } from "@/components/workflow-feedback";
 import { useLanguage } from "@/components/language-provider";
@@ -26,6 +26,7 @@ type FormTemplate = {
 export default function HRFormsPage() {
   const { t } = useLanguage();
   const [forms, setForms] = useState<FormTemplate[]>([]);
+  const [view, setView] = useState<"records" | "new">("records");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -69,6 +70,9 @@ export default function HRFormsPage() {
         throw new Error(body.detail || body.error || "Could not create form.");
       form.reset();
       setMessage(t("Form template created."));
+      setView("records");
+      setSearch("");
+      setActiveOnly(false);
       await load();
     } catch (error) {
       setMessage(
@@ -91,7 +95,7 @@ export default function HRFormsPage() {
 
   return (
     <main className="w-full min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <HRWorkspaceHeader
+      <HRPageOverview
         title="HR forms"
         description="Organize workspace form templates and their field definitions."
         metrics={[
@@ -111,15 +115,20 @@ export default function HRFormsPage() {
             icon: FileJson,
           },
         ]}
+        action={<button type="button" className={hrButton} onClick={() => setView("new")}>{t("Create template")}</button>}
       />
+      <HRPageTabs value={view} onChange={setView} items={[
+        { id: "records", label: "Form templates", icon: ClipboardList },
+        { id: "new", label: "Create template", icon: FileJson },
+      ]} />
       {message && (
         <WorkflowFeedback message={message} onRefresh={() => void load()} />
       )}
       {loading ? (
         <ContentSkeleton variant="cards" label={t("Loading forms")} />
       ) : (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.8fr)]">
-          <section className={hrCard}>
+        <div className="space-y-5">
+          {view === "records" && <section className={hrCard}>
             <HRPanelHeading
               title="Form templates"
               description="Browse templates and inspect their field schemas."
@@ -187,8 +196,8 @@ export default function HRFormsPage() {
                 </p>
               )}
             </div>
-          </section>
-          <section className={hrCard}>
+          </section>}
+          {view === "new" && <section className={hrCard + " max-w-2xl"}>
             <HRPanelHeading
               title="Create form template (HR)"
               description="Define a template for your workspace."
@@ -241,7 +250,7 @@ export default function HRFormsPage() {
                 {t("Save template")}
               </button>
             </form>
-          </section>
+          </section>}
         </div>
       )}
     </main>
