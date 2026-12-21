@@ -9,6 +9,8 @@
 		file_server
 	}
 	@backend path /api/* /admin/* /media/*
+	# Forward X-Workspace header to Django backend for tenant resolution
+	header_up X-Workspace {env.X_WORKSPACE}
 	reverse_proxy @backend backend:8000
 	reverse_proxy frontend:3000
 }
