@@ -905,6 +905,46 @@ class HRShift(models.Model):
         constraints = [models.UniqueConstraint(Lower('name'), 'tenant', name='uniq_hr_shift_name_tenant_ci')]
 
 
+class HRFeatureAssignment(models.Model):
+    """Features/permissions assigned to employees by HR admin."""
+    
+    class FeatureName(models.TextChoices):
+        LEAVE_VIEW = 'VIEW_LEAVE', 'View Leave'
+        LEAVE_APPROVE = 'APPROVE_LEAVE', 'Approve Leave'
+        PAYROLL_VIEW = 'VIEW_PAYROLL', 'View Payroll'
+        PERFORMANCE_VIEW = 'VIEW_PERFORMANCE', 'View Performance'
+        GOAL_SET = 'SET_GOALS', 'Set Goals'
+        KPI_VIEW = 'VIEW_KPIS', 'View KPIs'
+        DOCUMENT_UPLOAD = 'UPLOAD_DOCUMENTS', 'Upload Documents'
+        REPORT_ACCESS = 'REPORT_ACCESS', 'Report Access'
+        HR_SELF_SERVICE = 'HR_SELF_SERVICE', 'HR Self Service'
+        REIMBURSEMENT_ACCESS = 'REIMBURSEMENT_ACCESS', 'Reimbursements'
+        ATTENDANCE_ACCESS = 'ATTENDANCE_ACCESS', 'Attendance'
+        TIMESHEET_ACCESS = 'TIMESHEET_ACCESS', 'Timesheets'
+        OVERTIME_ACCESS = 'OVERTIME_ACCESS', 'Overtime Requests'
+        HOLIDAY_CALENDAR_ACCESS = 'HOLIDAY_CALENDAR_ACCESS', 'Holiday Calendar'
+        ANNOUNCEMENT_ACCESS = 'ANNOUNCEMENT_ACCESS', 'Announcements'
+        GATE_PASS_ACCESS = 'GATE_PASS_ACCESS', 'Gate Passes'
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_feature_assignments')
+    employee = models.ForeignKey('HREmployee', on_delete=models.PROTECT, related_name='feature_assignments')
+    feature = models.CharField(max_length=30, choices=FeatureName.choices)
+    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='hr_feature_grants')
+    granted_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True, help_text='Whether this feature assignment is active')
+
+    class Meta:
+        ordering = ['-granted_at']
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'employee', 'feature'], name='uniq_hr_feature_assignment'),
+        ]
+        indexes = [models.Index(fields=['tenant', 'employee', 'feature'])]
+
+    def __str__(self):
+        return f'{self.employee.get_full_name()} - {self.get_feature_display()}'
+
+
 class HREmployeeShiftAssignment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='hr_shift_assignments')

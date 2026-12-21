@@ -7,20 +7,24 @@ from datetime import date, timedelta
 from calendar import monthrange
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import PurePath
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from secrets import token_hex
 import hashlib
 import os
 
-from accounts.models import Membership
+import secrets
+
+from accounts.models import Invitation, Membership
 from audit.models import AuditLog
 from admin_console.kriyohr_products import gateway_configured, price_payload, subscription_access, workspace_hr_subscription
 from admin_console.models import KriyoHRPrice
 
 from .hr_permissions import KriyoHRBillingMembership, KriyoHREntitlement, KriyoHRLeaveAccess
 from .notifications import notify_hr_employee, notify_hr_reviewers
-from .models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCompOffRequest, HRDepartment, HRDesignation, HREmployee, HREmployeeAsset, HREmployeeDocument, HREmployeeGatePass, HREmployeeGrievance, HREmployeeShiftAssignment, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveBalance, HRLeaveRequest, HRLeaveType, HRLoanApplication, HROnboardingPlan, HRPerformanceAppraisal, HRReimbursementClaim, HRReimbursementReceipt, HRSalaryComponent, HRShift, HROvertimeRequest, HRTimesheet, HRTrainingCourse, HRCertification, HRSurvey, HRSurveyQuestion, HRSurveyResponse, HRSurveyAnswer, HRPayrollRun, HRPayrollStatement, HRTaxDeclaration
+from .models import HRAttendance, HRAttendanceCorrection, HRCandidate, HRAnnouncement, HRCompOffRequest, HRDepartment, HRDesignation, HREmployee, HREmployeeAsset, HREmployeeDocument, HREmployeeGatePass, HREmployeeGrievance, HREmployeeShiftAssignment, HREmployeeSalary, HREmployeeSalaryComponent, HREmployeeTraining, HRFormTemplate, HRGoal, HRHelpdeskTicket, HRHoliday, HRInterview, HRJobApplication, HRJobOffer, HRJobPosting, HRKPI, HRLeaveBalance, HRLeaveRequest, HRLeaveType, HRLoanApplication, HROnboardingPlan, HRPerformanceAppraisal, HRReimbursementClaim, HRReimbursementReceipt, HRSalaryComponent, HRShift, HROvertimeRequest, HRTimesheet, HRTrainingCourse, HRCertification, HRSurvey, HRSurveyQuestion, HRSurveyResponse, HRSurveyAnswer, HRPayrollRun, HRPayrollStatement, HRTaxDeclaration, HRFeatureAssignment
+
 from .receipt_scanning import InfectedReceipt, ReceiptScannerUnavailable, scan_receipt
 from .serializers import (
     HRAttendanceCorrectionCreateSerializer, HRAttendanceCorrectionSerializer, HRAttendanceSerializer,
@@ -2679,6 +2683,11 @@ class HREmployeeCollection(APIView):
             employee = serializer.save(tenant=request.tenant)
         except IntegrityError:
             return Response({'error': 'Employee code, email, or user account is already linked in this workspace.'}, status=409)
+        
+        # Auto-create user and send verification email when employee is created
+        if employee.status == HREmployee.Status.ACTIVE and not employee.user_id:
+            self._create_employee_user_and_send_verification(request, employee)
+        
         if employee.status == HREmployee.Status.ACTIVE:
             year = timezone.localdate().year
             leave_types = HRLeaveType.objects.filter(tenant=request.tenant, is_active=True).exclude(annual_allowance_days__isnull=True)
@@ -2692,6 +2701,24 @@ class HREmployeeCollection(APIView):
             from .workflow_actions import schedule_hr_event
             schedule_hr_event(request.tenant.pk, 'employee_join', employee.pk, employee.pk, request.user.pk)
         return Response(HREmployeeSerializer(employee, context={'tenant': request.tenant}).data, status=201)
+    
+    def _create_employee_user_and_send_verification(self, request, employee):
+        """Invite an employee to create their account password."""
+        email = employee.work_email or employee.personal_email
+        if not email:
+            return
+        token = secrets.token_urlsafe(32)
+        invitation = Invitation.objects.create(
+            tenant=request.tenant,
+            email=email,
+            role=Membership.Role.EMPLOYEE,
+            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            expires_at=timezone.now() + timedelta(days=7),
+            invited_by=request.user,
+        )
+        from admin_console.invitation_delivery import create_invitation_delivery
+
+        create_invitation_delivery(invitation, token)
 
 
 class HREmployeeDetail(APIView):
@@ -2716,3 +2743,82 @@ class HREmployeeDetail(APIView):
             return Response({'error': 'Employee code, email, or user account is already linked in this workspace.'}, status=409)
         audit_hr(request, 'HR_EMPLOYEE_UPDATED', employee, serializer.validated_data.keys())
         return Response(HREmployeeSerializer(employee, context={'tenant': request.tenant}).data)
+
+
+class HRFeatureAssignmentCollection(APIView):
+    """HR admin can assign features/permissions to employees."""
+    permission_classes = [KriyoHRLeaveAccess]
+
+    def get(self, request):
+        if not getattr(request, 'hr_leave_admin', False):
+            return Response({'error': 'HR administrator permission required.'}, status=403)
+        employee_id = request.query_params.get('employee_id')
+        assignments = HRFeatureAssignment.objects.filter(tenant=request.tenant)
+        if employee_id:
+            assignments = assignments.filter(employee_id=employee_id)
+        serializer = HRFeatureAssignmentSerializer(assignments, many=True, context={'tenant': request.tenant})
+        return Response({'count': len(serializer.data), 'results': serializer.data})
+
+    @transaction.atomic
+    def post(self, request):
+        if not getattr(request, 'hr_leave_admin', False):
+            return Response({'error': 'HR administrator permission required.'}, status=403)
+        employee_id = request.data.get('employee_id')
+        features = request.data.get('features')
+        if features is None and request.data.get('feature'):
+            features = [request.data['feature']]
+        if not employee_id or not isinstance(features, list) or not features:
+            return Response({'error': 'An employee and at least one feature permission are required.'}, status=400)
+        if any(not isinstance(feature, str) for feature in features):
+            return Response({'error': 'Select valid HR feature permissions.'}, status=400)
+        features = list(dict.fromkeys(features))
+        valid_features = dict(HRFeatureAssignment._meta.get_field('feature').choices)
+        invalid_features = [feature for feature in features if feature not in valid_features]
+        if invalid_features:
+            return Response({'error': 'Select valid HR feature permissions.'}, status=400)
+        employee = get_object_or_404(HREmployee, tenant=request.tenant, pk=employee_id, status=HREmployee.Status.ACTIVE)
+        created, already_assigned = [], []
+        for feature in features:
+            assignment, was_created = HRFeatureAssignment.objects.get_or_create(
+                tenant=request.tenant,
+                employee=employee,
+                feature=feature,
+                defaults={'granted_by': request.user},
+            )
+            if not was_created and not assignment.is_active:
+                assignment.is_active = True
+                assignment.granted_by = request.user
+                assignment.save(update_fields=['is_active', 'granted_by'])
+                was_created = True
+            (created if was_created else already_assigned).append(assignment)
+        serializer_context = {'tenant': request.tenant}
+        return Response({
+            'count': len(created) + len(already_assigned),
+            'created_count': len(created),
+            'already_assigned_count': len(already_assigned),
+            'results': HRFeatureAssignmentSerializer(created + already_assigned, many=True, context=serializer_context).data,
+        }, status=201 if created else 200)
+
+
+class HRFeatureAssignmentSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    employee_id = serializers.UUIDField()
+    employee_name = serializers.SerializerMethodField()
+    feature = serializers.CharField()
+    granted_by = serializers.CharField(allow_null=True)
+    granted_at = serializers.DateTimeField()
+
+    def get_employee_name(self, instance):
+        employee = instance.employee
+        return ' '.join(part for part in (
+            employee.first_name,
+            employee.middle_name,
+            employee.last_name,
+        ) if part).strip()
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        # Add the display name for the feature
+        feature_choices = dict(HRFeatureAssignment._meta.get_field('feature').choices)
+        representation['feature_display'] = feature_choices.get(instance.feature, instance.feature)
+        return representation

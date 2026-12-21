@@ -5,7 +5,35 @@ from accounts.models import Membership
 from admin_console.services import entitlements_for
 from tenants.models import Tenant
 
-from .models import HREmployee
+from .models import HREmployee, HRFeatureAssignment
+
+
+def hr_assignment_for_path(path):
+    """Map employee facing HR routes to permissions an HR admin can grant."""
+    path = path.split('/api/v1/hr/', 1)[-1].strip('/')
+    assignments = {
+        'VIEW_LEAVE': ('leave',),
+        'VIEW_PAYROLL': ('payroll', 'tax-declarations'),
+        'VIEW_PERFORMANCE': ('performance', 'certifications', 'surveys', 'training'),
+        'SET_GOALS': ('goals',),
+        'VIEW_KPIS': ('kpis',),
+        'UPLOAD_DOCUMENTS': ('documents',),
+        'REPORT_ACCESS': ('dashboard',),
+        'REIMBURSEMENT_ACCESS': ('reimbursements',),
+        'ATTENDANCE_ACCESS': ('attendance', 'shift-assignments'),
+        'TIMESHEET_ACCESS': ('timesheets',),
+        'OVERTIME_ACCESS': ('overtime-requests',),
+        'HOLIDAY_CALENDAR_ACCESS': ('holidays',),
+        'ANNOUNCEMENT_ACCESS': ('announcements',),
+        'GATE_PASS_ACCESS': ('gate-passes',),
+        'HR_SELF_SERVICE': ('helpdesk', 'grievances'),
+    }
+    matches = sorted(
+        ((len(root), feature) for feature, roots in assignments.items()
+         for root in roots if path == root or path.startswith(root + '/')),
+        reverse=True,
+    )
+    return matches[0][1] if matches else None
 
 
 class KriyoHRBillingMembership(BasePermission):
@@ -25,11 +53,20 @@ class KriyoHRBillingMembership(BasePermission):
             return False
         if membership.branch_scope_enabled:
             raise PermissionDenied('Branch-scoped membership is not supported for this HR entry point.')
-        if membership.role not in {Membership.Role.OWNER, Membership.Role.FINANCE, Membership.Role.HR}:
+        if membership.role not in {Membership.Role.OWNER, Membership.Role.FINANCE, Membership.Role.HR, Membership.Role.EMPLOYEE}:
             raise PermissionDenied(self.message)
         request.tenant = membership.tenant
         request.membership = membership
         request.kriyohr_subscription = workspace_hr_subscription(membership.tenant)
+        if membership.role == Membership.Role.EMPLOYEE:
+            employee = HREmployee.objects.filter(
+                tenant=membership.tenant, user=request.user, status=HREmployee.Status.ACTIVE,
+            ).first()
+            required_assignment = hr_assignment_for_path(request.path)
+            if not employee or not required_assignment or not HRFeatureAssignment.objects.filter(
+                tenant=membership.tenant, employee=employee, feature=required_assignment, is_active=True,
+            ).exists():
+                raise PermissionDenied('Your HR administrator has not assigned access to this feature.')
         return True
 
 
@@ -108,6 +145,11 @@ class KriyoHRLeaveAccess(BasePermission):
         employee = HREmployee.objects.filter(tenant=membership.tenant, user=request.user, status=HREmployee.Status.ACTIVE).select_related('manager').first()
         if not employee:
             raise PermissionDenied(self.message)
+        required_assignment = hr_assignment_for_path(request.path)
+        if not required_assignment or not HRFeatureAssignment.objects.filter(
+            tenant=membership.tenant, employee=employee, feature=required_assignment, is_active=True,
+        ).exists():
+            raise PermissionDenied('Your HR administrator has not assigned access to this feature.')
         request.tenant = membership.tenant
         request.membership = membership
         request.kriyohr_subscription = subscription

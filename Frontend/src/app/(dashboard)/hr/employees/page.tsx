@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Users, UserRound, Building2 } from "lucide-react";
+import { Users, UserRound, Building2, Settings } from "lucide-react";
 import {
   HRPanelHeading,
   hrField as field,
@@ -32,6 +33,7 @@ type Directory = { count: number; results: Employee[] };
 type Option = { id: string; name: string };
 
 export default function HREmployeesPage() {
+  const router = useRouter();
   const { t } = useLanguage();
   const [data, setData] = useState<Directory>({ count: 0, results: [] });
   const [search, setSearch] = useState("");
@@ -143,9 +145,15 @@ export default function HREmployeesPage() {
           <WorkflowFeedback message={message} onRefresh={() => void load()} />
         </div>
       )}
-      <HRPageTabs value={creating ? "create" : "records"} onChange={(value) => setCreating(value === "create")} items={[
+      <HRPageTabs value={creating ? "create" : "records"} onChange={(value) => {
+        if (value === "feature-assignments") router.push("/hr/feature-assignments");
+        else setCreating(value === "create");
+      }} items={[
         { id: "records", label: "Employee directory", icon: Users },
-        ...(canEdit ? [{ id: "create" as const, label: "Add employee", icon: UserRound }] : []),
+        ...(canEdit ? [
+        { id: "create" as const, label: "Add employee", icon: UserRound },
+        { id: "feature-assignments" as const, label: "Feature Assignments", icon: Settings },
+      ] : []),
       ]} />
       {!creating && <div className="mt-5 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <label className="min-w-[240px] flex-1 text-xs font-semibold text-slate-600">

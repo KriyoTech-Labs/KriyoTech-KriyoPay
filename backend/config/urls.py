@@ -15,6 +15,7 @@ from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairVi
 
 from accounts.auth import UnifiedLoginSerializer
 from accounts.password_reset import PasswordResetConfirm, PasswordResetRequest
+from accounts.views import VerifyEmailView
 from config.health import health_check, liveness_check, readiness_check
 from config.onboarding import (
     CompleteOnboardingView,
@@ -99,6 +100,7 @@ urlpatterns = [
     path('api/v1/auth/login', UnifiedLoginView.as_view(), name='token_obtain_pair'),
     path('api/v1/auth/password-reset/request', PasswordResetRequest.as_view(), name='password_reset_request'),
     path('api/v1/auth/password-reset/confirm', PasswordResetConfirm.as_view(), name='password_reset_confirm'),
+    path('api/v1/auth/email/verify/<str:uidb64>/<str:token>', VerifyEmailView.as_view(), name='verify_email'),
     path('api/v1/auth/refresh', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/v1/auth/logout', TokenBlacklistView.as_view(), name='token_blacklist'),
     path('api/v1/admin/', include('admin_console.urls')),

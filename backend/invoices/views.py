@@ -9,7 +9,6 @@ from uuid import UUID
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as PasswordValidationError
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
 from django.http import FileResponse, HttpResponse
@@ -348,11 +347,10 @@ class InviteUser(APIView):
                 )
         token = secrets.token_urlsafe(32)
         invitation = Invitation.objects.create(tenant=request.tenant, email=email, role=role, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=timezone.now()+timedelta(days=7), invited_by=request.user)
-        from partners.services import frontend_secret_link, branding
-        accept_url = frontend_secret_link("/invite/accept", {"token": token})
-        send_mail(f"Invitation to {request.tenant.name}", f"Join your {branding()['product_name']} workspace: {accept_url}", None, [email], fail_silently=True)
+        from admin_console.invitation_delivery import create_invitation_delivery
+        delivery = create_invitation_delivery(invitation, token)
         AuditLog.objects.create(tenant=request.tenant, actor=request.user, action="USER_INVITED", object_type="Invitation", object_id=str(invitation.id), metadata={"email": email, "role": role})
-        return Response({"id": str(invitation.id), "email": email, "role": role, "expires_at": invitation.expires_at}, status=201)
+        return Response({"id": str(invitation.id), "email": email, "role": role, "expires_at": invitation.expires_at, "delivery_status": delivery.status}, status=201)
 
 class AcceptInvitation(NoStoreAuth, APIView):
     authentication_classes = []
@@ -412,6 +410,14 @@ class AcceptInvitation(NoStoreAuth, APIView):
             membership.role = invitation.role
             membership.is_active = True
             membership.save(update_fields=['role', 'is_active'])
+        if invitation.role == Membership.Role.EMPLOYEE:
+            from hr.models import HREmployee
+
+            HREmployee.objects.filter(
+                tenant=invitation.tenant,
+                user__isnull=True,
+                work_email__iexact=invitation.email,
+            ).update(user=user)
         invitation.accepted_at = timezone.now()
         invitation.save(update_fields=['accepted_at'])
         AuditLog.objects.create(

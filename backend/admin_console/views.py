@@ -426,7 +426,12 @@ class CompanyDashboard(APIView):
             sub = tenant.admin_subscriptions.first()
             plan = sub.plan if sub else None
 
-            results.append({
+            # Get owner membership for this tenant
+        owner_membership = Membership.objects.filter(tenant=tenant, role=Membership.Role.OWNER, is_active=True).select_related("user").first()
+        owner_email = owner_membership.user.email if owner_membership else ""
+        owner_name = owner_membership.user.get_full_name() if owner_membership else ""
+        
+        results.append({
                 "id": str(tenant.id),
                 "name": tenant.name,
                 "workspace_key": tenant.workspace_key,
@@ -459,6 +464,13 @@ class CompanyDashboard(APIView):
                 # Health
                 "health_score": min(100, max(0, tenant.health_score or 0)),
                 "health_label": self._health_label(tenant.health_score or 0),
+                
+                # Owner assignment dropdown
+                "owner_dropdown": {
+                    "current_owner": owner_email,
+                    "owner_name": owner_name,
+                    "owner_id": str(owner_membership.user.id) if owner_membership else None,
+                },
             })
 
         return Response({
@@ -907,8 +919,6 @@ class CompanyListCreate(APIView):
             return Response({'error': 'Required fields: ' + ', '.join(missing)}, status=400)
         User = get_user_model()
         email = str(data['owner_email']).strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
-            return Response({'error': 'Owner email already belongs to an account.'}, status=400)
         plan = Plan.objects.filter(pk=data['plan_id'], is_active=True).first()
         if not plan:
             return Response({'error': 'Select an active plan.'}, status=400)
@@ -936,17 +946,31 @@ class CompanyListCreate(APIView):
         while Tenant.objects.filter(workspace_key=workspace_key).exists():
             workspace_key = f'{base_slug[: 70 - len(str(suffix)) - 1]}-{suffix}'
             suffix += 1
-        owner_name = str(data['owner_name']).strip()
-        owner = User.objects.create(username=email, email=email, first_name=owner_name[:150])
-        owner.set_unusable_password()
-        owner.save(update_fields=['password'])
+        # Create the actual client owner with no password until they accept
+        # the invitation and choose one.
+        owner_email = email
+        owner = User.objects.filter(email__iexact=email).first()
+        if not owner:
+            owner = User.objects.create(
+                username=email,
+                email=email,
+                first_name=str(data.get('owner_name', 'Owner')).strip()[:150],
+            )
+            owner.set_unusable_password()
+            owner.save(update_fields=['password'])
+        owner_name = owner.get_full_name() or owner_email
         tenant_settings = {
             key: str(data[key]).strip() for key in ('phone', 'gstin', 'industry', 'city', 'state') if data.get(key)
         }
         tenant = Tenant.objects.create(
             name=str(data['company_name'])[:200], workspace_key=workspace_key, settings=tenant_settings
         )
-        Membership.objects.create(tenant=tenant, user=owner, role=Membership.Role.OWNER)
+        Membership.objects.create(
+            tenant=tenant,
+            user=owner,
+            role=Membership.Role.OWNER,
+            is_active=True,
+        )
         invite_token = secrets.token_urlsafe(32)
         invitation = Invitation.objects.create(
             tenant=tenant,
