@@ -1,0 +1,94 @@
+name: kriyoconnect-sandbox
+
+services:
+  sandbox-postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kriyoconnect_sandbox}
+      POSTGRES_USER: ${POSTGRES_USER:-kriyoconnect_sandbox}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.sandbox}
+    volumes:
+      - sandbox_postgres_data_v18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [sandbox_internal]
+
+  sandbox-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - sandbox_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [sandbox_internal]
+
+  sandbox-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env.sandbox}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      KRIYOCONNECT_ENVIRONMENT: sandbox
+      POSTGRES_DB: ${POSTGRES_DB:-kriyoconnect_sandbox}
+      POSTGRES_USER: ${POSTGRES_USER:-kriyoconnect_sandbox}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.sandbox}
+      POSTGRES_HOST: sandbox-postgres
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://sandbox-redis:6379/0
+      WEBHOOK_FERNET_KEY: ${WEBHOOK_FERNET_KEY:-}
+      RAZORPAY_KEY_ID: ""
+      RAZORPAY_KEY_SECRET: ""
+      RAZORPAY_WEBHOOK_SECRET: ""
+      NVIDIA_API_KEY: ""
+      WHATSAPP_ACCESS_TOKEN: ""
+      WHATSAPP_APP_SECRET: ""
+      GOOGLE_GMAIL_CLIENT_FILE: ""
+      GOOGLE_SIGNIN_CLIENT_FILE: ""
+      DOCUMENT_STORAGE: local
+      EXTRACTION_PROVIDER: manual
+      DJANGO_TEST_SQLITE: "0"
+    volumes:
+      - ./backend:/app
+      - sandbox_media:/app/media
+      - sandbox_static:/app/staticfiles
+    depends_on:
+      sandbox-postgres:
+        condition: service_healthy
+      sandbox-redis:
+        condition: service_healthy
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120"
+    networks: [sandbox_internal]
+
+  sandbox-gateway:
+    image: nginx:alpine
+    volumes:
+      - ./deploy/sandbox/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8001:80"
+    depends_on:
+      sandbox-api:
+        condition: service_started
+    networks: [sandbox_internal, sandbox_ingress]
+
+volumes:
+  sandbox_postgres_data_v18:
+  sandbox_redis_data:
+  sandbox_media:
+  sandbox_static:
+
+networks:
+  sandbox_internal:
+    internal: true
+  sandbox_ingress:
+    driver: bridge

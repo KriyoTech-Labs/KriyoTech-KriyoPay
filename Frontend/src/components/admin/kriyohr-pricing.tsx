@@ -22,6 +22,10 @@ type Plan = {
   quarterly_price: number;
   semi_annual_price: number;
   annual_price: number;
+  included_features: string[];
+  monthly_base: number;
+  included_employees: number;
+  additional_employee_price: number;
 };
 type PlanDraft = Omit<
   Plan,
@@ -30,12 +34,18 @@ type PlanDraft = Omit<
   | "quarterly_price"
   | "semi_annual_price"
   | "annual_price"
+  | "monthly_base"
+  | "included_employees"
+  | "additional_employee_price"
 > & {
   max_employees: string;
   monthly_price: string;
   quarterly_price: string;
   semi_annual_price: string;
   annual_price: string;
+  monthly_base: string;
+  included_employees: string;
+  additional_employee_price: string;
 };
 type Price = {
   active: boolean;
@@ -49,13 +59,30 @@ const cycles = [
   ["semi_annual_price", "Semi-annual (6 months)"],
   ["annual_price", "Annual (12 months)"],
 ] as const;
+const hrFeatures = [
+  ["employee_management", "Employee directory, documents and forms"],
+  ["attendance_tracking", "Attendance, timesheets and overtime"],
+  ["leave_management", "Leave, comp-off and loans"],
+  ["payroll_processing", "Payroll, reimbursements and tax"],
+  ["hr_reports", "HR dashboard and reports"],
+  ["employee_self_service", "Employee self-service"],
+  ["onboarding", "Onboarding"],
+  ["offboarding", "Offboarding"],
+  ["compensation_management", "Compensation management"],
+  ["performance_review", "Training, goals, reviews and engagement"],
+  ["recruitment_management", "Recruitment"],
+] as const;
 const toDraft = (plan: Plan): PlanDraft => ({
   ...plan,
+  included_features: plan.included_features ?? [],
   max_employees: String(plan.max_employees),
   monthly_price: (plan.monthly_price / 100).toFixed(2),
   quarterly_price: (plan.quarterly_price / 100).toFixed(2),
   semi_annual_price: (plan.semi_annual_price / 100).toFixed(2),
   annual_price: (plan.annual_price / 100).toFixed(2),
+  monthly_base: ((plan.monthly_base ?? plan.monthly_price) / 100).toFixed(2),
+  included_employees: String(plan.included_employees ?? 25),
+  additional_employee_price: ((plan.additional_employee_price ?? 0) / 100).toFixed(2),
 });
 const displayPrice = (value: string) =>
   Number(value) === 0
@@ -108,6 +135,9 @@ export function KriyoHRPricing() {
           plans: plans.map((plan) => ({
             ...plan,
             max_employees: Number(plan.max_employees),
+            monthly_base: Math.round(Number(plan.monthly_base) * 100),
+            included_employees: Number(plan.included_employees),
+            additional_employee_price: Math.round(Number(plan.additional_employee_price) * 100),
             ...Object.fromEntries(
               cycles.map(([key]) => [key, Math.round(Number(plan[key]) * 100)]),
             ),
@@ -133,7 +163,7 @@ export function KriyoHRPricing() {
   function updatePlan(
     index: number,
     field: keyof PlanDraft,
-    value: string | boolean,
+    value: string | boolean | string[],
   ) {
     setPlans((current) =>
       current.map((plan, row) =>
@@ -156,6 +186,10 @@ export function KriyoHRPricing() {
         quarterly_price: "0.00",
         semi_annual_price: "0.00",
         annual_price: "0.00",
+        included_features: [],
+        monthly_base: "0.00",
+        included_employees: "25",
+        additional_employee_price: "0.00",
       },
     ]);
   }
@@ -244,7 +278,7 @@ export function KriyoHRPricing() {
               </span>
             </div>
             <p className="mt-4 text-xl font-bold">
-              {displayPrice(plan.monthly_price)}
+              {displayPrice(plan.monthly_base || plan.monthly_price)}
               <span className="ml-1 text-xs font-normal text-slate-500">
                 {Number(plan.monthly_price) === 0 ? "" : `/${t("month")}`}
               </span>
@@ -254,6 +288,11 @@ export function KriyoHRPricing() {
                 value1: Number(plan.max_employees).toLocaleString("en-IN"),
               })}
             </p>
+            <ul className="mt-3 list-inside list-disc space-y-1 text-xs text-slate-600">
+              {plan.included_features.map((key) => (
+                <li key={key}>{hrFeatures.find(([feature]) => feature === key)?.[1] ?? key}</li>
+              ))}
+            </ul>
             <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-xs">
               {cycles.slice(1).map(([key, label]) => (
                 <div key={key} className="flex justify-between gap-2">
@@ -344,6 +383,23 @@ export function KriyoHRPricing() {
               />
               {t("Available")}
             </label>
+            <div className="sm:col-span-2 xl:col-span-6">
+              <p className="mb-2 text-xs font-semibold">{t("Included HR features")}</p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {hrFeatures.map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={plan.included_features.includes(key)}
+                      onChange={(event) => updatePlan(index, "included_features", event.target.checked
+                        ? [...plan.included_features, key]
+                        : plan.included_features.filter((feature) => feature !== key))}
+                    />
+                    {t(label)}
+                  </label>
+                ))}
+              </div>
+            </div>
             {cycles.map(([key, label]) => (
               <UiLabel key={key} className="text-xs font-semibold">
                 {t(label)} · ₹
@@ -361,6 +417,18 @@ export function KriyoHRPricing() {
                 />
               </UiLabel>
             ))}
+            <UiLabel className="text-xs font-semibold">
+              {t("Base monthly price (first employees)")} · ₹
+              <UiInput type="number" min="0" step="0.01" value={plan.monthly_base} onChange={(event) => updatePlan(index, "monthly_base", event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-line px-3 text-sm font-normal" />
+            </UiLabel>
+            <UiLabel className="text-xs font-semibold">
+              {t("Included employees")}
+              <UiInput type="number" min="1" value={plan.included_employees} onChange={(event) => updatePlan(index, "included_employees", event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-line px-3 text-sm font-normal" />
+            </UiLabel>
+            <UiLabel className="text-xs font-semibold">
+              {t("Each additional employee / month")} · ₹
+              <UiInput type="number" min="0" step="0.01" value={plan.additional_employee_price} onChange={(event) => updatePlan(index, "additional_employee_price", event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-line px-3 text-sm font-normal" />
+            </UiLabel>
             <UiButton
               type="button"
               onClick={() =>

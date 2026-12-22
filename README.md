@@ -63,6 +63,28 @@ Obtain a tenant token at `POST /api/v1/auth/login` with email and password. The 
 
 All secrets use environment variables. `.env` is ignored by Git. Local uploads use Django media storage; production should configure S3-compatible private storage. Invoice extraction supports manual entry and NVIDIA Nemotron. To enable automatic extraction when a document invoice arrives, set `EXTRACTION_PROVIDER=nvidia`, `NVIDIA_API_KEY`, and `NVIDIA_MODEL` in `.env`, start Redis, and keep a Celery worker running from `backend` with `python -m celery -A config worker -P solo -l info`. The UI queues extraction after uploads and supported email, Gmail, WhatsApp, and vendor-portal intake; extracted values remain in review for a person to check. If the provider or queue fails, the invoice remains available for manual review or extraction retry.
 
+`KRIYOCONNECT_ENVIRONMENT` labels API responses and selects the API-key namespace (`live` by default, or `sandbox`). Sandbox keys use the `kp_sandbox_` prefix and are rejected when the API runs in `live` mode; live keys use `kp_live_` and are rejected in sandbox mode. This setting is an identity and credential guard, not a complete sandbox deployment: sandbox must also use a separately configured database, storage, queue, secrets, and provider credentials before it can be shared or used with real integration partners.
+
+### Disposable local sandbox
+
+For an isolated local API sandbox, run these commands from the repository root (the folder containing `docker-compose.sandbox.yml`):
+
+```powershell
+Copy-Item .env.sandbox.example .env.sandbox
+# Edit .env.sandbox and replace the placeholder values.
+docker compose --env-file .env.sandbox -f docker-compose.sandbox.yml up --build -d
+```
+
+If your PowerShell prompt is in `backend`, first return to the repository root with `Set-Location ..`, then run the commands above. The Compose file and example environment file are in the repository root, not inside `backend`.
+
+The sandbox API is available at `http://127.0.0.1:8001`; its health response reports `environment: sandbox`. PostgreSQL and Redis stay private on the isolated Compose network. A fixed-route Nginx gateway publishes the API on localhost; the Django API container cannot reach live payment, government, AI, or other external provider endpoints. Seed a disposable workspace and print a scoped API token once:
+
+```powershell
+docker compose --env-file .env.sandbox -f docker-compose.sandbox.yml exec sandbox-api python manage.py seed_sandbox --issue-key
+```
+
+The command prints the synthetic customer's ID and a one-time API token. Store the token locally; rerunning with `--issue-key` creates another key. The external API supports `GET` and `POST /api/v1/external/transport-orders`, `GET /api/v1/external/transport-orders/{id}`, and `PATCH /api/v1/external/transport-orders/{id}` with a status body. Order status can advance through `OPEN`, `ASSIGNED`, `LOADING`, `IN_TRANSIT`, and `DELIVERED`; cancellation is available before transit. Stop it with `docker compose --env-file .env.sandbox -f docker-compose.sandbox.yml down`; add `-v` only when you want to permanently remove sandbox data. Partner onboarding, provider response simulators, webhook delivery/replay controls, and a frontend sandbox console are still to build.
+
 ## Docker production deployment
 
 Use [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md) for the production Docker Compose stack, environment setup, deploy/update commands, first-admin bootstrap, and database backup instructions. The production Compose file keeps PostgreSQL and Redis private and terminates HTTPS with Caddy.

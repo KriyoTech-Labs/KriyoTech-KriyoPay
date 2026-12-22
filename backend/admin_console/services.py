@@ -19,6 +19,13 @@ def entitlements_for(tenant, *, include_products=False):
                 'source': 'plan',
             }
     now = timezone.now()
+    from .models import KriyoHRPrice, KriyoHRSubscription
+    hr_subscription = KriyoHRSubscription.objects.filter(tenant=tenant).first()
+    hr_plan = None
+    if hr_subscription and hr_subscription.plan_code:
+        price = KriyoHRPrice.objects.first()
+        hr_plan = next((p for p in (price.plan_catalog or []) if p.get('code') == hr_subscription.plan_code), None) if price else None
+    included_hr_features = set(hr_plan.get('included_features', [])) if hr_plan and 'included_features' in hr_plan else None
     # Apply historical overrides oldest first so the latest valid decision wins.
     for row in (
         TenantFeatureOverride.objects.filter(tenant=tenant, feature__is_active=True)
@@ -53,6 +60,9 @@ def entitlements_for(tenant, *, include_products=False):
                 }
             elif not hr_access:
                 values[feature.key]["enabled"] = False
+            if hr_access and included_hr_features is not None and feature.key not in included_hr_features:
+                values[feature.key]["enabled"] = False
+                values[feature.key]["source"] = 'not included in KriyoHR plan'
         if feature.key not in values:
             inherited = feature.key in FLEET_KEYS and values.get("fleet_management", {}).get("enabled", False)
             if feature.key == "settlement_review":

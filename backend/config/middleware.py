@@ -9,6 +9,14 @@ from django.utils.deprecation import MiddlewareMixin
 logger = logging.getLogger(__name__)
 
 
+class EnvironmentIdentityMiddleware(MiddlewareMixin):
+    """Label every response so clients can distinguish sandbox from live."""
+
+    def process_response(self, request, response):
+        response['X-KriyoConnect-Environment'] = getattr(settings, 'KRIYOCONNECT_ENVIRONMENT', 'live')
+        return response
+
+
 class WhiteLabelDomainMiddleware(MiddlewareMixin):
     """
     Resolve tenant from custom domain and inject into request.

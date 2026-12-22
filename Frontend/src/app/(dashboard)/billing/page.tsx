@@ -83,6 +83,16 @@ type KriyoHRAccess = {
     quarterly_price: number | null;
     semi_annual_price: number | null;
     annual_price: number | null;
+    plans: {
+      code: string;
+      name: string;
+      description: string;
+      max_employees: number;
+      monthly_base?: number;
+      included_employees?: number;
+      additional_employee_price?: number;
+      active: boolean;
+    }[];
   } | null;
   gateway_configured: boolean;
 };
@@ -106,7 +116,16 @@ export default function BillingPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [hrAccess, setHrAccess] = useState<KriyoHRAccess | null>(null);
   const [hrCycle, setHrCycle] = useState("MONTHLY");
+  const [hrPlanCode, setHrPlanCode] = useState("starter");
+  const [hrEmployees, setHrEmployees] = useState("25");
+  const [hrAiAddon, setHrAiAddon] = useState(false);
   const [hrBusy, setHrBusy] = useState(false);
+
+  const hrPlan = hrAccess?.price?.plans?.find((plan) => plan.code === hrPlanCode && plan.active);
+  const hrEmployeeCount = Math.max(1, Math.min(500, Number(hrEmployees) || 1));
+  const hrMonthlyEstimate = hrPlan?.monthly_base != null
+    ? hrPlan.monthly_base + Math.max(0, hrEmployeeCount - (hrPlan.included_employees ?? 25)) * (hrPlan.additional_employee_price ?? 0) + (hrAiAddon ? hrEmployeeCount * 2000 : 0)
+    : (hrAccess?.price?.monthly_price ?? 0);
 
   // Billing cycle options with savings
   const billingCycles = [
@@ -164,7 +183,11 @@ export default function BillingPage() {
   const loadHrAccess = useCallback(async () => {
     const response = await apiFetch("/hr/access");
     if (!response.ok) throw new Error("Could not load KriyoHR product status.");
-    setHrAccess(await response.json());
+    const next = (await response.json()) as KriyoHRAccess;
+    setHrAccess(next);
+    if (!next.price?.plans?.some((plan) => plan.code === hrPlanCode && plan.active)) {
+      setHrPlanCode(next.price?.plans?.find((plan) => plan.active)?.code ?? "");
+    }
   }, []);
 
   useEffect(() => {
@@ -238,7 +261,7 @@ export default function BillingPage() {
     try {
       const orderResponse = await apiFetch("/hr/billing/create-order", {
         method: "POST",
-        body: JSON.stringify({ billing_cycle: hrCycle }),
+        body: JSON.stringify({ billing_cycle: hrCycle, plan_code: hrPlanCode, employees: Number(hrEmployees), ai_addon: hrAiAddon }),
       });
       const order = await orderResponse.json();
       if (!orderResponse.ok)
@@ -674,6 +697,24 @@ export default function BillingPage() {
             ) : (
               <Box className="flex flex-wrap items-end gap-3">
                 <SelectField
+                  name="kriyohr_plan"
+                  label={t("KriyoHR plan")}
+                  value={hrPlanCode}
+                  onChange={(e) => setHrPlanCode((e.target as HTMLSelectElement).value)}
+                  native
+                  sx={{ minWidth: 150 }}
+                  options={(hrAccess.price?.plans ?? []).filter((plan) => plan.active).map((plan) => ({ value: plan.code, label: plan.name }))}
+                />
+                <TextField
+                  name="kriyohr_employees"
+                  label={t("Employees (1–500)")}
+                  type="number"
+                  value={hrEmployees}
+                  onChange={(e) => setHrEmployees(e.target.value)}
+                  inputProps={{ min: 1, max: 500 }}
+                  sx={{ width: 140 }}
+                />
+                <SelectField
                   name="kriyohr_billing_cycle"
                   label={t("KriyoHR billing cycle")}
                   value={hrCycle}
@@ -687,34 +728,19 @@ export default function BillingPage() {
                     label: c.label,
                   }))}
                 />
+                <label className="flex items-center gap-2 pb-2 text-sm">
+                  <input type="checkbox" checked={hrAiAddon} onChange={(e) => setHrAiAddon(e.target.checked)} />
+                  {t("AI and voice add-on (+₹20/employee/month)")}
+                </label>
                 <Typography variant="body2" className="pb-2 font-semibold">
-                  {money(
-                    hrAccess.price?.[
-                      hrCycle === "MONTHLY"
-                        ? "monthly_price"
-                        : hrCycle === "QUARTERLY"
-                          ? "quarterly_price"
-                          : hrCycle === "SEMI_ANNUAL"
-                            ? "semi_annual_price"
-                            : "annual_price"
-                    ] ?? null,
-                    hrAccess.price?.currency,
-                  )}
+                  {money(hrMonthlyEstimate * (hrCycle === "ANNUAL" ? 10 : hrCycle === "SEMI_ANNUAL" ? 6 : hrCycle === "QUARTERLY" ? 3 : 1), hrAccess.price?.currency)}
                 </Typography>
                 <Button
                   variant="contained"
                   disabled={
                     !hrAccess.price?.active ||
                     !hrAccess.gateway_configured ||
-                    !hrAccess.price?.[
-                      hrCycle === "MONTHLY"
-                        ? "monthly_price"
-                        : hrCycle === "QUARTERLY"
-                          ? "quarterly_price"
-                          : hrCycle === "SEMI_ANNUAL"
-                            ? "semi_annual_price"
-                            : "annual_price"
-                    ] ||
+                    !hrPlan ||
                     hrBusy
                   }
                   onClick={() => void checkoutHr()}
@@ -731,6 +757,7 @@ export default function BillingPage() {
               {t("KriyoHR pricing is not yet configured by Super Admin.")}
             </Typography>
           )}
+          {hrPlan && <Typography variant="caption" className="mt-2 block text-slate-500">{hrPlan.description}. Annual billing is charged for 10 months. Prices exclude GST; AI usage is limited.</Typography>}
         </MainCard>
       )}
     </Box>

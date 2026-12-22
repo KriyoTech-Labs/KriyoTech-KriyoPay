@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
@@ -17,9 +18,10 @@ class TenantAPIKeyAuthentication(BaseAuthentication):
             return None
         token = header[len(self.keyword) :].strip()
         parts = token.split('_', 3)
-        if len(parts) != 4 or parts[0:2] != ['kp', 'live']:
+        environment = getattr(settings, 'KRIYOCONNECT_ENVIRONMENT', 'live')
+        if len(parts) != 4 or parts[0:2] != ['kp', environment]:
             return None
-        prefix = 'kp_live_' + parts[2]
+        prefix = f'kp_{environment}_' + parts[2]
         key = (
             TenantAPIKey.objects.select_related('tenant', 'created_by')
             .filter(prefix=prefix, revoked_at__isnull=True)

@@ -37,6 +37,7 @@ from config.onboarding import (
 )
 from config.urls.legacy import legacy_invitation_page
 from config.whitelabel_views import TenantThemeView
+from phase3.sandbox_api import SandboxTransportOrderDetail, SandboxTransportOrders
 from config.workspace_registers import (
     AccountingAccounts,
     AccountingJournal,
@@ -76,7 +77,14 @@ Acknowledgments: https://kriyopay.com/hall-of-fame
 
 @require_GET
 def service_identity(request):
-    return JsonResponse({'service': 'kriyopay', 'api_version': 'v1', 'status': 'ok'})
+    return JsonResponse(
+        {
+            'service': 'kriyopay',
+            'api_version': 'v1',
+            'status': 'ok',
+            'environment': getattr(settings, 'KRIYOCONNECT_ENVIRONMENT', 'live'),
+        }
+    )
 
 
 urlpatterns = [
@@ -99,6 +107,12 @@ urlpatterns = [
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/v1/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/v1/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    path('api/v1/external/transport-orders', SandboxTransportOrders.as_view(), name='sandbox-transport-orders'),
+    path(
+        'api/v1/external/transport-orders/<uuid:order_id>',
+        SandboxTransportOrderDetail.as_view(),
+        name='sandbox-transport-order-detail',
+    ),
     # White Label
     path('api/v1/whitelabel/theme', TenantThemeView.as_view(), name='whitelabel_theme'),
     # Self-serve onboarding

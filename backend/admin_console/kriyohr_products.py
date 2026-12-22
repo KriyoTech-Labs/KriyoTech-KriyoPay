@@ -45,6 +45,18 @@ class KriyoHRPlanInput(serializers.Serializer):
     quarterly_price = serializers.IntegerField(min_value=0, max_value=999999999999)
     semi_annual_price = serializers.IntegerField(min_value=0, max_value=999999999999)
     annual_price = serializers.IntegerField(min_value=0, max_value=999999999999)
+    included_features = serializers.ListField(child=serializers.SlugField(max_length=60), required=False)
+    monthly_base = serializers.IntegerField(min_value=0, max_value=999999999999, required=False)
+    included_employees = serializers.IntegerField(min_value=1, max_value=1000000, required=False)
+    additional_employee_price = serializers.IntegerField(min_value=0, max_value=999999999999, required=False)
+
+    def validate_included_features(self, value):
+        from .models import Feature
+        allowed = set(Feature.objects.filter(solution_name='KriyoHR').values_list('key', flat=True))
+        unknown = set(value) - allowed
+        if unknown:
+            raise serializers.ValidationError(f'Unknown KriyoHR feature keys: {", ".join(sorted(unknown))}')
+        return value
 
 
 class KriyoHRPriceInput(serializers.Serializer):
@@ -178,6 +190,7 @@ class WorkspaceKriyoHRCreateOrder(APIView):
         price = KriyoHRPrice.objects.first()
         plan_code = str(request.data.get('plan_code', '')).strip()
         plan = catalog_plan(price, plan_code) if price and plan_code else None
+        employees = plan.get('included_employees', 25) if plan else None
         if price and price.plan_catalog and not plan_code:
             return Response({'error': 'Select a KriyoHR plan.'}, status=400)
         cycle_field = {
@@ -185,12 +198,25 @@ class WorkspaceKriyoHRCreateOrder(APIView):
             Subscription.Cycle.SEMI_ANNUAL: 'semi_annual_price', Subscription.Cycle.ANNUAL: 'annual_price',
         }[cycle]
         amount = (plan.get(cycle_field) if plan else price_for(price, cycle)) if price and price.active and (plan or not price.plan_catalog) else None
+        if plan and plan.get('monthly_base') is not None:
+            try:
+                employees = int(request.data.get('employees', employees))
+            except (TypeError, ValueError):
+                return Response({'error': 'Employee count must be a whole number.'}, status=400)
+            if employees < 1 or employees > plan['max_employees']:
+                return Response({'error': f"Employee count must be between 1 and {plan['max_employees']} for this plan."}, status=400)
+            months = {Subscription.Cycle.MONTHLY: 1, Subscription.Cycle.QUARTERLY: 3,
+                      Subscription.Cycle.SEMI_ANNUAL: 6, Subscription.Cycle.ANNUAL: 12}[cycle]
+            monthly = plan['monthly_base'] + max(0, employees - plan.get('included_employees', 25)) * plan.get('additional_employee_price', 0)
+            if request.data.get('ai_addon', False):
+                monthly += employees * 2000
+            amount = monthly * (10 if cycle == Subscription.Cycle.ANNUAL else months)
         if amount is None or amount <= 0:
             return Response({'error': 'This KriyoHR plan and billing cycle is not available for paid checkout.'}, status=409)
         tenant = Tenant.objects.select_for_update().get(pk=request.tenant.pk)
         sub, _ = KriyoHRSubscription.objects.select_for_update().get_or_create(tenant=tenant)
         pending = Payment.objects.filter(tenant=tenant, kriyohr_subscription=sub, billing_cycle=cycle,
-            kriyohr_plan_code=plan_code, status=Payment.Status.PENDING).exclude(razorpay_order_id='').order_by('-created_at').first()
+            kriyohr_plan_code=plan_code, kriyohr_employee_limit=employees, status=Payment.Status.PENDING).exclude(razorpay_order_id='').order_by('-created_at').first()
         if pending:
             return Response({'payment_id': str(pending.pk), 'order_id': pending.razorpay_order_id, 'amount': pending.amount,
                 'currency': pending.currency, 'key_id': settings.RAZORPAY_KEY_ID, 'company_name': tenant.name,
@@ -210,7 +236,7 @@ class WorkspaceKriyoHRCreateOrder(APIView):
             return Response({'error': 'Razorpay returned an order that does not match the configured price.'}, status=502)
         payment = Payment.objects.create(tenant=tenant, kriyohr_subscription=sub, billing_cycle=cycle,
             kriyohr_plan_code=plan_code, kriyohr_plan_name=plan['name'] if plan else '',
-            kriyohr_employee_limit=plan['max_employees'] if plan else None, kriyohr_price_revision=price.revision,
+            kriyohr_employee_limit=employees, kriyohr_price_revision=price.revision,
             razorpay_order_id=order['id'], amount=amount, currency=price.currency, payment_method='RAZORPAY')
         sub.billing_cycle = cycle
         sub.currency = price.currency

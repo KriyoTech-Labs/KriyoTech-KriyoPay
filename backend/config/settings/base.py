@@ -24,6 +24,9 @@ if ENV_FILE.exists():
 # Security
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'unsafe-local-development-key')
 DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
+KRIYOCONNECT_ENVIRONMENT = os.getenv('KRIYOCONNECT_ENVIRONMENT', 'live').strip().lower()
+if KRIYOCONNECT_ENVIRONMENT not in {'live', 'sandbox'}:
+    raise RuntimeError('KRIYOCONNECT_ENVIRONMENT must be either live or sandbox')
 ALLOWED_HOSTS = os.getenv(
     'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,app.kriyopay.com,api.kriyopay.com,kriyopay.com'
 ).split(',')
@@ -136,6 +139,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 MIDDLEWARE = [
     'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'config.middleware.EnvironmentIdentityMiddleware',
     'config.middleware.SecurityHeadersMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'config.middleware.WhiteLabelDomainMiddleware',

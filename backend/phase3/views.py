@@ -2026,10 +2026,13 @@ class AIInvoiceReview(APIView):
 
 class APIKeyManagement(APIView):
     permission_classes = [HasTenantMembership]
-    allowed_scopes = {'invoices:read'}
+    base_scopes = {'invoices:read'}
 
     def get(self, request):
-        rows = TenantAPIKey.objects.filter(tenant=request.tenant).order_by('-created_at')
+        environment = getattr(settings, 'KRIYOCONNECT_ENVIRONMENT', 'live')
+        rows = TenantAPIKey.objects.filter(
+            tenant=request.tenant, prefix__startswith=f'kp_{environment}_'
+        ).order_by('-created_at')
         return Response(
             [
                 {
@@ -2050,11 +2053,15 @@ class APIKeyManagement(APIView):
             return Response({'error': 'Owner role required'}, status=403)
         name = str(request.data.get('name', '')).strip()[:100]
         scopes = request.data.get('scopes', ['invoices:read'])
-        if not name or not isinstance(scopes, list) or not scopes or set(scopes) - self.allowed_scopes:
+        allowed_scopes = set(self.base_scopes)
+        if getattr(settings, 'KRIYOCONNECT_ENVIRONMENT', 'live') == 'sandbox':
+            allowed_scopes.update({'transport_orders:read', 'transport_orders:write'})
+        if not name or not isinstance(scopes, list) or not scopes or set(scopes) - allowed_scopes:
             return Response(
-                {'error': 'Name and supported scopes are required. Current scope: invoices:read'}, status=400
+                {'error': 'Name and supported scopes are required'}, status=400
             )
-        prefix = 'kp_live_' + secrets.token_hex(6)
+        environment = getattr(settings, 'KRIYOCONNECT_ENVIRONMENT', 'live')
+        prefix = f'kp_{environment}_' + secrets.token_hex(6)
         token = prefix + '_' + secrets.token_urlsafe(32)
         key = TenantAPIKey.objects.create(
             tenant=request.tenant,

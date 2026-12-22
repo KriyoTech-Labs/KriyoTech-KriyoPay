@@ -23,6 +23,8 @@ SUPPORTED_WEBHOOK_EVENTS = {
     'goods_receipt.recorded',
     'bank_transaction.reconciled',
     'webhook.test',
+    'transport_order.created',
+    'transport_order.status_changed',
 }
 
 
