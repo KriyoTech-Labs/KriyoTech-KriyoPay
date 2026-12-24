@@ -89,6 +89,21 @@ FEATURE_SOLUTIONS = {
     'vendor_management': 'Procure',
     'payments': 'Reconcile',
     'bank_reconciliation': 'Reconcile',
+    # KriyoCRM features
+    'lead_management': 'KriyoCRM',
+    'contact_management': 'KriyoCRM',
+    'opportunity_management': 'KriyoCRM',
+    'pipeline_management': 'KriyoCRM',
+    'campaign_management': 'KriyoCRM',
+    'ai_lead_discovery': 'KriyoCRM',
+    'ai_company_research': 'KriyoCRM',
+    'ai_lead_scoring': 'KriyoCRM',
+    'ai_email_generation': 'KriyoCRM',
+    'ai_sales_assistant': 'KriyoCRM',
+    'email_tracking': 'KriyoCRM',
+    'campaign_automation': 'KriyoCRM',
+    'sales_analytics': 'KriyoCRM',
+    'crm_integrations': 'KriyoCRM',
 }
 
 FLEET_FEATURES = (
@@ -259,6 +274,21 @@ STARTING_MONTHLY_PRICES = {
     "fuel_card_integration": 9900,  # ₹99/vehicle/mo - Fuel card APIs
     "upi_virtual_accounts": 49900,  # ₹499/company/mo - UPI VA infrastructure (Per Company)
     "settlement_review": 79900,     # ₹799/company/mo - Settlement review (Per Company)
+    # KriyoCRM - Sales & CRM (Per Company)
+    "lead_management": 79900,           # ₹799/company/mo - Lead management & tracking
+    "contact_management": 39900,        # ₹399/company/mo - Contact management
+    "opportunity_management": 59900,    # ₹599/company/mo - Opportunity & pipeline
+    "pipeline_management": 49900,       # ₹499/company/mo - Pipeline visualization
+    "campaign_management": 49900,       # ₹499/company/mo - Campaign & automation
+    "ai_lead_discovery": 99900,         # ₹999/company/mo - AI lead discovery
+    "ai_company_research": 79900,       # ₹799/company/mo - AI company research
+    "ai_lead_scoring": 59900,           # ₹599/company/mo - AI lead scoring
+    "ai_email_generation": 39900,       # ₹399/company/mo - AI email generation
+    "ai_sales_assistant": 79900,        # ₹799/company/mo - AI sales assistant
+    "email_tracking": 29900,            # ₹299/company/mo - Email tracking
+    "campaign_automation": 49900,       # ₹499/company/mo - Campaign automation
+    "sales_analytics": 49900,           # ₹499/company/mo - Sales analytics & reports
+    "crm_integrations": 29900,          # ₹299/company/mo - CRM integrations
 }
 
 # Features priced per vehicle/month (vs per company/month)

@@ -11,6 +11,7 @@ import {
 import Box from "@mui/material/Box";
 import MuiTabs from "@mui/material/Tabs";
 import MuiTab from "@mui/material/Tab";
+import type { SxProps } from "@mui/system";
 
 const TabContext = createContext({
   value: "",
@@ -22,6 +23,8 @@ type RootProps = HTMLAttributes<HTMLDivElement> & {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  sx?: SxProps;
+  variant?: string; // Accept variant for MUI compatibility (ignored)
 };
 
 export function Tabs({

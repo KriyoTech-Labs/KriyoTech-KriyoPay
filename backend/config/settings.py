@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     'ledger',
     'inventory',
     'commercial',
+    'sales_crm',
 ]
 MIDDLEWARE = [
     'django_prometheus.middleware.PrometheusBeforeMiddleware',

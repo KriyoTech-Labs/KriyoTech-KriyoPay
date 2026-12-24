@@ -53,8 +53,11 @@ function Test-KriyoPayApi([int] $port) {
     } catch { return $false }
 }
 
-if ((Test-LocalPort $frontendPort) -and -not (Test-KriyoPayApi $frontendPort)) {
-    throw "Port $frontendPort is occupied and does not serve the KriyoConnect API. Free it before starting KriyoConnect."
+if (Test-LocalPort $frontendPort) {
+    if (Test-KriyoPayApi $frontendPort) {
+        throw "Port $frontendPort is serving Django, but it is reserved for the Next.js frontend. Stop the Django process on $frontendPort, then rerun .\start-dev.ps1. Django will start on port $BackendPort."
+    }
+    throw "Port $frontendPort is occupied by another service. Free it before starting KriyoConnect."
 }
 
 $preferredBackendPort = $BackendPort

@@ -24,6 +24,7 @@ import json
 
 from config.views import bad_request, permission_denied, page_not_found, server_error
 from accounts.auth import UnifiedLoginView
+from invoices.views import Me, MyWorkspaces
 from accounts.password_reset import PasswordResetConfirm, PasswordResetRequest
 from accounts.browser_sessions import SessionLogoutView, SessionRefreshView
 from accounts.workspace_mfa_views import WorkspaceSecurity, WorkspaceVerification
@@ -38,6 +39,7 @@ from config.onboarding import (
 from config.urls.legacy import legacy_invitation_page
 from config.whitelabel_views import TenantThemeView
 from phase3.sandbox_api import SandboxTransportOrderDetail, SandboxTransportOrders
+from phase3.views import GoogleSignInCallback, GoogleSignInStart
 from config.workspace_registers import (
     AccountingAccounts,
     AccountingJournal,
@@ -125,6 +127,10 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     # Auth
     path("api/v1/auth/login", UnifiedLoginView.as_view(), name="token_obtain_pair"),
+    path("api/v1/auth/workspaces", MyWorkspaces.as_view(), name="auth_workspaces"),
+    path("api/v1/auth/me", Me.as_view(), name="auth_me"),
+    path("api/v1/auth/oauth/google/start", GoogleSignInStart.as_view(), name="google_signin_start"),
+    path("api/v1/auth/oauth/google/callback/", GoogleSignInCallback.as_view(), name="google_signin_callback"),
     path("api/v1/auth/password-reset/request", PasswordResetRequest.as_view(), name="password_reset_request"),
     path("api/v1/auth/password-reset/confirm", PasswordResetConfirm.as_view(), name="password_reset_confirm"),
     path("api/v1/auth/refresh", SessionRefreshView.as_view(), name="token_refresh"),
@@ -193,6 +199,7 @@ urlpatterns = [
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-employees', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_employees'})),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-departments', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_departments'})),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-designations', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_designations'})),
+    path("api/v1/sales/", include("sales_crm.urls")),
     path("api/v1/fleet/", include("fleet.urls")),
     path("api/v1/warehouse/items", WarehouseItems.as_view()),
     path("api/v1/commercial/", include("commercial.urls")),
@@ -229,6 +236,10 @@ urlpatterns = [
     path('api/v1/admin/', include('admin_console.urls')),
     path('api/v1/admin/settlements/', include(platform_patterns)),
     path('api/v1/settlements/', include('settlements.urls')),
+    path('api/v1/invoices/', include('invoices.urls')),
+    # Keep legacy top-level API paths used by the web client (branches,
+    # analytics, approvals, notifications, and invoice operations). This
+    # fallback stays after the domain routes so they retain precedence.
     path('api/v1/', include('invoices.urls')),
 ]
 

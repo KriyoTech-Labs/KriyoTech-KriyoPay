@@ -101,6 +101,7 @@ class KriyoProduct(models.TextChoices):
     VERIFY = "kriyoverify", "KriyoVerify"
     BUDGET = "kriyobudget", "KriyoBudget"
     COLLECT = "kriyocollect", "KriyoCollect"
+    CRM = "kriyocrm", "KriyoCRM"
 
 
 class PlanProductAccess(models.Model):

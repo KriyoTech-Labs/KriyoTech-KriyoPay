@@ -3,6 +3,7 @@ import {
   FileCheck2,
   ReceiptIndianRupee,
   Route,
+  Users,
   Wallet,
 } from "lucide-react";
 import productUrlRedirects from "./product-url-redirects.json";
@@ -86,6 +87,23 @@ export const iconProducts = [
       },
     ],
   },
+  {
+    slug: "kriyocrm",
+    name: "KriyoCRM",
+    title: "AI-Powered Sales & CRM",
+    department: "Sales & Growth",
+    icon: Users,
+    description:
+      "Discover leads, manage pipelines, and close deals with AI-powered insights.",
+    workflows: [
+      { label: "Leads & pipeline", href: "/crm/leads" },
+      { label: "Companies & contacts", href: "/crm/companies" },
+      { label: "Opportunities", href: "/crm/opportunities" },
+      { label: "AI Sales Agent", href: "/crm/ai-agent" },
+      { label: "Campaigns", href: "/crm/campaigns" },
+      { label: "Analytics", href: "/crm/reports" },
+    ],
+  },
 ] as const;
 
 export type IconProduct = (typeof iconProducts)[number];
@@ -97,6 +115,7 @@ export type ProductAccess = Partial<
   >
 > & {
   kriyohr?: { enabled: boolean; source: "product_subscription" };
+  kriyocrm?: { enabled: boolean; source: "default" | "plan" | "company" };
 };
 
 export function productIconUrl(slug: IconProduct["slug"]) {

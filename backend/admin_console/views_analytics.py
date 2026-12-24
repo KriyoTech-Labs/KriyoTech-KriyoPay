@@ -346,7 +346,7 @@ class TopCompanies(APIView):
             try:
                 from fleet.models import FleetVehicle
                 vehicle_count = FleetVehicle.objects.filter(tenant=sub.tenant, is_active=True).count()
-            except:
+            except Exception:
                 pass
             
             companies.append({

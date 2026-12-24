@@ -28,8 +28,9 @@ import NativeSelect from "@mui/material/NativeSelect";
 import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
-import Typography from "@mui/material/Typography";
+import Typography, { TypographyProps } from "@mui/material/Typography";
 import { MainCard } from "@/mantis/components/main-card";
+import type { SxProps } from "@mui/system";
 import Chip from "@mui/material/Chip";
 import Alert from "@mui/material/Alert";
 import Link from "@mui/material/Link";
@@ -40,6 +41,10 @@ import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import CircularProgress from "@mui/material/CircularProgress";
 import TableCell from "@mui/material/TableCell";
+import Skeleton from "@mui/material/Skeleton";
+import Grid from "@mui/material/Grid";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
 import { ChevronDown } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 export { default as UiTable } from "@mui/material/Table";
@@ -52,6 +57,54 @@ export {
   TabsTrigger as UiTab,
   TabsContent as UiTabPanel,
 };
+// Custom badge component that supports success/error variants and flexible children
+export const UiBadge = forwardRef<
+  HTMLDivElement,
+  {
+    variant?: 'outlined' | 'filled' | 'success' | 'error' | 'warning' | 'info';
+    size?: 'small' | 'medium';
+    color?: 'primary' | 'secondary' | 'success' | 'error' | 'info' | 'warning';
+    children?: React.ReactNode;
+    className?: string;
+    sx?: SxProps;
+    label?: React.ReactNode;
+  }
+>((props, ref) => {
+  const { variant = 'outlined', size = 'small', color, children, className, sx, label, ...rest } = props;
+  
+  // Map custom variants to Chip variants
+  const chipVariant = variant === 'success' || variant === 'error' || variant === 'warning' || variant === 'info' 
+    ? 'outlined' 
+    : variant;
+  
+  // Determine color based on variant
+  const chipColor = color || (
+    variant === 'success' ? 'success' :
+    variant === 'error' ? 'error' :
+    variant === 'warning' ? 'warning' :
+    variant === 'info' ? 'info' :
+    'primary'
+  );
+  
+  return (
+    <Chip
+      ref={ref}
+      variant={chipVariant}
+      size={size}
+      color={chipColor}
+      className={className}
+      sx={sx}
+      label={label || children}
+      {...rest}
+    />
+  );
+});
+export const UiSkeleton = Skeleton;
+export const UiCard = Card;
+export const UiCardContent = CardContent;
+export const UiGrid = Grid;
+export const UiGridItem = (props: any) => <Grid {...props} />;
+export const FormTextarea = (props: any) => <UiTextarea {...props} />;
 
 // Keep layout utilities; MUI owns control borders, typography, focus and disabled states.
 function layoutClasses(value = "") {
@@ -111,30 +164,35 @@ export function UiLabel({
 
 export const UiButton = forwardRef<
   HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement>
+  ButtonHTMLAttributes<HTMLButtonElement> & { 
+    startIcon?: React.ReactNode; 
+    endIcon?: React.ReactNode;
+    variant?: 'text' | 'outlined' | 'contained';
+    color?: 'inherit' | 'primary' | 'secondary' | 'success' | 'error' | 'info' | 'warning';
+    size?: 'small' | 'medium' | 'large';
+  }
 >(function UiButton(
-  { className = "", type = "submit", children, color: _nativeColor, ...props },
+  { className = "", type = "submit", children, color, variant, size = "small", ...props },
   ref,
 ) {
-  const color = /rose|red-/.test(className)
-    ? "error"
-    : /emerald/.test(className)
-      ? "success"
-      : "primary";
-  const variant = /bg-(?:forest|emerald-[6789]|rose-[6789]|slate-[789])/.test(
-    className,
-  )
-    ? "contained"
-    : /border/.test(className)
-      ? "outlined"
-      : "text";
+  // Infer from className if not explicitly provided (backward compatibility)
+  const inferredColor = color || (
+    /rose|red-/.test(className) ? "error"
+    : /emerald/.test(className) ? "success"
+    : "primary"
+  );
+  const inferredVariant = variant || (
+    /bg-(?:forest|emerald-[6789]|rose-[6789]|slate-[789])/.test(className) ? "contained"
+    : /border/.test(className) ? "outlined"
+    : "text"
+  );
   return (
     <Button
       ref={ref}
       type={type}
-      color={color}
-      variant={variant}
-      size="small"
+      color={inferredColor}
+      variant={inferredVariant}
+      size={size}
       disableElevation
       className={layoutClasses(className)}
       {...props}
@@ -167,6 +225,9 @@ export const UiInput = forwardRef<
   InputHTMLAttributes<HTMLInputElement> & {
     helperText?: ReactNode;
     error?: boolean;
+    label?: ReactNode;
+    startIcon?: ReactNode;
+    endIcon?: ReactNode;
   }
 >(function UiInput(
   {
@@ -297,7 +358,7 @@ export const UiInput = forwardRef<
 
 export const UiTextarea = forwardRef<
   HTMLTextAreaElement,
-  TextareaHTMLAttributes<HTMLTextAreaElement>
+  TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: ReactNode }
 >(function UiTextarea(
   {
     className,
@@ -348,9 +409,16 @@ export const UiTextarea = forwardRef<
   );
 });
 
+type UiSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  allowCustom?: boolean;
+  label?: ReactNode;
+  placeholder?: string;
+  options?: Array<{ value: string; label: string }>;
+};
+
 export const UiSelect = forwardRef<
   HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement>
+  UiSelectProps
 >(function UiSelect(
   {
     className,
@@ -360,10 +428,15 @@ export const UiSelect = forwardRef<
     defaultValue,
     disabled,
     required,
+    allowCustom,
+    options,
     ...props
   },
   ref,
 ) {
+  // The native select cannot accept arbitrary values; keep this compatibility
+  // prop out of the DOM while callers migrate to a custom input where needed.
+  void allowCustom;
   const { t } = useLanguage();
   const feedback = useFieldFeedback(props.name);
   if (
@@ -427,6 +500,11 @@ export const UiSelect = forwardRef<
           "&.Mui-disabled": { opacity: 0.6 },
         })}
       >
+        {options?.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
         {children}
       </NativeSelect>
       {feedback.error && <FormHelperText>{t(feedback.error)}</FormHelperText>}
@@ -434,13 +512,14 @@ export const UiSelect = forwardRef<
   );
 });
 
-type TextProps = HTMLAttributes<HTMLElement> & { children?: ReactNode };
-export function UiText({ className, ...props }: TextProps) {
+type TextProps = HTMLAttributes<HTMLElement> & { children?: ReactNode; variant?: TypographyProps['variant']; sx?: SxProps; weight?: TypographyProps['fontWeight'] };
+export function UiText({ className, variant = 'body2', sx, weight, ...props }: TextProps) {
   return (
     <Typography
       component="p"
-      variant="body2"
+      variant={variant}
       className={className}
+      sx={{ ...sx, fontWeight: weight }}
       {...props}
     />
   );
@@ -519,8 +598,9 @@ export function UiAlert({
   className = "",
   role,
   color: _color,
+  sx,
   ...props
-}: HTMLAttributes<HTMLDivElement>) {
+}: HTMLAttributes<HTMLDivElement> & { sx?: object }) {
   return (
     <Alert
       severity={

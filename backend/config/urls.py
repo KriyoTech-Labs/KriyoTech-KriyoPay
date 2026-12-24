@@ -26,6 +26,8 @@ from config.onboarding import (
 )
 from config.whitelabel_views import TenantThemeView
 from hr.kriyoconnect_integration import KriyoConnectIntegrationViewSet
+from invoices.views import Me, MyWorkspaces
+from phase3.views import GoogleSignInCallback, GoogleSignInStart
 import logging
 import json
 
@@ -103,15 +105,21 @@ urlpatterns = [
     path('api/v1/auth/email/verify/<str:uidb64>/<str:token>', VerifyEmailView.as_view(), name='verify_email'),
     path('api/v1/auth/refresh', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/v1/auth/logout', TokenBlacklistView.as_view(), name='token_blacklist'),
+    path('api/v1/auth/me', Me.as_view(), name='auth_me'),
+    path('api/v1/auth/workspaces', MyWorkspaces.as_view(), name='auth_workspaces'),
+    path('api/v1/auth/oauth/google/start', GoogleSignInStart.as_view(), name='google_signin_start'),
+    path('api/v1/auth/oauth/google/callback/', GoogleSignInCallback.as_view(), name='google_signin_callback'),
     path('api/v1/admin/', include('admin_console.urls')),
     path('api/v1/admin/settlements/', include(platform_patterns)),
     path('api/v1/settlements/', include('settlements.urls')),
-    path('api/v1/', include('invoices.urls')),
+    # Specific app prefixes MUST come before the catch-all invoices prefix
     path('api/v1/contracts/', include('contracts.urls')),
     path('api/v1/fleet/', include('fleet.urls')),
+    path('api/v1/sales/', include('sales_crm.urls')),
     path('api/v1/fleet/trips/', include('fleet_trips.urls')),
     path('api/v1/fleet/vehicles/', include('fleet_vehicles.urls')),
     path('api/v1/hr/', include('hr.urls')),
+    path('api/v1/invoices/', include('invoices.urls')),  # Changed from api/v1/ to api/v1/invoices/
     # KriyoConnect Integration API
     path('api/v1/kriyoconnect/integrations', KriyoConnectIntegrationViewSet.as_view({'get': 'list', 'post': 'create'}), name='kriyoconnect-integrations'),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>', KriyoConnectIntegrationViewSet.as_view({
@@ -125,4 +133,7 @@ urlpatterns = [
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-employees', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_employees'}), name='kriyoconnect-sync-employees'),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-departments', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_departments'}), name='kriyoconnect-sync-departments'),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-designations', KriyoConnectIntegrationViewSet.as_view({'post': 'sync-designations'}), name='kriyoconnect-sync-designations'),
+    # Keep legacy top-level API paths used by the web client after the more
+    # specific domain routes above.
+    path('api/v1/', include('invoices.urls')),
 ]

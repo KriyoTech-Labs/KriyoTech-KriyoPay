@@ -101,7 +101,7 @@ from .views import (
 )
 
 router = DefaultRouter()
-router.register('invoices', InvoiceViewSet, basename='invoice')
+router.register('', InvoiceViewSet, basename='invoice')
 from phase3.mobile_oauth import MobileOAuthExchange
 
 urlpatterns = [
@@ -117,13 +117,13 @@ urlpatterns = [
     path("settings", TenantSettings.as_view()),
     # Accept older clients that omit the trailing slash on extraction POSTs.
     path(
-        "invoices/<uuid:pk>/extract",
+        "<uuid:pk>/extract",
         InvoiceViewSet.as_view({"post": "extract"}),
         name="invoice-extract-legacy",
     ),
     # Accept clients that omit trailing slash on invoice detail (DELETE, PATCH, etc.)
     path(
-        "invoices/<uuid:pk>",
+        "<uuid:pk>",
         InvoiceViewSet.as_view({"get": "retrieve", "patch": "partial_update", "delete": "destroy"}),
         name="invoice-detail-legacy",
     ),
@@ -151,14 +151,14 @@ urlpatterns = [
     path("email-ingestion/logs", EmailLogs.as_view()), path("email-ingestion/<slug:workspace_key>", EmailIngestionWebhook.as_view()),
     path("approval-rules", ApprovalRules.as_view()), path("approval-rules/<uuid:rule_id>", ApprovalRules.as_view()),
     path("approvals/pending", PendingApprovalQueue.as_view()),
-    path("approval-delegations", ApprovalDelegations.as_view()), path("invoices/<uuid:invoice_id>/approval-history", ApprovalStepHistory.as_view()),
+    path("approval-delegations", ApprovalDelegations.as_view()), path("<uuid:invoice_id>/approval-history", ApprovalStepHistory.as_view()),
     path("auto-approval-rules", AutoApprovalRules.as_view()), path("auto-approval-rules/<uuid:rule_id>", AutoApprovalRules.as_view()),
     path("exception-slas", ExceptionSLASettings.as_view()), path("exceptions/overdue", OverdueExceptions.as_view()),
     path("grns/<uuid:grn_id>/service-acceptance", GRNServiceAcceptance.as_view()),
     path("exceptions/escalate-overdue", OverdueExceptions.as_view()),
-    path("invoices/<uuid:invoice_id>/follow-ups", FollowUps.as_view()), path("follow-ups/<uuid:followup_id>", FollowUpDetail.as_view()),
+    path("<uuid:invoice_id>/follow-ups", FollowUps.as_view()), path("follow-ups/<uuid:followup_id>", FollowUpDetail.as_view()),
     path("follow-ups", FollowUps.as_view()),
-    path("custom-fields", CustomFields.as_view()), path("invoices/<uuid:invoice_id>/custom-fields", InvoiceCustomValues.as_view()),
+    path("custom-fields", CustomFields.as_view()), path("<uuid:invoice_id>/custom-fields", InvoiceCustomValues.as_view()),
     path("notifications", Notifications.as_view()), path("notifications/read", Notifications.as_view()), path("notifications/<uuid:notification_id>/read", Notifications.as_view()),
     path("notification-preferences", NotificationPreferences.as_view()),
     path("reports/<slug:report_name>", Reports.as_view()),
@@ -171,19 +171,19 @@ urlpatterns = [
     path("vendor-portal/invitations", VendorPortalInvitations.as_view()),
     path("vendor-portal/invitations/<uuid:invite_id>", VendorPortalInvitations.as_view()),
     path("vendor-portal/access/<str:token>", VendorPortalAccess.as_view()),
-    path("vendor-portal/access/<str:token>/invoices/<uuid:invoice_id>/messages", VendorPortalAccess.as_view()),
-    path("vendor-portal/invoices/<uuid:invoice_id>/messages", VendorPortalMessages.as_view()),
+    path("vendor-portal/access/<str:token>/<uuid:invoice_id>/messages", VendorPortalAccess.as_view()),
+    path("vendor-portal/<uuid:invoice_id>/messages", VendorPortalMessages.as_view()),
     path("vendor-portal/messages", VendorPortalMessages.as_view()),
     path("webhooks/deliveries/<uuid:delivery_id>/retry", WebhookDeliveryRetry.as_view()),
     path("ai-review/settings", AIReviewSettings.as_view()),
     path("ai-review/suggestions", AIInvoiceReview.as_view()),
-    path("invoices/<uuid:invoice_id>/ml-suggestions", MLInvoiceSuggestions.as_view(), name="invoice-ml-suggestions"),
-    path("invoices/<uuid:invoice_id>/duplicate-status", DuplicateInvoiceStatus.as_view(), name="invoice-duplicate-status"),
-    path("invoices/<uuid:invoice_id>/feedback", MLInvoiceFeedback.as_view(), name="invoice-feedback"),
-    path("invoices/feedback/pending", PendingFeedbackList.as_view(), name="pending-feedback"),
-    path("invoices/feedback/valid", ValidFeedbackList.as_view(), name="valid-feedback"),
-    path("invoices/<uuid:invoice_id>/reconciliation-status", ReconciliationStatus.as_view(), name="invoice-reconciliation-status"),
-    path("invoices/feedback/retrain-status", CheckRetrainStatus.as_view(), name="retrain-status"),
+    path("<uuid:invoice_id>/ml-suggestions", MLInvoiceSuggestions.as_view(), name="invoice-ml-suggestions"),
+    path("<uuid:invoice_id>/duplicate-status", DuplicateInvoiceStatus.as_view(), name="invoice-duplicate-status"),
+    path("<uuid:invoice_id>/feedback", MLInvoiceFeedback.as_view(), name="invoice-feedback"),
+    path("feedback/pending", PendingFeedbackList.as_view(), name="pending-feedback"),
+    path("feedback/valid", ValidFeedbackList.as_view(), name="valid-feedback"),
+    path("<uuid:invoice_id>/reconciliation-status", ReconciliationStatus.as_view(), name="invoice-reconciliation-status"),
+    path("feedback/retrain-status", CheckRetrainStatus.as_view(), name="retrain-status"),
     path("dashboard/invoices", DashboardAPIView.as_view(), name="dashboard-invoices"),
     path("cash-flow/forecast", CashFlowForecast.as_view(), name="cash-flow-forecast"),
     path("cash-flow/vendor-outstanding/<uuid:vendor_id>", VendorOutstanding.as_view(), name="vendor-outstanding"),

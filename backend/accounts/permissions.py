@@ -88,6 +88,7 @@ class HasTenantMembership(BasePermission):
             or path.startswith("/api/v1/fleet/trips")
             or path.startswith("/api/v1/fleet/ready-to-bill")
             or path.startswith("/api/v1/fleet/customer-invoices")
+            or path.startswith("/api/v1/sales/")
             or (normalized_path == "/api/v1/fleet/fuel-monitoring" and method in SAFE_METHODS)
             or normalized_path == "/api/v1/fleet/operating-kpis"
             or normalized_path == "/api/v1/fleet/delivery-operations"
@@ -172,6 +173,10 @@ class HasTenantMembership(BasePermission):
             allowed = finance | {Membership.Role.PURCHASE, Membership.Role.STORE, Membership.Role.AUDITOR}
         elif path.startswith('/api/v1/accounting/'):
             allowed = finance | {Membership.Role.AUDITOR}
+        elif path.startswith('/api/v1/sales/'):
+            allowed = finance | {Membership.Role.FLEET, Membership.Role.SALES_MANAGER, Membership.Role.SALES_REP}
+            if method in SAFE_METHODS:
+                allowed |= {Membership.Role.AUDITOR}
         elif path.startswith('/api/v1/commercial/'):
             allowed = finance | {Membership.Role.FLEET}
             if method in SAFE_METHODS:

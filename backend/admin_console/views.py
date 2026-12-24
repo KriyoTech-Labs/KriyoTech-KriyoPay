@@ -3649,7 +3649,7 @@ class AdminSessionRevoke(APIView):
                 refresh_token = request.auth
                 if refresh_token:
                     RefreshToken(refresh_token).blacklist()
-            except:
+            except Exception:
                 pass
         
         return Response({"message": "Session revoked."})

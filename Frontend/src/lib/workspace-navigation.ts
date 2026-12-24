@@ -114,6 +114,17 @@ const NAV_GROUPS: NavigationGroup[] = [
         href: "/crm",
         icon: UsersRound,
         children: [
+          { label: "Sales Dashboard", href: "/crm", icon: LayoutDashboard },
+          { label: "Leads", href: "/crm/leads", icon: UsersRound },
+          { label: "Companies", href: "/crm/companies", icon: BriefcaseBusiness },
+          { label: "Contacts", href: "/crm/contacts", icon: UsersRound },
+          { label: "Opportunities", href: "/crm/opportunities", icon: ChartNoAxesColumn },
+          { label: "AI Sales Agent", href: "/crm/ai-agent", icon: Sparkles },
+          { label: "Campaigns", href: "/crm/campaigns", icon: Send },
+          { label: "Activities", href: "/crm/activities", icon: Clock3 },
+          { label: "Tasks & Follow-ups", href: "/crm/tasks", icon: Check },
+          { label: "Reports & Analytics", href: "/crm/reports", icon: ChartNoAxesColumn },
+          { label: "Sales Settings", href: "/crm/settings", icon: Settings2 },
           {
             label: "Customer accounts",
             href: "/fleet/customers",

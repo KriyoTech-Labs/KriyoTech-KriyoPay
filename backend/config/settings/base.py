@@ -119,6 +119,7 @@ LOCAL_APPS = [
     'fleet_compliance',
     'fleet_billing',
     'commercial',
+    'sales_crm',
     'fleet_fuel',
     'fleet_marketplace',
     'fleet_ev',
