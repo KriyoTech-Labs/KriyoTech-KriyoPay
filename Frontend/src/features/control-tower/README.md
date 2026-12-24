@@ -244,3 +244,4 @@ const customModel: PredictionModel = {
 5. **Mobile App** - Create React Native screens for driver/dispatcher mobile apps
 6. **Notifications** - Integrate with email/SMS/Slack/WhatsApp
 7. **Advanced Analytics** - Add historical trends, comparative analysis, reporting
+8. **Port Validation** - Ensure no port conflicts with backend Django service (see `start-dev.ps1` port validation changes for default ports 8002/3002)

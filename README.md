@@ -16,6 +16,8 @@ Once backend/frontend dependencies and PostgreSQL are ready, start the local sta
 
 The script starts or reuses Redis (through the existing `kriyopay-redis` Docker container when needed), Django, Celery, and Next.js. Logs and managed process IDs are written under `.dev-runtime/`. Stop Django, Celery, and Next.js with `.\stop-dev.ps1`; Redis stays running. Docker Desktop must be running if Redis is not already reachable on port 6379. For manual startup, follow the commands below.
 
+**Port validation note**: The `start-dev.ps1` script now includes enhanced port validation. If the frontend port (default 3002) is occupied, the script will check whether it's serving the Django API. If Django is occupying the port, you'll need to stop the Django process on that port before rerunning the script. If another service is using the port, you must free it first. Use `./start-dev.ps1 -WebOnly` to start Django and Next.js without Redis/Celery, or specify a custom backend port with `./start-dev.ps1 -BackendPort 8003`.
+
 System Health Incident History is recorded by a separate monitor started by the launcher and by Docker Compose. For manual startup, run `python manage.py monitor_system_health` from `backend` after applying migrations. Set `SYSTEM_HEALTH_API_URL` if the API runs at a different address.
 
 ```powershell

@@ -98,6 +98,8 @@ python manage.py createsuperuser
 
 # Run development server
 python manage.py runserver
+
+# Port validation note: If port 8002 (default) is occupied, the script now checks whether it's serving the KriyoConnect API. If occupied by another service, free the port before starting. Use `python manage.py check` to verify the API is healthy.
 ```
 
 ### Environment Variables
