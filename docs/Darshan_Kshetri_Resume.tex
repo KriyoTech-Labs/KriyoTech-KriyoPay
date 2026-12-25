@@ -1,0 +1,163 @@
+\documentclass[a4paper,9pt]{article}
+
+% =========================================================
+% PACKAGES
+% =========================================================
+\usepackage[a4paper, top=0.40in, bottom=0.35in, left=0.60in, right=0.60in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{microtype}
+
+% =========================================================
+% GLOBAL FORMATTING
+% =========================================================
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{0.93}
+\urlstyle{same}
+
+\titleformat{\section}
+    {\normalsize\bfseries\uppercase}{}{0em}{}
+    [\vspace{-4pt}\rule{\linewidth}{0.5pt}]
+\titlespacing{\section}{0pt}{7pt}{4pt}
+
+\setlist[itemize]{
+    leftmargin=14pt, label=\textbullet,
+    noitemsep, topsep=2pt, partopsep=0pt, parsep=0pt
+}
+
+% =========================================================
+% CUSTOM COMMANDS
+% =========================================================
+% \entry{Title}{Organisation}{Location}{Dates}
+\newcommand{\entry}[4]{%
+    \vspace{3pt}\noindent
+    \textbf{#1} \textemdash{} #2, #3 \hfill \textit{#4}\par
+    \vspace{-2pt}}
+
+% \project{Name}{Link text}{URL}{Tech stack}
+\newcommand{\project}[4]{%
+    \vspace{3pt}\noindent
+    \textbf{#1} $|$ \href{#3}{#2} \hfill \textit{#4}\par
+    \vspace{-2pt}}
+
+% \skillrow{Category}{Items}
+\newcommand{\skillrow}[2]{\noindent\textbf{#1:} #2\par}
+
+% \edurow{Degree}{Institution}{Years}
+\newcommand{\edurow}[3]{%
+    \vspace{2pt}\noindent
+    \textbf{#1} \hfill \textit{#3}\par
+    #2\par}
+
+% =========================================================
+\begin{document}
+
+% =========================================================
+% HEADER
+% =========================================================
+\begin{center}
+    {\LARGE\bfseries DARSHAN KSHETRI}\\[3pt]
+    {\normalsize Software Engineer $|$ Full Stack Developer $|$ Backend Developer}\\[5pt]
+    {\small
+    Pune, India \quad\textbar\quad
+    \href{mailto:darshankshetri8@gmail.com}{darshankshetri8@gmail.com} \quad\textbar\quad
+    +91-9112794245}\\[2pt]
+    {\small
+    \href{https://linkedin.com/in/darshankshetri}{linkedin.com/in/darshankshetri}
+    \quad\textbar\quad
+    \href{https://github.com/DarshanKGithub}{github.com/DarshanKGithub}}
+\end{center}
+\vspace{-4pt}
+
+% =========================================================
+% SUMMARY
+% =========================================================
+\section{Professional Summary}
+Software Engineer experienced in building and deploying full-stack SaaS platforms and workflow automation systems using Python, Django, FastAPI, Java, Spring Boot, Next.js, and PostgreSQL. Skilled in multi-tenant REST API design, finance and logistics workflows, production deployment with Docker on AWS Lightsail, and secure service operations with HTTPS, background workers, and persistent data.
+
+% =========================================================
+% SKILLS
+% =========================================================
+\section{Technical Skills}
+\skillrow{Languages}{Java, Python, JavaScript, TypeScript}
+\skillrow{Backend}{Django, Django REST Framework, Spring Boot, FastAPI, Node.js, Express.js, REST APIs}
+\skillrow{Frontend}{React.js, Next.js, HTML5, CSS3, Tailwind CSS}
+\skillrow{Databases}{PostgreSQL, MySQL, SQLAlchemy}
+\skillrow{Cloud \& DevOps}{AWS Lightsail, AWS EC2, Docker, Docker Compose, Caddy, Nginx, Linux, CI/CD, Git, GitHub}
+\skillrow{AI \& Automation}{LLM Integration, Prompt Engineering, Groq, n8n, GitHub Copilot}
+\skillrow{Tools}{Postman, New Relic, IntelliJ IDEA, VS Code}
+
+% =========================================================
+% EXPERIENCE
+% =========================================================
+\section{Work Experience}
+
+\entry{Software Engineer}{GreaterTechHub}{Pune}{May 2026 -- Present}
+\begin{itemize}
+    \item Build and enhance business-oriented software products, translating functional requirements into scalable application features.
+    \item Develop frontend components and backend REST APIs with modern web technologies.
+    \item Handle database integration, application workflows, debugging, and performance improvements.
+    \item Collaborate with the team on feature implementation, testing, and continuous product improvement.
+\end{itemize}
+
+\entry{Software Engineer Intern}{GreaterTechHub}{Pune}{Jan 2026 -- Apr 2026}
+\begin{itemize}
+    \item Contributed to an HRMS platform covering employee lifecycle, attendance, leave management, and organizational workflows.
+    \item Built frontend modules in Next.js and Tailwind CSS, integrated with FastAPI and PostgreSQL backend APIs.
+    \item Implemented JWT authentication and Role-Based Access Control (RBAC) for Admin, HR, Manager, Employee, and CEO roles.
+    \item Worked on API testing, debugging, and deployment.
+\end{itemize}
+
+\entry{Software Engineer Intern (Full Stack \& SDET)}{RemoSys Infosystems Pvt. Ltd.}{Pune}{Apr 2025 -- Sep 2025}
+\begin{itemize}
+    \item Built production-ready React.js and Next.js modules, improving UI validation and component-level error handling.
+    \item Migrated legacy encrypted Java JAR business logic into modular Spring Boot REST services, improving maintainability and testability.
+    \item Implemented Java virtual threads (Project Loom) for concurrent API handling and better request throughput.
+    \item Deployed applications on AWS EC2 with Nginx reverse proxy, SSL/HTTPS, and environment-based configuration.
+    \item Participated in Agile/Scrum sprints: planning, daily standups, and code reviews.
+\end{itemize}
+
+% =========================================================
+% PROJECTS
+% =========================================================
+\section{Projects}
+
+\project{KriyoConnect -- Finance Operations \& Transport Platform}
+{Live Application}{https://kriyoconnect.kriyotechlabs.com/login}
+{Next.js, TypeScript, Django REST Framework, PostgreSQL, Redis, Celery, Docker, AWS Lightsail}
+\begin{itemize}
+    \item Built a multi-tenant SaaS platform connecting supplier invoice intake, purchase order and goods-receipt matching, discrepancy review, approvals, and accounting exports with transport and fleet operations.
+    \item Developed tenant-scoped workflows and APIs for invoice processing, procurement, vendor collaboration, dispatch, trips, delivery evidence, fleet expenses, customer billing, collections, and reconciliation.
+    \item Implemented asynchronous processing with Celery and Redis for background workflows, alongside PostgreSQL-backed application data and persistent uploaded media.
+    \item Deployed the production application on Ubuntu 24.04 AWS Lightsail in Mumbai using Docker Compose for Next.js, Django, PostgreSQL, Redis, Celery workers, and Celery Beat.
+    \item Configured the public domain and Cloudflare DNS; Caddy provides automatic TLS certificate issuance/renewal and HTTPS for the live application. Production updates use a deployment script with image builds, database migrations, and static asset collection.
+\end{itemize}
+
+\project{Quality Health Meter (QHMeter)}
+{qhmeter.com}{https://qhmeter.com}
+{Spring Boot, React.js, PostgreSQL, AWS EC2, Nginx}
+\begin{itemize}
+    \item Built a full-stack SaaS app that analyzes website URLs and generates health reports on quality and performance.
+    \item Integrated Razorpay for payments and Gmail API for automated transactional emails.
+\end{itemize}
+
+\project{AI Developer Productivity Assistant}
+{GitHub Repository}{https://github.com/DarshanKGithub/GenAIDev-Assistant}
+{Next.js, Node.js, Express.js, Groq Cloud, GPT-OSS-120B}
+\begin{itemize}
+    \item Developed an AI coding assistant with modular prompt routing for code generation, debugging, and documentation.
+    \item Implemented real-time streaming responses, syntax-highlighted code rendering, and secure API key management.
+\end{itemize}
+
+% =========================================================
+% EDUCATION
+% =========================================================
+\section{Education}
+\edurow{M.Sc. Scientific Computing}{Savitribai Phule Pune University, Pune}{2023 -- 2025}
+\edurow{B.Sc. Computer Science}{Vidya Pratisthan Arts, Commerce and Science College, Baramati}{2020 -- 2023}
+
+\end{document}
