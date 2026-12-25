@@ -188,7 +188,7 @@ export default function BillingPage() {
     if (!next.price?.plans?.some((plan) => plan.code === hrPlanCode && plan.active)) {
       setHrPlanCode(next.price?.plans?.find((plan) => plan.active)?.code ?? "");
     }
-  }, []);
+  }, [hrPlanCode]);
 
   useEffect(() => {
     void loadHrAccess().catch(() => setHrAccess(null));

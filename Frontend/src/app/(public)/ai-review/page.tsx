@@ -47,9 +47,9 @@ type Provider = {
 type Settings = {
   enabled: boolean;
   provider_configured: boolean;
-  provider: "nvidia";
+  provider: "rules";
   model: string;
-  providers: Record<"nvidia", Provider>;
+  providers: Record<"rules", Provider>;
   can_configure: boolean;
   processing: string;
 };
@@ -78,7 +78,7 @@ export default function AIReviewPage() {
   useEffect(() => {
     void load();
   }, []);
-  async function configure(body: { enabled?: boolean; provider?: "nvidia" }) {
+  async function configure(body: { enabled?: boolean; provider?: "rules" }) {
     const response = await apiFetch("/ai-review/settings", {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -87,7 +87,7 @@ export default function AIReviewPage() {
     setNotice(
       response.ok
         ? body.provider
-          ? `AI provider set to NVIDIA Nemotron.`
+          ? `AI provider set to rule-based review.`
           : `AI review ${body.enabled ? "enabled" : "disabled"} for this workspace.`
         : result.error || "Could not update workspace settings.",
     );
@@ -128,7 +128,7 @@ export default function AIReviewPage() {
     if (response.ok) await load();
   }
   const selectedProvider = settings?.providers?.[settings.provider];
-  const providerName = "NVIDIA Nemotron";
+  const providerName = "Rule-based review";
   return (
     <UiMain className="w-full min-w-0 space-y-6 px-5 py-8">
       <UiHeader>
@@ -162,16 +162,16 @@ export default function AIReviewPage() {
             {t("AI provider ")}
             <UiSelect
               disabled={!settings?.can_configure}
-              value={settings?.provider || "nvidia"}
+              value={settings?.provider || "rules"}
               onChange={(e) =>
-                void configure({ provider: e.target.value as "nvidia" })
+                void configure({ provider: e.target.value as "rules" })
               }
               className="ml-2 rounded-lg border border-amber-300 bg-white px-2.5 py-2"
             >
-              <option value="nvidia">
-                {t("NVIDIA Nemotron ")}
-                {settings?.providers?.nvidia?.configured
-                  ? `· ${settings.providers.nvidia.model}`
+              <option value="rules">
+                {t("Rule-based review ")}
+                {settings?.providers?.rules?.configured
+                  ? `· ${settings.providers.rules.model}`
                   : t("· not configured")}
               </option>
             </UiSelect>
@@ -319,7 +319,7 @@ export default function AIReviewPage() {
         {!suggestions.length && (
           <UiText className="rounded-xl border border-dashed border-line bg-white p-8 text-center text-sm text-slate-500">
             {t(
-              "No suggestions yet. A workspace owner must configure a backend NVIDIA key and enable review.",
+              "No suggestions yet. A workspace owner must configure rule-based review and enable it.",
             )}
           </UiText>
         )}

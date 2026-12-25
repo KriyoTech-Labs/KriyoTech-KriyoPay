@@ -242,20 +242,20 @@ export default function ActivitiesPage() {
           <UiTableBody>
             {loading ? (
               <UiTableRow>
-                <UiTd colSpan={7} style={{ textAlign: 'center', paddingTop: 16, paddingBottom: 16 }}>
+                <UiTd colSpan={7} sx={{ textAlign: 'center', py: 16 }}>
                   <UiText className="text-secondary">Loading activities…</UiText>
                 </UiTd>
               </UiTableRow>
             ) : activities.length === 0 ? (
               <UiTableRow>
-                <UiTd colSpan={7} style={{ textAlign: 'center', paddingTop: 16, paddingBottom: 16 }}>
+                <UiTd colSpan={7} sx={{ textAlign: 'center', py: 16 }}>
                   <UiText className="text-secondary">No activities found</UiText>
                 </UiTd>
               </UiTableRow>
             ) : (
               activities.map(activity => (
                 <UiTableRow key={activity.id} hover>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <UiBox
                         sx={{
@@ -273,10 +273,10 @@ export default function ActivitiesPage() {
                       <UiBadge label={activity.kind.replace(/_/g, ' ')} className={`outlined ${KIND_COLORS[activity.kind as ActivityKind] || 'bg-slate-50 text-slate-700 ring-slate-200'}`} size="small" />
                     </UiBox>
                   </UiTd>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiText className="text-base font-medium">{activity.subject}</UiText>
                   </UiTd>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiBox sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                       {activity.lead && (
                         <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -306,12 +306,12 @@ export default function ActivitiesPage() {
                       )}
                     </UiBox>
                   </UiTd>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiText className="text-sm" style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {activity.details || '—'}
                     </UiText>
                   </UiTd>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                       {activity.created_by_name ? (
                         <>
@@ -323,13 +323,13 @@ export default function ActivitiesPage() {
                       )}
                     </UiBox>
                   </UiTd>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiBox sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                       <UiText className="text-sm">{format(new Date(activity.created_at), 'MMM d, yyyy HH:mm')}</UiText>
                       <UiText className="text-xs text-secondary">{formatDistanceToNow(new Date(activity.created_at), { addSuffix: true })}</UiText>
                     </UiBox>
                   </UiTd>
-                  <UiTd>
+                  <UiTd sx={{ py: 8 }}>
                     <UiBox sx={{ display: 'flex', gap: 1 }}>
                       <UiButton
                         className="text"

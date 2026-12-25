@@ -76,6 +76,8 @@ INSTALLED_APPS = [
     'inventory',
     'commercial',
     'sales_crm',
+    'rule_reconciliation',
+    'universal_reconciliation',
 ]
 MIDDLEWARE = [
     'django_prometheus.middleware.PrometheusBeforeMiddleware',
@@ -532,6 +534,7 @@ if ZOHO_SMTP_HOST and ZOHO_SMTP_APP_PASSWORD:
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000').rstrip('/')
 DOCUMENT_STORAGE = os.getenv('DOCUMENT_STORAGE', 'local')
 EXTRACTION_PROVIDER = os.getenv('EXTRACTION_PROVIDER', 'manual')
+INVOICE_EXTRACTION_PROVIDER = os.getenv('INVOICE_EXTRACTION_PROVIDER', 'rules')
 FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:3000').rstrip('/')
 NVIDIA_API_KEY = os.getenv('NVIDIA_API_KEY', '')
 NVIDIA_MODEL = os.getenv('NVIDIA_MODEL', 'nvidia/nemotron-3-ultra-550b-a55b')

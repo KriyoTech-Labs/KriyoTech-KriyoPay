@@ -335,6 +335,7 @@ const NAV_GROUPS: NavigationGroup[] = [
           keywords: "create invoice new invoice supplier bill",
         },
         children: [
+          { label: "Supplier invoices", href: "/invoices", icon: FileText },
           {
             label: "Customer invoices",
             href: "/fleet/customer-invoices",
@@ -353,6 +354,7 @@ const NAV_GROUPS: NavigationGroup[] = [
           { label: "Email intake", href: "/email-intake", icon: Mail },
           { label: "Duplicate review", href: "/duplicates", icon: Files },
           { label: "Bulk actions", href: "/bulk-actions", icon: Check },
+          { label: "Matching rules", href: "/invoices/rules", icon: Settings2 },
           {
             label: "Invoice exceptions",
             href: "/exceptions",
@@ -402,44 +404,6 @@ const NAV_GROUPS: NavigationGroup[] = [
             label: "Freight reconciliation",
             href: "/fleet/freight-reconciliation",
             icon: Files,
-          },
-        ],
-      },
-      {
-        label: "Reconciliation Engine",
-        href: "/reconciliation",
-        icon: Workflow,
-        keywords: "invoice PO GRN payment matching exceptions spend leakage",
-        children: [
-          {
-            label: "Reconciliation overview",
-            href: "/reconciliation/overview",
-            icon: LayoutDashboard,
-          },
-          {
-            label: "Reconciliation sessions",
-            href: "/reconciliation/sessions",
-            icon: Files,
-          },
-          {
-            label: "Match review",
-            href: "/reconciliation/matches",
-            icon: FileCheck2,
-          },
-          {
-            label: "Spend leakage",
-            href: "/reconciliation/leakage",
-            icon: CircleAlert,
-          },
-          {
-            label: "Analytics & reports",
-            href: "/reconciliation/analytics",
-            icon: ChartNoAxesColumn,
-          },
-          {
-            label: "Engine settings",
-            href: "/reconciliation/settings",
-            icon: Settings2,
           },
         ],
       },

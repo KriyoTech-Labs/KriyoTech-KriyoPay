@@ -101,6 +101,7 @@ LOCAL_APPS = [
     'invoices',
     'matching',
     'reconciliation',
+    'rule_reconciliation',
     'exceptions_app',
     'approvals',
     'exports_app',
@@ -498,6 +499,7 @@ FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:3000').rstr
 # Integrations
 DOCUMENT_STORAGE = os.getenv('DOCUMENT_STORAGE', 'local')
 EXTRACTION_PROVIDER = os.getenv('EXTRACTION_PROVIDER', 'manual')
+INVOICE_EXTRACTION_PROVIDER = os.getenv('INVOICE_EXTRACTION_PROVIDER', 'rules')
 WEBHOOK_FERNET_KEY = os.getenv('WEBHOOK_FERNET_KEY', '')
 ERP_CREDENTIALS_KEY = os.getenv('ERP_CREDENTIALS_KEY', '')
 ERP_TRUSTED_ORIGINS = [

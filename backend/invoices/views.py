@@ -42,7 +42,7 @@ from documents.models import Document
 from exceptions_app.models import InvoiceException
 from tenants.models import Branch, Tenant, default_branch_for
 from .models import DuplicateCheck, ExtractionResult, Invoice
-from .extraction import queue_invoice_extraction
+from .extraction import invoice_extraction_provider, queue_invoice_extraction
 from .policies import ensure_invoice_editable
 from procurement.models import GRN, PurchaseOrder
 from vendors.models import Vendor
@@ -260,8 +260,8 @@ class TenantSettings(APIView):
         return Response(
             {
                 **{key: request.tenant.settings.get(key, 0) for key in sorted(self.allowed_keys)},
-                'extraction_provider': settings.EXTRACTION_PROVIDER,
-                'automatic_extraction_enabled': settings.EXTRACTION_PROVIDER != 'manual',
+                'extraction_provider': invoice_extraction_provider(),
+                'automatic_extraction_enabled': invoice_extraction_provider() != 'manual',
                 'automatic_invoice_workflow_enabled': request.tenant.settings.get(
                     'automatic_invoice_workflow_enabled', True
                 ),
@@ -674,7 +674,7 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
             return Response(
                 {'error': {'code': 'STATE_CONFLICT', 'message': 'This invoice has no source document'}}, status=409
             )
-        if settings.EXTRACTION_PROVIDER == 'manual':
+        if invoice_extraction_provider() == 'manual':
             return Response(
                 {
                     'error': {
@@ -684,8 +684,6 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
                 },
                 status=409,
             )
-        if invoice.status == Invoice.Status.EXTRACTING:
-            return Response({'status': invoice.status}, status=202)
         queued = queue_invoice_extraction(invoice, request.user)
         if not queued:
             return Response(
@@ -697,7 +695,15 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
                 },
                 status=409,
             )
-        return Response({'status': invoice.status, 'provider': settings.EXTRACTION_PROVIDER}, status=202)
+        invoice.refresh_from_db()
+        if invoice.status == Invoice.Status.EXTRACTION_FAILED:
+            queued.refresh_from_db()
+            warnings = (queued.output or {}).get('warnings', [])
+            return Response(
+                {'error': {'code': 'EXTRACTION_FAILED', 'message': warnings[0] if warnings else 'Extraction failed. Review the source manually.'}},
+                status=422,
+            )
+        return Response({'status': invoice.status, 'provider': invoice_extraction_provider()}, status=202)
 
     @action(detail=True, methods=['get'], url_path='source')
     def source(self, request, pk=None):
@@ -720,6 +726,8 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
             if file.size > 25 * 1024 * 1024:
                 return Response({'error': {'code': 'VALIDATION_ERROR', 'message': 'File exceeds 25 MB'}}, status=400)
             allowed = {'application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif'}
+            if invoice_extraction_provider() == 'rules':
+                allowed.add('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             if file.content_type not in allowed:
                 return Response(
                     {'error': {'code': 'VALIDATION_ERROR', 'message': 'Upload a PDF, JPG, PNG, or HEIC invoice'}},
@@ -790,6 +798,7 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
                     invoice.save(update_fields=['status', 'updated_at'])
                 if not duplicate:
                     queue_invoice_extraction(invoice, request.user)
+            invoice.refresh_from_db()
             return Response(InvoiceSerializer(invoice, context={'request': request}).data, status=201)
         return super().create(request, *args, **kwargs)
 
@@ -854,6 +863,17 @@ class InvoiceViewSet(BranchScopedViewSetMixin, viewsets.ModelViewSet):
                 'match_result': {'id': str(result.id), 'outcome': result.outcome, 'details': result.details},
             }
         )
+
+    @action(detail=True, methods=['get'], url_path='matching-evidence')
+    def matching_evidence(self, request, pk=None):
+        """Expose the latest rule checks through the existing invoice workspace."""
+        from rule_reconciliation.serializers import RuleRunSerializer
+
+        invoice = self.get_object()
+        reconciliation = invoice.rule_reconciliations.filter(tenant=request.tenant).select_related('last_run').first()
+        if not reconciliation or not reconciliation.last_run_id:
+            return Response({'last_run': None})
+        return Response({'last_run': RuleRunSerializer(reconciliation.last_run).data})
 
     @action(detail=True, methods=['post'], url_path='submit-for-approval')
     def submit_for_approval(self, request, pk=None):

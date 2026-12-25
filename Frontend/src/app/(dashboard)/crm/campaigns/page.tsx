@@ -644,11 +644,11 @@ export default function CampaignsPage() {
             <UiTabs defaultValue="recipients" variant="fullWidth" sx={{ mb: 4 }}>
               <UiTabList>
                 <UiTab value="recipients">
-                  <Users size={16} sx={{ mr: 1 }} />
+                  <Users size={16} />
                   Recipients ({recipients.length})
                 </UiTab>
                 <UiTab value="analytics">
-                  <BarChart3 size={16} sx={{ mr: 1 }} />
+                  <BarChart3 size={16} />
                   Analytics
                 </UiTab>
               </UiTabList>

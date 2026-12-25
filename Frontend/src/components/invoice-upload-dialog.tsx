@@ -53,8 +53,8 @@ export function InvoiceUploadDialog({
       setError("Choose a file smaller than 25 MB.");
       return;
     }
-    if (!/\.(pdf|jpe?g|png|heic|heif)$/i.test(files[0].name)) {
-      setError("Choose a PDF, JPG, PNG, HEIC or HEIF invoice.");
+    if (!/\.(pdf|xlsx|jpe?g|png|heic|heif)$/i.test(files[0].name)) {
+      setError("Choose a PDF, XLSX, JPG, PNG, HEIC or HEIF invoice.");
       return;
     }
     setFile(files[0]);
@@ -146,7 +146,7 @@ export function InvoiceUploadDialog({
                 ref={input}
                 hidden
                 type="file"
-                accept="application/pdf,image/jpeg,image/png,image/heic,image/heif"
+                accept="application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/heic,image/heif"
                 onChange={(event) => {
                   choose(event.target.files);
                   event.target.value = "";
@@ -155,7 +155,7 @@ export function InvoiceUploadDialog({
             </Button>
             <DialogContentText variant="caption" sx={{ mt: 2 }}>
               {t(
-                "Or drop one file here · PDF, JPG, PNG, HEIC or HEIF · Up to 25 MB",
+                "Or drop one file here · PDF, XLSX, JPG, PNG, HEIC or HEIF · Up to 25 MB",
               )}
             </DialogContentText>
           </Paper>

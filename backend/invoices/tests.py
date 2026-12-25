@@ -29,6 +29,7 @@ def test_tenant_membership_and_export_state():
         vendor=vendor,
         invoice_number='INV',
         status=Invoice.Status.PAYMENT_READY,
+        taxable_total=Decimal('100'),
         invoice_total=Decimal('100'),
     )
     job, body = create_tally_csv(tenant, [invoice], user)
@@ -230,6 +231,7 @@ def test_payment_requires_exact_allocation_and_updates_invoice_balance():
         tenant=tenant,
         vendor=vendor,
         invoice_number='PAY-1',
+        taxable_total=Decimal('100'),
         invoice_total=Decimal('100'),
         status=Invoice.Status.PAYMENT_READY,
     )
@@ -255,7 +257,6 @@ def test_invoice_upload_extraction_approval_and_payment_workflow(tmp_path, monke
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     from invoices.models import ExtractionResult
-    from invoices.tasks import extract_invoice
     from matching.models import MatchResult
     from payments.models import Payment
 
@@ -272,55 +273,64 @@ def test_invoice_upload_extraction_approval_and_payment_workflow(tmp_path, monke
     client = APIClient()
     client.force_authenticate(user=finance)
 
-    class FakeProvider:
-        def extract(self, document):
-            return {
-                'fields': {
-                    'supplier_name': 'Workflow Vendor',
-                    'invoice_number': 'WF-INV-1',
-                    'invoice_date': '2026-10-01',
-                    'invoice_total': '118.00',
-                },
-                'confidence': {
-                    'supplier_name': 0.99,
-                    'invoice_number': 0.99,
-                    'invoice_date': 0.99,
-                    'invoice_total': 0.99,
-                },
-                'lines': [],
-            }
+    from io import BytesIO
 
-    monkeypatch.setattr('invoices.tasks.get_extraction_provider', FakeProvider)
-    monkeypatch.setattr('invoices.tasks.extract_invoice.delay', lambda *args, **kwargs: None)
-    # Keep this workflow acceptance check focused on extraction/approval/payment;
-    # subscription entitlement is covered by the admin access-control tests.
+    from openpyxl import Workbook
+    from procurement.models import GRN, GRNLine, PurchaseOrder, PurchaseOrderLine
+    from settlements.models import SourceAccount
+
+    po = PurchaseOrder.objects.create(tenant=tenant, vendor=vendor, number='PO-1')
+    po_line = PurchaseOrderLine.objects.create(
+        tenant=tenant, purchase_order=po, line_no=1, item_code='SKU-1',
+        description='Widget', quantity=1, rate=100, gst_rate=18,
+    )
+    grn = GRN.objects.create(tenant=tenant, vendor=vendor, purchase_order=po, number='GRN-1')
+    GRNLine.objects.create(tenant=tenant, grn=grn, purchase_order_line=po_line, item_code='SKU-1', quantity_received=1)
+    bank_account = SourceAccount.objects.create(
+        tenant=tenant, scope='TENANT', kind='BANK', provider='BANK',
+        name='Test bank', external_reference='workflow-bank', currency='INR',
+    )
+    workbook = Workbook()
+    for row in [
+        ['Invoice number', 'WF-INV-1'], ['Invoice date', '01/10/2026'],
+        ['Supplier', vendor.name], ['PO number', po.number],
+        ['Taxable total', 100], ['GST total', 18], ['Grand total', 118],
+        ['SKU', 'Description', 'Quantity', 'Rate', 'Taxable', 'GST amount', 'GST rate'],
+        ['SKU-1', 'Widget', 1, 100, 100, 18, 18],
+    ]:
+        workbook.active.append(row)
+    source = BytesIO()
+    workbook.save(source)
+    tenant.settings = {'automatic_invoice_workflow_enabled': False}
+    tenant.save(update_fields=['settings'])
     monkeypatch.setattr('admin_console.services.has_feature', lambda tenant, feature: True)
+    monkeypatch.setattr('accounts.workspace_access.workspace_is_operational', lambda tenant: True)
+    headers = {'HTTP_X_WORKSPACE': tenant.workspace_key}
     with override_settings(
-        EXTRACTION_PROVIDER='test-provider',
+        INVOICE_EXTRACTION_PROVIDER='rules',
+        EXTRACTION_PROVIDER='nvidia',
         MEDIA_ROOT=tmp_path,
         EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     ):
         uploaded = client.post(
             '/api/v1/invoices/',
-            {'file': SimpleUploadedFile('workflow.pdf', b'%PDF-1.4 workflow test', content_type='application/pdf')},
+            {'file': SimpleUploadedFile('workflow.xlsx', source.getvalue(),
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')},
             format='multipart',
-            HTTP_X_WORKSPACE=tenant.workspace_key,
+            **headers,
         )
         assert uploaded.status_code == HTTPStatus.CREATED, uploaded.data
         invoice_id = uploaded.data['id']
-        queued = ExtractionResult.objects.get(invoice_id=invoice_id)
-        assert queued.status == 'QUEUED'
-        extracted = extract_invoice(str(invoice_id), str(queued.id))
-        assert extracted['status'] == 'COMPLETED'
+        extraction = ExtractionResult.objects.get(invoice_id=invoice_id)
+        assert extraction.provider == 'rules' and extraction.status == 'COMPLETED'
         invoice = Invoice.objects.get(id=invoice_id)
+        assert invoice.status == Invoice.Status.REVIEW_REQUIRED
         assert invoice.invoice_number == 'WF-INV-1' and invoice.invoice_total == Decimal('118.00')
+        matched = client.post(f'/api/v1/invoices/{invoice_id}/confirm-extraction/', {}, format='json', **headers)
+        assert matched.status_code == HTTPStatus.OK, matched.data
+        assert matched.data['match_result']['outcome'] == 'MATCHED', matched.data
+        assert MatchResult.objects.get(invoice=invoice).details['rule_run_id']
 
-        # The matching decision is represented by a persisted result so the test
-        # exercises the real approval and payment endpoints after extraction.
-        invoice.vendor = vendor
-        invoice.status = Invoice.Status.MATCHED
-        invoice.save(update_fields=['vendor', 'status'])
-        MatchResult.objects.create(tenant=tenant, invoice=invoice, run_number=1, outcome='MATCHED')
         submitted = client.post(
             f'/api/v1/invoices/{invoice_id}/submit-for-approval/',
             {},
@@ -346,6 +356,7 @@ def test_invoice_upload_extraction_approval_and_payment_workflow(tmp_path, monke
                 'paid_at': '2026-10-19',
                 'mode': 'BANK_TRANSFER',
                 'reference_number': 'WF-UTR-1',
+                'source_account': str(bank_account.pk),
                 'allocations': [{'invoice': str(invoice_id), 'amount': '118.00'}],
             },
             format='json',
@@ -354,7 +365,29 @@ def test_invoice_upload_extraction_approval_and_payment_workflow(tmp_path, monke
         assert paid.status_code == HTTPStatus.CREATED, paid.data
         invoice.refresh_from_db()
         assert invoice.payment_status == 'PAID'
-        assert Payment.objects.filter(tenant=tenant, allocations__invoice=invoice).count() == 1
+        payment = Payment.objects.get(tenant=tenant, allocations__invoice=invoice)
+        bank_url = '/api/v1/bank-reconciliation'
+        statement_upload = client.post(bank_url, {
+            'account_id': str(bank_account.pk),
+            'file': SimpleUploadedFile('statement.csv',
+                b'date,description,amount,reference\n2026-10-19,Workflow supplier,-118,WF-UTR-1\n'),
+        }, format='multipart', **headers)
+        assert statement_upload.status_code == HTTPStatus.CREATED, statement_upload.data
+        from phase3.models import BankStatement
+
+        bank_row = BankStatement.objects.get(pk=statement_upload.data['id']).transactions.get()
+        matched_bank = client.patch(bank_url, {
+            'action': 'match', 'transaction_id': str(bank_row.pk),
+            'target_type': 'VENDOR_PAYMENT', 'target_id': str(payment.pk),
+        }, format='json', **headers)
+        assert matched_bank.status_code == HTTPStatus.OK, matched_bank.data
+        reconciled = client.patch(bank_url, {
+            'action': 'reconcile', 'transaction_id': str(bank_row.pk),
+        }, format='json', **headers)
+        assert reconciled.status_code == HTTPStatus.OK, reconciled.data
+        assert reconciled.data['status'] == 'RECONCILED'
+        bank_row.refresh_from_db()
+        assert bank_row.payment_id == payment.pk
 
 
 @pytest.mark.django_db
@@ -437,6 +470,7 @@ def test_rule_driven_approval_requires_each_ordered_step():
         tenant=tenant,
         vendor=vendor,
         invoice_number='RULE-1',
+        taxable_total=Decimal('50'),
         invoice_total=Decimal('50'),
         status=Invoice.Status.MATCHED,
         uploaded_by=submitter,
@@ -559,7 +593,7 @@ def test_credit_note_cannot_reduce_payable_below_allocated_payment():
     )
     Membership.objects.create(tenant=tenant, user=creator, role='FINANCE')
     Membership.objects.create(tenant=tenant, user=approver, role='OWNER')
-    invoice = Invoice.objects.create(tenant=tenant, invoice_number='N-1', invoice_total=Decimal('100'))
+    invoice = Invoice.objects.create(tenant=tenant, invoice_number='N-1', taxable_total=100, invoice_total=100)
     payment = Payment.objects.create(tenant=tenant, amount=Decimal('80'), paid_at=date.today(), created_by=creator)
     PaymentAllocation.objects.create(tenant=tenant, payment=payment, invoice=invoice, amount=Decimal('80'))
     note = CreditDebitNote.objects.create(
@@ -595,16 +629,16 @@ def test_duplicate_invoice_file_stays_in_exception_review(tmp_path, monkeypatch)
     client = APIClient()
     client.force_authenticate(user=finance)
     monkeypatch.setattr('admin_console.services.has_feature', lambda tenant, feature: True)
-    monkeypatch.setattr('invoices.tasks.extract_invoice.delay', lambda *args, **kwargs: None)
+    monkeypatch.setattr('accounts.workspace_access.workspace_is_operational', lambda tenant: True)
     source = b'%PDF-1.4 duplicate invoice fixture'
 
-    with override_settings(EXTRACTION_PROVIDER='test-provider', MEDIA_ROOT=tmp_path):
+    with override_settings(INVOICE_EXTRACTION_PROVIDER='rules', MEDIA_ROOT=tmp_path):
         first = client.post('/api/v1/invoices/', {
             'file': SimpleUploadedFile('first.pdf', source, content_type='application/pdf'),
         }, format='multipart', HTTP_X_WORKSPACE=tenant.workspace_key)
         assert first.status_code == HTTPStatus.CREATED, first.data
         first_invoice = Invoice.objects.get(pk=first.data['id'])
-        assert first_invoice.status == Invoice.Status.EXTRACTING
+        assert first_invoice.status == Invoice.Status.EXTRACTION_FAILED
 
         duplicate = client.post('/api/v1/invoices/', {
             'file': SimpleUploadedFile('duplicate.pdf', source, content_type='application/pdf'),

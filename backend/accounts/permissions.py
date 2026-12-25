@@ -70,6 +70,7 @@ class HasTenantMembership(BasePermission):
             or path.startswith("/api/v1/purchase-orders")
             or path.startswith("/api/v1/grns")
             or path.startswith("/api/v1/reconciliation/")
+            or path.startswith("/api/v1/rule-reconciliation/")
             or (path.startswith(("/api/v1/warehouse/", "/api/v1/accounting/")) and method in SAFE_METHODS)
             or normalized_path == "/api/v1/warehouse/setup"
             or normalized_path == "/api/v1/warehouse/work" or normalized_path.startswith("/api/v1/warehouse/work/")
@@ -155,6 +156,13 @@ class HasTenantMembership(BasePermission):
             allowed = invoice_readers if method in SAFE_METHODS else finance
             if reconciliation_action in {'approve', 'reject', 'decision'} or path.rstrip('/').endswith('/decision'):
                 allowed = approvers
+        elif path.startswith('/api/v1/rule-reconciliation/'):
+            rule_action = path.rstrip('/').rsplit('/', 1)[-1]
+            allowed = invoice_readers if method in SAFE_METHODS else finance
+            if rule_action in {'approve', 'reject'}:
+                allowed = approvers
+            elif rule_action == 'resolve':
+                allowed = approvers | {Membership.Role.FINANCE}
         elif path.startswith('/api/v1/reports/') or path.startswith('/api/v1/audit-logs'):
             allowed = finance | {Membership.Role.AUDITOR} if method in SAFE_METHODS else finance
         elif path.startswith('/api/v1/purchase-orders'):

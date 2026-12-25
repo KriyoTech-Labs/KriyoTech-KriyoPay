@@ -1,3 +1,5 @@
+from calendar import monthrange
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
@@ -31,8 +33,6 @@ def enforce_invoice_quota(tenant):
         # This parent-row lock serializes all invoice creation paths, including intake workers.
         locked_tenant = Tenant.objects.select_for_update().get(pk=tenant.pk)
         limit = current_invoice_limit(locked_tenant)
-        if limit is None:
-            return
         today = timezone.localdate()
         start = today.replace(day=1)
         usage = (
@@ -41,7 +41,20 @@ def enforce_invoice_quota(tenant):
             .first()
         )
         used = usage.used_count if usage else 0
-        if used >= limit:
+        if limit is not None and used >= limit:
             raise PermissionDenied(
                 'Your monthly invoice limit has been reached. Contact your administrator to upgrade or request a temporary limit extension.'
             )
+        if usage is None:
+            TenantUsage.objects.create(
+                tenant=locked_tenant,
+                period_start=start,
+                period_end=today.replace(day=monthrange(today.year, today.month)[1]),
+                metric=USAGE_METRIC,
+                used_count=1,
+                limit_value=limit,
+            )
+        else:
+            usage.used_count = used + 1
+            usage.limit_value = limit
+            usage.save(update_fields=['used_count', 'limit_value', 'updated_at'])

@@ -15,7 +15,8 @@ from accounts.models import Membership
 from audit.models import AuditLog
 from invoices.models import ExtractionResult, Invoice, InvoiceLine
 from notifications.models import Notification, NotificationPreference
-from vendors.services import TransientExtractionError, get_extraction_provider
+from vendors.services import TransientExtractionError
+from .extraction import RuleExtractionError, extract_rule_invoice, invoice_extraction_provider
 
 
 def _clean_numeric_value(value):
@@ -228,18 +229,16 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             extraction = invoice.extractions.order_by('-created_at').first()
             if not extraction:
                 extraction = ExtractionResult.objects.create(
-                    tenant=invoice.tenant, invoice=invoice, status='QUEUED', provider=settings.EXTRACTION_PROVIDER
+                    tenant=invoice.tenant, invoice=invoice, status='QUEUED', provider=invoice_extraction_provider()
                 )
         if extraction.status != 'QUEUED':
             return {'status': extraction.status, 'duplicate_delivery': True}
         latest = invoice.extractions.order_by('-created_at').values_list('id', flat=True).first()
         if latest != extraction.id or invoice.status not in {Invoice.Status.UPLOADED, Invoice.Status.EXTRACTING}:
             return {'status': 'IGNORED'}
-        from admin_console.services import has_feature
-
-        if not has_feature(invoice.tenant, 'ai_extraction'):
+        if extraction.provider != 'rules' or invoice_extraction_provider() != 'rules':
             extraction.status = 'FAILED'
-            extraction.output = {'warnings': ['Automatic extraction access is disabled for this company.']}
+            extraction.output = {'warnings': ['This extraction provider is disabled. Retry using invoice rules or enter fields manually.']}
             extraction.save(update_fields=['status', 'output', 'updated_at'])
             invoice.status = Invoice.Status.REVIEW_REQUIRED
             invoice.save(update_fields=['status', 'updated_at'])
@@ -254,7 +253,7 @@ def extract_invoice(self, invoice_id, extraction_id=None):
     try:
         if invoice.document.tenant_id != invoice.tenant_id:
             raise RuntimeError('Source document does not belong to the invoice workspace.')
-        output = get_extraction_provider().extract(invoice.document)
+        output = extract_rule_invoice(invoice.document)
         with transaction.atomic():
             invoice = Invoice.objects.select_for_update().get(id=invoice_id)
             extraction = ExtractionResult.objects.select_for_update().get(id=extraction.id)
@@ -265,6 +264,8 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             ):
                 return {'status': 'STALE_RESULT_IGNORED'}
             fields = output.get('fields', {})
+            printed_total = _decimal_amount(fields.get('printed_invoice_total'))
+            printed_taxable = _decimal_amount(fields.get('printed_taxable_total'))
             for field in (
                 'supplier_name',
                 'supplier_gstin',
@@ -282,8 +283,24 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                     setattr(invoice, field, parse_date(fields[field]) if fields[field] else None)
             for field in ('taxable_total', 'gst_total', 'tds_total', 'invoice_total'):
                 if field in fields:
-                    cleaned_value = _clean_numeric_value(fields[field])
-                    setattr(invoice, field, cleaned_value if cleaned_value is not None else 0)
+                    cleaned_value = _decimal_amount(fields[field])
+                    setattr(invoice, field, cleaned_value if cleaned_value is not None else Decimal('0'))
+            if extraction.provider == 'rules':
+                calculated = (
+                    Decimal(str(invoice.taxable_total)) + Decimal(str(invoice.gst_total)) - Decimal(str(invoice.tds_total))
+                )
+                if abs(calculated - Decimal(str(invoice.invoice_total))) > Decimal('0.02'):
+                    output.setdefault('warnings', []).append(
+                        f'Printed total {invoice.invoice_total} differs from taxable + GST - TDS ({calculated}). '
+                        'The review form shows the calculated total. Check it against the source document.'
+                    )
+                    invoice.invoice_total = calculated
+                    output['totals_review_version'] = invoice.version
+            if any(
+                printed is not None and abs(printed - current) > Decimal('0.02')
+                for printed, current in ((printed_total, invoice.invoice_total), (printed_taxable, invoice.taxable_total))
+            ):
+                output['totals_review_version'] = invoice.version
             invoice.save()
             def _infer_gst_breakdown(line, invoice_gst_total=None, all_line_gst_amounts=None):
                 """Infer CGST/SGST/IGST from combined GST fields for Indian invoices."""
@@ -363,7 +380,6 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                         f'₹{calculated_line_total:.2f}; review the source invoice before approval.'
                     )
             if extraction:
-                extraction.provider = settings.EXTRACTION_PROVIDER
                 extraction.output = output
                 extraction.confidence = output.get('confidence', {})
                 extraction.status = 'COMPLETED'
@@ -375,7 +391,7 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                 ExtractionResult.objects.create(
                     tenant=invoice.tenant,
                     invoice=invoice,
-                    provider=settings.EXTRACTION_PROVIDER,
+                    provider=invoice_extraction_provider(),
                     output=output,
                     confidence=output.get('confidence', {}),
                     status='COMPLETED',
@@ -384,14 +400,14 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             invoice.save(update_fields=['status', 'updated_at'])
             from invoices.automation import queue_invoice_workflow
 
-            queue_invoice_workflow(invoice)
+            # Rule extraction requires a human review before matching or approval.
             AuditLog.objects.create(
                 tenant=invoice.tenant,
                 actor=invoice.uploaded_by,
                 action='EXTRACTION_COMPLETED',
                 object_type='Invoice',
                 object_id=str(invoice.id),
-                metadata={'provider': settings.EXTRACTION_PROVIDER, 'workflow_queued': True},
+                metadata={'provider': extraction.provider, 'parser': output.get('provider'), 'workflow_queued': False},
             )
         return {'status': 'COMPLETED', 'invoice_id': str(invoice.id)}
     except Exception as error:
@@ -401,7 +417,7 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             'Invoice extraction failed: invoice_id=%s extraction_id=%s provider=%s error_type=%s',
             invoice_id,
             extraction_id or getattr(extraction, 'id', None),
-            settings.EXTRACTION_PROVIDER,
+            extraction.provider,
             type(error).__name__,
         )
         retry = False
@@ -418,6 +434,8 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             warning = (
                 'Extraction provider is temporarily unavailable. Retrying automatically.'
                 if retry
+                else str(error)
+                if isinstance(error, RuleExtractionError)
                 else 'Extraction could not be completed. Retry extraction or review the invoice manually.'
             )
             extraction.status = 'QUEUED' if retry else 'FAILED'

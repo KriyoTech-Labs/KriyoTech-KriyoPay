@@ -232,6 +232,8 @@ urlpatterns = [
     
     # Intelligent reconciliation engine (additive, tenant scoped)
     path('api/v1/reconciliation/', include('reconciliation.urls')),
+    # Deterministic rule-based invoice reconciliation (no AI/ML)
+    path('api/v1/rule-reconciliation/', include('rule_reconciliation.urls')),
     # Legacy API v1
     path('api/v1/admin/', include('admin_console.urls')),
     path('api/v1/admin/settlements/', include(platform_patterns)),

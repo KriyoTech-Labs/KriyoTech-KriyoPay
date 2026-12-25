@@ -1171,8 +1171,8 @@ function BillingAssistant({ tripId }: { tripId: string }) {
             <Box sx={{ display: "grid", gap: 0.75 }}>
               <Typography sx={muted}>
                 {t(
-                  source === "nvidia"
-                    ? "AI-generated draft. Review and edit before sharing."
+                  source === "rules"
+                    ? "Rule-generated draft. Review and edit before sharing."
                     : "Template draft. Review and edit before sharing.",
                 )}
               </Typography>

@@ -61,7 +61,7 @@ test("moves from the attention queue to a billing explanation, editable follow-u
     `${path}/assistant`,
     {
       draft: `Billing follow-up for TRIP-104\n\n${nextStep}`,
-      source: "nvidia",
+      source: "rules",
     },
     { method: "POST" },
   );

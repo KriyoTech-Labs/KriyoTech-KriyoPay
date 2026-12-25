@@ -3,7 +3,8 @@ param(
     [string] $FrontendMode = "Development",
     [ValidateRange(1024, 65525)]
     [int] $BackendPort = 8002,
-    [switch] $WebOnly
+    [switch] $WebOnly,
+    [switch] $WithRedis
 )
 
 $ErrorActionPreference = "Stop"
@@ -95,38 +96,44 @@ if (-not (Test-Path -LiteralPath $frontendEnvPath) -or [IO.File]::ReadAllText($f
     [IO.File]::WriteAllText($frontendEnvPath, $frontendEnvText, [Text.UTF8Encoding]::new($false))
 }
 
-if (-not $WebOnly -and -not (Test-LocalPort 6379)) {
+if ($WithRedis -and -not (Test-LocalPort 6379)) {
     $docker = Get-Command docker.exe -ErrorAction SilentlyContinue
-    if (-not $docker) { throw "Redis is not listening on port 6379 and Docker CLI was not found. Start Redis locally, then run this script again." }
-
-    if (-not (Test-DockerEngine)) {
-        $desktopExe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
-        if (Test-Path $desktopExe) {
-            if (-not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
-                Start-Process -FilePath $desktopExe -WindowStyle Hidden | Out-Null
+    if (-not $docker) { Write-Warning "Redis is not listening on port 6379 and Docker CLI was not found. Continuing without Redis (rule-based extraction only)." }
+    else {
+        if (-not (Test-DockerEngine)) {
+            $desktopExe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+            if (Test-Path $desktopExe) {
+                if (-not (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue)) {
+                    Start-Process -FilePath $desktopExe -WindowStyle Hidden | Out-Null
+                }
+                $deadline = (Get-Date).AddSeconds(60)
+                while ((Get-Date) -lt $deadline -and -not (Test-DockerEngine)) { Start-Sleep -Seconds 2 }
             }
-            $deadline = (Get-Date).AddSeconds(60)
-            while ((Get-Date) -lt $deadline -and -not (Test-DockerEngine)) { Start-Sleep -Seconds 2 }
+        }
+        if (-not (Test-DockerEngine)) { Write-Warning "Docker Desktop is not ready. Continuing without Redis (rule-based extraction only)." }
+        else {
+            $containerId = docker ps -a --filter "name=^/kriyopay-redis$" --format "{{.ID}}"
+            if ($LASTEXITCODE -ne 0) { Write-Warning "Could not query Docker containers. Continuing without Redis." }
+            elseif ($containerId) {
+                $running = docker inspect --format "{{.State.Running}}" kriyopay-redis
+                if ($running -ne "true") {
+                    docker start kriyopay-redis | Out-Null
+                    if ($LASTEXITCODE -ne 0) { Write-Warning "Could not start the existing Redis container. Continuing without Redis." }
+                }
+            } else {
+                docker run -d --name kriyopay-redis --restart unless-stopped -p 6379:6379 -v kriyopay-redis-data:/data redis:latest redis-server --appendonly yes | Out-Null
+                if ($LASTEXITCODE -ne 0) { Write-Warning "Could not start the Redis container. Continuing without Redis." }
+            }
+
+            $deadline = (Get-Date).AddSeconds(30)
+            while ((Get-Date) -lt $deadline -and -not (Test-LocalPort 6379)) { Start-Sleep -Milliseconds 500 }
+            if (-not (Test-LocalPort 6379)) { Write-Warning "Redis container started but port 6379 did not become reachable. Continuing without Redis." }
         }
     }
-    if (-not (Test-DockerEngine)) { throw "Docker Desktop is not ready. Open Docker Desktop, wait for it to start, and rerun .\start-dev.ps1." }
 
-    $containerId = docker ps -a --filter "name=^/kriyopay-redis$" --format "{{.ID}}"
-    if ($LASTEXITCODE -ne 0) { throw "Could not query Docker containers." }
-    if ($containerId) {
-        $running = docker inspect --format "{{.State.Running}}" kriyopay-redis
-        if ($running -ne "true") {
-            docker start kriyopay-redis | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "Could not start the existing Redis container." }
-        }
-    } else {
-        docker run -d --name kriyopay-redis --restart unless-stopped -p 6379:6379 -v kriyopay-redis-data:/data redis:latest redis-server --appendonly yes | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not start the Redis container." }
+    if (-not (Test-LocalPort 6379)) {
+        Write-Warning "Redis is unavailable. Celery worker and beat will be skipped. Invoice extraction will use the rule-based (synchronous) provider."
     }
-
-    $deadline = (Get-Date).AddSeconds(30)
-    while ((Get-Date) -lt $deadline -and -not (Test-LocalPort 6379)) { Start-Sleep -Milliseconds 500 }
-    if (-not (Test-LocalPort 6379)) { throw "Redis container started but port 6379 did not become reachable." }
 }
 
 $state = [pscustomobject]@{ processes = @() }
@@ -176,7 +183,7 @@ if (-not (Test-LocalPort $BackendPort)) {
     Write-Host "KriyoConnect API identity verified on port $BackendPort."
 }
 
-if (-not $WebOnly) {
+if (-not $WebOnly -and (Test-LocalPort 6379)) {
     $existingWorker = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         $_.Name -in @("python.exe", "pythonw.exe") -and $_.CommandLine -match "celery.*worker" -and $_.CommandLine -like "*$backendDir*"
     } | Select-Object -First 1
@@ -194,6 +201,9 @@ if (-not $WebOnly) {
     } else {
         Start-DevProcess "celery-beat" $pythonExe @("-m", "celery", "-A", "config", "beat", "-l", "info") $backendDir
     }
+}
+elseif (-not $WebOnly) {
+    Write-Host "Skipping Celery worker and beat (Redis is not available on port 6379). Rule-based invoice extraction runs synchronously without a broker."
 }
 
 Start-DevProcess "system-health-monitor" $pythonExe @("manage.py", "monitor_system_health", "--api-url", "http://127.0.0.1:$BackendPort/api/v1/health/live") $backendDir
@@ -242,9 +252,12 @@ Write-Host "KriyoConnect development services are starting."
 Write-Host "Frontend: http://localhost:$frontendPort"
 Write-Host "Web API:  http://localhost:$frontendPort/api/v1"
 Write-Host "Django:   http://127.0.0.1:$BackendPort"
-if (-not $WebOnly) {
+if ($WithRedis -and (Test-LocalPort 6379)) {
     Write-Host "Redis:    localhost:6379"
     Write-Host "Celery Beat checks Fleet follow-ups hourly and prepares prior-month salary drafts on the first day of each month."
 }
+elseif (-not $WebOnly) {
+    Write-Host "Redis:    not available (rule-based extraction only; Celery skipped)"
+}
 Write-Host "Logs:     $logDir"
-Write-Host "Stop app processes with .\stop-dev.ps1 (Redis stays available)."
+Write-Host "Stop app processes with .\stop-dev.ps1"

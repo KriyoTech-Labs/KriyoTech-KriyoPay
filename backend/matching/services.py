@@ -26,6 +26,19 @@ BLOCKING = {
 
 @transaction.atomic
 def run_matching(invoice: Invoice, actor=None):
+    """Run the invoice rules through the existing matching entry point."""
+    from invoices.policies import ensure_invoice_editable
+    from rule_reconciliation.services import run_reconciliation
+
+    locked = Invoice.objects.select_for_update().get(pk=invoice.pk, tenant_id=invoice.tenant_id)
+    ensure_invoice_editable(locked)
+    _reconciliation, run = run_reconciliation(locked, actor=actor)
+    invoice.refresh_from_db()
+    return MatchResult.objects.get(tenant=invoice.tenant, invoice=invoice, details__rule_run_id=str(run.pk))
+
+
+@transaction.atomic
+def run_legacy_matching(invoice: Invoice, actor=None):
     from invoices.policies import ensure_invoice_editable
 
     locked = Invoice.objects.select_for_update().get(pk=invoice.pk, tenant_id=invoice.tenant_id)

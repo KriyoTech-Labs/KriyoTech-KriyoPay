@@ -455,6 +455,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={8}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         <Loader2 size={20} className="animate-spin mx-auto" />
@@ -464,6 +465,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={8}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         {t("No active E-Way Bills")}
@@ -475,22 +477,22 @@ export default function ComplianceDashboard() {
                         key={row.eway_bill_number}
                         className="border-t border-line"
                       >
-                        <UiTd className="px-4 py-3 font-mono text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-mono text-xs">
                           {row.eway_bill_number}
                         </UiTd>
-                        <UiTd className="px-4 py-3 font-medium">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-medium">
                           {row.lr_number}
                         </UiTd>
-                        <UiTd className="px-4 py-3 font-mono">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-mono">
                           {row.vehicle_number || "-"}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           {row.from_place} → {row.to_place}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           {new Date(row.valid_until).toLocaleString()}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           <UiSpan
                             className={
                               row.status === "EXPIRING"
@@ -503,10 +505,10 @@ export default function ComplianceDashboard() {
                             {formatHours(row.hours_remaining)}
                           </UiSpan>
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           <UiButton
                             className="p-1 text-slate-400 hover:text-forest"
                             title={t("View details")}
@@ -572,6 +574,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={7}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         <Loader2 size={20} className="animate-spin mx-auto" />
@@ -581,6 +584,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={7}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         {t("No E-Invoices generated yet")}
@@ -592,20 +596,20 @@ export default function ComplianceDashboard() {
                         key={row.invoice_number}
                         className="border-t border-line"
                       >
-                        <UiTd className="px-4 py-3 font-medium">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-medium">
                           {row.invoice_number}
                         </UiTd>
-                        <UiTd className="px-4 py-3 font-mono text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-mono text-xs">
                           {row.irn}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">{row.ack_no}</UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">{row.ack_no}</UiTd>
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           {new Date(row.ack_dt).toLocaleString()}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {row.qr_code && (
                             <UiButton
                               className="p-1 text-forest"
@@ -615,7 +619,7 @@ export default function ComplianceDashboard() {
                             </UiButton>
                           )}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           <UiButton
                             className="p-1 text-slate-400 hover:text-forest"
                             title={t("View details")}
@@ -719,6 +723,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={7}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         <Loader2 size={20} className="animate-spin mx-auto" />
@@ -728,6 +733,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={7}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-emerald-600"
                       >
                         <CheckCircle size={20} className="mx-auto mb-1" />{" "}
@@ -737,23 +743,23 @@ export default function ComplianceDashboard() {
                   ) : (
                     gstr2bMismatches.map((row, i) => (
                       <UiTableRow key={i} className="border-t border-line">
-                        <UiTd className="px-4 py-3 font-mono text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-mono text-xs">
                           {row.supplier_gstin}
                         </UiTd>
-                        <UiTd className="px-4 py-3">{row.supplier_name}</UiTd>
-                        <UiTd className="px-4 py-3 font-medium">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">{row.supplier_name}</UiTd>
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-medium">
                           {row.invoice_number}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           {new Date(row.invoice_date).toLocaleDateString()}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           ₹{row.invoice_value.toLocaleString("en-IN")}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-rose-600 font-semibold">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-rose-600 font-semibold">
                           ₹{row.itc_at_risk.toLocaleString("en-IN")}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-xs text-slate-600">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-xs text-slate-600">
                           {row.reason}
                         </UiTd>
                       </UiTableRow>
@@ -817,6 +823,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={10}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         <Loader2 size={20} className="animate-spin mx-auto" />
@@ -826,6 +833,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={10}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         {t("No vehicles found")}
@@ -837,37 +845,37 @@ export default function ComplianceDashboard() {
                         key={row.vehicle_id}
                         className="border-t border-line"
                       >
-                        <UiTd className="px-4 py-3 font-mono text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-mono text-sm">
                           {row.registration_number}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-xs">
                           {row.vehicle_type}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.rc_status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.tax_status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.permit_status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.fitness_status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-xs">
                           {row.insurance_expiry
                             ? new Date(
                                 row.insurance_expiry,
                               ).toLocaleDateString()
                             : "-"}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-xs">
                           {row.puc_expiry
                             ? new Date(row.puc_expiry).toLocaleDateString()
                             : "-"}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {row.issues.length > 0 ? (
                             <StatusBadge
                               label={`${row.issues.length} issue(s)`}
@@ -882,7 +890,7 @@ export default function ComplianceDashboard() {
                             />
                           )}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           <UiButton
                             className="p-1 text-slate-400 hover:text-forest"
                             onClick={() =>
@@ -952,6 +960,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={8}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         <Loader2 size={20} className="animate-spin mx-auto" />
@@ -961,6 +970,7 @@ export default function ComplianceDashboard() {
                     <UiTableRow>
                       <UiTd
                         colSpan={8}
+                        sx={{ py: 8 }}
                         className="px-4 py-8 text-center text-slate-400"
                       >
                         {t("No drivers found")}
@@ -972,30 +982,30 @@ export default function ComplianceDashboard() {
                         key={row.driver_id}
                         className="border-t border-line"
                       >
-                        <UiTd className="px-4 py-3 font-medium">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-medium">
                           {row.driver_name}
                         </UiTd>
-                        <UiTd className="px-4 py-3 font-mono text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 font-mono text-xs">
                           {row.license_number}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.license_status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           {getStatusBadge(row.badge_status)}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           {new Date(row.expiry_date).toLocaleDateString()}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-sm">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-sm">
                           {row.badge_expiry
                             ? new Date(row.badge_expiry).toLocaleDateString()
                             : "N/A"}
                         </UiTd>
-                        <UiTd className="px-4 py-3 text-xs">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3 text-xs">
                           {row.vehicle_classes.join(", ")}
                         </UiTd>
-                        <UiTd className="px-4 py-3">
+                        <UiTd sx={{ py: 3 }} className="px-4 py-3">
                           <UiButton
                             className="p-1 text-slate-400 hover:text-forest"
                             onClick={() => verifyDriver(row.license_number)}

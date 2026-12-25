@@ -2,6 +2,7 @@
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from http import HTTPStatus
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -223,7 +224,9 @@ def test_payment_can_use_exported_invoice_but_not_another_company(workspace):
     inv = invoice(s, 'EXPORTED')
     assert s.client.post('/api/v1/payments', payment_payload(inv), format='json').status_code == HTTPStatus.CREATED
     foreign_vendor = Vendor.objects.create(tenant=s.other, name='Other supplier', approved=True)
-    foreign = Invoice.objects.create(tenant=s.other, vendor=foreign_vendor, status='PAYMENT_READY', invoice_total=100)
+    foreign = Invoice.objects.create(
+        tenant=s.other, vendor=foreign_vendor, status='PAYMENT_READY', taxable_total=100, invoice_total=100
+    )
     assert (
         s.client.post('/api/v1/payments', payment_payload(foreign), format='json').status_code == HTTPStatus.BAD_REQUEST
     )

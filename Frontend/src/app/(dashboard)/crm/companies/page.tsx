@@ -175,7 +175,7 @@ export default function CompaniesPage() {
             />
           </UiBox>
           <UiBox sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-            <UiButton variant="outlined" onClick={() => setFilters({ page: 1, page_size: 25 })}>
+            <UiButton variant="outlined" onClick={() => setFilters(prev => ({ ...prev, page: 1, page_size: 25 }))}>
               Clear All
             </UiButton>
           </UiBox>
@@ -207,14 +207,14 @@ export default function CompaniesPage() {
           <UiTableBody>
             {loading && (
               <UiTableRow>
-                <UiTd colSpan={8} style={{ textAlign: 'center', py: 4 }}>
+                <UiTd colSpan={8} sx={{ textAlign: 'center', py: 4 }}>
                   <UiText color="text.secondary">Loading companies…</UiText>
                 </UiTd>
               </UiTableRow>
             )}
             {!loading && companies.length === 0 && (
               <UiTableRow>
-                <UiTd colSpan={8} style={{ textAlign: 'center', py: 4 }}>
+                <UiTd colSpan={8} sx={{ textAlign: 'center', py: 4 }}>
                   <UiText color="text.secondary">No companies found</UiText>
                 </UiTd>
               </UiTableRow>
@@ -368,7 +368,11 @@ export default function CompaniesPage() {
           onClick={(e) => { if (e.target === e.currentTarget) { setShowCreateForm(false); setEditingCompany(null); } }}
         >
           <UiBox sx={{ width: '100%', maxWidth: 700, maxHeight: '90vh', overflow: 'auto', bg: 'background.paper', borderRadius: 2, p: 3 }}>
-            <UiForm onSubmit={editingCompany ? handleUpdate : handleCreate}>
+            <UiForm onSubmit={(e) => {
+              e.preventDefault();
+              const formData = {} as CompanyCreate;
+              editingCompany ? handleUpdate(formData as Partial<CompanyCreate>) : handleCreate(formData);
+            }}>
               <UiH3>{editingCompany ? 'Edit Company' : 'New Company'}</UiH3>
               <UiBox sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 2, mb: 2 }}>
                 <UiBox>

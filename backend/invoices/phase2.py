@@ -12,7 +12,7 @@ from audit.models import AuditLog
 from config.branch_scope import selected_branch_ids, scope_to_selected_branch
 from invoices.models import DuplicateCheck, Invoice
 from matching.models import MatchingSetting
-from payments.models import CreditDebitNote, Payment
+from payments.models import CreditDebitNote, Payment, PaymentAllocation
 from payments.serializers import CreditDebitNoteSerializer, PaymentSerializer
 from payments.services import allocated_total, invoice_net_payable, record_payment
 from vendors.models import Vendor, VendorAlias

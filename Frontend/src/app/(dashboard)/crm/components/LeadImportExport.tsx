@@ -168,7 +168,7 @@ Jane,Smith,Tech Inc,jane@tech.com,+1234567891,https://tech.com,Technology,Bangal
 
         {importError && !importLoading && (
           <UiAlert className="rose" sx={{ mt: 2 }}>
-            <XCircle size={16} sx={{ mr: 1 }} />
+            <XCircle size={16} />
             {importError}
           </UiAlert>
         )}
@@ -183,12 +183,12 @@ Jane,Smith,Tech Inc,jane@tech.com,+1234567891,https://tech.com,Technology,Bangal
             </UiBox>
             <UiBox sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               <UiBadge variant="success">
-                <CheckCircle size={14} sx={{ mr: 0.5 }} />
+                <CheckCircle size={14} />
                 {importResult.created} created
               </UiBadge>
               {importResult.errors.length > 0 && (
                 <UiBadge variant="warning">
-                  <AlertCircle size={14} sx={{ mr: 0.5 }} />
+                  <AlertCircle size={14} />
                   {importResult.errors.length} errors
                 </UiBadge>
               )}
@@ -227,11 +227,11 @@ Jane,Smith,Tech Inc,jane@tech.com,+1234567891,https://tech.com,Technology,Bangal
             startIcon={<Download size={16} />}
             onClick={handleExport}
             disabled={exportLoading}
-            fullWidth
+
           >
             {exportLoading ? (
               <>
-                <Loader2 size={16} className="animate-spin" sx={{ mr: 1 }} />
+                <Loader2 size={16} className="animate-spin" />
                 Exporting…
               </>
             ) : (

@@ -743,10 +743,10 @@ export default function AIAgentPage() {
                   <UiTableBody>
                     {executions.map(exec => (
                       <UiTableRow key={exec.id} hover>
-                        <UiTd>
+                        <UiTd sx={{ py: 8 }}>
                           <UiBox sx={{ px: 1.5, py: 0.5, border: '1px solid', borderColor: 'divider', borderRadius: 1, bg: 'background.default', fontSize: 12 }}>{exec.type}</UiBox>
                         </UiTd>
-                        <UiTd>
+                        <UiTd sx={{ py: 8 }}>
                           <UiBox
                             sx={{
                               px: 1.5,

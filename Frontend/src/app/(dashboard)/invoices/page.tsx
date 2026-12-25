@@ -299,6 +299,27 @@ function InvoiceRegister() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState<Invoice | null>(null);
+  const [ruleEvidence, setRuleEvidence] = useState<
+    { rule_code: string; status: string; message: string }[]
+  >([]);
+  const editingId = editing?.id;
+  useEffect(() => {
+    const controller = new AbortController();
+    setRuleEvidence([]);
+    if (editingId) {
+      apiFetch(`/invoices/${editingId}/matching-evidence/`, {
+        signal: controller.signal,
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setRuleEvidence(data?.last_run?.rule_results ?? []);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [editingId]);
   const [suppliers, setSuppliers] = useState<{ id: string; name: string }[]>(
     [],
   );
@@ -430,17 +451,16 @@ function InvoiceRegister() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error?.message || "Upload failed");
-      notice(
-        extractionEnabled
-          ? "Invoice uploaded. Extraction is queued."
-          : "Invoice uploaded. Review its fields manually.",
-        "success",
-      );
-      setMessage(
-        extractionEnabled
-          ? "Invoice uploaded. Automatic field extraction has been queued; you can review the result when it finishes."
-          : "Invoice uploaded. Automatic extraction is disabled; review the fields manually.",
-      );
+      const extractionFailed = data.status === "EXTRACTION_FAILED";
+      const uploadMessage = extractionFailed
+        ? "Invoice uploaded, but extraction failed. Open Review to enter fields or retry extraction."
+        : data.status === "EXTRACTING"
+          ? "Invoice uploaded. Extraction is in progress."
+          : extractionEnabled
+            ? "Invoice uploaded. Review the extracted fields before processing."
+            : "Invoice uploaded. Review its fields manually.";
+      notice(uploadMessage, extractionFailed ? "error" : "success");
+      setMessage(uploadMessage);
       if (page === 0) await load();
       else setPage(0);
       return true;
@@ -909,6 +929,9 @@ function InvoiceRegister() {
     )
       return [];
     const actions: { label: string; key: string; className?: string }[] = [];
+    if (invoice.status === "EXTRACTING" && extractionEnabled && invoice.document) {
+      actions.push({ label: "Retry extraction", key: "extract", className: "text-blue-700" });
+    }
     if (
       canEdit(invoice) &&
       [
@@ -1431,6 +1454,19 @@ function InvoiceRegister() {
               </Box>
               <InvoiceProgress status={editing.status} />
               <WorkflowFeedback message={message} />
+              {ruleEvidence.length > 0 && (
+                <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                    {t("Latest matching checks")}
+                  </Typography>
+                  {ruleEvidence.map((rule) => (
+                    <Stack key={rule.rule_code} direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+                      <Chip size="small" label={rule.status} color={rule.status === "PASS" ? "success" : rule.status === "FAIL" ? "error" : "warning"} />
+                      <Typography variant="body2">{rule.message || pretty(rule.rule_code)}</Typography>
+                    </Stack>
+                  ))}
+                </Paper>
+              )}
               {reviewWarnings.length > 0 && (
                 <Alert severity="warning" className="mt-4" role="alert">
                   <Box className="flex flex-wrap items-center justify-between gap-2">

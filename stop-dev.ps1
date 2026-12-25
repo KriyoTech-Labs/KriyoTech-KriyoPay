@@ -1,3 +1,7 @@
+param(
+    [switch] $WithRedis
+)
+
 $ErrorActionPreference = "Stop"
 $runtimeDir = Join-Path $PSScriptRoot ".dev-runtime"
 $statePath = Join-Path $runtimeDir "processes.json"
@@ -22,5 +26,25 @@ foreach ($record in @($state.processes)) {
     }
 }
 
+if ($WithRedis) {
+    $docker = Get-Command docker.exe -ErrorAction SilentlyContinue
+    if ($docker) {
+        $containerId = docker ps -q --filter "name=^/kriyopay-redis$" 2>$null
+        if ($containerId) {
+            docker stop kriyopay-redis | Out-Null
+            Write-Host "Stopped Redis container (kriyopay-redis)."
+        }
+        else {
+            Write-Host "Redis container (kriyopay-redis) is not running."
+        }
+    }
+    else {
+        Write-Warning "Docker CLI not found; could not stop Redis container."
+    }
+}
+else {
+    Write-Host "Redis container was left running."
+}
+
 Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
-Write-Host "Redis was left running so queued work and container data remain available."
+Write-Host "All KriyoConnect development processes have been stopped."

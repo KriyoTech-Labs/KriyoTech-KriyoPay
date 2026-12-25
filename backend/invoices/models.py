@@ -67,7 +67,7 @@ class Invoice(models.Model):
     gst_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     tds_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     invoice_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
-    uploaded_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    uploaded_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

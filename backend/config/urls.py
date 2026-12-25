@@ -120,6 +120,10 @@ urlpatterns = [
     path('api/v1/fleet/vehicles/', include('fleet_vehicles.urls')),
     path('api/v1/hr/', include('hr.urls')),
     path('api/v1/invoices/', include('invoices.urls')),  # Changed from api/v1/ to api/v1/invoices/
+    # Deterministic rule-based invoice reconciliation (no AI/ML)
+    path('api/v1/rule-reconciliation/', include('rule_reconciliation.urls')),
+    # Universal rule-based reconciliation engine (all document categories)
+    path('api/v1/reconciliation/', include('rule_reconciliation.universal_urls')),
     # KriyoConnect Integration API
     path('api/v1/kriyoconnect/integrations', KriyoConnectIntegrationViewSet.as_view({'get': 'list', 'post': 'create'}), name='kriyoconnect-integrations'),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>', KriyoConnectIntegrationViewSet.as_view({

@@ -99,6 +99,7 @@ export const UiBadge = forwardRef<
     />
   );
 });
+UiBadge.displayName = 'UiBadge';
 export const UiSkeleton = Skeleton;
 export const UiCard = Card;
 export const UiCardContent = CardContent;
@@ -688,8 +689,9 @@ export function UiTh({
 }
 export function UiTd({
   align,
+  sx,
   ...props
-}: React.TdHTMLAttributes<HTMLTableCellElement>) {
+}: React.TdHTMLAttributes<HTMLTableCellElement> & { sx?: object }) {
   return (
     <TableCell
       component="td"
