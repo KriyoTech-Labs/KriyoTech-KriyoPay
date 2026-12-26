@@ -200,6 +200,7 @@ urlpatterns = [
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-departments', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_departments'})),
     path('api/v1/kriyoconnect/integrations/<uuid:integration_id>/sync-designations', KriyoConnectIntegrationViewSet.as_view({'post': 'sync_designations'})),
     path("api/v1/sales/", include("sales_crm.urls")),
+    path("api/v1/healthcare/", include("healthcare.urls")),
     path("api/v1/fleet/", include("fleet.urls")),
     path("api/v1/warehouse/items", WarehouseItems.as_view()),
     path("api/v1/commercial/", include("commercial.urls")),

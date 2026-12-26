@@ -38,23 +38,10 @@ def _decimal_amount(value):
     if cleaned is None:
         return None
     try:
-        return Decimal(cleaned)
+        amount = Decimal(cleaned)
+        return amount if amount.is_finite() else None
     except (InvalidOperation, TypeError, ValueError):
         return None
-
-
-def _calculated_extracted_line_total(lines):
-    """Sum taxable values and GST once, preferring explicit GST components."""
-    total = Decimal('0.00')
-    for line in lines:
-        taxable_value = _decimal_amount(line.get('taxable_value')) or Decimal('0.00')
-        component_tax = sum(
-            (_decimal_amount(line.get(field)) or Decimal('0.00'))
-            for field in ('cgst_amount', 'sgst_amount', 'igst_amount')
-        )
-        tax = component_tax if component_tax else (_decimal_amount(line.get('gst_amount')) or Decimal('0.00'))
-        total += taxable_value + tax
-    return total.quantize(Decimal('0.01'))
 
 
 def _normalize_hsn_sac(value):
@@ -67,12 +54,10 @@ def _normalize_hsn_sac(value):
     # Handle scientific notation
     if 'E' in str_val.upper():
         try:
-            # Convert to int to remove scientific notation
-            num = float(str_val)
-            if num == int(num):
-                return str(int(num))
-            return str(num)
-        except (ValueError, OverflowError):
+            num = Decimal(str_val)
+            if num.is_finite() and 0 <= num.adjusted() <= 19 and num == num.to_integral_value():
+                return format(num, '.0f')
+        except InvalidOperation:
             return str_val
     return str_val
 
@@ -100,9 +85,10 @@ def _clean_line_data(line, allowed_fields):
         if key == 'hsn_sac':
             cleaned[key] = _normalize_hsn_sac(value)
         elif key in numeric_fields:
-            cleaned[key] = _clean_numeric_value(value)
+            cleaned[key] = _decimal_amount(value)
         else:
-            cleaned[key] = value
+            maximum = InvoiceLine._meta.get_field(key).max_length
+            cleaned[key] = str(value or '')[:maximum]
     return cleaned
 
 logger = logging.getLogger(__name__)
@@ -264,8 +250,6 @@ def extract_invoice(self, invoice_id, extraction_id=None):
             ):
                 return {'status': 'STALE_RESULT_IGNORED'}
             fields = output.get('fields', {})
-            printed_total = _decimal_amount(fields.get('printed_invoice_total'))
-            printed_taxable = _decimal_amount(fields.get('printed_taxable_total'))
             for field in (
                 'supplier_name',
                 'supplier_gstin',
@@ -277,66 +261,37 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                 'po_number',
             ):
                 if field in fields:
-                    setattr(invoice, field, fields[field] or '')
+                    maximum = Invoice._meta.get_field(field).max_length
+                    value = str(fields[field] or '')
+                    setattr(invoice, field, value[:maximum] if maximum else value)
             for field in ('invoice_date', 'due_date'):
                 if field in fields:
                     setattr(invoice, field, parse_date(fields[field]) if fields[field] else None)
-            for field in ('taxable_total', 'gst_total', 'tds_total', 'invoice_total'):
-                if field in fields:
-                    cleaned_value = _decimal_amount(fields[field])
-                    setattr(invoice, field, cleaned_value if cleaned_value is not None else Decimal('0'))
-            if extraction.provider == 'rules':
-                calculated = (
-                    Decimal(str(invoice.taxable_total)) + Decimal(str(invoice.gst_total)) - Decimal(str(invoice.tds_total))
+            for field in ('taxable_total', 'gst_total', 'tds_total'):
+                cleaned_value = _decimal_amount(fields.get(field))
+                if cleaned_value is not None:
+                    setattr(invoice, field, cleaned_value)
+            calculated = invoice.taxable_total + invoice.gst_total - invoice.tds_total
+            printed_payable = _decimal_amount(fields.get('printed_payable_total'))
+            printed_total = _decimal_amount(fields.get('printed_invoice_total', fields.get('invoice_total')))
+            warnings = output.setdefault('warnings', [])
+            if not isinstance(warnings, list):
+                warnings = output['warnings'] = []
+            # The persisted invoice total is the net payable. Keep the source
+            # amounts on the extraction, including a gross total before TDS.
+            printed = printed_payable if printed_payable is not None else printed_total
+            source_matches = printed is None or abs(printed - calculated) <= Decimal('0.02')
+            if printed_payable is None and printed_total is not None and fields.get('taxable_total') is not None:
+                source_matches = source_matches or abs(printed_total - (calculated + invoice.tds_total)) <= Decimal('0.02')
+            if not source_matches and not output.get('requires_totals_review'):
+                warnings.append(
+                    f'Printed total {printed} differs from the calculated net payable {calculated}. '
+                    'Review the source and the taxable value, GST and TDS before matching.'
                 )
-                if abs(calculated - Decimal(str(invoice.invoice_total))) > Decimal('0.02'):
-                    output.setdefault('warnings', []).append(
-                        f'Printed total {invoice.invoice_total} differs from taxable + GST - TDS ({calculated}). '
-                        'The review form shows the calculated total. Check it against the source document.'
-                    )
-                    invoice.invoice_total = calculated
-                    output['totals_review_version'] = invoice.version
-            if any(
-                printed is not None and abs(printed - current) > Decimal('0.02')
-                for printed, current in ((printed_total, invoice.invoice_total), (printed_taxable, invoice.taxable_total))
-            ):
+            if not source_matches or output.get('requires_totals_review'):
                 output['totals_review_version'] = invoice.version
+            invoice.invoice_total = calculated
             invoice.save()
-            def _infer_gst_breakdown(line, invoice_gst_total=None, all_line_gst_amounts=None):
-                """Infer CGST/SGST/IGST from combined GST fields for Indian invoices."""
-                cleaned = dict(line)
-                # If we have gst_rate/gst_amount but no cgst/sgst/igst, infer them
-                gst_rate = _clean_numeric_value(line.get('gst_rate'))
-                gst_amount = _clean_numeric_value(line.get('gst_amount'))
-                has_cgst = line.get('cgst_rate') or line.get('cgst_amount')
-                has_sgst = line.get('sgst_rate') or line.get('sgst_amount')
-                has_igst = line.get('igst_rate') or line.get('igst_amount')
-
-                if gst_rate is not None and gst_amount is not None and not (has_cgst or has_sgst or has_igst):
-                    # Use header GST total to determine if line gst_amount is total or per-component
-                    if invoice_gst_total is not None:
-                        header_gst = _clean_numeric_value(invoice_gst_total)
-                        if header_gst is not None and float(gst_amount) > 0:
-                            sum_line_gst = sum(float(_clean_numeric_value(l.get('gst_amount')) or 0) for l in all_line_gst_amounts) if all_line_gst_amounts else float(gst_amount)
-                            ratio = float(header_gst) / sum_line_gst if sum_line_gst > 0 else 0
-
-                            if 0.9 <= ratio <= 1.1:
-                                # Header GST ≈ sum of line GST amounts → line gst_rate is TOTAL rate
-                                # Cannot auto-split without knowing intra/inter state
-                                # Leave cgst/sgst/igst blank for user to fill during review
-                                pass
-                            elif 1.8 <= ratio <= 2.2:
-                                # Header GST ≈ 2x sum of line GST → line gst_amount is PER-COMPONENT
-                                # This means line shows CGST or SGST only, duplicate for both
-                                cleaned['cgst_rate'] = gst_rate
-                                cleaned['cgst_amount'] = gst_amount
-                                cleaned['sgst_rate'] = gst_rate
-                                cleaned['sgst_amount'] = gst_amount
-                                return cleaned
-                    # Default: leave cgst/sgst/igst blank - user will fill during review
-                    # Don't guess the split
-                return cleaned
-
             extracted_lines = output.get('lines', [])
             if extracted_lines:
                 invoice.lines.all().delete()
@@ -358,26 +313,13 @@ def extract_invoice(self, invoice_id, extraction_id=None):
                     'igst_amount',
                     'tds_amount',
                 }
-                invoice_gst_total = output.get('fields', {}).get('gst_total')
                 for line_no, line in enumerate(extracted_lines, 1):
-                    inferred_line = _infer_gst_breakdown(line, invoice_gst_total, extracted_lines)
-                    cleaned_line = _clean_line_data(inferred_line, allowed_line_fields)
+                    cleaned_line = _clean_line_data(line, allowed_line_fields)
                     InvoiceLine.objects.create(
                         tenant=invoice.tenant,
                         invoice=invoice,
                         line_no=line_no,
                         **{key: value for key, value in cleaned_line.items() if value is not None},
-                    )
-                printed_invoice_total = _decimal_amount(fields.get('invoice_total'))
-                calculated_line_total = _calculated_extracted_line_total(extracted_lines)
-                if printed_invoice_total is not None and abs(printed_invoice_total - calculated_line_total) > Decimal('0.01'):
-                    warnings = output.setdefault('warnings', [])
-                    if not isinstance(warnings, list):
-                        warnings = output['warnings'] = []
-                    warnings.append(
-                        'Printed invoice total '
-                        f'₹{printed_invoice_total:.2f} differs from the calculated line total '
-                        f'₹{calculated_line_total:.2f}; review the source invoice before approval.'
                     )
             if extraction:
                 extraction.output = output

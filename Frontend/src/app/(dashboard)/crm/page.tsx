@@ -1,207 +1,335 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Button, Skeleton } from "@mui/material";
 import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Clock3,
-  ContactRound,
-  Plus,
-  Target,
-  TrendingUp,
-  Trophy,
-  Users,
+  Activity as ActivityIcon, ArrowRight, ArrowUpRight, Building2, CalendarDays,
+  ChartNoAxesCombined, Clock3, ContactRound, Plus, Target, Trophy, UsersRound,
 } from "lucide-react";
 import {
-  UiAlert,
-  UiBox,
-  UiGrid,
-  UiGridItem,
-  UiH1,
-  UiInput,
-  UiSelect,
-  UiSkeleton,
-  UiTab,
-  UiTabList,
-  UiTabPanel,
-  UiTabs,
-  UiText,
-} from "@/components/product-ui";
-import {
-  DashboardMetrics,
-  dashboardApi,
-  leadsApi,
-  opportunitiesApi,
-} from "@/lib/crm-api";
-import { MainCard } from "@/mantis";
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from "recharts";
+import { UiTab, UiTabList, UiTabPanel, UiTabs } from "@/components/product-ui";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { activitiesApi, dashboardApi, pipelinesApi, tasksApi, type DashboardScope } from "@/lib/crm-api";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
 import { FunnelChart } from "./components/FunnelChart";
-import { LeadsChart } from "./components/LeadsChart";
-import { MetricCard } from "./components/MetricCard";
 import { PerformanceChart } from "./components/PerformanceChart";
 import { PipelineChart } from "./components/PipelineChart";
-import { RecentActivity } from "./components/RecentActivity";
 import { SourcesChart } from "./components/SourcesChart";
+import styles from "./dashboard.module.css";
 
-const DATE_RANGES = [
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-  { value: "180", label: "Last 6 months" },
-  { value: "365", label: "Last year" },
-  { value: "custom", label: "Custom range" },
+const periods = [
+  { days: 7, label: "Last 7 days" },
+  { days: 30, label: "Last 30 days" },
+  { days: 90, label: "Last 90 days" },
+  { days: 180, label: "Last 6 months" },
+  { days: 365, label: "Last year" },
 ];
 
-const formatCurrency = (value?: string | null) =>
-  `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+const shortcuts = [
+  { href: "/crm/leads", label: "Lead register", icon: UsersRound },
+  { href: "/crm/companies", label: "Companies", icon: Building2 },
+  { href: "/crm/contacts", label: "Contacts", icon: ContactRound },
+  { href: "/crm/reports", label: "Reports & analytics", icon: ChartNoAxesCombined },
+];
 
-export default function SalesDashboardPage() {
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [dateRange, setDateRange] = useState("30");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
-  const [ownerFilter, setOwnerFilter] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("");
-  const [industryFilter, setIndustryFilter] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "leads" | "pipeline" | "revenue" | "activity">("overview");
-  const [owners, setOwners] = useState<Array<{ id: string; name: string }>>([]);
-  const [sources, setSources] = useState<string[]>([]);
-  const [industries, setIndustries] = useState<string[]>([]);
+const currency = new Intl.NumberFormat("en-IN", {
+  style: "currency", currency: "INR", maximumFractionDigits: 0,
+});
+const number = new Intl.NumberFormat("en-IN");
+const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
+const chartDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+const crmDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", dateStyle: "short" });
+const formatChartDate = (date: string) => chartDate.format(new Date(`${date}T00:00:00Z`));
+
+type Metrics = Awaited<ReturnType<typeof dashboardApi.metrics>>;
+type Funnel = Awaited<ReturnType<typeof dashboardApi.funnel>>;
+type Trend = Awaited<ReturnType<typeof dashboardApi.timeseries>>;
+type Activity = Awaited<ReturnType<typeof activitiesApi.list>>["results"][number];
+
+function DataMessage({ loading, failed, empty }: { loading: boolean; failed: boolean; empty: string }) {
+  return loading
+    ? <Skeleton variant="rounded" height={96} aria-label="Loading sales data" />
+    : <p className={styles.message}>{failed ? "Could not load this data." : empty}</p>;
+}
+
+function SalesTrend({ mode = "leads" }: { mode?: "leads" | "revenue" }) {
+  const [days, setDays] = useState(30);
+  const [result, setResult] = useState<{ days: number; trend: Trend | null }>();
+  const gradient = useId();
+  const loading = result?.days !== days;
+  const trend = loading ? undefined : result.trend;
+  const revenue = mode === "revenue";
 
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError("");
-    dashboardApi
-      .metrics()
-      .then((data) => alive && setMetrics(data))
-      .catch((reason: unknown) => alive && setError(reason instanceof Error ? reason.message : "Failed to load dashboard"))
-      .finally(() => alive && setLoading(false));
-    return () => { alive = false; };
-  }, [dateRange, customStart, customEnd, ownerFilter, sourceFilter, industryFilter]);
-
-  useEffect(() => {
-    let alive = true;
-    Promise.all([leadsApi.list({ page_size: 1000 }), opportunitiesApi.list({ page_size: 1000 })])
-      .then(([leadsRes, oppsRes]) => {
-        if (!alive) return;
-        const ownerSet = new Set<string>();
-        const sourceSet = new Set<string>();
-        const industrySet = new Set<string>();
-        leadsRes.results.forEach((lead) => {
-          if (lead.owner_name) ownerSet.add(lead.owner_name);
-          if (lead.source) sourceSet.add(lead.source);
-          if (lead.industry) industrySet.add(lead.industry);
-        });
-        oppsRes.results.forEach((opportunity) => opportunity.owner_name && ownerSet.add(opportunity.owner_name));
-        setOwners(Array.from(ownerSet).sort().map((name) => ({ id: name, name })));
-        setSources(Array.from(sourceSet).sort());
-        setIndustries(Array.from(industrySet).sort());
-      })
-      .catch((reason) => console.error("Failed to load CRM filter options:", reason));
-    return () => { alive = false; };
-  }, []);
-
-  const rangeDays = dateRange === "custom" ? undefined : Number(dateRange);
-  const metricCards = [
-    { title: "Total leads", value: metrics?.total_leads ?? 0, icon: Users, color: "primary" as const, trend: metrics ? `${metrics.new_leads} added recently` : undefined, trendUp: true },
-    { title: "Qualified leads", value: metrics?.qualified_leads ?? 0, icon: Target, color: "success" as const, trend: metrics ? `${Math.round((metrics.qualified_leads / (metrics.total_leads || 1)) * 100)}% of leads` : undefined, trendUp: true },
-    { title: "Open opportunities", value: metrics?.active_opportunities ?? 0, icon: BriefcaseBusiness, color: "info" as const, trend: metrics ? `${formatCurrency(metrics.pipeline_value)} pipeline` : undefined, trendUp: true },
-    { title: "Win rate", value: `${metrics?.conversion_rate ?? 0}%`, icon: TrendingUp, color: "warning" as const, trend: metrics ? `${metrics.won_deals} won · ${metrics.lost_deals} lost` : undefined, trendUp: (metrics?.won_deals ?? 0) >= (metrics?.lost_deals ?? 0) },
-    { title: "Deals won", value: metrics?.won_deals ?? 0, icon: Trophy, color: "success" as const, trend: metrics ? `${formatCurrency(metrics.avg_deal_size)} avg. deal` : undefined, trendUp: true },
-    { title: "Tasks due", value: metrics?.upcoming_tasks ?? 0, icon: Clock3, color: metrics && metrics.upcoming_tasks > 10 ? "error" as const : "primary" as const, trend: metrics && metrics.upcoming_tasks > 10 ? "Needs attention" : "On track", trendUp: !(metrics && metrics.upcoming_tasks > 10) },
-  ];
-
-  if (loading) {
-    return (
-      <UiBox className="crm-home min-h-screen w-full min-w-0 px-4 py-5 md:px-6 md:py-7">
-        <UiSkeleton variant="rectangular" height={94} sx={{ mb: 2, borderRadius: 2 }} />
-        <UiBox sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 1.5, mb: 2 }}>
-          {[...Array(6)].map((_, index) => <UiSkeleton key={index} variant="rectangular" height={132} sx={{ borderRadius: 2 }} />)}
-        </UiBox>
-        <UiSkeleton variant="rectangular" height={380} sx={{ borderRadius: 2 }} />
-      </UiBox>
+    let active = true;
+    dashboardApi.timeseries(days).then(
+      (trend) => { if (active) setResult({ days, trend }); },
+      () => { if (active) setResult({ days, trend: null }); },
     );
-  }
+    return () => { active = false; };
+  }, [days]);
+
+  const rows = revenue ? trend?.deals_won_over_time : trend?.leads_over_time;
+  const values = new Map(rows?.map((row) => [row.date, "revenue" in row ? Number(row.revenue) : row.count]));
+  const end = new Date(`${crmDate.format(new Date())}T00:00:00Z`).getTime();
+  const points = Array.from({ length: days }, (_, index) => {
+    const date = new Date(end - (days - 1 - index) * 86_400_000).toISOString().slice(0, 10);
+    return { date, value: values.get(date) ?? 0 };
+  });
+  const total = points.reduce((sum, point) => sum + point.value, 0);
+  const format = (value: number) => revenue ? currency.format(value) : number.format(value);
+  // Aggregate longer ranges by week so daily spikes remain legible on smaller screens.
+  const chartPoints = days <= 90 ? points : points.filter((_, index) => index % 7 === 0).map((point, index) => ({
+    date: point.date,
+    value: points.slice(index * 7, index * 7 + 7).reduce((sum, entry) => sum + entry.value, 0),
+  }));
 
   return (
-    <UiBox className="crm-home min-h-screen w-full min-w-0 px-4 py-5 md:px-6 md:py-7">
-      <UiBox className="mx-auto w-full min-w-0 max-w-[1600px]">
-        <Box sx={{ display: "flex", alignItems: { xs: "flex-start", md: "center" }, justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: 2.5 }}>
-          <Box>
-            <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 750, letterSpacing: ".12em" }}>KRIYO CONNECT · SALES</Typography>
-            <UiH1 sx={{ mt: .25, fontSize: { xs: "1.8rem", md: "2.1rem" }, fontWeight: 750, letterSpacing: "-.035em" }}>Sales overview</UiH1>
-            <UiText color="text.secondary" sx={{ mt: .45 }}>Track your pipeline, keep prospects moving, and spot the next opportunity.</UiText>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            <Button component={Link} href="/crm/opportunities" variant="outlined" endIcon={<ArrowRight size={16} />}>View pipeline</Button>
-            <Button component={Link} href="/crm/leads" variant="contained" startIcon={<Plus size={16} />}>Add lead</Button>
-          </Stack>
-        </Box>
+    <section className={styles.panel} aria-label={revenue ? "Won revenue trend" : "Lead trend"}>
+      <header className={styles.panelHeader}>
+        <div>
+          <h2>{revenue ? "Won revenue" : "Lead activity"}</h2>
+          <p>{revenue ? "Revenue from won deals" : "New leads created"}{days > 90 ? " · weekly totals" : ""}</p>
+        </div>
+        <label className={styles.period}>
+          <CalendarDays size={15} aria-hidden="true" />
+          <select aria-label={revenue ? "Revenue period" : "Lead activity period"} value={days} onChange={(event) => setDays(Number(event.target.value))}>
+            {periods.map((period) => <option key={period.days} value={period.days}>{period.label}</option>)}
+          </select>
+        </label>
+      </header>
+      <div className={styles.trendValue} aria-live="polite">{trend ? format(total) : "—"}</div>
+      <div className={styles.plot}>
+        {loading || !trend || total === 0 ? (
+          <DataMessage loading={loading} failed={trend === null} empty={revenue ? "No won revenue in this period." : "No new leads in this period."} />
+        ) : (
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <AreaChart data={chartPoints} margin={{ top: 10, right: 8, bottom: 0, left: 0 }} accessibilityLayer>
+              <defs>
+                <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#27865f" stopOpacity={0.25} />
+                  <stop offset="100%" stopColor="#27865f" stopOpacity={0.025} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="#e6eee8" strokeDasharray="4 4" />
+              <XAxis dataKey="date" tickFormatter={formatChartDate} tickLine={false} axisLine={false} tickMargin={10} minTickGap={28} tick={{ fontSize: 11, fill: "#52695e" }} />
+              <YAxis width={revenue ? 65 : 26} allowDecimals={false} tickLine={false} axisLine={false} tickFormatter={format} tick={{ fontSize: 11, fill: "#52695e" }} />
+              <Tooltip labelFormatter={(label) => formatChartDate(String(label))} formatter={(value) => format(Number(value))} />
+              <Area type="monotone" name={revenue ? "Won revenue" : "New leads"} dataKey="value" stroke="#17724e" strokeWidth={2.5} fill={`url(#${gradient})`} isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </section>
+  );
+}
 
-        <MainCard sx={{ mb: 2, borderRadius: 2 }} contentSX={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
-            <UiSelect value={dateRange} onChange={(event) => setDateRange(event.target.value)} options={DATE_RANGES} label="Period" style={{ minWidth: 170 }} />
-            {dateRange === "custom" && <>
-              <UiInput type="date" aria-label="Start date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} style={{ width: 155 }} />
-              <Typography variant="body2" color="text.secondary">to</Typography>
-              <UiInput type="date" aria-label="End date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} style={{ width: 155 }} />
-            </>}
-            <UiSelect value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)} options={owners.map((owner) => ({ value: owner.id, label: owner.name }))} placeholder="All owners" style={{ minWidth: 160 }} />
-            <UiSelect value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} options={sources.map((source) => ({ value: source, label: source }))} placeholder="All sources" style={{ minWidth: 155 }} />
-            <UiSelect value={industryFilter} onChange={(event) => setIndustryFilter(event.target.value)} options={industries.map((industry) => ({ value: industry, label: industry }))} placeholder="All industries" style={{ minWidth: 160 }} />
-            <Typography variant="caption" color="text.secondary" sx={{ ml: "auto", px: 1 }}>Pipeline {formatCurrency(metrics?.pipeline_value)}</Typography>
-          </Box>
-        </MainCard>
+function RecentSalesActivity({ activities, destination }: { activities: Activity[] | null | undefined; destination: boolean }) {
+  return (
+    <section className={styles.panel}>
+      <header className={styles.panelHeader}>
+        <div><h2>Recent activity</h2><p>Latest updates across your workspace</p></div>
+        {destination && <Link className={styles.textLink} href="/crm/activities">View all <ArrowRight size={14} /></Link>}
+      </header>
+      {activities?.length ? (
+        <ul className={styles.activityList}>
+          {activities.map((activity) => (
+            <li key={activity.id}>
+              <span className={styles.activityIcon}><ActivityIcon size={16} aria-hidden="true" /></span>
+              <div><strong>{activity.subject}</strong><span>{activity.kind.toLowerCase().replaceAll("_", " ")}</span></div>
+              <time dateTime={activity.created_at}>{shortDate.format(new Date(activity.created_at))}</time>
+            </li>
+          ))}
+        </ul>
+      ) : <DataMessage loading={activities === undefined} failed={activities === null} empty="No sales activity yet." />}
+    </section>
+  );
+}
 
-        {error && <UiAlert className="rose" sx={{ mb: 2 }}>{error}</UiAlert>}
+function UpcomingFollowUps() {
+  const [tasks, setTasks] = useState<Awaited<ReturnType<typeof tasksApi.upcoming>> | null>();
 
-        <UiGrid container spacing={1.5} sx={{ mb: 2.5 }}>
-          {metricCards.map((card) => <UiGridItem key={card.title} xs={12} sm={6} lg={4} xl={2}><MetricCard {...card} /></UiGridItem>)}
-        </UiGrid>
+  useEffect(() => {
+    let active = true;
+    tasksApi.upcoming().then(
+      (tasks) => { if (active) setTasks(tasks); },
+      () => { if (active) setTasks(null); },
+    );
+    return () => { active = false; };
+  }, []);
 
-        <UiTabs value={activeTab} onValueChange={setActiveTab} sx={{ mb: 2 }}>
-          <UiTabList>
+  return (
+    <section className={styles.panel}>
+      <header className={styles.panelHeader}><div><h2>Upcoming follow-ups</h2><p>Open tasks due in the next 7 days or already overdue</p></div></header>
+      {tasks?.length ? (
+        <ul className={styles.activityList}>
+          {tasks.map((task) => (
+            <li key={task.id}>
+              <span className={styles.activityIcon}><Clock3 size={16} aria-hidden="true" /></span>
+              <div><strong>{task.title}</strong><span>{task.priority.toLowerCase()} priority</span></div>
+              {task.due_at && <time dateTime={task.due_at}>{shortDate.format(new Date(task.due_at))}</time>}
+            </li>
+          ))}
+        </ul>
+      ) : <DataMessage loading={tasks === undefined} failed={tasks === null} empty="No upcoming follow-ups." />}
+    </section>
+  );
+}
+
+export default function SalesDashboardPage() {
+  const access = useContext(WorkspaceAccessContext);
+  const [metrics, setMetrics] = useState<Metrics | null>();
+  const [funnel, setFunnel] = useState<Funnel | null>();
+  const [activities, setActivities] = useState<Activity[] | null>();
+  const [retry, setRetry] = useState(0);
+  const [scope, setScope] = useState<DashboardScope>({});
+  const [draft, setDraft] = useState<DashboardScope>({});
+  const [owners, setOwners] = useState<Awaited<ReturnType<typeof dashboardApi.performance>>>([]);
+  const [pipelines, setPipelines] = useState<Awaited<ReturnType<typeof pipelinesApi.list>>>([]);
+  const canViewPipeline = canOpenWorkspacePage("/crm/opportunities", access);
+  const canAddLead = canOpenWorkspacePage("/crm/leads", access) && access?.role !== "AUDITOR" && access?.workspace_writable !== false;
+  const canViewActivity = canOpenWorkspacePage("/crm/activities", access);
+  const availableShortcuts = shortcuts.filter(({ href }) => canOpenWorkspacePage(href, access));
+
+  useEffect(() => {
+    let active = true;
+    dashboardApi.metrics(scope).then(
+      (metrics) => { if (active) setMetrics(metrics); },
+      () => { if (active) setMetrics(null); },
+    );
+    dashboardApi.funnel(scope).then(
+      (funnel) => { if (active) setFunnel(funnel); },
+      () => { if (active) setFunnel(null); },
+    );
+    activitiesApi.list({ page_size: 5 }).then(
+      ({ results }) => { if (active) setActivities(results); },
+      () => { if (active) setActivities(null); },
+    );
+    return () => { active = false; };
+  }, [retry, scope]);
+
+  useEffect(() => {
+    let active = true;
+    dashboardApi.performance().then((rows) => { if (active) setOwners(rows); }, () => {});
+    pipelinesApi.list().then((rows) => { if (active) setPipelines(rows); }, () => {});
+    return () => { active = false; };
+  }, []);
+
+  const cards = [
+    { title: "Total leads", value: metrics?.total_leads, detail: metrics && `${number.format(metrics.new_leads)} marked new`, icon: UsersRound, tone: "mint" },
+    { title: "Qualified leads", value: metrics?.qualified_leads, detail: metrics && `${metrics.total_leads ? Math.round(metrics.qualified_leads / metrics.total_leads * 100) : 0}% of all leads`, icon: Target, tone: "teal" },
+    { title: "Open opportunities", value: metrics?.active_opportunities, detail: metrics?.weighted_pipeline_value != null ? `${currency.format(Number(metrics.weighted_pipeline_value))} weighted` : null, icon: ChartNoAxesCombined, tone: "blue" },
+    { title: "Won deals", value: metrics?.won_deals, detail: metrics
+      ? `${number.format(metrics.lost_deals)} lost${metrics.avg_deal_size != null ? ` · ${currency.format(Number(metrics.avg_deal_size))} average win` : ""}`
+      : null, icon: Trophy, tone: "amber" },
+  ];
+
+  return (
+    <main className={styles.dashboard}>
+      <header className={styles.heading}>
+        <h1>Sales overview</h1>
+        <div className={styles.actions}>
+          {canViewPipeline && <Button component={Link} href="/crm/opportunities" variant="outlined" endIcon={<ArrowUpRight size={16} />}>View pipeline</Button>}
+          {canAddLead && <Button component={Link} href="/crm/leads?new=1" variant="contained" disableElevation startIcon={<Plus size={17} />}>Add lead</Button>}
+        </div>
+      </header>
+
+      {metrics === null && (
+        <Alert severity="error" action={<Button onClick={() => { setMetrics(undefined); setRetry((attempt) => attempt + 1); }}>Retry</Button>}>
+          Could not load sales metrics.
+        </Alert>
+      )}
+
+      <form className={styles.scope} aria-label="Snapshot filters" onSubmit={(event) => {
+        event.preventDefault();
+        setMetrics(undefined);
+        setFunnel(undefined);
+        setScope({ ...draft });
+      }}>
+        <label>Owner<select value={draft.owner || ""} onChange={(event) => setDraft({ ...draft, owner: event.target.value })}><option value="">All owners</option>{owners.map((owner) => <option key={owner.user_id} value={owner.user_id}>{owner.user_name}</option>)}</select></label>
+        <label>Deal pipeline<select value={draft.pipeline || ""} onChange={(event) => setDraft({ ...draft, pipeline: event.target.value })}><option value="">All pipelines</option>{pipelines.map((pipeline) => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}</select></label>
+        <label>Created from<input type="date" value={draft.start_date || ""} max={draft.end_date || undefined} onChange={(event) => setDraft({ ...draft, start_date: event.target.value })} /></label>
+        <label>Created to<input type="date" value={draft.end_date || ""} min={draft.start_date || undefined} onChange={(event) => setDraft({ ...draft, end_date: event.target.value })} /></label>
+        <Button type="submit" size="small" variant="outlined">Apply</Button>
+      </form>
+
+      <section className={styles.hero} aria-label="Sales snapshot">
+        <div className={styles.heroValue}>
+          <h2>Open pipeline value</h2>
+          <strong>{metrics ? currency.format(Number(metrics.pipeline_value)) : "—"}</strong>
+          <p>{metrics ? `${number.format(metrics.active_opportunities)} open opportunities` : "Across your workspace"}</p>
+        </div>
+        <dl className={styles.heroStats}>
+          <div><dt>Lead conversion</dt><dd>{metrics ? `${number.format(metrics.conversion_rate)}%` : "—"}</dd></div>
+          <div><dt>Won revenue</dt><dd>{metrics?.won_revenue != null ? currency.format(Number(metrics.won_revenue)) : "—"}</dd></div>
+          <div><dt>Overdue follow-ups</dt><dd>{metrics?.overdue_tasks != null ? number.format(metrics.overdue_tasks) : "—"}</dd></div>
+        </dl>
+      </section>
+
+      <section className={styles.metrics} aria-label="Workspace sales metrics">
+        {cards.map(({ title, value, detail, icon: Icon, tone }) => (
+          <div key={title} className={styles.metric}>
+            <span className={styles.metricIcon} data-tone={tone}><Icon size={19} aria-hidden="true" /></span>
+            <span className={styles.metricLabel}>{title}</span>
+            <strong className={styles.metricValue}>{value === undefined ? "—" : number.format(value)}</strong>
+            {detail && <span className={styles.metricDetail}>{detail}</span>}
+          </div>
+        ))}
+      </section>
+
+      <UiTabs defaultValue="overview">
+        <div className={styles.tabs}>
+          <UiTabList aria-label="Sales dashboard views">
             <UiTab value="overview">Overview</UiTab>
             <UiTab value="leads">Lead insights</UiTab>
             <UiTab value="pipeline">Pipeline</UiTab>
             <UiTab value="revenue">Revenue</UiTab>
             <UiTab value="activity">Activity</UiTab>
           </UiTabList>
-          <UiTabPanel value="overview">
-            <UiGrid container spacing={2}>
-              <UiGridItem xs={12} lg={8}><LeadsChart dateRange={rangeDays} owner={ownerFilter} /></UiGridItem>
-              <UiGridItem xs={12} lg={4}><FunnelChart dateRange={rangeDays} owner={ownerFilter} /></UiGridItem>
-              <UiGridItem xs={12} lg={8}><PipelineChart dateRange={rangeDays} owner={ownerFilter} /></UiGridItem>
-              <UiGridItem xs={12} lg={4}><SourcesChart dateRange={rangeDays} owner={ownerFilter} /></UiGridItem>
-              <UiGridItem xs={12} lg={7}><RecentActivity /></UiGridItem>
-              <UiGridItem xs={12} lg={5}>
-                <MainCard sx={{ height: "100%", borderRadius: 2 }} contentSX={{ p: 2.25 }}>
-                  <Typography variant="subtitle1" fontWeight={700}>Sales shortcuts</Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: .4, mb: 1.5 }}>Get to the records you work with every day.</Typography>
-                  {[
-                    { href: "/crm/leads", title: "Leads", detail: "Qualify new prospects", icon: Users },
-                    { href: "/crm/companies", title: "Companies", detail: "Grow key accounts", icon: BriefcaseBusiness },
-                    { href: "/crm/contacts", title: "Contacts", detail: "Know your people", icon: ContactRound },
-                    { href: "/crm/activities", title: "Activities", detail: "Manage follow-ups", icon: Clock3 },
-                  ].map(({ href, title, detail, icon: Icon }) => <Box component={Link} href={href} key={href} sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 1, py: 1.1, borderRadius: 1.5, color: "text.primary", textDecoration: "none", "&:hover": { bgcolor: "action.hover" } }}>
-                    <Box sx={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 1, bgcolor: "primary.light", color: "primary.dark" }}><Icon size={17} /></Box>
-                    <Box sx={{ flex: 1 }}><Typography variant="body2" fontWeight={650}>{title}</Typography><Typography variant="caption" color="text.secondary">{detail}</Typography></Box>
-                    <ArrowRight size={15} color="#87948b" />
-                  </Box>)}
-                </MainCard>
-              </UiGridItem>
-            </UiGrid>
-          </UiTabPanel>
-          <UiTabPanel value="leads"><UiGrid container spacing={2}><UiGridItem xs={12} lg={8}><LeadsChart dateRange={rangeDays} owner={ownerFilter} showDetails /></UiGridItem><UiGridItem xs={12} lg={4}><SourcesChart dateRange={rangeDays} owner={ownerFilter} /></UiGridItem><UiGridItem xs={12} lg={6}><FunnelChart dateRange={rangeDays} owner={ownerFilter} /></UiGridItem><UiGridItem xs={12} lg={6}><RecentActivity /></UiGridItem></UiGrid></UiTabPanel>
-          <UiTabPanel value="pipeline"><UiGrid container spacing={2}><UiGridItem xs={12} lg={8}><PipelineChart dateRange={rangeDays} owner={ownerFilter} showDetails /></UiGridItem><UiGridItem xs={12} lg={4}><RecentActivity type="opportunity" /></UiGridItem></UiGrid></UiTabPanel>
-          <UiTabPanel value="revenue"><UiGrid container spacing={2}><UiGridItem xs={12} lg={8}><PipelineChart dateRange={rangeDays} owner={ownerFilter} showRevenue /></UiGridItem><UiGridItem xs={12} lg={4}><PerformanceChart dateRange={rangeDays} /></UiGridItem></UiGrid></UiTabPanel>
-          <UiTabPanel value="activity"><UiGrid container spacing={2}><UiGridItem xs={12} lg={6}><RecentActivity type="task" /></UiGridItem><UiGridItem xs={12} lg={6}><RecentActivity type="communication" /></UiGridItem><UiGridItem xs={12}><PerformanceChart dateRange={rangeDays} /></UiGridItem></UiGrid></UiTabPanel>
-        </UiTabs>
-      </UiBox>
-    </UiBox>
+        </div>
+        <UiTabPanel value="overview">
+          <div className={styles.columns}>
+            <SalesTrend />
+            <section className={styles.panel}>
+              <header className={styles.panelHeader}><div><h2>Lead status</h2><p>Current distribution across your register</p></div></header>
+              {funnel?.[0]?.count ? (
+                <ul className={styles.statusList}>
+                  {funnel.slice(1).map(({ stage, count, rate }) => (
+                    <li key={stage}>
+                      <div><span>{stage}</span><strong>{number.format(count)}</strong></div>
+                      <div className={styles.track} aria-hidden="true"><span style={{ width: `${rate}%` }} /></div>
+                    </li>
+                  ))}
+                </ul>
+              ) : <DataMessage loading={funnel === undefined} failed={funnel === null} empty="No leads to break down yet." />}
+            </section>
+            <RecentSalesActivity activities={activities} destination={canViewActivity} />
+            {availableShortcuts.length > 0 && (
+              <nav className={styles.panel} aria-label="CRM shortcuts">
+                <header className={styles.panelHeader}><h2>Quick access</h2></header>
+                <div className={styles.shortcutList}>
+                  {availableShortcuts.map(({ href, label, icon: Icon }) => (
+                    <Link href={href} key={href}><Icon size={17} aria-hidden="true" />{label}<ArrowUpRight size={15} aria-hidden="true" /></Link>
+                  ))}
+                </div>
+              </nav>
+            )}
+          </div>
+        </UiTabPanel>
+        <UiTabPanel value="leads">
+          <div className={styles.columns}><SalesTrend /><SourcesChart /><FunnelChart /></div>
+        </UiTabPanel>
+        <UiTabPanel value="pipeline"><PipelineChart showDetails /></UiTabPanel>
+        <UiTabPanel value="revenue">
+          <div className={styles.columns}><SalesTrend mode="revenue" /><PerformanceChart /></div>
+        </UiTabPanel>
+        <UiTabPanel value="activity">
+          <div className={styles.columns}><RecentSalesActivity activities={activities} destination={canViewActivity} /><UpcomingFollowUps /></div>
+        </UiTabPanel>
+      </UiTabs>
+    </main>
   );
 }

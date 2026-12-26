@@ -37,6 +37,7 @@ def company_product_access(tenant_id, plan_id):
 
 
 PRODUCT_API_RULES = (
+    (r"/sales/.*", {KriyoProduct.CRM}, {KriyoProduct.CRM}),
     (r"/fleet/(?:ready-to-bill(?:/.*)?|ar/orders/[^/]+/draft)", {KriyoProduct.BILL}, {KriyoProduct.BILL}),
     (r"/fleet/(?:customer-invoices/collection-accounts|customer-invoices/[^/]+/collections|billing/collections(?:/.*)?)", {KriyoProduct.COLLECT}, {KriyoProduct.COLLECT}),
     (r"/fleet/(?:customer-invoices|billing/invoices)(?:/.*)?", {KriyoProduct.BILL, KriyoProduct.COLLECT}, {KriyoProduct.BILL}),

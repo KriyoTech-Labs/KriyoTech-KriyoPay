@@ -1,0 +1,3 @@
+source,source_id,department,service_date,kind,invoice_reference,expected,billed,collected,discount,discount_authorized,charge_group,tariff_reference,billing_line_id,claim_reference,refund_reference,receipt_reference,tariff_total,claim_expected,claim_paid,refund_authorized,refund_paid,receipt_total,claim_final
+demo-advanced,DEMO-FINDING-001,diagnostics,2026-11-12,LAB,DEMO-ADV-INV-001,100,100,80,0,false,demo-procedure-01,,POSTED-001,,,,,,,,,,
+demo-advanced,DEMO-FINDING-002,diagnostics,2026-11-12,LAB,DEMO-ADV-INV-002,100,100,80,0,false,demo-procedure-01,DEMO-TARIFF-01,POSTED-002,DEMO-CLAIM-01,DEMO-REFUND-01,DEMO-RECEIPT-01,120,100,80,0,5,70,true

@@ -111,6 +111,8 @@ type Invoice = {
   vendor?: string | null;
   invoice_date?: string;
   invoice_total: string;
+  gst_total?: string;
+  tds_total?: string;
   status: string;
   exception_codes?: string[];
   lines?: InvoiceLine[];
@@ -119,6 +121,7 @@ type Invoice = {
   extraction_status?: string;
   extraction_error?: string;
   extraction_warnings?: string[];
+  extraction_source_amounts?: Record<string, string>;
   automation?: { status?: string; message?: string; version?: number };
   financial_locked_at?: string | null;
   payment_status?: string;
@@ -734,11 +737,23 @@ function InvoiceRegister() {
     },
     { taxable: 0, cgst: 0, sgst: 0, igst: 0, unsplitGst: 0, tax: 0, tds: 0 },
   );
-  const calculatedInvoiceTotal = editingTotals.taxable + editingTotals.tax;
-  const netPayableAfterTds = calculatedInvoiceTotal - editingTotals.tds;
+  const headerGst = Number(editing?.gst_total) || 0;
+  const headerTds = Number(editing?.tds_total) || 0;
+  const reviewGst = editingTotals.tax || headerGst;
+  const reviewTds = editingTotals.tds || headerTds;
+  const sourceAmounts = editing?.extraction_source_amounts;
+  const printedAdjustments = [
+    ["discount_total", "Printed discount"],
+    ["freight_total", "Printed freight"],
+    ["other_charges_total", "Printed other charges"],
+    ["cess_total", "Printed cess"],
+    ["round_off", "Printed rounding"],
+  ].filter(([key]) => sourceAmounts?.[key] !== undefined);
+  const calculatedInvoiceTotal = Math.round((editingTotals.taxable + reviewGst) * 100) / 100;
+  const netPayableAfterTds = Math.round((calculatedInvoiceTotal - reviewTds) * 100) / 100;
   const invoiceTotalForComparison = Number(editing?.invoice_total) || 0;
   const invoiceTotalDifference =
-    invoiceTotalForComparison - calculatedInvoiceTotal;
+    invoiceTotalForComparison - netPayableAfterTds;
   const hasInvoiceTotalMismatch = Math.abs(invoiceTotalDifference) > 0.01;
   const hasGstComponentBreakdown =
     editingTotals.cgst > 0 || editingTotals.sgst > 0 || editingTotals.igst > 0;
@@ -772,15 +787,15 @@ function InvoiceRegister() {
       const diff = Math.abs(invoiceTotalDifference);
       moneyMismatches.push({
         id: "header-vs-lines",
-        label: t("Header invoice total vs calculated line total"),
+        label: t("Header invoice total vs calculated net payable"),
         leftLabel: t("Entered total"),
         leftValue: invoiceTotalForComparison,
         rightLabel: t("Calculated"),
-        rightValue: calculatedInvoiceTotal,
+        rightValue: netPayableAfterTds,
         diff,
       });
       reviewWarnings.push(
-        `${t("Invoice total")} (${money(invoiceTotalForComparison.toFixed(2))}) ${t("differs from calculated line total")} (${money(calculatedInvoiceTotal.toFixed(2))}). ${t("Money mismatch")}: ${money(diff.toFixed(2))}.`,
+        `${t("Invoice total")} (${money(invoiceTotalForComparison.toFixed(2))}) ${t("differs from calculated net payable")} (${money(netPayableAfterTds.toFixed(2))}). ${t("Money mismatch")}: ${money(diff.toFixed(2))}.`,
       );
     }
     editingLines.forEach((line, index) => {
@@ -861,7 +876,7 @@ function InvoiceRegister() {
     for (const warning of editing.extraction_warnings || []) {
       const text = String(warning || "").trim();
       if (!text) continue;
-      if (/(total|footer|conflict|mismatch|differs)/i.test(text)) {
+      if (/(invoice total|grand total|net payable|printed total.*tax|footer)/i.test(text)) {
         const match = text.match(conflictRegex);
         if (match) {
           const leftVal = Number(match[1].replaceAll(",", ""));
@@ -907,7 +922,11 @@ function InvoiceRegister() {
   const primaryDocumentConflict =
     moneyMismatches.find((item) => item.id.startsWith("document-conflict-")) ||
     null;
-  const printedDocumentTotal = primaryDocumentConflict
+  const printedSourceValue = sourceAmounts?.printed_payable_total ?? sourceAmounts?.printed_invoice_total;
+  const printedCalculatedReference = sourceAmounts?.printed_payable_total != null
+    ? netPayableAfterTds : calculatedInvoiceTotal;
+  const printedDocumentTotal = printedSourceValue !== undefined && Number.isFinite(Number(printedSourceValue))
+    ? Number(printedSourceValue) : primaryDocumentConflict
     ? Math.abs(primaryDocumentConflict.rightValue - calculatedInvoiceTotal) <=
       0.01
       ? primaryDocumentConflict.leftValue
@@ -915,8 +934,14 @@ function InvoiceRegister() {
     : null;
   const printedVsCalculatedDiff =
     printedDocumentTotal !== null
-      ? printedDocumentTotal - calculatedInvoiceTotal
+      ? printedDocumentTotal - printedCalculatedReference
       : 0;
+  const printedTotalAppearsToRepeatGst = sourceAmounts?.printed_invoice_total != null
+    && sourceAmounts.printed_payable_total == null
+    && editingLines.length > 0
+    && printedAdjustments.length === 0
+    && reviewGst > 0
+    && Math.abs(printedVsCalculatedDiff - reviewGst) <= 0.01;
   const headlineMismatchAmount = hasAnyMoneyMismatch
     ? hasInvoiceTotalMismatch
       ? Math.abs(invoiceTotalDifference)
@@ -1898,7 +1923,7 @@ function InvoiceRegister() {
                       variant="body2"
                       className="font-mono text-xs font-medium text-slate-900"
                     >
-                      {money(editingTotals.tax.toFixed(2))}
+                      {money(reviewGst.toFixed(2))}
                     </Typography>
                   </Box>
                   <Box className="my-2 border-t border-line pt-2 flex items-center justify-between gap-4">
@@ -1915,7 +1940,7 @@ function InvoiceRegister() {
                       {money(calculatedInvoiceTotal.toFixed(2))}
                     </Typography>
                   </Box>
-                  {editingTotals.tds > 0 && (
+                  {reviewTds !== 0 && (
                     <>
                       <Box className="flex items-center justify-between gap-4">
                         <Typography
@@ -1928,25 +1953,19 @@ function InvoiceRegister() {
                           variant="body2"
                           className="font-mono text-xs font-medium text-slate-700"
                         >
-                          -{money(editingTotals.tds.toFixed(2))}
-                        </Typography>
-                      </Box>
-                      <Box className="flex items-center justify-between gap-4">
-                        <Typography
-                          variant="body2"
-                          className="text-xs font-semibold text-slate-800"
-                        >
-                          {t("Net payable after TDS")}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          className="font-mono text-xs font-semibold text-slate-900"
-                        >
-                          {money(netPayableAfterTds.toFixed(2))}
+                          {money((-reviewTds).toFixed(2))}
                         </Typography>
                       </Box>
                     </>
                   )}
+                  <Box className="flex items-center justify-between gap-4 rounded-md bg-slate-100 px-3 py-2">
+                    <Typography variant="body2" className="text-xs font-semibold text-slate-800">
+                      {t("Calculated payable")}
+                    </Typography>
+                    <Typography variant="body2" className="font-mono text-sm font-semibold text-slate-900">
+                      {money(netPayableAfterTds.toFixed(2))}
+                    </Typography>
+                  </Box>
                   <Box className="mt-2 rounded-md border border-slate-200 bg-white px-3 py-2 space-y-1">
                     <Box className="flex items-center justify-between gap-4">
                       <Typography
@@ -1967,7 +1986,7 @@ function InvoiceRegister() {
                         variant="body2"
                         className="text-xs text-slate-600"
                       >
-                        {t("Entered vs Calculated (Header − Lines)")}
+                        {t("Entered total vs calculated net payable")}
                       </Typography>
                       <Typography
                         variant="body2"
@@ -1989,7 +2008,7 @@ function InvoiceRegister() {
                             variant="body2"
                             className="text-xs text-slate-600"
                           >
-                            {t("Printed total on source invoice")}
+                            {t(sourceAmounts?.printed_payable_total != null ? "Printed net payable" : "Printed total on source invoice")}
                           </Typography>
                           <Typography
                             variant="body2"
@@ -2012,9 +2031,24 @@ function InvoiceRegister() {
                             {`${printedVsCalculatedDiff >= 0 ? "+" : "-"}${money(Math.abs(printedVsCalculatedDiff).toFixed(2))} (${printedVsCalculatedDiff >= 0 ? t("Document higher") : t("Document lower")})`}
                           </Typography>
                         </Box>
+                        {printedTotalAppearsToRepeatGst && (
+                          <Typography variant="body2" className="text-xs text-amber-800">
+                            {t("The printed total exceeds the calculated total by exactly the GST amount. The source appears to add GST twice.")}
+                          </Typography>
+                        )}
                       </Box>
                     )}
                   </Box>
+                  {printedAdjustments.length > 0 && (
+                    <dl className="mt-2 text-xs">
+                      {printedAdjustments.map(([key, label]) => (
+                        <div key={key} className="flex justify-between gap-3">
+                          <dt>{t(label)}</dt>
+                          <dd className="font-mono">{money(sourceAmounts?.[key] ?? "0")}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                   {hasAnyMoneyMismatch && (
                     <Box className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5">
                       <Box className="flex items-center justify-between gap-2 pb-1.5 border-b border-amber-200">
@@ -2069,8 +2103,8 @@ function InvoiceRegister() {
                 <Alert severity="warning" className="mt-2">
                   {t("Entered invoice total")}:{" "}
                   {money(invoiceTotalForComparison.toFixed(2))};{" "}
-                  {t("calculated from line items (Taxable + GST)")}:{" "}
-                  {money(calculatedInvoiceTotal.toFixed(2))}. {t("Difference")}:{" "}
+                  {t("calculated net payable (Taxable + GST − TDS)")}:{" "}
+                  {money(netPayableAfterTds.toFixed(2))}. {t("Difference")}:{" "}
                   {invoiceTotalDifference > 0 ? "+" : "-"}
                   {money(Math.abs(invoiceTotalDifference).toFixed(2))}.{" "}
                   {t("Review the source invoice before approval.")}

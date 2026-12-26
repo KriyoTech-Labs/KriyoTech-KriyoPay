@@ -1,20 +1,16 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { Plus, Filter, Search, User, Mail, Phone, Building2, MoreVertical, TrendingUp, Edit, Trash2, MessageSquare } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Avatar, Box, Chip, Pagination, Stack } from "@mui/material";
+import { Edit, ExternalLink, Mail, Phone, Plus, Trash2, UsersRound } from "lucide-react";
 import {
-  UiBox, UiButton, UiH1, UiText, UiInput, UiSelect, UiBadge,
-  UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd,
-  UiAlert, UiSkeleton, UiModal, UiH3, UiForm, UiInput as FormInput,
-  UiTextarea, UiSelect as FormSelect,
+  UiAlert, UiButton, UiH1, UiInput, UiSelect, UiTable, UiTableBody,
+  UiTableHead, UiTableRow, UiTd, UiText, UiTh,
 } from "@/components/product-ui";
-import { contactsApi, companiesApi, Contact, ContactCreate, Company } from "@/lib/crm-api";
+import { companiesApi, contactsApi, type Company, type Contact, type ContactCreate } from "@/lib/crm-api";
 import { format } from "date-fns";
-
-const TITLE_OPTIONS = [
-  'CEO', 'CTO', 'CFO', 'COO', 'President', 'Vice President', 'Director',
-  'Manager', 'Head of', 'Lead', 'Senior', 'Junior', 'Executive', 'Other',
-];
+import { ContactDialog } from "./contact-dialog";
 
 export default function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -28,27 +24,30 @@ export default function ContactsPage() {
     page: 1,
     page_size: 25,
   });
-  const [showFilters, setShowFilters] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
+  const requestVersion = useRef(0);
+
   const fetchContacts = useCallback(async () => {
+    const version = ++requestVersion.current;
     setLoading(true);
     setError('');
     try {
       const res = await contactsApi.list(filters);
+      if (version !== requestVersion.current) return;
       setContacts(res.results);
       setTotalCount(res.count);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load contacts');
+      if (version === requestVersion.current) setError(e instanceof Error ? e.message : 'Failed to load contacts');
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [filters]);
 
   const fetchCompanies = useCallback(async () => {
     try {
-      const res = await companiesApi.list({ page_size: 500, archived: false });
+      const res = await companiesApi.list({ page_size: 100 });
       setCompanies(res.results);
     } catch (e) {
       console.error('Failed to load companies:', e);
@@ -57,11 +56,22 @@ export default function ContactsPage() {
 
   useEffect(() => {
     fetchContacts();
+  }, [fetchContacts]);
+
+  useEffect(() => {
     fetchCompanies();
-  }, [fetchContacts, fetchCompanies]);
+  }, [fetchCompanies]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("new") !== "1") return;
+    setShowCreateForm(true);
+    url.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   const handleFilterChange = (key: string, value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value || undefined, page: 1 }));
+    setFilters(prev => ({ ...prev, [key]: value, page: 1 }));
   };
 
   const handlePageChange = (page: number) => {
@@ -77,382 +87,161 @@ export default function ContactsPage() {
   const handleUpdate = async (data: Partial<ContactCreate>) => {
     if (!editingContact) return;
     await contactsApi.update(editingContact.id, data);
+    setShowCreateForm(false);
     setEditingContact(null);
     fetchContacts();
   };
 
   const handleDelete = async (contact: Contact) => {
     if (!window.confirm(`Delete ${contact.first_name} ${contact.last_name}?`)) return;
-    await contactsApi.delete(contact.id);
-    fetchContacts();
+    try {
+      await contactsApi.delete(contact.id);
+      fetchContacts();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not delete this contact.');
+    }
   };
 
+  const hasFilters = Boolean(filters.search || filters.company);
+  const pageCount = Math.ceil(totalCount / filters.page_size);
+
   return (
-    <UiBox className="w-full min-w-0 min-h-screen px-5 py-8">
-      {/* Header */}
-      <UiBox sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 4 }}>
-        <UiBox>
-          <UiH1>Contacts</UiH1>
-          <UiText variant="body1" color="text.secondary">
-            Manage your contacts and decision makers
+    <Box component="main" sx={{ width: "100%", minWidth: 0, px: { xs: 2, md: 3 }, py: 3 }}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2, mb: 3 }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+          <Avatar variant="rounded" sx={{ bgcolor: "var(--brand-selected, #f1f8f4)", color: "primary.main" }}>
+            <UsersRound size={21} aria-hidden="true" />
+          </Avatar>
+          <Box>
+            <UiH1>Contacts</UiH1>
+            <UiText color="text.secondary">Find people and manage their company relationships.</UiText>
+          </Box>
+        </Stack>
+        <UiButton variant="contained" startIcon={<Plus size={16} />}
+          onClick={() => { setEditingContact(null); setShowCreateForm(true); }}>
+          Add Contact
+        </UiButton>
+      </Box>
+
+      {error && <UiAlert className="rose" sx={{ mb: 2 }}>{error}</UiAlert>}
+
+      <Box component="section" aria-labelledby="contact-directory-title"
+        sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", minWidth: 0 }}>
+        <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+          <Box component="h2" id="contact-directory-title" sx={{ m: 0, fontSize: 16, fontWeight: 700 }}>Contact directory</Box>
+          <UiText color="text.secondary" role="status">
+            {loading ? "Loading contacts…" : `${totalCount} ${hasFilters ? "matching " : ""}contact${totalCount === 1 ? "" : "s"}`}
           </UiText>
-        </UiBox>
-        <UiBox sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-          <UiButton
-            variant="outlined"
-            startIcon={<Filter size={16} />}
-            onClick={() => setShowFilters(!showFilters)}
-          >
-            {showFilters ? 'Hide Filters' : 'Show Filters'}
-          </UiButton>
-          <UiButton
-            variant="contained"
-            startIcon={<Plus size={16} />}
-            onClick={() => { setEditingContact(null); setShowCreateForm(true); }}
-          >
-            Add Contact
-          </UiButton>
-        </UiBox>
-      </UiBox>
+          <Box sx={{
+            display: "grid", alignItems: "end", gap: 1.5, mt: 1.75,
+            gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 360px) minmax(0, 230px) auto" },
+            "& label": { display: "block", mb: 0.5, fontSize: 13, fontWeight: 600 },
+            "& .MuiFormControl-root": { width: "100%" },
+          }}>
+            <Box>
+              <label htmlFor="contact-directory-search">Search contacts</label>
+              <UiInput id="contact-directory-search" type="search" placeholder="Name, email or job title"
+                value={filters.search} onChange={(event) => handleFilterChange("search", event.target.value)} />
+            </Box>
+            <Box>
+              <label htmlFor="contact-directory-organization">Company</label>
+              <UiSelect id="contact-directory-organization" value={filters.company}
+                options={[{ value: "", label: "All companies" }, ...companies.map(({ id, name }) => ({ value: id, label: name }))]}
+                onChange={(event) => handleFilterChange("company", event.target.value)} />
+            </Box>
+            {hasFilters && <Box><UiButton variant="text" onClick={() => setFilters({ ...filters, search: "", company: "", page: 1 })}>Clear filters</UiButton></Box>}
+          </Box>
+        </Box>
 
-      {error && <UiAlert className="rose" sx={{ mb: 4 }}>{error}</UiAlert>}
-
-      {/* Quick Filters */}
-      {showFilters && (
-        <UiBox sx={{ p: 3, mb: 4, border: '1px solid', borderColor: 'divider', borderRadius: 2, bg: 'background.default' }}>
-          <UiBox sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2, mb: 2 }}>
-            <UiSelect
-              label="Company"
-              placeholder="All Companies"
-              value={filters.company || ''}
-              onChange={(e) => handleFilterChange('company', e.target.value)}
-              options={companies.map(c => ({ value: c.id, label: c.name }))}
-            />
-            <UiInput
-              label="Search"
-              placeholder="Name, email, title..."
-              value={filters.search || ''}
-              onChange={(e) => handleFilterChange('search', e.target.value)}
-              startIcon={<Search size={16} />}
-            />
-          </UiBox>
-          <UiBox sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-            <UiButton variant="outlined" onClick={() => setFilters({ page: 1, page_size: 25 })}>
-              Clear All
-            </UiButton>
-          </UiBox>
-        </UiBox>
-      )}
-
-      {/* Results Summary */}
-      <UiBox sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <UiText variant="body2" color="text.secondary">
-          Showing {contacts.length} of {totalCount} contact{totalCount !== 1 ? 's' : ''}
-        </UiText>
-      </UiBox>
-
-      {/* Contacts Table */}
-      <UiBox sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
-        <UiTable sx={{ minWidth: '100%' }}>
-          <UiTableHead>
-            <UiTableRow>
-              <UiTh style={{ width: '20%' }}>Contact</UiTh>
-              <UiTh style={{ width: '15%' }}>Title</UiTh>
-              <UiTh style={{ width: '15%' }}>Company</UiTh>
-              <UiTh style={{ width: '15%' }}>Email</UiTh>
-              <UiTh style={{ width: '10%' }}>Phone</UiTh>
-              <UiTh style={{ width: '10%' }}>Role</UiTh>
-              <UiTh style={{ width: '10%' }}>Last Contacted</UiTh>
-              <UiTh style={{ width: '5%' }}>Actions</UiTh>
-            </UiTableRow>
-          </UiTableHead>
-          <UiTableBody>
-            {loading ? (
+        <Box role="region" aria-label="Contact results" tabIndex={0} sx={{ overflowX: "auto" }}>
+          <UiTable sx={(theme) => ({
+            minWidth: { xs: 0, md: 760 },
+            [theme.breakpoints.down("md")]: {
+              display: "block",
+              "& thead": { display: "none" },
+              "& tbody, & tbody tr, & tbody td": { display: "block" },
+              "& tbody tr": { p: 1.5, borderBottom: "1px solid", borderColor: "divider" },
+              "& tbody tr:last-of-type": { borderBottom: 0 },
+              "& tbody td": { px: 0, py: 0.75, borderBottom: 0 },
+              "& td[data-label]::before": {
+                content: "attr(data-label)", display: "block", mb: 0.25,
+                color: "text.secondary", fontSize: 12, fontWeight: 600,
+              },
+            },
+          })}>
+            <UiTableHead>
               <UiTableRow>
-                <UiTd colSpan={8} style={{ textAlign: 'center', py: 4 }}>
-                  <UiText color="text.secondary">Loading contacts…</UiText>
-                </UiTd>
+                <UiTh>Contact</UiTh><UiTh>Company</UiTh><UiTh>Contact channels</UiTh><UiTh>Last contacted</UiTh><UiTh>Actions</UiTh>
               </UiTableRow>
-            ) : contacts.length === 0 ? (
-              <UiTableRow>
-                <UiTd colSpan={8} style={{ textAlign: 'center', py: 4 }}>
-                  <UiText color="text.secondary">No contacts found</UiText>
-                </UiTd>
-              </UiTableRow>
-            ) : (
-              contacts.map(contact => (
-                <UiTableRow key={contact.id} hover>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <User size={20} color="primary.main" />
-                      <UiBox sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        <UiText variant="body2" weight="medium">
-                          {contact.first_name} {contact.last_name}
-                        </UiText>
-                        {contact.linkedin_url && (
-                          <UiButton
-                            variant="text"
-                            size="small"
-                            startIcon={<MessageSquare size={12} />}
-                            onClick={(e) => { e.stopPropagation(); window.open(contact.linkedin_url, '_blank'); }}
-                          >
-                            LinkedIn
-                          </UiButton>
-                        )}
-                      </UiBox>
-                    </UiBox>
-                  </UiTd>
-                  <UiTd>
-                    <UiText variant="body2">{contact.title || '—'}</UiText>
-                  </UiTd>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Building2 size={16} color="text.secondary" />
-                      <UiText variant="body2">{contact.company_name || '—'}</UiText>
-                      {contact.is_primary && (
-                        <UiBadge variant="success" size="small">Primary</UiBadge>
-                      )}
-                    </UiBox>
-                  </UiTd>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      {contact.email && (
-                        <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                          <Mail size={14} color="text.secondary" />
-                          <UiText variant="body2">{contact.email}</UiText>
-                        </UiBox>
-                      )}
-                    </UiBox>
-                  </UiTd>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      {contact.phone && (
-                        <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                          <Phone size={14} color="text.secondary" />
-                          <UiText variant="body2">{contact.phone}</UiText>
-                        </UiBox>
-                      )}
-                    </UiBox>
-                  </UiTd>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', gap: 0.5 }}>
-                      {contact.decision_maker && (
-                        <UiBadge variant="success" size="small">
-                          <TrendingUp size={10} sx={{ mr: 0.5 }} />
-                          Decision Maker
-                        </UiBadge>
-                      )}
-                    </UiBox>
-                  </UiTd>
-                  <UiTd>
-                    <UiText variant="body2" color="text.secondary">
-                      {contact.last_contacted_at ? format(new Date(contact.last_contacted_at), 'MMM d, yyyy') : '—'}
-                    </UiText>
-                  </UiTd>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', gap: 1 }}>
-                      <UiButton
-                        variant="text"
-                        size="small"
-                        startIcon={<Edit size={14} />}
-                        onClick={(e) => { e.stopPropagation(); setEditingContact(contact); setShowCreateForm(true); }}
-                      >
-                        Edit
-                      </UiButton>
-                      <UiButton
-                        variant="text"
-                        size="small"
-                        color="error"
-                        startIcon={<Trash2 size={14} />}
-                        onClick={(e) => { e.stopPropagation(); handleDelete(contact); }}
-                      >
-                        Delete
-                      </UiButton>
-                    </UiBox>
+            </UiTableHead>
+            <UiTableBody>
+              {contacts.length === 0 ? (
+                <UiTableRow>
+                  <UiTd colSpan={5} sx={{ textAlign: "center", py: 4 }}>
+                    <UiText color="text.secondary">{loading ? "Loading contacts…" : error ? "Contacts could not be loaded." : hasFilters ? "No contacts match these filters." : "No contacts yet."}</UiText>
                   </UiTd>
                 </UiTableRow>
-              ))
-            )}
-          </UiTableBody>
-        </UiTable>
-      </UiBox>
-
-      {/* Pagination */}
-      {totalCount > filters.page_size && (
-        <UiBox sx={{ display: 'flex', justifyContent: 'center', gap: 1, mt: 4 }}>
-          <UiButton
-            variant="outlined"
-            size="small"
-            onClick={() => handlePageChange(filters.page - 1)}
-            disabled={filters.page <= 1}
-          >
-            Previous
-          </UiButton>
-          <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {Array.from({ length: Math.ceil(totalCount / filters.page_size) }, (_, i) => i + 1)
-              .slice(Math.max(0, filters.page - 3), Math.min(Math.ceil(totalCount / filters.page_size), filters.page + 2))
-              .map(page => (
-                <UiButton
-                  key={page}
-                  variant={page === filters.page ? 'contained' : 'outlined'}
-                  size="small"
-                  onClick={() => handlePageChange(page)}
-                >
-                  {page}
-                </UiButton>
-              ))}
-          </UiBox>
-          <UiButton
-            variant="outlined"
-            size="small"
-            onClick={() => handlePageChange(filters.page + 1)}
-            disabled={filters.page >= Math.ceil(totalCount / filters.page_size)}
-          >
-            Next
-          </UiButton>
-        </UiBox>
+              ) : contacts.map((contact) => {
+                const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
+                const initials = [contact.first_name, contact.last_name].map((part) => part?.[0]).join("").toUpperCase();
+                return (
+                  <UiTableRow key={contact.id} hover>
+                    <UiTd>
+                      <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                        <Avatar sx={{ width: 36, height: 36, fontSize: 13, fontWeight: 700, bgcolor: "var(--brand-selected, #f1f8f4)", color: "primary.main" }}>
+                          {initials}
+                        </Avatar>
+                        <Box>
+                          <Box component={Link} href={`/crm/contacts/${contact.id}`} sx={{ fontWeight: 700, "&:hover": { textDecoration: "underline" } }}>{name}</Box>
+                          {contact.title && <UiText color="text.secondary">{contact.title}</UiText>}
+                        </Box>
+                      </Stack>
+                    </UiTd>
+                    <UiTd data-label="Company">
+                      {contact.company_name || "—"}
+                      {(contact.is_primary || contact.decision_maker) && (
+                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
+                          {contact.is_primary && <Chip size="small" label="Primary" color="success" variant="outlined" />}
+                          {contact.decision_maker && <Chip size="small" label="Decision maker" variant="outlined" />}
+                        </Box>
+                      )}
+                    </UiTd>
+                    <UiTd data-label="Contact channels">
+                      <Box sx={{ display: "grid", gap: 0.5, "& a": { display: "flex", alignItems: "center", gap: 0.75, overflowWrap: "anywhere", "&:hover": { textDecoration: "underline" } }, "& svg": { flexShrink: 0 } }}>
+                        {contact.email && <a href={`mailto:${contact.email}`}><Mail size={14} aria-hidden="true" />{contact.email}</a>}
+                        {contact.phone && <a href={`tel:${contact.phone}`}><Phone size={14} aria-hidden="true" />{contact.phone}</a>}
+                        {contact.linkedin_url && /^https?:\/\//i.test(contact.linkedin_url) && <a href={contact.linkedin_url} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />LinkedIn</a>}
+                        {!contact.email && !contact.phone && !contact.linkedin_url && "—"}
+                      </Box>
+                    </UiTd>
+                    <UiTd data-label="Last contacted" sx={{ whiteSpace: "nowrap" }}>
+                      {contact.last_contacted_at ? format(new Date(contact.last_contacted_at), "MMM d, yyyy") : "—"}
+                    </UiTd>
+                    <UiTd>
+                      <Stack direction="row" spacing={0.5}>
+                        <UiButton size="small" variant="text" startIcon={<Edit size={14} />} aria-label={`Edit ${name}`}
+                          onClick={() => { setEditingContact(contact); setShowCreateForm(true); }}>Edit</UiButton>
+                        <UiButton size="small" variant="text" color="error" startIcon={<Trash2 size={14} />} aria-label={`Delete ${name}`}
+                          onClick={() => void handleDelete(contact)}>Delete</UiButton>
+                      </Stack>
+                    </UiTd>
+                  </UiTableRow>
+                );
+              })}
+            </UiTableBody>
+          </UiTable>
+        </Box>
+        {pageCount > 1 && (
+          <Box sx={{ display: "flex", justifyContent: "flex-end", p: 1.5, borderTop: "1px solid", borderColor: "divider" }}>
+            <Pagination size="small" count={pageCount} page={filters.page} onChange={(_, page) => handlePageChange(page)} />
+          </Box>
+        )}
+      </Box>
+      {showCreateForm && (
+        <ContactDialog key={editingContact?.id ?? "new"} contact={editingContact} companies={companies}
+          onSave={editingContact ? handleUpdate : handleCreate}
+          onClose={() => { setShowCreateForm(false); setEditingContact(null); }} />
       )}
-
-      {/* Create/Edit Modal */}
-      {(showCreateForm || editingContact) && (
-        <UiBox
-          sx={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            bg: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1300,
-            p: 2,
-            overflow: 'auto',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) { setShowCreateForm(false); setEditingContact(null); } }}
-        >
-          <UiBox sx={{ width: '100%', maxWidth: 600, maxHeight: '90vh', overflow: 'auto', bg: 'background.paper', borderRadius: 2, p: 3 }}>
-            <UiForm onSubmit={editingContact ? handleUpdate : handleCreate}>
-              <UiH3>{editingContact ? 'Edit Contact' : 'New Contact'}</UiH3>
-              <UiBox sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 2, mb: 2 }}>
-                <UiBox>
-                  <FormSelect
-                    label="Company *"
-                    placeholder="Select company"
-                    value={editingContact?.company || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                    options={companies.map(c => ({ value: c.id, label: c.name }))}
-                    required
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    label="First Name *"
-                    placeholder="John"
-                    value={editingContact?.first_name || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                    required
-                    autoFocus
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    label="Last Name"
-                    placeholder="Doe"
-                    value={editingContact?.last_name || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormSelect
-                    label="Title"
-                    placeholder="Select title"
-                    value={editingContact?.title || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                    options={TITLE_OPTIONS.map(t => ({ value: t, label: t }))}
-                    allowCustom
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    type="email"
-                    label="Email"
-                    placeholder="john@acme.com"
-                    value={editingContact?.email || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    label="Phone"
-                    placeholder="+1 234 567 8900"
-                    value={editingContact?.phone || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    type="url"
-                    label="LinkedIn URL"
-                    placeholder="https://linkedin.com/in/johndoe"
-                    value={editingContact?.linkedin_url || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormSelect
-                    label="Decision Maker"
-                    value={editingContact?.decision_maker ? 'true' : 'false'}
-                    onChange={(e) => { /* handled by form */ }}
-                    options={[
-                      { value: 'false', label: 'No' },
-                      { value: 'true', label: 'Yes' },
-                    ]}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormSelect
-                    label="Primary Contact"
-                    value={editingContact?.is_primary ? 'true' : 'false'}
-                    onChange={(e) => { /* handled by form */ }}
-                    options={[
-                      { value: 'false', label: 'No' },
-                      { value: 'true', label: 'Yes' },
-                    ]}
-                  />
-                </UiBox>
-                <UiBox sx={{ gridColumn: '1 / -1' }}>
-                  <UiTextarea
-                    label="Contact Preferences (JSON)"
-                    placeholder='{"email": true, "phone": false, "whatsapp": true}'
-                    value={editingContact?.contact_preferences ? JSON.stringify(editingContact.contact_preferences, null, 2) : ''}
-                    onChange={(e) => { /* handled by form */ }}
-                    rows={3}
-                  />
-                </UiBox>
-                <UiBox sx={{ gridColumn: '1 / -1' }}>
-                  <UiTextarea
-                    label="Notes"
-                    placeholder="Notes about this contact..."
-                    value={editingContact?.notes || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                    rows={3}
-                  />
-                </UiBox>
-              </UiBox>
-              <UiBox sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-                <UiButton type="button" variant="outlined" onClick={() => { setShowCreateForm(false); setEditingContact(null); }}>
-                  Cancel
-                </UiButton>
-                <UiButton type="submit" variant="contained">
-                  {editingContact ? 'Update Contact' : 'Create Contact'}
-                </UiButton>
-              </UiBox>
-            </UiForm>
-          </UiBox>
-        </UiBox>
-      )}
-    </UiBox>
+    </Box>
   );
 }

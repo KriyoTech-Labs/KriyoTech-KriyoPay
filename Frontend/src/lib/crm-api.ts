@@ -74,7 +74,7 @@ export interface LeadCreate {
   source?: string;
   business_type?: string;
   status?: LeadStatus;
-  estimated_value?: string | number;
+  estimated_value?: string | number | null;
   notes?: string;
   owner?: string;
 }
@@ -140,8 +140,8 @@ export interface CompanyCreate {
   company_size?: string;
   business_category?: string;
   relationship_status?: string;
-  annual_revenue?: string | number;
-  employee_count?: number;
+  annual_revenue?: string | number | null;
+  employee_count?: number | null;
   linkedin_url?: string;
 }
 
@@ -227,6 +227,12 @@ export interface OpportunityCreate {
   pipeline?: string;
   tags?: string[];
 }
+
+export type OpportunityUpdate = Partial<Omit<OpportunityCreate, 'contact' | 'pipeline' | 'expected_close'>> & {
+  contact?: string | null;
+  pipeline?: string | null;
+  expected_close?: string | null;
+};
 
 export interface Activity {
   id: string;
@@ -336,9 +342,9 @@ export interface CampaignCreate {
   industry?: string;
   location?: string;
   channel?: 'EMAIL' | 'LINKEDIN' | 'WHATSAPP';
-  email_template?: string;
-  start_date?: string;
-  end_date?: string;
+  email_template?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   max_per_day?: number;
   delay_between_sends?: number;
 }
@@ -440,7 +446,12 @@ export interface DashboardMetrics {
   upcoming_tasks: number;
   conversion_rate: number;
   avg_deal_size: string | null;
+  weighted_pipeline_value?: string;
+  won_revenue?: string;
+  overdue_tasks?: number;
 }
+
+export type DashboardScope = { owner?: string; pipeline?: string; start_date?: string; end_date?: string };
 
 export interface LeadScore {
   current_score: number | null;
@@ -473,7 +484,7 @@ export interface LeadScoreHistory {
 // relative to the API root.
 const CRM_API_BASE = '/sales';
 
-function buildQueryString(params: Record<string, unknown>): string {
+function buildQueryString(params: object): string {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') {
@@ -483,7 +494,7 @@ function buildQueryString(params: Record<string, unknown>): string {
   return searchParams.toString();
 }
 
-async function get<T>(path: string, params?: Record<string, unknown>): Promise<T> {
+async function get<T>(path: string, params?: object): Promise<T> {
   const query = params ? `?${buildQueryString(params)}` : '';
   const response = await apiFetch(`${CRM_API_BASE}${path}${query}`);
   if (!response.ok) throw new Error(await response.text());
@@ -544,6 +555,9 @@ export const leadsApi = {
   bulkUpdate: (leadIds: string[], status: LeadStatus) => 
     post<{ updated: number }>('/leads/bulk-update', { lead_ids: leadIds, status }),
 
+  bulkArchive: (leadIds: string[]) =>
+    post<{ updated: number }>('/leads/bulk-update', { lead_ids: leadIds, archived: true }),
+
   import: (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
@@ -556,11 +570,14 @@ export const leadsApi = {
     });
   },
 
-  export: (filters: LeadFilters = {}) => 
-    apiFetch(`${CRM_API_BASE}/leads/export?${buildQueryString(filters)}`).then(r => r.blob()),
+  export: async (filters: LeadFilters = {}) => {
+    const response = await apiFetch(`${CRM_API_BASE}/leads/export?${buildQueryString(filters)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return response.blob();
+  },
 
   duplicates: () => 
-    get<{ duplicates: Array<{ email: string; phone: string; count: number; leads: Lead[] }> }>('/leads/duplicates'),
+    get<{ duplicates: Array<{ email: string; phone: string; count: number; leads: Pick<Lead, "id" | "first_name" | "last_name">[] }> }>('/leads/duplicates'),
 
   activities: (leadId: string) => 
     get<Activity[]>(`/leads/${leadId}/activities`),
@@ -625,8 +642,8 @@ export const contactsApi = {
 // ============================================================
 
 export const opportunitiesApi = {
-  list: (filters?: { stage?: OpportunityStage; pipeline?: string; owner?: string; company?: string; search?: string; page?: number; page_size?: number }) => 
-    get<PaginatedResponse<Opportunity>>('/opportunities', filters),
+  list: (filters?: { stage?: OpportunityStage; pipeline?: string; owner?: string; company?: string; contact?: string; search?: string; page?: number; page_size?: number; include_stage_totals?: boolean }) =>
+    get<PaginatedResponse<Opportunity> & { stage_totals?: OpportunityStageTotal[] }>('/opportunities', filters),
 
   get: (id: string) => 
     get<Opportunity>(`/opportunities/${id}`),
@@ -634,7 +651,7 @@ export const opportunitiesApi = {
   create: (data: OpportunityCreate) => 
     post<Opportunity>('/opportunities', data),
 
-  update: (id: string, data: Partial<OpportunityCreate>) => 
+  update: (id: string, data: OpportunityUpdate) =>
     patch<Opportunity>(`/opportunities/${id}`, data),
 
   delete: (id: string) => 
@@ -642,6 +659,13 @@ export const opportunitiesApi = {
 
   changeStage: (id: string, stage: OpportunityStage) => 
     patch<Opportunity>(`/opportunities/${id}/stage`, { stage }),
+};
+
+export type OpportunityStageTotal = {
+  stage: OpportunityStage;
+  count: number;
+  total_value: string | number;
+  weighted_value: string | number;
 };
 
 // ============================================================
@@ -689,7 +713,7 @@ export const pipelinesApi = {
 // ============================================================
 
 export const activitiesApi = {
-  list: (filters?: { kind?: ActivityKind; lead?: string; company?: string; opportunity?: string; contact?: string; page?: number; page_size?: number }) => 
+  list: (filters?: { kind?: ActivityKind; lead?: string; company?: string; opportunity?: string; contact?: string; search?: string; page?: number; page_size?: number }) =>
     get<PaginatedResponse<Activity>>('/activities', filters),
 
   create: (data: { kind: ActivityKind; subject: string; details?: string; lead?: string; company?: string; contact?: string; opportunity?: string; metadata?: Record<string, unknown> }) => 
@@ -701,16 +725,16 @@ export const activitiesApi = {
 // ============================================================
 
 export const tasksApi = {
-  list: (filters?: { lead?: string; opportunity?: string; contact?: string; assigned_to?: string; type?: TaskType; priority?: TaskPriority; status?: 'pending' | 'completed'; due_before?: string }) => 
+  list: (filters?: { lead?: string; opportunity?: string; contact?: string; assigned_to?: string; type?: TaskType; priority?: TaskPriority; status?: 'pending' | 'completed'; due_before?: string; search?: string; page?: number; page_size?: number }) =>
     get<PaginatedResponse<Task>>('/tasks', filters),
 
   get: (id: string) => 
     get<Task>(`/tasks/${id}`),
 
-  create: (data: { title: string; type?: TaskType; priority?: TaskPriority; due_at?: string; lead?: string; contact?: string; opportunity?: string; assigned_to?: string; reminder_at?: string; is_recurring?: boolean; recurrence_rule?: Record<string, unknown> }) => 
+  create: (data: { title: string; type?: TaskType; priority?: TaskPriority; due_at?: string | null; lead?: string; contact?: string; opportunity?: string; assigned_to?: string; reminder_at?: string; is_recurring?: boolean; recurrence_rule?: Record<string, unknown> }) =>
     post<Task>('/tasks', data),
 
-  update: (id: string, data: Partial<{ title: string; type: TaskType; priority: TaskPriority; due_at: string; completed_at: string; assigned_to: string; reminder_at: string; is_recurring: boolean; recurrence_rule: Record<string, unknown> }>) => 
+  update: (id: string, data: Partial<{ title: string; type: TaskType; priority: TaskPriority; due_at: string | null; completed_at: string; assigned_to: string; reminder_at: string; is_recurring: boolean; recurrence_rule: Record<string, unknown> }>) =>
     patch<Task>(`/tasks/${id}`, data),
 
   delete: (id: string) => 
@@ -728,14 +752,14 @@ export const tasksApi = {
 // ============================================================
 
 export const dashboardApi = {
-  metrics: () => 
-    get<DashboardMetrics>('/dashboard'),
+  metrics: (scope?: DashboardScope) =>
+    get<DashboardMetrics>('/dashboard', scope),
 
   timeseries: (days = 30) => 
     get<{ leads_over_time: Array<{ date: string; count: number }>; deals_won_over_time: Array<{ date: string; count: number; revenue: string }> }>(`/dashboard/timeseries`, { days }),
 
-  funnel: () => 
-    get<Array<{ stage: string; count: number; rate: number }>>('/dashboard/funnel'),
+  funnel: (scope?: DashboardScope) =>
+    get<Array<{ stage: string; count: number; rate: number }>>('/dashboard/funnel', scope),
 
   pipeline: (pipelineId?: string) => 
     get<Array<{ pipeline_id: string; pipeline_name: string; stages: Array<{ stage: string; count: number; total_value: string; probability: number; is_won: boolean; is_lost: boolean; color: string }> }>>(`/dashboard/pipeline`, pipelineId ? { pipeline_id: pipelineId } : {}),
@@ -752,16 +776,16 @@ export const dashboardApi = {
 // ============================================================
 
 export const campaignsApi = {
-  list: (status?: CampaignStatus) => 
-    get<PaginatedResponse<Campaign>>('/campaigns', status ? { status } : {}),
+  list: (status?: CampaignStatus, page?: number, page_size?: number) =>
+    get<PaginatedResponse<Campaign>>('/campaigns', { status, page, page_size }),
 
   get: (id: string) => 
     get<Campaign>(`/campaigns/${id}`),
 
-  create: (data: { name: string; description?: string; target_audience?: string; industry?: string; location?: string; channel?: 'EMAIL' | 'LINKEDIN' | 'WHATSAPP'; email_template?: string; start_date?: string; end_date?: string; max_per_day?: number; delay_between_sends?: number }) => 
+  create: (data: CampaignCreate) =>
     post<Campaign>('/campaigns', data),
 
-  update: (id: string, data: Partial<{ name: string; description: string; target_audience: string; industry: string; location: string; channel: 'EMAIL' | 'LINKEDIN' | 'WHATSAPP'; email_template: string; start_date: string; end_date: string; max_per_day: number; delay_between_sends: number; status: CampaignStatus }>) => 
+  update: (id: string, data: Partial<CampaignCreate & { status: CampaignStatus }>) =>
     patch<Campaign>(`/campaigns/${id}`, data),
 
   delete: (id: string) => 
@@ -774,8 +798,8 @@ export const campaignsApi = {
     post<{ detail: string; status: string }>(`/campaigns/${id}/pause`, {}),
 
   recipients: {
-    list: (campaignId: string) => 
-      get<PaginatedResponse<CampaignRecipient>>(`/campaigns/${campaignId}/recipients`),
+    list: (campaignId: string, filters: { status?: string; search?: string; page?: number; page_size?: number } = {}) =>
+      get<PaginatedResponse<CampaignRecipient>>(`/campaigns/${campaignId}/recipients`, { page: 1, ...filters }),
 
     add: (campaignId: string, data: { lead?: string; contact?: string }) => 
       post<CampaignRecipient>(`/campaigns/${campaignId}/recipients`, data),
@@ -791,7 +815,7 @@ export const campaignsApi = {
   },
 
   analytics: (id: string) => 
-    get<{ total_recipients: number; sent: number; delivery_rate: number; open_rate: number; click_rate: number; reply_rate: number; bounce_rate: number; failed: number; unsubscribed: number; status_breakdown: Record<string, number> }>(`/campaigns/${id}/analytics`),
+    get<{ total_recipients: number; sent: number; opened: number; replied: number; bounced: number; delivery_rate: number; open_rate: number; click_rate: number; reply_rate: number; bounce_rate: number; failed: number; unsubscribed: number; status_breakdown: Record<string, number> }>(`/campaigns/${id}/analytics`),
 };
 
 // ============================================================
@@ -856,8 +880,8 @@ export const emailTemplatesApi = {
 // ============================================================
 
 export const automationsApi = {
-  list: (isActive?: boolean, trigger?: string) => 
-    get<PaginatedResponse<{ id: string; tenant: string; name: string; description: string; trigger: string; trigger_config: Record<string, unknown>; workflow_definition: Record<string, unknown>; is_active: boolean; created_by: string | null; created_at: string; updated_at: string }>>('/automations', { is_active: isActive, trigger }),
+  list: (isActive?: boolean, trigger?: string, options?: { search?: string; page?: number; page_size?: number }) =>
+    get<PaginatedResponse<{ id: string; tenant: string; name: string; description: string; trigger: string; trigger_config: Record<string, unknown>; workflow_definition: Record<string, unknown>; is_active: boolean; created_by: string | null; created_at: string; updated_at: string }>>('/automations', { is_active: isActive, trigger, ...options }),
 
   get: (id: string) => 
     get<{ id: string; tenant: string; name: string; description: string; trigger: string; trigger_config: Record<string, unknown>; workflow_definition: Record<string, unknown>; is_active: boolean; created_by: string | null; executions: Array<{ id: string; status: string; trigger_data: Record<string, unknown>; current_step: string; steps_completed: unknown[]; error_message: string; started_at: string; completed_at: string | null }>; created_at: string; updated_at: string }>(`/automations/${id}`),
@@ -872,7 +896,7 @@ export const automationsApi = {
     del(`/automations/${id}`),
 
   trigger: (id: string, data?: Record<string, unknown>) => 
-    post<{ execution_id: string; status: string }>(`/automations/${id}/trigger`, data),
+    post<{ execution_id: string; status: string; error_message?: string }>(`/automations/${id}/trigger`, data),
 
   executions: (automationId: string) => 
     get<PaginatedResponse<{ id: string; automation: string; status: string; trigger_data: Record<string, unknown>; current_step: string; steps_completed: unknown[]; error_message: string; started_at: string; completed_at: string | null }>>(`/automations/${automationId}/executions`),

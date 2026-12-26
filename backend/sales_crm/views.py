@@ -2,16 +2,20 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.db.models import Q, Sum, Count, Avg
+from django.db.models.functions import Lower, Trim
 from django.http import HttpResponse, HttpResponseRedirect
 from django.utils import timezone
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import Membership
 from accounts.permissions import HasTenantMembership
+from .automation.manual import run_manual_workflow
+from .permissions import CanManageAutomation, CanManagePipeline, CanReadOrManageAutomation, CanReadOrManagePipeline
 from .models import (
     Activity, Company, Contact, Lead, Opportunity, Task,
     SalesPipeline, SalesPipelineStage, SalesLeadSource, SalesLeadScore,
@@ -30,7 +34,7 @@ from .serializers import (
     SalesCommunicationSerializer, SalesCommunicationCreateSerializer,
     SalesAutomationSerializer, SalesAutomationCreateSerializer, SalesAutomationExecutionSerializer,
     SalesSuppressionEntrySerializer,
-    DashboardMetricsSerializer, LeadTimeseriesSerializer, PipelineStageSerializer,
+    DashboardMetricsSerializer, DashboardScopeSerializer, LeadTimeseriesSerializer, PipelineStageSerializer,
     LeadSourceDistributionSerializer, SalespersonPerformanceSerializer,
 )
 
@@ -78,22 +82,30 @@ class TenantDetail(generics.RetrieveUpdateDestroyAPIView):
 
 
 # --- Leads ---
+def lead_register_rows(request):
+    rows = Lead.objects.filter(tenant=request.tenant, archived=False)
+    for field in ('status', 'industry', 'source', 'business_type', 'city', 'state', 'ai_qualification_category'):
+        if value := request.query_params.get(field):
+            rows = rows.filter(**{field: value})
+    if owner := request.query_params.get('owner'):
+        rows = rows.filter(owner_id=serializers.UUIDField().run_validation(owner))
+    if search := request.query_params.get('search', '').strip():
+        rows = rows.filter(Q(first_name__icontains=search) | Q(last_name__icontains=search) |
+                           Q(company_name__icontains=search) | Q(email__icontains=search))
+    fields = {'created_at', 'first_name', 'last_name', 'company_name', 'status', 'ai_score', 'next_follow_up'}
+    ordering = [
+        item for item in request.query_params.get('ordering', '-created_at').split(',')[:4]
+        if item.removeprefix('-') in fields
+    ]
+    return rows.order_by(*(ordering or ['-created_at']), 'pk')
+
+
 class Leads(TenantListCreate):
     model = Lead
     serializer_class = LeadSerializer
 
     def get_queryset(self):
-        rows = super().get_queryset()
-        rows = rows.filter(archived=False)
-        for field in ('status', 'industry', 'source', 'owner', 'business_type', 'city', 'state', 'ai_qualification_category'):
-            value = self.request.query_params.get(field)
-            if value:
-                rows = rows.filter(**{field: value})
-        search = self.request.query_params.get('search')
-        if search:
-            rows = rows.filter(Q(first_name__icontains=search) | Q(last_name__icontains=search) |
-                             Q(company_name__icontains=search) | Q(email__icontains=search))
-        return rows.select_related('company', 'owner')
+        return lead_register_rows(self.request).select_related('company', 'owner')
 
 
 class LeadDetail(TenantDetail):
@@ -170,10 +182,16 @@ class LeadBulkAssign(APIView):
 
     @transaction.atomic
     def post(self, request):
-        lead_ids = request.data.get('lead_ids', [])
+        lead_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=1000).run_validation(
+            request.data.get('lead_ids', [])
+        )
         owner_id = request.data.get('owner_id')
-        if not lead_ids:
-            return Response({'detail': 'lead_ids required'}, status=400)
+        if owner_id:
+            owner_id = serializers.UUIDField().run_validation(owner_id)
+        if owner_id and not Membership.objects.filter(
+            tenant=request.tenant, user_id=owner_id, is_active=True,
+        ).exists():
+            return Response({'detail': 'Choose an active workspace member.'}, status=400)
         leads = Lead.objects.filter(tenant=request.tenant, id__in=lead_ids)
         updated = leads.update(owner_id=owner_id, updated_at=timezone.now())
         return Response({'updated': updated})
@@ -184,8 +202,15 @@ class LeadBulkUpdate(APIView):
 
     @transaction.atomic
     def post(self, request):
-        lead_ids = request.data.get('lead_ids', [])
+        lead_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=1000).run_validation(
+            request.data.get('lead_ids', [])
+        )
         status_value = request.data.get('status')
+        if lead_ids and request.data.get('archived') is True:
+            updated = Lead.objects.filter(tenant=request.tenant, id__in=lead_ids, archived=False).update(
+                archived=True, updated_at=timezone.now()
+            )
+            return Response({'updated': updated})
         if not lead_ids or not status_value:
             return Response({'detail': 'lead_ids and status required'}, status=400)
         if status_value not in Lead.Status.values:
@@ -207,35 +232,33 @@ class LeadImport(APIView):
         if not file:
             return Response({'detail': 'File required'}, status=400)
 
-        decoded = file.read().decode('utf-8')
+        if file.size > 5 * 1024 * 1024:
+            return Response({'detail': 'CSV must be 5 MB or smaller.'}, status=400)
+        try:
+            decoded = file.read().decode('utf-8-sig')
+        except UnicodeDecodeError:
+            return Response({'detail': 'Upload a UTF-8 CSV file.'}, status=400)
         reader = csv.DictReader(io.StringIO(decoded))
+        fields = ('first_name', 'last_name', 'company_name', 'email', 'phone', 'website', 'industry',
+                  'city', 'state', 'country', 'source', 'business_type', 'status', 'estimated_value', 'notes')
+        if not reader.fieldnames or 'first_name' not in reader.fieldnames:
+            return Response({'detail': 'CSV requires a first_name column.'}, status=400)
 
         created = 0
         errors = []
         for i, row in enumerate(reader):
-            try:
-                Lead.objects.create(
-                    tenant=request.tenant,
-                    first_name=row.get('first_name', ''),
-                    last_name=row.get('last_name', ''),
-                    company_name=row.get('company_name', ''),
-                    email=row.get('email', ''),
-                    phone=row.get('phone', ''),
-                    website=row.get('website', ''),
-                    industry=row.get('industry', ''),
-                    city=row.get('city', ''),
-                    state=row.get('state', ''),
-                    country=row.get('country', ''),
-                    source=row.get('source', 'IMPORT'),
-                    business_type=row.get('business_type', ''),
-                    status=row.get('status', Lead.Status.NEW),
-                    estimated_value=row.get('estimated_value') or None,
-                    notes=row.get('notes', ''),
-                    owner_id=row.get('owner_id') or None,
-                )
+            data = {field: row[field] for field in fields if row.get(field) not in (None, '')}
+            data.setdefault('source', 'IMPORT')
+            data.setdefault('status', Lead.Status.NEW)
+            if row.get('owner_id'):
+                data['owner'] = row['owner_id']
+            serializer = LeadSerializer(data=data, context={'request': request})
+            if serializer.is_valid():
+                serializer.save(tenant=request.tenant)
                 created += 1
-            except Exception as e:
-                errors.append({'row': i + 1, 'error': str(e)})
+            else:
+                message = '; '.join(f'{field}: {details[0]}' for field, details in serializer.errors.items())
+                errors.append({'row': i + 1, 'error': message})
 
         return Response({'created': created, 'errors': errors})
 
@@ -258,14 +281,17 @@ class LeadExport(APIView):
             'notes', 'created_at'
         ])
 
-        leads = Lead.objects.filter(tenant=request.tenant, archived=False).values_list(
+        leads = lead_register_rows(request).values_list(
             'id', 'first_name', 'last_name', 'company_name', 'email', 'phone',
             'website', 'industry', 'city', 'state', 'country', 'source',
             'business_type', 'status', 'score', 'estimated_value', 'owner_id',
             'notes', 'created_at'
         )
-        for lead in leads:
-            writer.writerow(lead)
+        for lead in leads.iterator(chunk_size=1000):
+            writer.writerow([
+                "'" + value if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@')) else value
+                for value in lead
+            ])
 
         return response
 
@@ -274,26 +300,19 @@ class LeadDuplicates(APIView):
     permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
 
     def get(self, request):
-        # Find leads with same email or phone
-        from django.db.models import Count
-        duplicates = Lead.objects.filter(
-            tenant=request.tenant, archived=False
-        ).values('email', 'phone').annotate(
-            count=Count('id')
-        ).filter(count__gt=1)
-
+        rows = Lead.objects.filter(tenant=request.tenant, archived=False).order_by()
         results = []
-        for dup in duplicates:
-            leads = Lead.objects.filter(
-                tenant=request.tenant, archived=False,
-                email=dup['email'], phone=dup['phone']
-            ).values('id', 'first_name', 'last_name', 'company_name', 'email', 'phone', 'created_at')
-            results.append({
-                'email': dup['email'],
-                'phone': dup['phone'],
-                'count': dup['count'],
-                'leads': list(leads)
-            })
+        for field in ('email', 'phone'):
+            normalized = rows.annotate(match_value=Lower(Trim(field))).exclude(match_value='')
+            duplicates = normalized.values('match_value').annotate(count=Count('id')).filter(count__gt=1)
+            for duplicate in duplicates.order_by('-count', 'match_value')[:50]:
+                matches = normalized.filter(match_value=duplicate['match_value']).order_by('pk')
+                results.append({
+                    'email': duplicate['match_value'] if field == 'email' else '',
+                    'phone': duplicate['match_value'] if field == 'phone' else '',
+                    'count': duplicate['count'],
+                    'leads': list(matches.values('id', 'first_name', 'last_name', 'company_name', 'email', 'phone', 'created_at')[:25]),
+                })
 
         return Response({'duplicates': results})
 
@@ -351,43 +370,45 @@ class LeadDiscovery(APIView):
     permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
 
     def post(self, request):
-        """Discover new leads using AI based on criteria."""
-        try:
-            criteria = DiscoveryCriteria(
-                industry=request.data.get('industry', ''),
-                location=request.data.get('location', ''),
-                business_type=request.data.get('business_type', ''),
-                company_size=request.data.get('company_size', ''),
-                target_profile=request.data.get('target_profile', ''),
-                services_offered=request.data.get('services_offered', ''),
-                keywords=request.data.get('keywords', []),
-                max_results=request.data.get('max_results', 50),
-            )
+        """Review matching imported records without duplicating prospects."""
+        agent, _ = SalesAgentConfiguration.objects.get_or_create(tenant=request.tenant)
+        if not (agent.enabled and agent.discovery_enabled):
+            return Response({'detail': 'Lead discovery is disabled for this workspace.'}, status=403)
+        limit = serializers.IntegerField(min_value=1, max_value=100).run_validation(request.data.get('max_results', 50))
+        keywords = serializers.ListField(child=serializers.CharField(max_length=100), max_length=10).run_validation(request.data.get('keywords', []))
+        criteria = DiscoveryCriteria(
+            industry=request.data.get('industry', ''),
+            location=request.data.get('location', ''),
+            business_type=request.data.get('business_type', ''),
+            company_size=request.data.get('company_size', ''),
+            target_profile=request.data.get('target_profile', ''),
+            services_offered=request.data.get('services_offered', ''),
+            keywords=keywords,
+            max_results=limit,
+        )
 
-            service = LeadDiscoveryService()
-            leads = service.discover_leads(request.tenant, criteria, request.user)
+        service = LeadDiscoveryService()
+        leads = service.review_imported_leads(request.tenant, criteria, request.user)
 
-            return Response({
-                'leads_found': len(leads),
-                'leads': [
-                    {
-                        'id': str(l.id),
-                        'first_name': l.first_name,
-                        'last_name': l.last_name,
-                        'company_name': l.company_name,
-                        'email': l.email,
-                        'phone': l.phone,
-                        'industry': l.industry,
-                        'city': l.city,
-                        'state': l.state,
-                        'confidence_score': l.lead_source_detail.get('confidence_score', 0) if l.lead_source_detail else 0,
-                    }
-                    for l in leads
-                ]
-            })
-        except Exception as e:
-            logger.error(f"Lead discovery failed: {e}")
-            return Response({'detail': str(e)}, status=500)
+        return Response({
+            'leads_found': len(leads),
+            'source': 'IMPORT',
+            'leads': [
+                {
+                    'id': str(l.id),
+                    'first_name': l.first_name,
+                    'last_name': l.last_name,
+                    'company_name': l.company_name,
+                    'email': l.email,
+                    'phone': l.phone,
+                    'industry': l.industry,
+                    'city': l.city,
+                    'state': l.state,
+                    'confidence_score': l.lead_source_detail.get('confidence_score', 0) if l.lead_source_detail else 0,
+                }
+                for l in leads
+            ]
+        })
 
 
 class LeadDiscoveryHistory(generics.ListAPIView):
@@ -407,10 +428,17 @@ class CompanyResearch(APIView):
 
     @transaction.atomic
     def post(self, request, company_id):
-        company = generics.get_object_or_404(Company, tenant=request.tenant, id=company_id)
+        generics.get_object_or_404(Company, tenant=request.tenant, id=company_id)
+        agent, _ = SalesAgentConfiguration.objects.get_or_create(tenant=request.tenant)
+        if not (agent.enabled and agent.research_enabled):
+            return Response({'detail': 'Company research is disabled for this workspace.'}, status=403)
         service = CompanyResearchService()
         result = service.research_company(request.tenant, company_id, request.user)
+        if not result.summary:
+            return Response({'detail': 'Company research could not complete.', 'execution_id': result.execution_id}, status=503)
         return Response({
+            'detail': 'Research completed.',
+            'execution_id': result.execution_id,
             'summary': result.summary,
             'industry_classification': result.industry_classification,
             'potential_needs': result.potential_needs,
@@ -515,29 +543,6 @@ class CompanyDetail(TenantDetail):
     serializer_class = CompanySerializer
 
 
-class CompanyResearch(APIView):
-    permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
-
-    @transaction.atomic
-    def post(self, request, company_id):
-        company = generics.get_object_or_404(Company, tenant=request.tenant, id=company_id)
-        # Placeholder for AI research trigger
-        execution = SalesAgentExecution.objects.create(
-            tenant=request.tenant,
-            type='RESEARCH',
-            status='RUNNING',
-            input_params={'company_id': str(company.id)},
-            triggered_by=request.user,
-        )
-        # TODO: Call AI research service
-        execution.status = 'COMPLETED'
-        execution.completed_at = timezone.now()
-        execution.output_summary = {'message': 'Research completed (placeholder)'}
-        execution.companies_researched = 1
-        execution.save()
-        return Response({'detail': 'Research triggered', 'execution_id': str(execution.id)})
-
-
 # --- Contacts ---
 class Contacts(TenantListCreate):
     model = Contact
@@ -566,7 +571,7 @@ class Opportunities(TenantListCreate):
 
     def get_queryset(self):
         rows = super().get_queryset()
-        for field in ('stage', 'pipeline', 'owner', 'company'):
+        for field in ('stage', 'pipeline', 'owner', 'company', 'contact'):
             value = self.request.query_params.get(field)
             if value:
                 rows = rows.filter(**{field: value})
@@ -574,6 +579,16 @@ class Opportunities(TenantListCreate):
         if search:
             rows = rows.filter(Q(name__icontains=search))
         return rows.select_related('company', 'contact', 'owner', 'pipeline')
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        if request.query_params.get('include_stage_totals') == 'true':
+            response.data['stage_totals'] = list(
+                self.get_queryset().order_by().values('stage').annotate(
+                    count=Count('pk'), total_value=Sum('value'), weighted_value=Sum('weighted_value'),
+                )
+            )
+        return response
 
 
 class OpportunityDetail(TenantDetail):
@@ -586,7 +601,7 @@ class OpportunityStageChange(APIView):
 
     @transaction.atomic
     def patch(self, request, id):
-        opportunity = generics.get_object_or_404(Opportunity, tenant=request.tenant, id=id)
+        opportunity = generics.get_object_or_404(Opportunity.objects.select_for_update(), tenant=request.tenant, id=id)
         new_stage = request.data.get('stage')
         if not new_stage:
             return Response({'detail': 'stage required'}, status=400)
@@ -596,6 +611,8 @@ class OpportunityStageChange(APIView):
             return Response({'detail': 'Invalid stage'}, status=400)
 
         old_stage = opportunity.stage
+        if new_stage == old_stage:
+            return Response(OpportunitySerializer(opportunity).data)
         opportunity.stage = new_stage
 
         # Update probability based on pipeline stage if available
@@ -604,7 +621,7 @@ class OpportunityStageChange(APIView):
             if stage_obj:
                 opportunity.probability = stage_obj.probability
 
-        opportunity.save(update_fields=['stage', 'probability', 'updated_at'])
+        opportunity.save(update_fields=['stage', 'probability', 'weighted_value', 'updated_at'])
 
         Activity.objects.create(
             tenant=request.tenant,
@@ -623,15 +640,17 @@ class OpportunityStageChange(APIView):
 class Pipelines(TenantListCreate):
     model = SalesPipeline
     serializer_class = SalesPipelineSerializer
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanReadOrManagePipeline]
 
 
 class PipelineDetail(TenantDetail):
     model = SalesPipeline
     serializer_class = SalesPipelineSerializer
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanReadOrManagePipeline]
 
 
 class PipelineStages(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanReadOrManagePipeline]
     serializer_class = SalesPipelineStageCreateSerializer
 
     def get_queryset(self):
@@ -645,7 +664,7 @@ class PipelineStages(generics.ListCreateAPIView):
 
 
 class PipelineStageDetail(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanReadOrManagePipeline]
     serializer_class = SalesPipelineStageCreateSerializer
     lookup_field = 'id'
 
@@ -655,18 +674,33 @@ class PipelineStageDetail(generics.RetrieveUpdateDestroyAPIView):
 
 
 class PipelineReorder(APIView):
-    permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanManagePipeline]
 
     @transaction.atomic
     def post(self, request, pipeline_id):
-        pipeline = generics.get_object_or_404(SalesPipeline, tenant=request.tenant, id=pipeline_id)
-        stage_orders = request.data.get('stage_orders', [])  # [{'id': uuid, 'order': int}, ...]
+        pipeline = generics.get_object_or_404(SalesPipeline.objects.select_for_update(), tenant=request.tenant, id=pipeline_id)
 
-        for item in stage_orders:
-            stage_id = item.get('id')
-            order = item.get('order')
-            if stage_id and order is not None:
-                SalesPipelineStage.objects.filter(pipeline=pipeline, id=stage_id).update(order=order)
+        class Order(serializers.Serializer):
+            id = serializers.UUIDField()
+            order = serializers.IntegerField(min_value=0, max_value=1_000_000)
+
+        payload = Order(data=request.data.get('stage_orders', []), many=True, allow_empty=False, max_length=100)
+        payload.is_valid(raise_exception=True)
+        requested = {item['id']: item['order'] for item in payload.validated_data}
+        stages = {stage.pk: stage for stage in pipeline.stages.select_for_update()}
+        final_orders = [requested.get(pk, stage.order) for pk, stage in stages.items()]
+        if len(requested) != len(payload.validated_data) or not requested.keys() <= stages.keys() or len(set(final_orders)) != len(stages):
+            raise serializers.ValidationError({'stage_orders': 'Use unique stages and positions within this pipeline.'})
+        # Reserve temporary positions so swapping stages never violates the uniqueness constraint.
+        occupied = set(final_orders) | {stage.order for stage in stages.values()}
+        temporary = 0
+        for pk in requested:
+            while temporary in occupied:
+                temporary += 1
+            pipeline.stages.filter(pk=pk).update(order=temporary)
+            temporary += 1
+        for pk, order in requested.items():
+            pipeline.stages.filter(pk=pk).update(order=order, updated_at=timezone.now())
 
         return Response({'detail': 'Stages reordered'})
 
@@ -693,6 +727,9 @@ class Activities(TenantListCreate):
             value = self.request.query_params.get(field)
             if value:
                 rows = rows.filter(**{field: value})
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            rows = rows.filter(Q(subject__icontains=search) | Q(details__icontains=search))
         return rows.select_related('lead', 'company', 'opportunity', 'contact', 'created_by')
 
     def perform_create(self, serializer):
@@ -718,12 +755,19 @@ class Tasks(TenantListCreate):
         due_before = self.request.query_params.get('due_before')
         if due_before:
             rows = rows.filter(due_at__lte=due_before)
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            rows = rows.filter(title__icontains=search)
         return rows.select_related('lead', 'opportunity', 'contact', 'assigned_to', 'created_by')
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.tenant, created_by=self.request.user)
 
 
 class TaskDetail(TenantDetail):
     model = Task
     serializer_class = TaskSerializer
+    lookup_field = 'pk'
 
 
 class TaskComplete(APIView):
@@ -731,7 +775,7 @@ class TaskComplete(APIView):
 
     @transaction.atomic
     def post(self, request, pk):
-        task = generics.get_object_or_404(Task, tenant=request.tenant, pk=pk)
+        task = generics.get_object_or_404(Task.objects.select_for_update(), tenant=request.tenant, pk=pk)
         if task.completed_at:
             return Response({'detail': 'Task already completed'}, status=400)
         task.completed_at = timezone.now()
@@ -808,7 +852,9 @@ class Campaigns(TenantListCreate):
         status = self.request.query_params.get('status')
         if status:
             rows = rows.filter(status=status)
-        return rows.select_related('email_template', 'created_by').prefetch_related('recipients')
+        return rows.select_related('email_template', 'created_by').prefetch_related(
+            'recipients__lead__owner', 'recipients__contact__company',
+        )
 
 
 class CampaignDetail(TenantDetail):
@@ -821,7 +867,7 @@ class CampaignLaunch(APIView):
 
     @transaction.atomic
     def post(self, request, id):
-        campaign = generics.get_object_or_404(SalesCampaign, tenant=request.tenant, id=id)
+        campaign = generics.get_object_or_404(SalesCampaign.objects.select_for_update(), tenant=request.tenant, id=id)
         if campaign.status != SalesCampaign.Status.DRAFT:
             return Response({'detail': 'Only draft campaigns can be launched'}, status=400)
         campaign.status = SalesCampaign.Status.SCHEDULED
@@ -846,10 +892,22 @@ class CampaignPause(APIView):
 class CampaignRecipients(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
     serializer_class = SalesCampaignRecipientSerializer
+    pagination_class = StandardResultsSetPagination
+
+    def paginate_queryset(self, queryset):
+        return super().paginate_queryset(queryset) if 'page' in self.request.query_params else None
 
     def get_queryset(self):
         campaign_id = self.kwargs['campaign_id']
-        return SalesCampaignRecipient.objects.filter(campaign_id=campaign_id, campaign__tenant=self.request.tenant)
+        rows = SalesCampaignRecipient.objects.filter(campaign_id=campaign_id, campaign__tenant=self.request.tenant)
+        if state := self.request.query_params.get('status'):
+            rows = rows.filter(status=state)
+        if search := self.request.query_params.get('search', '').strip():
+            rows = rows.filter(
+                Q(lead__first_name__icontains=search) | Q(lead__last_name__icontains=search) | Q(lead__email__icontains=search) |
+                Q(contact__first_name__icontains=search) | Q(contact__last_name__icontains=search) | Q(contact__email__icontains=search),
+            )
+        return rows.select_related('lead__owner', 'contact__company').order_by('-created_at', 'pk')
 
     def perform_create(self, serializer):
         campaign_id = self.kwargs['campaign_id']
@@ -876,7 +934,7 @@ class CampaignBulkApprove(APIView):
         recipient_ids = request.data.get('recipient_ids', [])
         if not recipient_ids:
             return Response({'detail': 'recipient_ids required'}, status=400)
-        recipients = SalesCampaignRecipient.objects.filter(campaign=campaign, id__in=recipient_ids)
+        recipients = SalesCampaignRecipient.objects.filter(campaign=campaign, id__in=recipient_ids, status=SalesCampaignRecipient.Status.PENDING)
         updated = recipients.update(status=SalesCampaignRecipient.Status.APPROVED)
         return Response({'approved': updated})
 
@@ -887,37 +945,33 @@ class CampaignAnalytics(APIView):
     def get(self, request, id):
         campaign = generics.get_object_or_404(SalesCampaign, tenant=request.tenant, id=id)
         recipients = campaign.recipients.all()
+        outcome = SalesCampaignRecipient.Status
+        delivered_statuses = [outcome.DELIVERED, outcome.OPENED, outcome.CLICKED, outcome.REPLIED]
+        counts = recipients.aggregate(
+            total=Count('pk'),
+            sent=Count('pk', filter=Q(sent_at__isnull=False) | Q(status__in=[outcome.SENT, outcome.BOUNCED, *delivered_statuses])),
+            delivered=Count('pk', filter=Q(delivered_at__isnull=False) | Q(status__in=delivered_statuses)),
+            opened=Count('pk', filter=Q(opened_at__isnull=False) | Q(status=outcome.OPENED)),
+            clicked=Count('pk', filter=Q(clicked_at__isnull=False) | Q(status=outcome.CLICKED)),
+            replied=Count('pk', filter=Q(replied_at__isnull=False) | Q(status=outcome.REPLIED)),
+            bounced=Count('pk', filter=Q(status=outcome.BOUNCED)),
+            failed=Count('pk', filter=Q(status=outcome.FAILED)),
+            unsubscribed=Count('pk', filter=Q(status=outcome.UNSUBSCRIBED)),
+        )
+        breakdown = dict(recipients.order_by().values_list('status').annotate(total=Count('pk')))
 
-        total = recipients.count()
-        sent = recipients.filter(status__in=[
-            SalesCampaignRecipient.Status.SENT,
-            SalesCampaignRecipient.Status.DELIVERED,
-            SalesCampaignRecipient.Status.OPENED,
-            SalesCampaignRecipient.Status.CLICKED,
-            SalesCampaignRecipient.Status.REPLIED,
-        ]).count()
-        delivered = recipients.filter(status=SalesCampaignRecipient.Status.DELIVERED).count()
-        opened = recipients.filter(status=SalesCampaignRecipient.Status.OPENED).count()
-        clicked = recipients.filter(status=SalesCampaignRecipient.Status.CLICKED).count()
-        replied = recipients.filter(status=SalesCampaignRecipient.Status.REPLIED).count()
-        bounced = recipients.filter(status=SalesCampaignRecipient.Status.BOUNCED).count()
-        failed = recipients.filter(status=SalesCampaignRecipient.Status.FAILED).count()
-        unsubscribed = recipients.filter(status=SalesCampaignRecipient.Status.UNSUBSCRIBED).count()
+        def rate(numerator, denominator):
+            return round(counts[numerator] / counts[denominator] * 100, 2) if counts[denominator] else 0
 
         return Response({
-            'total_recipients': total,
-            'sent': sent,
-            'delivery_rate': round(delivered / sent * 100, 2) if sent else 0,
-            'open_rate': round(opened / delivered * 100, 2) if delivered else 0,
-            'click_rate': round(clicked / delivered * 100, 2) if delivered else 0,
-            'reply_rate': round(replied / delivered * 100, 2) if delivered else 0,
-            'bounce_rate': round(bounced / sent * 100, 2) if sent else 0,
-            'failed': failed,
-            'unsubscribed': unsubscribed,
-            'status_breakdown': {
-                status: recipients.filter(status=status).count()
-                for status, _ in SalesCampaignRecipient.Status.choices
-            }
+            'total_recipients': counts['total'],
+            **{key: counts[key] for key in ('sent', 'opened', 'clicked', 'replied', 'bounced', 'failed', 'unsubscribed')},
+            'delivery_rate': rate('delivered', 'sent'),
+            'open_rate': rate('opened', 'delivered'),
+            'click_rate': rate('clicked', 'delivered'),
+            'reply_rate': rate('replied', 'delivered'),
+            'bounce_rate': rate('bounced', 'sent'),
+            'status_breakdown': {state: breakdown.get(state, 0) for state in outcome.values},
         })
 
 
@@ -1218,37 +1272,14 @@ class CommunicationUnsubscribe(APIView):
         return self.get(request, token)
 
 
-# --- AI Email Generation ---
-class GenerateEmail(APIView):
-    permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
-
-    def post(self, request):
-        # Placeholder for AI email generation
-        lead_id = request.data.get('lead_id')
-        contact_id = request.data.get('contact_id')
-        template_type = request.data.get('type', 'INTRO')  # INTRO, FOLLOW_UP, MEETING_REQUEST, PROPOSAL
-        tone = request.data.get('tone', 'PROFESSIONAL')
-
-        context = {}
-        if lead_id:
-            lead = generics.get_object_or_404(Lead, tenant=request.tenant, id=lead_id)
-            context['lead'] = LeadSerializer(lead).data
-        if contact_id:
-            contact = generics.get_object_or_404(Contact, tenant=request.tenant, id=contact_id)
-            context['contact'] = ContactSerializer(contact).data
-
-        # TODO: Call AI service
-        return Response({
-            'subject': f'[AI Generated] {template_type} email',
-            'body_html': f'<p>AI-generated {template_type} email for {context.get("lead", {}).get("first_name", "prospect")}</p>',
-            'body_text': f'AI-generated {template_type} email',
-            'variables_used': list(context.keys()),
-        })
-
-
 # --- Automations ---
 class Automations(TenantListCreate):
+    model = SalesAutomation
     serializer_class = SalesAutomationSerializer
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanReadOrManageAutomation]
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.tenant, created_by=self.request.user)
 
     def get_queryset(self):
         rows = SalesAutomation.objects.filter(tenant=self.request.tenant)
@@ -1258,37 +1289,32 @@ class Automations(TenantListCreate):
         trigger = self.request.query_params.get('trigger')
         if trigger:
             rows = rows.filter(trigger=trigger)
-        return rows.select_related('created_by')
+        if search := self.request.query_params.get('search', '').strip():
+            rows = rows.filter(Q(name__icontains=search) | Q(description__icontains=search))
+        return rows.select_related('created_by').order_by('name', 'pk')
 
 
 class AutomationDetail(TenantDetail):
     model = SalesAutomation
     serializer_class = SalesAutomationSerializer
 
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanReadOrManageAutomation]
+
 
 class AutomationTrigger(APIView):
-    permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
+    permission_classes = [permissions.IsAuthenticated, HasTenantMembership, CanManageAutomation]
 
     @transaction.atomic
     def post(self, request, id):
-        automation = generics.get_object_or_404(SalesAutomation, tenant=request.tenant, id=id)
+        automation = generics.get_object_or_404(SalesAutomation.objects.select_for_update(), tenant=request.tenant, id=id)
         if not automation.is_active:
             return Response({'detail': 'Automation is not active'}, status=400)
-
-        execution = SalesAutomationExecution.objects.create(
-            automation=automation,
-            status='RUNNING',
-            trigger_data=request.data,
-            current_step='start',
-        )
-
-        # TODO: Execute workflow via n8n or internal executor
-        execution.status = 'COMPLETED'
-        execution.completed_at = timezone.now()
-        execution.steps_completed = ['start', 'placeholder_step']
-        execution.save()
-
-        return Response({'execution_id': str(execution.id), 'status': execution.status})
+        execution = run_manual_workflow(automation, request)
+        return Response({
+            'execution_id': str(execution.id),
+            'status': execution.status,
+            'error_message': execution.error_message,
+        })
 
 
 class AutomationExecutions(generics.ListAPIView):
@@ -1323,20 +1349,47 @@ class SuppressionDetail(generics.RetrieveDestroyAPIView):
 
 
 # --- Dashboard ---
+def dashboard_scope(request):
+    serializer = DashboardScopeSerializer(data=request.query_params)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def dashboard_records(tenant, scope):
+    leads = Lead.objects.filter(tenant=tenant, archived=False)
+    opportunities = Opportunity.objects.filter(tenant=tenant)
+    if owner := scope.get('owner'):
+        leads = leads.filter(owner_id=owner)
+        opportunities = opportunities.filter(owner_id=owner)
+    if pipeline := scope.get('pipeline'):
+        opportunities = opportunities.filter(pipeline_id=pipeline)
+    if start := scope.get('start_date'):
+        leads = leads.filter(created_at__date__gte=start)
+        opportunities = opportunities.filter(created_at__date__gte=start)
+    if end := scope.get('end_date'):
+        leads = leads.filter(created_at__date__lte=end)
+        opportunities = opportunities.filter(created_at__date__lte=end)
+    return leads, opportunities
+
+
 class Dashboard(APIView):
     permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
 
     def get(self, request):
-        leads = Lead.objects.filter(tenant=request.tenant, archived=False)
-        opportunities = Opportunity.objects.filter(tenant=request.tenant)
+        scope = dashboard_scope(request)
+        leads, opportunities = dashboard_records(request.tenant, scope)
         tasks = Task.objects.filter(tenant=request.tenant)
+        if owner := scope.get('owner'):
+            tasks = tasks.filter(assigned_to_id=owner)
 
         total_leads = leads.count()
         new_leads = leads.filter(status=Lead.Status.NEW).count()
         qualified_leads = leads.filter(status=Lead.Status.QUALIFIED).count()
-        active_opportunities = opportunities.exclude(stage__in=[Opportunity.Stage.WON, Opportunity.Stage.LOST]).count()
-        pipeline_value = opportunities.exclude(stage__in=[Opportunity.Stage.WON, Opportunity.Stage.LOST]).aggregate(total=Sum('value'))['total'] or 0
-        won_deals = opportunities.filter(stage=Opportunity.Stage.WON).count()
+        open_deals = opportunities.exclude(stage__in=[Opportunity.Stage.WON, Opportunity.Stage.LOST])
+        active_opportunities = open_deals.count()
+        pipeline = open_deals.aggregate(total=Sum('value'), weighted=Sum('weighted_value'))
+        won = opportunities.filter(stage=Opportunity.Stage.WON)
+        won_deals = won.count()
         lost_deals = opportunities.filter(stage=Opportunity.Stage.LOST).count()
         upcoming_tasks = tasks.filter(completed_at__isnull=True).count()
 
@@ -1345,21 +1398,26 @@ class Dashboard(APIView):
         conversion_rate = round(converted_leads / total_leads * 100, 2) if total_leads else 0
 
         # Average deal size
-        avg_deal = opportunities.filter(stage=Opportunity.Stage.WON).aggregate(avg=Avg('value'))['avg']
+        won_totals = won.aggregate(avg=Avg('value'), revenue=Sum('value'))
 
         data = {
             'total_leads': total_leads,
             'new_leads': new_leads,
             'qualified_leads': qualified_leads,
             'active_opportunities': active_opportunities,
-            'pipeline_value': pipeline_value,
+            'pipeline_value': pipeline['total'] or 0,
             'won_deals': won_deals,
             'lost_deals': lost_deals,
             'upcoming_tasks': upcoming_tasks,
             'conversion_rate': conversion_rate,
-            'avg_deal_size': avg_deal,
+            'avg_deal_size': won_totals['avg'],
         }
-        return Response(DashboardMetricsSerializer(data).data)
+        return Response({
+            **DashboardMetricsSerializer(data).data,
+            'weighted_pipeline_value': str(pipeline['weighted'] or 0),
+            'won_revenue': str(won_totals['revenue'] or 0),
+            'overdue_tasks': tasks.filter(completed_at__isnull=True, due_at__lt=timezone.now()).count(),
+        })
 
 
 class DashboardTimeseries(APIView):
@@ -1392,7 +1450,7 @@ class DashboardFunnel(APIView):
     permission_classes = [permissions.IsAuthenticated, HasTenantMembership]
 
     def get(self, request):
-        leads = Lead.objects.filter(tenant=request.tenant, archived=False)
+        leads, _ = dashboard_records(request.tenant, dashboard_scope(request))
         total = leads.count()
         new = leads.filter(status=Lead.Status.NEW).count()
         contacted = leads.filter(status=Lead.Status.CONTACTED).count()
@@ -1478,7 +1536,7 @@ class DashboardPerformance(APIView):
         sales_users = User.objects.filter(
             memberships__tenant=request.tenant,
             memberships__is_active=True,
-            memberships__role__in=['OWNER', 'FINANCE', 'FLEET']
+            memberships__role__in=['OWNER', 'FINANCE', 'FLEET', 'SALES_MANAGER', 'SALES_REP']
         ).distinct()
 
         result = []

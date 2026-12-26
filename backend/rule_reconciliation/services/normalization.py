@@ -36,12 +36,16 @@ def normalize_text(value):
 def to_decimal(value, default=ZERO):
     if value is None or value == '':
         return default
-    if isinstance(value, Decimal):
-        return value
     try:
-        cleaned = re.sub(r'[₹,\s]', '', str(value).strip())
-        cleaned = cleaned.replace('(', '-').replace(')', '')
-        return Decimal(cleaned)
+        if isinstance(value, Decimal):
+            parsed = value
+        else:
+            cleaned = re.sub(r'^(?:INR|Rs\.?)\s*', '', str(value).strip(), flags=re.I)
+            cleaned = re.sub(r'[₹,\s]', '', cleaned).replace('−', '-')
+            if cleaned.startswith('(') and cleaned.endswith(')'):
+                cleaned = '-' + cleaned[1:-1]
+            parsed = Decimal(cleaned)
+        return parsed if parsed.is_finite() else default
     except (InvalidOperation, ValueError, TypeError):
         return default
 

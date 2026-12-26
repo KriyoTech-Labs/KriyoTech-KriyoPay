@@ -50,6 +50,7 @@ urlpatterns = [
     # AI Lead Discovery
     path('ai/discover', LeadDiscovery.as_view()),
     path('ai/discover/history', LeadDiscoveryHistory.as_view()),
+    path('ai/research/<uuid:company_id>', CompanyResearch.as_view()),
 
     # Lead Sources
     path('lead-sources', LeadSources.as_view()),
@@ -63,9 +64,6 @@ urlpatterns = [
     # Contacts
     path('contacts', Contacts.as_view()),
     path('contacts/<uuid:id>', ContactDetail.as_view()),
-
-    # AI Lead Qualification
-    path('leads/<uuid:lead_id>/qualify', LeadQualify.as_view()),
 
     # AI Assistant Chat
     path('ai/assistant/chat', AssistantChat.as_view()),
@@ -125,9 +123,6 @@ urlpatterns = [
     path('communications/<uuid:message_id>/track/click', CommunicationTrackClick.as_view()),
     path('communications/track/reply', CommunicationTrackReply.as_view()),
     path('communications/unsubscribe/<uuid:token>', CommunicationUnsubscribe.as_view()),
-
-    # AI Email Generation
-    path('ai/generate-email', GenerateEmail.as_view()),
 
     # Automations
     path('automations', Automations.as_view()),

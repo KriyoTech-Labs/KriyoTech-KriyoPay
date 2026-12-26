@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import (
@@ -76,6 +77,7 @@ class ResearchResult:
     verified_facts: Dict[str, Any] = None
     ai_hypotheses: Dict[str, Any] = None
     confidence_score: float = 0.0
+    execution_id: str | None = None
 
     def __post_init__(self):
         if self.potential_needs is None:
@@ -176,6 +178,24 @@ class LeadDiscoveryService:
     def __init__(self, config: SalesAIConfig = None):
         self.config = config or SalesAIConfig()
         self.llm = LLMClient(config)
+
+    def review_imported_leads(self, tenant, criteria, user):
+        rows = Lead.objects.filter(tenant=tenant, archived=False, source='IMPORT')
+        if criteria.industry:
+            rows = rows.filter(industry__icontains=criteria.industry)
+        if criteria.location:
+            place = criteria.location
+            rows = rows.filter(Q(city__icontains=place) | Q(state__icontains=place) | Q(country__icontains=place))
+        if criteria.business_type:
+            rows = rows.filter(business_type__icontains=criteria.business_type)
+        for keyword in criteria.keywords:
+            rows = rows.filter(Q(company_name__icontains=keyword) | Q(notes__icontains=keyword))
+        leads = list(rows.order_by('-created_at', 'pk')[:criteria.max_results])
+        SalesAgentExecution.objects.create(
+            tenant=tenant, type='DISCOVERY', status='COMPLETED', input_params=asdict(criteria),
+            output_summary={'source': 'IMPORT', 'matched': len(leads)}, triggered_by=user, completed_at=timezone.now(),
+        )
+        return leads
 
     def discover_leads(self, tenant, criteria: DiscoveryCriteria, user=None) -> List[DiscoveredLead]:
         """
@@ -383,6 +403,13 @@ class CompanyResearchService:
 
             # Analyze with LLM
             result = self._analyze_with_llm(company, public_data)
+            result.execution_id = str(execution.pk)
+            if not result.summary:
+                raise ValueError('Research did not return a summary.')
+            # The provider has no source retrieval in this workflow. Keep stored
+            # company information separate from model-generated hypotheses.
+            result.verified_facts = {key: value for key, value in public_data.items() if value}
+            result.evidence_urls = list(company.ai_evidence_urls)
 
             # Update company with research results
             company.ai_summary = result.summary
@@ -419,7 +446,7 @@ class CompanyResearchService:
             execution.error_message = str(e)
             execution.completed_at = timezone.now()
             execution.save()
-            return ResearchResult()
+            return ResearchResult(execution_id=str(execution.pk))
 
     def _fetch_public_data(self, company: Company) -> Dict:
         """Fetch public data about the company."""

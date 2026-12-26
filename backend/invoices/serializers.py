@@ -90,9 +90,18 @@ class InvoiceSerializer(serializers.ModelSerializer):
                 data['payment_hold'] = None
         latest = self.latest_extraction(instance)
         data['extraction_status'] = latest.status if latest else None
-        warnings = latest.output.get('warnings', []) if latest and isinstance(latest.output, dict) else []
+        output = latest.output if latest and isinstance(latest.output, dict) else {}
+        warnings = output.get('warnings', [])
         normalized_warnings = [str(warning).strip() for warning in warnings if str(warning).strip()] if isinstance(warnings, list) else []
         data['extraction_warnings'] = normalized_warnings
+        fields = output.get('fields')
+        if latest and latest.status == 'COMPLETED' and isinstance(fields, dict):
+            data['extraction_source_amounts'] = {
+                key: fields[key] for key in (
+                    'printed_taxable_total', 'printed_invoice_total', 'printed_payable_total',
+                    'discount_total', 'freight_total', 'other_charges_total', 'cess_total', 'round_off',
+                ) if isinstance(fields.get(key), str)
+            }
         data['extraction_error'] = (
             ' '.join(normalized_warnings) if latest and latest.status == 'FAILED' else ''
         )

@@ -241,12 +241,9 @@ class Opportunity(models.Model):
     def save(self, *args, **kwargs):
         # If pipeline and stage are set, use stage probability
         if self.pipeline and self.stage:
-            try:
-                stage_obj = self.pipeline.stages.get(name__iexact=self.stage)
-                if stage_obj:
-                    self.probability = stage_obj.probability
-            except SalesPipelineStage.DoesNotExist:
-                pass
+            stage_obj = self.pipeline.stages.filter(name__iexact=self.stage).first()
+            if stage_obj:
+                self.probability = stage_obj.probability
         self.weighted_value = (self.value * self.probability) / 100
         super().save(*args, **kwargs)
 
@@ -456,10 +453,15 @@ class SalesEmailTemplate(models.Model):
 
 
 class SalesCampaign(models.Model):
-    STATUS_CHOICES = [
-        ('DRAFT', 'Draft'), ('SCHEDULED', 'Scheduled'), ('RUNNING', 'Running'),
-        ('PAUSED', 'Paused'), ('COMPLETED', 'Completed'), ('CANCELLED', 'Cancelled')
-    ]
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        SCHEDULED = 'SCHEDULED', 'Scheduled'
+        RUNNING = 'RUNNING', 'Running'
+        PAUSED = 'PAUSED', 'Paused'
+        COMPLETED = 'COMPLETED', 'Completed'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+
+    STATUS_CHOICES = Status.choices
     CHANNEL_CHOICES = [('EMAIL', 'Email'), ('LINKEDIN', 'LinkedIn'), ('WHATSAPP', 'WhatsApp')]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -491,12 +493,20 @@ class SalesCampaign(models.Model):
 
 
 class SalesCampaignRecipient(models.Model):
-    STATUS_CHOICES = [
-        ('PENDING', 'Pending'), ('APPROVED', 'Approved'), ('SCHEDULED', 'Scheduled'),
-        ('SENT', 'Sent'), ('DELIVERED', 'Delivered'), ('OPENED', 'Opened'),
-        ('CLICKED', 'Clicked'), ('REPLIED', 'Replied'), ('BOUNCED', 'Bounced'),
-        ('FAILED', 'Failed'), ('UNSUBSCRIBED', 'Unsubscribed')
-    ]
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        APPROVED = 'APPROVED', 'Approved'
+        SCHEDULED = 'SCHEDULED', 'Scheduled'
+        SENT = 'SENT', 'Sent'
+        DELIVERED = 'DELIVERED', 'Delivered'
+        OPENED = 'OPENED', 'Opened'
+        CLICKED = 'CLICKED', 'Clicked'
+        REPLIED = 'REPLIED', 'Replied'
+        BOUNCED = 'BOUNCED', 'Bounced'
+        FAILED = 'FAILED', 'Failed'
+        UNSUBSCRIBED = 'UNSUBSCRIBED', 'Unsubscribed'
+
+    STATUS_CHOICES = Status.choices
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     campaign = models.ForeignKey(SalesCampaign, on_delete=models.CASCADE, related_name='recipients')

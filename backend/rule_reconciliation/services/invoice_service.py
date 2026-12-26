@@ -244,14 +244,8 @@ def upload_invoice_file(tenant, branch, actor, file):
     if invoice.supplier_gstin:
         invoice.supplier_gstin = normalize_gstin(invoice.supplier_gstin)[:15]
     invoice.save()
-    _persist_declared_totals(invoice, fields)
     _create_lines(invoice, parsed['lines'])
-    if any(
-        printed_key in fields and abs(money(fields[printed_key]) - totals[amount_key]) > Decimal('0.02')
-        for printed_key, amount_key in (
-            ('printed_invoice_total', 'invoice_total'), ('printed_taxable_total', 'taxable_total')
-        )
-    ):
+    if parsed.get('requires_totals_review'):
         parsed['totals_review_version'] = invoice.version
     ExtractionResult.objects.create(
         tenant=tenant,

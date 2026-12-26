@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
@@ -28,7 +27,7 @@ def extract_rule_invoice(document):
         parsed = _extract_rule_invoice(document)
     except DocumentParseError as exc:
         message = str(exc)
-        if message.startswith(('No selectable text found', 'Image OCR is unavailable', 'No text was detected')):
+        if message.startswith(('Image OCR', 'No text was detected')):
             raise RuleExtractionError(message) from exc
         raise RuleExtractionError('The invoice document could not be read. Check the file or enter its fields manually.') from exc
     if not parsed['fields'] and not parsed['lines']:
@@ -40,45 +39,28 @@ def _extract_rule_invoice(document):
     """Parse the existing source document using the deterministic invoice parser."""
     from rule_reconciliation.services.invoice_parser_service import (
         DocumentParseError,
-        _clean_fields,
-        _extract_amounts,
-        _extract_identifiers,
-        _extract_text_lines,
         parse_invoice_file,
+        parse_invoice_text,
     )
+    from rule_reconciliation.services.invoice_ocr import InvoiceOCRError, read_scanned_image
 
     with document.file.open('rb') as source:
         if document.media_type.startswith('image/'):
             try:
-                import pytesseract
-                from PIL import Image
+                from PIL import Image, ImageOps
 
                 with Image.open(source) as image:
-                    text = pytesseract.image_to_string(image)
-            except (ImportError, OSError, ValueError, RuntimeError) as exc:
-                raise DocumentParseError('Image OCR is unavailable. Review the invoice manually.') from exc
+                    with ImageOps.exif_transpose(image) as oriented:
+                        text = read_scanned_image(oriented.convert('RGB'))
+            except InvoiceOCRError as exc:
+                raise DocumentParseError(str(exc)) from exc
+            except (OSError, ValueError) as exc:
+                raise DocumentParseError('The invoice image could not be read.') from exc
             if not text.strip():
                 raise DocumentParseError('No text was detected in the image.')
-            parsed = {
-                'fields': _clean_fields({**_extract_identifiers(text), **_extract_amounts(text)}),
-                'lines': _extract_text_lines(text),
-                'warnings': ['Image OCR was used. Review all extracted values.'],
-                'provider': 'deterministic-ocr',
-            }
+            parsed = parse_invoice_text(text, provider='deterministic-ocr', warnings=['Image OCR was used. Review the extracted values.'])
         else:
             parsed = parse_invoice_file(source)
-    fields = parsed['fields']
-    if 'gst_total' not in fields and any(key in fields for key in ('cgst_total', 'sgst_total', 'igst_total')):
-        fields['gst_total'] = str(sum(Decimal(fields.get(key, '0')) for key in ('cgst_total', 'sgst_total', 'igst_total')))
-    if 'invoice_total' not in fields and 'taxable_total' in fields:
-        fields['invoice_total'] = str(
-            Decimal(fields['taxable_total']) + Decimal(fields.get('gst_total', '0')) - Decimal(fields.get('tds_total', '0'))
-        )
-    # The parser uses Decimal for arithmetic. ExtractionResult.output is JSON.
-    parsed['lines'] = [
-        {key: str(value) if isinstance(value, Decimal) else value for key, value in line.items()}
-        for line in parsed['lines']
-    ]
     return parsed
 
 
@@ -137,7 +119,7 @@ def queue_invoice_extraction(invoice, actor=None):
                 else:
                     extract_invoice.delay(str(locked.id), str(extraction.id))
             except Exception:
-                ExtractionResult.objects.filter(id=extraction.id).update(
+                ExtractionResult.objects.filter(id=extraction.id, status__in=['QUEUED', 'PROCESSING']).update(
                     status='FAILED',
                     updated_at=timezone.now(),
                     output={'warnings': ['Local invoice extraction could not start. Retry extraction or review the source manually.']},

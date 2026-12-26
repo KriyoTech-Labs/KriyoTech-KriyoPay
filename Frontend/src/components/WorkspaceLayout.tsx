@@ -279,6 +279,7 @@ function pageLink(
 export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   const pathname = usePathname() || "/";
+  const isCrm = pathname === "/crm" || pathname.startsWith("/crm/");
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null);
   const [accessError, setAccessError] = useState("");
   const [workspaces, setWorkspaces] = useState<WorkspaceChoice[]>([]);
@@ -310,7 +311,9 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const compact = useMediaQuery((whiteLabelTheme) =>
     whiteLabelTheme.breakpoints.down("md"),
   );
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [workspaceSidebarCollapsed, setWorkspaceSidebarCollapsed] = useState(false);
+  const [crmSidebarCollapsed, setCrmSidebarCollapsed] = useState(true);
+  const sidebarCollapsed = isCrm ? crmSidebarCollapsed : workspaceSidebarCollapsed;
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
@@ -470,7 +473,8 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   }
 
   function toggleSidebar() {
-    setSidebarCollapsed((c) => !c);
+    const setCollapsed = isCrm ? setCrmSidebarCollapsed : setWorkspaceSidebarCollapsed;
+    setCollapsed((collapsed) => !collapsed);
   }
 
   function toggleDrawer() {

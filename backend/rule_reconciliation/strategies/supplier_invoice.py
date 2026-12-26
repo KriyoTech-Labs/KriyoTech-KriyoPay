@@ -297,7 +297,7 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
             vendor,
         )
 
-    def _rule_po_match(self, invoice, vendor, config):
+    def _rule_po_match(self, invoice, vendor, config, branch_id=None):
         po_number = ''.join(ch for ch in str(invoice.po_number or '').upper() if ch.isalnum())
         line_evidence: Dict[str, Any] = {}
         exceptions: List[Dict[str, Any]] = []
@@ -312,8 +312,11 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
                 None, line_evidence, {}, exceptions,
             )
 
+        orders = PurchaseOrder.objects.filter(tenant=invoice.tenant)
+        if branch_id:
+            orders = orders.filter(branch_id=branch_id)
         candidates = [
-            po for po in PurchaseOrder.objects.filter(tenant=invoice.tenant).prefetch_related('lines')
+            po for po in orders.prefetch_related('lines')
             if ''.join(ch for ch in str(po.number).upper() if ch.isalnum()) == po_number
         ]
         po = candidates[0] if candidates else None
@@ -467,7 +470,7 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
         return {'taxable_total': _money_dec(taxable), 'gst_total': _money_dec(gst),
                 'invoice_total': _money_dec(taxable + gst)}
 
-    def _rule_grn_three_way(self, invoice, po, line_evidence, config):
+    def _rule_grn_three_way(self, invoice, po, line_evidence, config, branch_id=None):
         if po is None:
             if config.get('require_grn', True):
                 return (
@@ -485,11 +488,10 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
                 {}, {}, [], False,
             )
 
-        grns = list(
-            GRN.objects.filter(tenant=invoice.tenant, purchase_order=po)
-            .exclude(quality_status=GRN.QualityStatus.REJECTED)
-            .prefetch_related('lines')
-        )
+        receipts = GRN.objects.filter(tenant=invoice.tenant, purchase_order=po)
+        if branch_id:
+            receipts = receipts.filter(branch_id=branch_id)
+        grns = list(receipts.exclude(quality_status=GRN.QualityStatus.REJECTED).prefetch_related('lines'))
         received_by_po_line = {}
         grn_ids_by_po_line = {}
         for grn in grns:
@@ -705,9 +707,6 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
 
         for label, expected, declared in (
             ('Taxable total', totals['taxable_total'], declared_taxable),
-            ('CGST total', totals['cgst_total'], declared_gst),
-            ('SGST total', totals['sgst_total'], declared_gst),
-            ('IGST total', totals['igst_total'], declared_gst),
             ('GST total', totals['gst_total'], declared_gst),
         ):
             ok, _, _ = _within_tolerance(expected, declared, max(tax_tol, amount_tol), max(tax_pct, amount_pct))
@@ -777,7 +776,9 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
 
         declared_grand = _money_dec(invoice.invoice_total)
         calculated_grand = _money_dec(
-            tax_totals['declared_taxable_total'] + tax_totals['declared_gst_total'] - tax_totals['declared_tds_total']
+            _to_decimal(tax_totals['declared_taxable_total'])
+            + _to_decimal(tax_totals['declared_gst_total'])
+            - _to_decimal(tax_totals['declared_tds_total'])
         )
         grand_ok, grand_diff, grand_allowed = _within_tolerance(
             calculated_grand, declared_grand, amount_tol, amount_pct,
@@ -946,12 +947,14 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
                 'severity': supplier_result.severity,
             })
 
-        po_result, po, line_evidence, po_totals, po_exceptions = self._rule_po_match(invoice, vendor, config)
+        po_result, po, line_evidence, po_totals, po_exceptions = self._rule_po_match(
+            invoice, vendor, config, context.branch_id,
+        )
         rule_checks.append(po_result)
         all_exceptions.extend(po_exceptions)
 
         grn_result, grn_evidence, grn_received, grn_exceptions, partial = self._rule_grn_three_way(
-            invoice, po, line_evidence, config,
+            invoice, po, line_evidence, config, context.branch_id,
         )
         rule_checks.append(grn_result)
         all_exceptions.extend(grn_exceptions)
@@ -980,7 +983,8 @@ class SupplierInvoiceStrategy(ReconciliationStrategy):
 
         status = self.calculate_result(rule_checks, unique_exceptions)
 
-        totals = {**tax_totals, 'po_totals': {k: str(v) for k, v in po_totals.items()}}
+        totals = {key: str(value) for key, value in tax_totals.items()}
+        totals['po_totals'] = {key: str(value) for key, value in po_totals.items()}
         declared_grand = _money_dec(invoice.invoice_total)
         expected_amount = _money_dec(
             po_totals.get('invoice_total') or tax_totals.get('calculated_grand_total') or invoice.invoice_total

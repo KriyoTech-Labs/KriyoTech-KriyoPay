@@ -1,0 +1,5 @@
+source,source_id,department,service_date,kind,invoice_reference,expected,billed,collected,discount,discount_authorized
+demo-his,DEMO-LAB-001,diagnostics,2026-11-10,LAB,,850.00,0.00,0.00,0.00,false
+demo-his,DEMO-OPD-002,outpatient,2026-11-10,CONSULTATION,DEMO-INV-002,1500.00,1500.00,1200.00,0.00,false
+demo-his,DEMO-PH-003,pharmacy,2026-11-11,PHARMACY,DEMO-INV-003,475.00,400.00,400.00,0.00,false
+demo-his,DEMO-ROOM-004,inpatient,2026-11-11,ROOM,,2200.00,0.00,0.00,0.00,false

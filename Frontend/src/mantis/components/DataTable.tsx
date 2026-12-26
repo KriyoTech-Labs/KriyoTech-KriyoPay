@@ -60,6 +60,7 @@ export interface DataTableProps<T> {
   sx?: SxProps<Theme>;
   rowSx?: (row: T, index: number) => SxProps<Theme>;
   onRowClick?: (row: T, event: React.MouseEvent<HTMLTableRowElement>) => void;
+  serverSort?: { column: string; direction: "asc" | "desc"; onChange: (column: string, direction: "asc" | "desc") => void };
 }
 
 export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
@@ -80,12 +81,15 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
       stickyFirstColumn = false,
       sx,
       rowSx,
-      onRowClick,
+    onRowClick,
+    serverSort,
     },
     ref,
   ) {
-    const [order, setOrder] = useState<"asc" | "desc">("asc");
-    const [orderBy, setOrderBy] = useState<string>(columns[0]?.id || "");
+    const [localOrder, setOrder] = useState<"asc" | "desc">("asc");
+    const [localOrderBy, setOrderBy] = useState<string>(columns[0]?.id || "");
+    const order = serverSort?.direction ?? localOrder;
+    const orderBy = serverSort?.column ?? localOrderBy;
     const [selectedRows, setSelectedRows] = useState<Set<string>>(selected);
 
     useEffect(() => {
@@ -96,6 +100,10 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
 
     const handleRequestSort = (property: string) => {
       const isAsc = orderBy === property && order === "asc";
+      if (serverSort) {
+        serverSort.onChange(property, isAsc ? "desc" : "asc");
+        return;
+      }
       setOrder(isAsc ? "desc" : "asc");
       setOrderBy(property);
     };
@@ -128,7 +136,7 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
     };
 
     const sortedRows = useMemo(() => {
-      if (!orderBy) return rows;
+      if (serverSort || !orderBy) return rows;
       return [...rows].sort((a, b) => {
         const column = columns.find((c) => c.id === orderBy);
         if (!column?.sortable) return 0;
@@ -148,7 +156,7 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
         );
         return order === "asc" ? comparison : -comparison;
       });
-    }, [rows, orderBy, order, columns]);
+    }, [rows, orderBy, order, columns, serverSort]);
 
     return (
       <>
@@ -181,6 +189,7 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                     <TableCell
                       key={column.id}
                       align={column.align}
+                      sortDirection={column.sortable && orderBy === column.id ? order : false}
                       padding={column.align === "right" ? "none" : "normal"}
                       size="small"
                       style={{ minWidth: column.minWidth }}
@@ -292,6 +301,8 @@ export const DataTable = forwardRef<HTMLTableElement, DataTableProps<any>>(
                         {columns.map((column) => (
                           <TableCell
                             key={column.id}
+                            data-column={column.id}
+                            data-label={column.label}
                             align={column.align}
                             padding={
                               column.align === "right" ? "none" : "normal"

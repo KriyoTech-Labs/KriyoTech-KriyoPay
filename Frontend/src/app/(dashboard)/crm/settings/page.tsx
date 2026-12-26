@@ -1,139 +1,167 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Box, Button, Chip, Stack, Typography } from "@mui/material";
-import { ArrowRight, Bot, FileText, GitBranch, Settings2, Target } from "lucide-react";
-import { UiAlert, UiBox, UiH1, UiSkeleton, UiText } from "@/components/product-ui";
-import { settingsApi } from "@/lib/crm-api";
-import { MainCard } from "@/mantis";
+import { useContext, useEffect, useState, type FormEvent } from "react";
+import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, Paper, Skeleton, Stack, TextField, Typography } from "@mui/material";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { canOpenWorkspacePage } from "@/lib/navigation-access";
+import { pipelinesApi, settingsApi, type Pipeline, type PipelineStage } from "@/lib/crm-api";
+import { dealStages } from "../components/OpportunityKanban";
+import { Plus, Settings2 } from "lucide-react";
+import { CrmEditor, CrmFieldset, CrmPage, CrmPanel, crmFields } from "../components/crm-page";
 
-type SettingsData = Awaited<ReturnType<typeof settingsApi.get>>;
-
-function SectionHeading({ icon: Icon, title, description, action }: {
-  icon: typeof GitBranch;
-  title: string;
-  description: string;
-  action?: { label: string; href: string };
-}) {
-  return <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2, flexWrap: "wrap" }}>
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-      <Box sx={{ width: 36, height: 36, borderRadius: 1.25, display: "grid", placeItems: "center", bgcolor: "primary.light", color: "primary.dark" }}><Icon size={18} /></Box>
-      <Box>
-        <Typography variant="subtitle1" fontWeight={700}>{title}</Typography>
-        <Typography variant="caption" color="text.secondary">{description}</Typography>
-      </Box>
-    </Box>
-    {action && <Button component={Link} href={action.href} size="small" endIcon={<ArrowRight size={15} />}>{action.label}</Button>}
-  </Box>;
-}
+type Settings = Awaited<ReturnType<typeof settingsApi.get>>;
+type StageForm = { pipeline: Pipeline; id?: string; name: string; probability: string; order: string };
 
 export default function CrmSettingsPage() {
-  const [settings, setSettings] = useState<SettingsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const access = useContext(WorkspaceAccessContext);
+  const writable = Boolean(access?.workspace_writable && ["OWNER", "FINANCE", "SALES_MANAGER"].includes(access.role));
+  const [settings, setSettings] = useState<Settings>();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [pipeline, setPipeline] = useState<{ id?: string; name: string; is_default: boolean }>();
+  const [stage, setStage] = useState<StageForm>();
 
-  const loadSettings = () => {
-    setLoading(true);
+  useEffect(() => {
+    let active = true;
+    settingsApi.get().then(
+      (data) => { if (active) setSettings(data); },
+      () => { if (active) setError("Could not load CRM settings."); },
+    );
+    return () => { active = false; };
+  }, [refresh]);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!writable || busy) return;
+    setBusy(true);
     setError("");
-    settingsApi.get()
-      .then(setSettings)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load sales settings."))
-      .finally(() => setLoading(false));
-  };
+    try {
+      if (pipeline) {
+        const data = { name: pipeline.name.trim(), is_default: pipeline.is_default };
+        if (pipeline.id) await pipelinesApi.update(pipeline.id, data);
+        else await pipelinesApi.create(data);
+        setPipeline(undefined);
+      } else if (stage) {
+        const data = {
+          name: stage.name, order: Number(stage.order), probability: Number(stage.probability),
+          is_won: stage.name === "WON", is_lost: stage.name === "LOST",
+        };
+        if (stage.id) await pipelinesApi.stages.update(stage.pipeline.id, stage.id, data);
+        else await pipelinesApi.stages.create(stage.pipeline.id, data);
+        setStage(undefined);
+      }
+      setRefresh((value) => value + 1);
+    } catch {
+      setError("Could not save. Check for a duplicate stage position or default pipeline.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  useEffect(() => { loadSettings(); }, []);
+  function editStage(parent: Pipeline, item?: PipelineStage) {
+    setError("");
+    const name = item?.name ?? dealStages.find(({ id }) => !parent.stages.some((entry) => entry.name === id))?.id ?? "NEW";
+    setStage({
+      pipeline: parent, id: item?.id, name,
+      order: String(item?.order ?? Math.max(0, ...parent.stages.map(({ order }) => order)) + 10),
+      probability: String(item?.probability ?? 10),
+    });
+  }
 
-  if (loading) return <UiBox className="crm-home min-h-screen w-full px-4 py-5 md:px-6 md:py-7">
-    <UiSkeleton variant="rectangular" height={84} sx={{ borderRadius: 2, mb: 2 }} />
-    <UiSkeleton variant="rectangular" height={240} sx={{ borderRadius: 2, mb: 2 }} />
-    <UiSkeleton variant="rectangular" height={240} sx={{ borderRadius: 2 }} />
-  </UiBox>;
+  const agent = settings?.agent_config;
+  const closeEditor = () => { setPipeline(undefined); setStage(undefined); setError(""); };
 
-  return <UiBox className="crm-home min-h-screen w-full min-w-0 px-4 py-5 md:px-6 md:py-7">
-    <UiBox className="mx-auto w-full min-w-0 max-w-[1400px]">
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 2.5 }}>
-        <Box sx={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 1.5, bgcolor: "primary.light", color: "primary.dark" }}><Settings2 size={21} /></Box>
-        <Box>
-          <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 750, letterSpacing: ".12em" }}>KRIYO CONNECT · CRM</Typography>
-          <UiH1 sx={{ mt: .1, fontSize: { xs: "1.75rem", md: "2rem" }, fontWeight: 750, letterSpacing: "-.035em" }}>Sales Settings</UiH1>
-          <UiText color="text.secondary" sx={{ mt: .35 }}>Review your sales pipeline, lead sources, templates, and AI agent setup.</UiText>
-        </Box>
-      </Box>
-
-      {error && <UiAlert className="rose" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={loadSettings}>Retry</Button>}>{error}</UiAlert>}
-
-      {settings && <>
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
-          {[
-            { label: "Sales pipelines", value: settings.pipelines.length, icon: GitBranch },
-            { label: "Lead sources", value: settings.lead_sources.length, icon: Target },
-            { label: "Email templates", value: settings.email_templates.length, icon: FileText },
-            { label: "AI sales agent", value: settings.agent_config.enabled ? "Enabled" : "Paused", icon: Bot },
-          ].map(({ label, value, icon: Icon }) => <MainCard key={label} sx={{ flex: 1, borderRadius: 2 }} contentSX={{ p: 1.75, "&:last-child": { pb: 1.75 } }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-              <Box sx={{ display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 1, bgcolor: "grey.100", color: "text.secondary" }}><Icon size={17} /></Box>
-              <Box><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="subtitle1" fontWeight={700}>{value}</Typography></Box>
-            </Box>
-          </MainCard>)}
-        </Stack>
-
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1.1fr) minmax(320px, .9fr)" }, gap: 2 }}>
-          <Stack spacing={2}>
-            <MainCard sx={{ borderRadius: 2 }} contentSX={{ p: 2.25 }}>
-              <SectionHeading icon={GitBranch} title="Sales pipelines" description="Stages and win probabilities" action={{ label: "Open opportunities", href: "/crm/opportunities" }} />
-              {settings.pipelines.length ? <Stack spacing={1.25}>{settings.pipelines.map((pipeline) => <Box key={pipeline.id} sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1.5 }}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: pipeline.stages?.length ? 1.25 : 0 }}>
-                  <Typography variant="body2" fontWeight={700}>{pipeline.name}</Typography>
-                  {pipeline.is_default && <Chip label="Default" size="small" color="success" variant="outlined" />}
-                </Box>
-                {!!pipeline.stages?.length && <Box sx={{ display: "flex", alignItems: "stretch", gap: .75, overflowX: "auto", pb: .25 }}>
-                  {pipeline.stages.map((stage) => <Box key={stage.id} sx={{ flex: "1 0 95px", p: 1, borderRadius: 1, bgcolor: "grey.50", borderTop: `3px solid ${stage.color || "#16734a"}` }}>
-                    <Typography variant="caption" fontWeight={650} noWrap>{stage.name}</Typography>
-                    <Typography variant="caption" display="block" color="text.secondary">{stage.probability}% probability</Typography>
-                  </Box>)}
-                </Box>}
-              </Box>)}</Stack> : <UiText color="text.secondary">No pipelines configured yet.</UiText>}
-            </MainCard>
-
-            <MainCard sx={{ borderRadius: 2 }} contentSX={{ p: 2.25 }}>
-              <SectionHeading icon={Target} title="Lead sources" description="Where new prospects come from" action={{ label: "Manage leads", href: "/crm/leads" }} />
-              {settings.lead_sources.length ? <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>{settings.lead_sources.map((source) => <Chip key={source.id} label={source.category ? `${source.name} · ${source.category}` : source.name} variant="outlined" />)}</Box> : <UiText color="text.secondary">No lead sources configured yet.</UiText>}
-            </MainCard>
-          </Stack>
-
-          <Stack spacing={2}>
-            <MainCard sx={{ borderRadius: 2 }} contentSX={{ p: 2.25 }}>
-              <SectionHeading icon={Bot} title="AI sales agent" description="Automation and outreach limits" action={{ label: "Open AI agent", href: "/crm/ai-agent" }} />
-              <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
-                {[
-                  ["Lead discovery", settings.agent_config.discovery_enabled],
-                  ["Company research", settings.agent_config.research_enabled],
-                  ["Lead qualification", settings.agent_config.qualification_enabled],
-                  ["Outreach generation", settings.agent_config.outreach_enabled],
-                  ["Auto-approve outreach", settings.agent_config.auto_approve_outreach],
-                ].map(([label, enabled]) => <Box key={String(label)} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, p: 1.1, borderRadius: 1.25, bgcolor: "grey.50" }}>
-                  <Typography variant="body2">{label}</Typography>
-                  <Chip label={enabled ? "On" : "Off"} size="small" color={enabled ? "success" : "default"} />
-                </Box>)}
+  return (
+    <CrmPage title="CRM settings" icon={Settings2} description="Manage pipeline stages and review lead sources, agent settings, and email templates.">
+      {error && !pipeline && !stage && <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={() => { setError(""); setRefresh((value) => value + 1); }}>Retry</Button>}>{error}</Alert>}
+      {!settings && !error && <Skeleton variant="rounded" height={240} aria-label="Loading CRM settings" />}
+      {settings && (
+        <Box sx={{ display: "grid", gap: 2, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(280px, 1fr)" } }}>
+          <CrmPanel title="Sales pipelines" description="Set the default pipeline and configure stage order and win probability."
+            action={writable && <Button size="small" variant="contained" startIcon={<Plus size={15} />} onClick={() => { setError(""); setPipeline({ name: "", is_default: false }); }}>New pipeline</Button>}>
+            <Stack spacing={1.5} sx={{ p: 2 }}>
+              {settings.pipelines.length ? settings.pipelines.map((item) => (
+                <Paper variant="outlined" key={item.id} component="section" aria-label={item.name} sx={{ borderRadius: 1.5, minWidth: 0 }}>
+                  <Box sx={{ px: 1.5, py: 1.25, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, borderBottom: "1px solid", borderColor: "divider" }}>
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+                      <Typography component="h3" variant="subtitle2" sx={{ overflowWrap: "anywhere" }}>{item.name}</Typography>
+                      {item.is_default && <Chip size="small" color="success" variant="outlined" label="Default" />}
+                    </Stack>
+                    {writable && <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
+                      <Button size="small" onClick={() => { setError(""); setPipeline({ id: item.id, name: item.name, is_default: item.is_default }); }}>Edit pipeline</Button>
+                      <Button size="small" variant="outlined" disabled={dealStages.every(({ id }) => item.stages.some(({ name }) => name === id))} onClick={() => editStage(item)}>Add stage</Button>
+                    </Stack>}
+                  </Box>
+                  {item.stages.length ? <Box component="ol" sx={{ listStyle: "none", p: 0, m: 0, "& > li + li": { borderTop: "1px solid", borderColor: "divider" } }}>
+                    {[...item.stages].sort((left, right) => left.order - right.order).map((entry) => (
+                      <Box component="li" key={entry.id} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 0.75, p: 1.5 }}>
+                        <Box>
+                          <Typography variant="subtitle2">{dealStages.find(({ id }) => id === entry.name)?.label || entry.name}</Typography>
+                          <Typography variant="body2" color="text.secondary">Position {entry.order} · {entry.probability}% probability</Typography>
+                        </Box>
+                        {writable && <Button size="small" onClick={() => editStage(item, entry)}>Edit stage</Button>}
+                      </Box>
+                    ))}
+                  </Box> : <Typography variant="body2" color="text.secondary" sx={{ p: 1.5 }}>No configured stages.</Typography>}
+                </Paper>
+              )) : <Typography variant="body2" color="text.secondary">No pipelines configured.</Typography>}
+            </Stack>
+          </CrmPanel>
+          <Stack spacing={2} sx={{ minWidth: 0 }}>
+            <CrmPanel title="Sales agent" action={canOpenWorkspacePage("/crm/ai-agent", access) && <Button component={Link} href="/crm/ai-agent" size="small">Open agent</Button>}>
+              <Box sx={{ px: 2, py: 1 }}>
+                {[["Discovery", agent?.enabled && agent.discovery_enabled], ["Research", agent?.enabled && agent.research_enabled],
+                  ["Qualification", agent?.enabled && agent.qualification_enabled], ["Automatic outreach approval", agent?.auto_approve_outreach]].map(([name, enabled]) => (
+                    <Box key={String(name)} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, py: 0.65 }}>
+                      <Typography variant="body2">{name}</Typography>
+                      <Chip size="small" variant="outlined" color={enabled ? "success" : "default"} label={enabled ? "Enabled" : "Off"} />
+                    </Box>
+                  ))}
               </Box>
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mt: 1.5 }}>
-                <UiText variant="caption" color="text.secondary">Daily discovery: <strong>{settings.agent_config.max_daily_discovery}</strong></UiText>
-                <UiText variant="caption" color="text.secondary">Daily outreach: <strong>{settings.agent_config.max_daily_outreach}</strong></UiText>
-                <UiText variant="caption" color="text.secondary">Score threshold: <strong>{settings.agent_config.min_score_threshold}</strong></UiText>
-              </Box>
-            </MainCard>
-
-            <MainCard sx={{ borderRadius: 2 }} contentSX={{ p: 2.25 }}>
-              <SectionHeading icon={FileText} title="Email templates" description="Reusable sales messaging" action={{ label: "Open campaigns", href: "/crm/campaigns" }} />
-              {settings.email_templates.length ? <Stack spacing={.75}>{settings.email_templates.slice(0, 6).map((template) => <Box key={template.id} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, p: 1.1, borderRadius: 1.25, bgcolor: "grey.50" }}>
-                <Box sx={{ minWidth: 0 }}><Typography variant="body2" fontWeight={650} noWrap>{template.name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{template.subject}</Typography></Box>
-                <Chip label={template.category || template.tone || "General"} size="small" variant="outlined" />
-              </Box>)}</Stack> : <UiText color="text.secondary">No email templates configured yet.</UiText>}
-            </MainCard>
+            </CrmPanel>
+            <CrmPanel title="Lead sources">
+              <Stack spacing={1} sx={{ p: 2 }}>
+                {settings.lead_sources.length ? settings.lead_sources.map((source) => (
+                  <Box key={source.id} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap" }}>
+                    <Typography variant="body2">{source.name}</Typography><Chip size="small" variant="outlined" label={source.category} />
+                  </Box>
+                )) : <Typography variant="body2" color="text.secondary">No lead sources configured.</Typography>}
+              </Stack>
+            </CrmPanel>
+            <CrmPanel title="Email templates">
+              <Stack spacing={1} sx={{ p: 2, overflowWrap: "anywhere" }}>
+                {settings.email_templates.length ? settings.email_templates.map((template) => (
+                  <Box key={template.id}><Typography variant="subtitle2">{template.name}</Typography><Typography variant="body2" color="text.secondary">{template.subject}</Typography></Box>
+                )) : <Typography variant="body2" color="text.secondary">No email templates configured.</Typography>}
+              </Stack>
+            </CrmPanel>
           </Stack>
         </Box>
-      </>}
-    </UiBox>
-  </UiBox>;
+      )}
+      {(pipeline || stage) && <CrmEditor
+        title={pipeline ? (pipeline.id ? "Edit pipeline" : "New pipeline") : stage?.id ? "Edit stage" : "Add stage"}
+        description={stage?.pipeline.name} icon={Settings2} onClose={closeEditor} onSubmit={save} busy={busy}
+        disabled={Boolean(pipeline && !pipeline.name.trim())} submitLabel="Save">
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        {pipeline && <CrmFieldset title="Pipeline details">
+          <Stack spacing={1}>
+            <TextField label="Pipeline name" required autoFocus value={pipeline.name} onChange={(event) => setPipeline({ ...pipeline, name: event.target.value })} slotProps={{ htmlInput: { maxLength: 120 } }} />
+            <FormControlLabel label="Default pipeline" control={<Checkbox checked={pipeline.is_default} onChange={(_, checked) => setPipeline({ ...pipeline, is_default: checked })} />} />
+          </Stack>
+        </CrmFieldset>}
+        {stage && <CrmFieldset title="Stage details">
+          <Box sx={{ ...crmFields, "& label": undefined }}>
+            <Box sx={{ gridColumn: "1 / -1" }}><TextField fullWidth label="Stage" select value={stage.name} onChange={(event) => setStage({ ...stage, name: event.target.value })}>
+              {dealStages.filter(({ id }) => id === stage.name || !stage.pipeline.stages.some(({ name }) => name === id)).map(({ id, label }) => <MenuItem key={id} value={id}>{label}</MenuItem>)}
+              {!dealStages.some(({ id }) => id === stage.name) && <MenuItem value={stage.name}>{stage.name}</MenuItem>}
+            </TextField></Box>
+            <TextField label="Position" required type="number" value={stage.order} onChange={(event) => setStage({ ...stage, order: event.target.value })} slotProps={{ htmlInput: { min: 0, max: 1000000, step: 1 } }} />
+            <TextField label="Win probability (%)" required type="number" value={stage.probability} onChange={(event) => setStage({ ...stage, probability: event.target.value })} slotProps={{ htmlInput: { min: 0, max: 100, step: 1 } }} />
+          </Box>
+        </CrmFieldset>}
+      </CrmEditor>}
+    </CrmPage>
+  );
 }

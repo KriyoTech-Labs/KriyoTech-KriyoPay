@@ -166,6 +166,16 @@ class CanManageAutomation(BasePermission):
         return request.membership.role in {Membership.Role.OWNER, Membership.Role.FINANCE, 'SALES_MANAGER'}
 
 
+class CanReadOrManagePipeline(CanManagePipeline):
+    def has_permission(self, request, view):
+        return request.method in SAFE_METHODS or super().has_permission(request, view)
+
+
+class CanReadOrManageAutomation(CanManageAutomation):
+    def has_permission(self, request, view):
+        return request.method in SAFE_METHODS or super().has_permission(request, view)
+
+
 class CanApproveCommunication(BasePermission):
     """
     Permission to approve communications.

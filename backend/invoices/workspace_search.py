@@ -10,6 +10,7 @@ from admin_console.services import entitlements_for
 from config.branch_scope import selected_branch_ids
 from fleet.models import FleetCustomer
 from fleet_billing.models import TransportOrder
+from sales_crm.models import Company, Contact, Lead, Opportunity, Task, Activity
 
 from .models import Invoice
 
@@ -36,7 +37,8 @@ class WorkspaceSearch(APIView):
         params.is_valid(raise_exception=True)
         query = params.validated_data["q"]
         branches = selected_branch_ids(request)
-        features = entitlements_for(request.tenant)["features"]
+        entitlements = entitlements_for(request.tenant, include_products=True)
+        features = entitlements["features"]
 
         def enabled(feature):
             return features.get(feature, {}).get("enabled") is True
@@ -63,5 +65,25 @@ class WorkspaceSearch(APIView):
             )
             for pk, number, status in orders.order_by("-created_at", "pk").values_list("pk", "order_number", "status")[:5]:
                 results.append({"kind": "order", "id": pk, "label": number or "Transport order", "detail": str(status).replace("_", " ").title()})
+
+        if (
+            not request.membership.branch_scope_enabled
+            and entitlements["products"]["kriyocrm"]["enabled"]
+            and request.membership.role in {"OWNER", "FINANCE", "FLEET", "AUDITOR", "SALES_REP", "SALES_MANAGER"}
+        ):
+            sources = (
+                ("crm-lead", "lead_management", Lead, Q(archived=False) & (Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(email__icontains=query)), ("first_name", "last_name")),
+                ("crm-contact", "contact_management", Contact, Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(email__icontains=query), ("first_name", "last_name")),
+                ("crm-company", "contact_management", Company, Q(archived=False, name__icontains=query), ("name",)),
+                ("crm-opportunity", "opportunity_management", Opportunity, Q(name__icontains=query), ("name",)),
+                ("crm-task", "campaign_automation", Task, Q(title__icontains=query), ("title",)),
+                ("crm-activity", "email_tracking", Activity, Q(subject__icontains=query), ("subject",)),
+            )
+            for kind, feature, model, predicate, fields in sources:
+                if not enabled(feature):
+                    continue
+                rows = model.objects.filter(tenant=request.tenant).filter(predicate)
+                for pk, *parts in rows.order_by("-created_at", "pk").values_list("pk", *fields)[:5]:
+                    results.append({"kind": kind, "id": str(pk), "label": " ".join(filter(None, parts)), "detail": ""})
 
         return Response({"results": results})

@@ -110,7 +110,7 @@ export function PipelineChart({ dateRange = 30, owner, showDetails = false, show
     <UiBox sx={{ p: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2, minHeight: 300 }}>
       <UiBox sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <UiH3>{showRevenue ? 'Revenue Pipeline' : 'Pipeline by Stage'}</UiH3>
-        <UiTabs value={activeTab} onChange={setActiveTab} variant="fullWidth">
+        <UiTabs value={activeTab} onValueChange={(value) => setActiveTab(value === "revenue" ? "revenue" : "stages")} variant="fullWidth">
           <UiTabList>
             <UiTab value="stages">By Stage</UiTab>
             <UiTab value="revenue">Revenue Trend</UiTab>
@@ -119,7 +119,7 @@ export function PipelineChart({ dateRange = 30, owner, showDetails = false, show
         </UiTabs>
       </UiBox>
 
-      <UiTabs value={activeTab} onChange={setActiveTab} variant="fullWidth">
+      <UiTabs value={activeTab} onValueChange={(value) => setActiveTab(value === "revenue" ? "revenue" : "stages")} variant="fullWidth">
         <UiTabPanel value="stages">
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={allStages} layout="vertical" margin={{ top: 10, right: 30, left: 80, bottom: 0 }}>
@@ -144,7 +144,7 @@ export function PipelineChart({ dateRange = 30, owner, showDetails = false, show
                 dataKey="total_value"
                 fill="#16734A"
                 radius={[0, 4, 4, 0]}
-                label={{ position: 'right', formatter: (v) => `₹${(v/100000).toFixed(1)}L`, fontSize: 11 }}
+                label={{ position: 'right', formatter: (v) => `₹${(Number(v)/100000).toFixed(1)}L`, fontSize: 11 }}
               />
             </BarChart>
           </ResponsiveContainer>

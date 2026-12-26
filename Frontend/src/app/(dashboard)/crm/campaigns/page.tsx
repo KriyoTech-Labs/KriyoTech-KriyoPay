@@ -1,22 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { Plus, Filter, Send, MoreVertical, Edit, Clock } from "lucide-react";
-import {
-  UiBox, UiButton, UiH1, UiText, UiInput, UiSelect, UiBadge,
-  UiTable, UiTableHead, UiTableBody, UiTableRow, UiTh, UiTd,
-  UiAlert, UiSkeleton, UiModal, UiH3, UiForm, UiInput as FormInput,
-  UiTextarea, UiSelect as FormSelect, UiTabs, UiTabList, UiTab, UiTabPanel,
-  UiCard, FormTextarea,
-} from "@/components/product-ui";
-import { campaignsApi, leadsApi, contactsApi, emailTemplatesApi, Campaign, CampaignCreate, CampaignRecipient, CampaignRecipientStatus, CampaignStatus, EmailTemplate } from "@/lib/crm-api";
-
-// Extended CampaignCreate with status for the form
-interface CampaignFormData extends CampaignCreate {
-  status: CampaignStatus;
-}
+import { useCallback, useContext, useEffect, useState, type FormEvent } from "react";
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Pagination, Stack, Tab, TablePagination, Tabs, TextField, Typography } from "@mui/material";
+import { Megaphone, MoreHorizontal, Plus } from "lucide-react";
+import { UiSelect, UiTable, UiTableBody, UiTableHead, UiTableRow, UiTd, UiTh } from "@/components/product-ui";
+import { WorkspaceAccessContext } from "@/components/workspace-access-context";
+import { campaignsApi, emailTemplatesApi, type Campaign, type CampaignCreate, type CampaignRecipient, type CampaignStatus, type EmailTemplate } from "@/lib/crm-api";
 import { format } from "date-fns";
-import { cn } from "@/lib/utils";
+import { CrmEditor, CrmFieldset, CrmPage, CrmPanel, crmFields, crmTable } from "../components/crm-page";
 
 const CAMPAIGN_STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Draft' },
@@ -27,34 +18,28 @@ const CAMPAIGN_STATUS_OPTIONS = [
   { value: 'CANCELLED', label: 'Cancelled' },
 ];
 
-const RECIPIENT_STATUS_OPTIONS: Record<string, { label: string; className: string }> = {
-  PENDING: { label: 'Pending', className: 'bg-slate-50 text-slate-700 ring-slate-200' },
-  APPROVED: { label: 'Approved', className: 'bg-blue-50 text-blue-700 ring-blue-200' },
-  SCHEDULED: { label: 'Scheduled', className: 'bg-violet-50 text-violet-700 ring-violet-200' },
-  SENT: { label: 'Sent', className: 'bg-sky-50 text-sky-700 ring-sky-200' },
-  DELIVERED: { label: 'Delivered', className: 'bg-cyan-50 text-cyan-700 ring-cyan-200' },
-  OPENED: { label: 'Opened', className: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  CLICKED: { label: 'Clicked', className: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  REPLIED: { label: 'Replied', className: 'bg-green-50 text-green-700 ring-green-200' },
-  BOUNCED: { label: 'Bounced', className: 'bg-rose-50 text-rose-700 ring-rose-200' },
-  FAILED: { label: 'Failed', className: 'bg-red-50 text-red-700 ring-red-200' },
-  UNSUBSCRIBED: { label: 'Unsubscribed', className: 'bg-gray-50 text-gray-700 ring-gray-200' },
+const recipientLabels: Record<string, string> = {
+  PENDING: "Pending", APPROVED: "Approved", SCHEDULED: "Scheduled", SENT: "Sent",
+  DELIVERED: "Delivered", OPENED: "Opened", CLICKED: "Clicked", REPLIED: "Replied",
+  BOUNCED: "Bounced", FAILED: "Failed", UNSUBSCRIBED: "Unsubscribed",
 };
 
-const CAMPAIGN_STATUS_COLORS: Record<string, string> = {
-  DRAFT: 'bg-slate-50 text-slate-700 ring-slate-200',
-  SCHEDULED: 'bg-blue-50 text-blue-700 ring-blue-200',
-  RUNNING: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  PAUSED: 'bg-amber-50 text-amber-700 ring-amber-200',
-  COMPLETED: 'bg-green-50 text-green-700 ring-green-200',
-  CANCELLED: 'bg-rose-50 text-rose-700 ring-rose-200',
-};
+const channels = { EMAIL: "Email", LINKEDIN: "LinkedIn", WHATSAPP: "WhatsApp" };
+const statusColors = { DRAFT: "default", SCHEDULED: "info", RUNNING: "success", PAUSED: "warning", COMPLETED: "success", CANCELLED: "error" } as const;
+const editorGrid = { ...crmFields, "& label": undefined };
+
+function localDate(value?: string | null) {
+  return value ? format(new Date(value), "yyyy-MM-dd'T'HH:mm") : "";
+}
+
+function scheduleDate(value: string, previous?: string | null) {
+  return value ? value === localDate(previous) ? previous ?? null : new Date(value).toISOString() : null;
+}
+
 
 export default function CampaignsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
-  const [leads, setLeads] = useState<Array<{ id: string; first_name: string; last_name: string; email: string; company_name: string | undefined }>>([]);
-  const [contacts, setContacts] = useState<Array<{ id: string; first_name: string; last_name: string; email: string; company_name: string | undefined }>>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -63,38 +48,34 @@ export default function CampaignsPage() {
     page: 1,
     page_size: 25,
   });
-  const [showFilters, setShowFilters] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editor, setEditor] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; campaign: Campaign }>();
+  const [detailTab, setDetailTab] = useState<'recipients' | 'analytics'>('recipients');
+  const access = useContext(WorkspaceAccessContext);
+  const writable = Boolean(access && access.workspace_writable !== false && access.role !== 'AUDITOR');
   const [viewingCampaign, setViewingCampaign] = useState<Campaign | null>(null);
   const [recipients, setRecipients] = useState<CampaignRecipient[]>([]);
   const [recipientLoading, setRecipientLoading] = useState(false);
+  const [recipientTotal, setRecipientTotal] = useState(0);
+  const [analytics, setAnalytics] = useState<Awaited<ReturnType<typeof campaignsApi.analytics>>>();
+  const [analyticsError, setAnalyticsError] = useState(false);
+  const [recipientError, setRecipientError] = useState("");
+  const [recipientRefresh, setRecipientRefresh] = useState(0);
   const [recipientFilters, setRecipientFilters] = useState({
     status: '',
     search: '',
     page: 1,
     page_size: 50,
   });
-  const [formData, setFormData] = useState<CampaignFormData>({
-    name: '',
-    description: '',
-    target_audience: '',
-    industry: '',
-    location: '',
-    channel: 'EMAIL',
-    email_template: '',
-    start_date: '',
-    end_date: '',
-    max_per_day: 50,
-    delay_between_sends: 300,
-    status: 'DRAFT',
-  });
 
   const fetchCampaigns = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await campaignsApi.list(filters.status as CampaignStatus | undefined);
+      const res = await campaignsApi.list(filters.status as CampaignStatus | undefined, filters.page, filters.page_size);
       setCampaigns(res.results);
       setTotalCount(res.count);
     } catch (e) {
@@ -113,24 +94,13 @@ export default function CampaignsPage() {
     }
   }, []);
 
-  const fetchLeadsAndContacts = useCallback(async () => {
-    try {
-      const [leadsRes, contactsRes] = await Promise.all([
-        leadsApi.list({ status: 'QUALIFIED', page_size: 500 }),
-        contactsApi.list({ page_size: 500 }),
-      ]);
-      setLeads(leadsRes.results.map(l => ({ id: l.id, first_name: l.first_name, last_name: l.last_name, email: l.email, company_name: l.company_name })));
-      setContacts(contactsRes.results.map(c => ({ id: c.id, first_name: c.first_name, last_name: c.last_name, email: c.email, company_name: c.company_name })));
-    } catch (e) {
-      console.error('Failed to load leads/contacts:', e);
-    }
-  }, []);
+  useEffect(() => {
+    void fetchCampaigns();
+  }, [fetchCampaigns]);
 
   useEffect(() => {
-    fetchCampaigns();
-    fetchTemplates();
-    fetchLeadsAndContacts();
-  }, [fetchCampaigns, fetchTemplates, fetchLeadsAndContacts]);
+    void fetchTemplates();
+  }, [fetchTemplates]);
 
   const handleFilterChange = (key: string, value: string) => {
     setFilters(prev => ({ ...prev, [key]: value || undefined, page: 1 }));
@@ -140,41 +110,55 @@ export default function CampaignsPage() {
     setFilters(prev => ({ ...prev, page }));
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    // Remove status from formData before sending to API (not part of CampaignCreate)
-    const { status, ...createData } = formData;
-    await campaignsApi.create(createData);
-    setShowCreateForm(false);
-    setFormData({
-      name: '',
-      description: '',
-      target_audience: '',
-      industry: '',
-      location: '',
-      channel: 'EMAIL',
-      email_template: '',
-      start_date: '',
-      end_date: '',
-      max_per_day: 50,
-      delay_between_sends: 300,
-      status: 'DRAFT',
-    });
-    fetchCampaigns();
-  };
+  function openEditor(campaign: Campaign | null) {
+    setEditingCampaign(campaign);
+    setFormError("");
+    setEditor(true);
+  }
 
-  const handleUpdate = async (e: React.FormEvent) => {
-    if (!editingCampaign) return;
-    await campaignsApi.update(editingCampaign.id, formData);
-    setEditingCampaign(null);
-    setShowCreateForm(false);
-    fetchCampaigns();
-  };
+  async function saveCampaign(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    const fields = new FormData(event.currentTarget);
+    const value = (name: string) => String(fields.get(name) ?? "").trim();
+    const name = value("name");
+    const start = value("start_date");
+    const end = value("end_date");
+    if (!name || (start && end && end < start)) {
+      setFormError(name ? "The end date must be on or after the start date." : "Enter a campaign name.");
+      return;
+    }
+    setSaving(true);
+    setFormError("");
+    try {
+      const payload: CampaignCreate = {
+        name, description: value("description"), target_audience: value("target_audience"),
+        industry: value("industry"), location: value("location"), channel: value("channel") as CampaignCreate["channel"],
+        email_template: value("email_template") || null,
+        start_date: scheduleDate(start, editingCampaign?.start_date),
+        end_date: scheduleDate(end, editingCampaign?.end_date),
+        max_per_day: Number(value("max_per_day")), delay_between_sends: Number(value("delay_between_sends")),
+      };
+      if (editingCampaign) await campaignsApi.update(editingCampaign.id, payload);
+      else await campaignsApi.create(payload);
+      setEditor(false);
+      void fetchCampaigns();
+    } catch {
+      setFormError("Could not save the campaign. Check its name, schedule, and template.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const handleDelete = async (campaign: Campaign) => {
     if (!window.confirm(`Delete ${campaign.name}?`)) return;
-    await campaignsApi.delete(campaign.id);
-    fetchCampaigns();
+    try {
+      await campaignsApi.delete(campaign.id);
+      if (campaigns.length === 1 && filters.page > 1) handlePageChange(filters.page - 1);
+      else void fetchCampaigns();
+    } catch {
+      setError("Could not delete the campaign.");
+    }
   };
 
   const handleLaunch = async (campaign: Campaign) => {
@@ -182,8 +166,8 @@ export default function CampaignsPage() {
     try {
       await campaignsApi.launch(campaign.id);
       fetchCampaigns();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to launch campaign');
+    } catch {
+      setError('Could not launch the campaign.');
     }
   };
 
@@ -191,34 +175,55 @@ export default function CampaignsPage() {
     try {
       await campaignsApi.pause(campaign.id);
       fetchCampaigns();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to pause campaign');
+    } catch {
+      setError('Could not pause the campaign.');
     }
   };
 
-  const handleViewCampaign = async (campaign: Campaign) => {
+  const handleViewCampaign = (campaign: Campaign) => {
+    setRecipients([]);
+    setRecipientTotal(0);
+    setAnalytics(undefined);
+    setAnalyticsError(false);
+    setRecipientError("");
+    setRecipientFilters({ status: "", search: "", page: 1, page_size: 50 });
+    setDetailTab("recipients");
     setViewingCampaign(campaign);
-    await fetchRecipients(campaign.id);
   };
 
-  const fetchRecipients = async (campaignId: string) => {
+  useEffect(() => {
+    if (!viewingCampaign) return;
+    let active = true;
     setRecipientLoading(true);
-    try {
-      const res = await campaignsApi.recipients.list(campaignId);
-      setRecipients(res.results);
-    } catch (e) {
-      console.error('Failed to load recipients:', e);
-    } finally {
-      setRecipientLoading(false);
-    }
-  };
+    setRecipientError("");
+    campaignsApi.recipients.list(viewingCampaign.id, recipientFilters).then(
+      (result) => {
+        if (!active) return;
+        setRecipients(result.results);
+        setRecipientTotal(result.count);
+        setRecipientLoading(false);
+      },
+      () => { if (active) { setRecipientLoading(false); setRecipientError("Could not load recipients."); } },
+    );
+    return () => { active = false; };
+  }, [viewingCampaign, recipientFilters, recipientRefresh]);
+
+  useEffect(() => {
+    if (!viewingCampaign) return;
+    let active = true;
+    campaignsApi.analytics(viewingCampaign.id).then(
+      (result) => { if (active) setAnalytics(result); },
+      () => { if (active) setAnalyticsError(true); },
+    );
+    return () => { active = false; };
+  }, [viewingCampaign, recipientRefresh]);
 
   const handleBulkApprove = async (campaignId: string, recipientIds: string[]) => {
     try {
       await campaignsApi.recipients.bulkApprove(campaignId, recipientIds);
-      await fetchRecipients(campaignId);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to approve recipients');
+      setRecipientRefresh((value) => value + 1);
+    } catch {
+      setRecipientError('Could not approve these recipients.');
     }
   };
 
@@ -226,635 +231,157 @@ export default function CampaignsPage() {
     setRecipientFilters(prev => ({ ...prev, [key]: value || undefined, page: 1 }));
   };
 
+
+  const pageCount = Math.ceil(totalCount / filters.page_size);
+  const templateOptions = templates.map(({ id, name }) => ({ id, name }));
+  if (editingCampaign?.email_template && !templateOptions.some(({ id }) => id === editingCampaign.email_template)) {
+    templateOptions.push({ id: editingCampaign.email_template, name: editingCampaign.email_template_detail?.name || "Current template" });
+  }
+  const pending = recipients.filter(({ status }) => status === "PENDING");
+
   return (
-    <UiBox className="w-full min-w-0 min-h-screen px-5 py-8">
-      {/* Header */}
-      <UiBox sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 4 }}>
-        <UiBox>
-          <UiH1>Campaigns</UiH1>
-          <UiText variant="body1" color="text.secondary">
-            Manage outreach campaigns and track performance
-          </UiText>
-        </UiBox>
-        <UiBox sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-          <UiButton
-            className="border"
-            startIcon={<Filter size={16} />}
-            onClick={() => setShowFilters(!showFilters)}
-          >
-            {showFilters ? 'Hide Filters' : 'Show Filters'}
-          </UiButton>
-          <UiButton
-            className="bg-primary"
-            startIcon={<Plus size={16} />}
-            onClick={() => { 
-              setEditingCampaign(null); 
-              setFormData({
-                name: '',
-                description: '',
-                target_audience: '',
-                industry: '',
-                location: '',
-                channel: 'EMAIL',
-                email_template: '',
-                start_date: '',
-                end_date: '',
-                max_per_day: 50,
-                delay_between_sends: 300,
-                status: 'DRAFT',
-              });
-              setShowCreateForm(true); 
-            }}
-          >
-            Create Campaign
-          </UiButton>
-        </UiBox>
-      </UiBox>
-
-      {error && <UiAlert className="rose" sx={{ mb: 4 }}>{error}</UiAlert>}
-
-      {/* Quick Filters */}
-      {showFilters && (
-        <UiBox sx={{ p: 3, mb: 4, border: '1px solid', borderColor: 'divider', borderRadius: 2, bg: 'background.default' }}>
-          <UiBox sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2, mb: 2 }}>
-            <UiSelect
-              label="Status"
-              value={filters.status || ''}
-              onChange={(e) => handleFilterChange('status', e.target.value)}
-              options={CAMPAIGN_STATUS_OPTIONS}
-            />
-          </UiBox>
-          <UiBox sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-            <UiButton className="border" onClick={() => setFilters({ status: '', page: 1, page_size: 25 })}>
-              Clear All
-            </UiButton>
-          </UiBox>
-        </UiBox>
-      )}
-
-      {/* Campaigns List */}
-      <UiBox sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
-        <UiTable sx={{ minWidth: '100%' }}>
-          <UiTableHead>
-            <UiTableRow>
-              <UiTh style={{ width: '25%' }}>Campaign</UiTh>
-              <UiTh style={{ width: '12%' }}>Channel</UiTh>
-              <UiTh style={{ width: '10%' }}>Status</UiTh>
-              <UiTh style={{ width: '10%' }}>Recipients</UiTh>
-              <UiTh style={{ width: '10%' }}>Sent</UiTh>
-              <UiTh style={{ width: '10%' }}>Open Rate</UiTh>
-              <UiTh style={{ width: '10%' }}>Reply Rate</UiTh>
-              <UiTh style={{ width: '8%' }}>Schedule</UiTh>
-              <UiTh style={{ width: '5%' }}>Actions</UiTh>
-            </UiTableRow>
-          </UiTableHead>
-          <UiTableBody>
-            {loading && (
-              <UiTableRow>
-                <UiTd colSpan={9} style={{ textAlign: 'center', paddingTop: 16, paddingBottom: 16 }}>
-                  <UiText color="text.secondary">Loading campaigns…</UiText>
-                </UiTd>
-              </UiTableRow>
-            )}
-            {!loading && campaigns.length === 0 && (
-              <UiTableRow>
-                <UiTd colSpan={9} style={{ textAlign: 'center', paddingTop: 16, paddingBottom: 16 }}>
-                  <UiText color="text.secondary">No campaigns found</UiText>
-                </UiTd>
-              </UiTableRow>
-            )}
-            {!loading && campaigns.length > 0 && (
-              campaigns.map(campaign => (
-                  <UiTableRow key={campaign.id} hover>
-                    <UiTd>
-                      <UiBox sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        <UiText variant="body2" weight="medium">{campaign.name}</UiText>
-                        <UiText variant="caption" color="text.secondary">{campaign.description || 'No description'}</UiText>
-                      </UiBox>
-                    </UiTd>
-                    <UiTd>
-                      <UiBox sx={{ px: 1.5, py: 0.5, border: '1px solid', borderColor: 'divider', borderRadius: 1, bg: 'background.default', fontSize: 12 }}>
-                        {campaign.channel}
-                      </UiBox>
-                    </UiTd>
-                    <UiTd>
-                      <UiBox
-                        sx={{
-                          px: 1.5,
-                          py: 0.5,
-                          borderRadius: 1,
-                          fontSize: 12,
-                          fontWeight: 600,
-                          ...(CAMPAIGN_STATUS_COLORS[campaign.status] ? {
-                            bg: CAMPAIGN_STATUS_COLORS[campaign.status].replace('50', 'light').replace('700', 'main').split(' ')[0] + '.light',
-                            color: CAMPAIGN_STATUS_COLORS[campaign.status].split(' ')[0].replace('50', 'main').replace('700', 'main'),
-                          } : { bg: 'default.light', color: 'default.main' }),
-                        }}
-                      >
-                        {campaign.status}
-                      </UiBox>
-                    </UiTd>
-                    <UiTd>
-                    <UiText variant="body2">{campaign.recipients?.length || 0}</UiText>
-                  </UiTd>
+    <CrmPage title="Campaigns" icon={Megaphone} description="Plan outreach, review recipients, and track campaign performance."
+      action={writable && <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => openEditor(null)}>Create campaign</Button>}>
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      <CrmPanel title="Campaign directory" description={loading ? "Loading campaigns…" : `${totalCount} ${filters.status ? "matching " : ""}campaign${totalCount === 1 ? "" : "s"}`}
+        action={filters.status && <Button size="small" onClick={() => handleFilterChange("status", "")}>Clear filter</Button>}
+        controls={<Box><label htmlFor="campaign-status">Status</label><UiSelect id="campaign-status" value={filters.status || ""}
+          options={[{ value: "", label: "All statuses" }, ...CAMPAIGN_STATUS_OPTIONS]} onChange={(event) => handleFilterChange("status", event.target.value)} /></Box>}>
+        <Box role="region" aria-label="Campaign results" sx={{ overflowX: "auto" }}>
+          <UiTable sx={crmTable}>
+            <UiTableHead><UiTableRow><UiTh>Campaign</UiTh><UiTh>Status</UiTh><UiTh>Recipients</UiTh><UiTh>Schedule</UiTh><UiTh>Actions</UiTh></UiTableRow></UiTableHead>
+            <UiTableBody>
+              {!loading && campaigns.length ? campaigns.map((campaign) => (
+                <UiTableRow key={campaign.id} hover>
                   <UiTd>
-                    <UiText variant="body2" color="text.secondary">—</UiText>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{campaign.name}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{[channels[campaign.channel], campaign.description].filter(Boolean).join(" · ")}</Typography>
                   </UiTd>
-                  <UiTd>
-                    <UiText variant="body2" color="text.secondary">—</UiText>
+                  <UiTd data-label="Status"><Chip size="small" variant="outlined" color={statusColors[campaign.status]} label={CAMPAIGN_STATUS_OPTIONS.find(({ value }) => value === campaign.status)?.label ?? campaign.status} /></UiTd>
+                  <UiTd data-label="Recipients">{campaign.recipients?.length ?? 0}</UiTd>
+                  <UiTd data-label="Schedule">
+                    <Typography variant="body2">{campaign.start_date ? format(new Date(campaign.start_date), "MMM d, yyyy HH:mm") : "Not scheduled"}</Typography>
+                    {campaign.end_date && <Typography variant="caption" color="text.secondary">Ends {format(new Date(campaign.end_date), "MMM d, yyyy HH:mm")}</Typography>}
                   </UiTd>
-                  <UiTd>
-                    <UiText variant="body2" color="text.secondary">—</UiText>
-                  </UiTd>
-                  <UiTd>
-                    <UiText variant="body2" color="text.secondary">
-                      {campaign.start_date ? format(new Date(campaign.start_date), 'MMM d, yyyy') : 'Not scheduled'}
-                    </UiText>
-                  </UiTd>
-                  <UiTd>
-                    <UiBox sx={{ display: 'flex', gap: 1 }}>
-                      <UiButton
-                        startIcon={<BarChart3 size={14} />}
-                        onClick={(e) => { e.stopPropagation(); handleViewCampaign(campaign); }}
-                      >
-                        Analytics
-                      </UiButton>
-                      {campaign.status === 'DRAFT' && (
-                        <UiButton
-                          className="text-primary"
-                          startIcon={<Play size={14} />}
-                          onClick={(e) => { e.stopPropagation(); handleLaunch(campaign); }}
-                        >
-                          Launch
-                        </UiButton>
-                      )}
-                      {campaign.status === 'RUNNING' && (
-                        <UiButton
-                          className="text-warning"
-                          startIcon={<Pause size={14} />}
-                          onClick={(e) => { e.stopPropagation(); handlePause(campaign); }}
-                        >
-                          Pause
-                        </UiButton>
-                      )}
-                      <UiButton
-                        startIcon={<Edit size={14} />}
-                        onClick={(e) => { 
-                          e.stopPropagation(); 
-                          setEditingCampaign(campaign); 
-                          setFormData({
-                            name: campaign.name,
-                            description: campaign.description || '',
-                            target_audience: campaign.target_audience || '',
-                            industry: campaign.industry || '',
-                            location: campaign.location || '',
-                            channel: campaign.channel,
-                            email_template: campaign.email_template || '',
-                            start_date: campaign.start_date || '',
-                            end_date: campaign.end_date || '',
-                            max_per_day: campaign.max_per_day,
-                            delay_between_sends: campaign.delay_between_sends,
-                            status: campaign.status,
-                          });
-                          setShowCreateForm(true); 
-                        }}
-                      >
-                        Edit
-                      </UiButton>
-                      <UiButton
-                        className="text-error"
-                        startIcon={<Trash2 size={14} />}
-                        onClick={(e) => { e.stopPropagation(); handleDelete(campaign); }}
-                      >
-                        Delete
-                      </UiButton>
-                    </UiBox>
-                  </UiTd>
+                  <UiTd><Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                    <Button size="small" aria-label={`Analytics for ${campaign.name}`} onClick={() => handleViewCampaign(campaign)}>Analytics</Button>
+                    {writable && <>
+                      <Button size="small" aria-label={`Edit ${campaign.name}`} onClick={() => openEditor(campaign)}>Edit</Button>
+                      <IconButton size="small" aria-label={`More actions for ${campaign.name}`} aria-haspopup="menu"
+                        aria-expanded={menu?.campaign.id === campaign.id ? true : undefined}
+                        onClick={(event) => setMenu({ anchor: event.currentTarget, campaign })}><MoreHorizontal size={18} aria-hidden="true" /></IconButton>
+                    </>}
+                  </Stack></UiTd>
                 </UiTableRow>
-              ))
-            )}
+              )) : <UiTableRow><UiTd colSpan={5} sx={{ py: 3, textAlign: "center" }}>
+                <Typography variant="body2" color="text.secondary">{loading ? "Loading campaigns…" : error ? "Campaigns unavailable." : filters.status ? "No campaigns match this status." : "No campaigns yet."}</Typography>
+              </UiTd></UiTableRow>}
             </UiTableBody>
-        </UiTable>
-      </UiBox>
+          </UiTable>
+        </Box>
+        {pageCount > 1 && <Box sx={{ display: "flex", justifyContent: "flex-end", p: 1.5, borderTop: "1px solid", borderColor: "divider" }}>
+          <Pagination count={pageCount} page={filters.page} size="small" onChange={(_, page) => handlePageChange(page)} />
+        </Box>}
+      </CrmPanel>
 
-      {/* Pagination */}
-      {totalCount > filters.page_size && (
-        <UiBox sx={{ display: 'flex', justifyContent: 'center', gap: 1, mt: 4 }}>
-          <UiButton
-            className="border"
-            onClick={() => handlePageChange(filters.page - 1)}
-            disabled={filters.page <= 1}
-          >
-            Previous
-          </UiButton>
-          <UiBox sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {Array.from({ length: Math.ceil(totalCount / filters.page_size) }, (_, i) => i + 1)
-              .slice(Math.max(0, filters.page - 3), Math.min(Math.ceil(totalCount / filters.page_size), filters.page + 2))
-              .map(page => (
-                <UiButton
-                  key={page}
-                  className={page === filters.page ? 'bg-primary' : 'border'}
-                  onClick={() => handlePageChange(page)}
-                >
-                  {page}
-                </UiButton>
-              ))}
-          </UiBox>
-          <UiButton
-            className="border"
-            onClick={() => handlePageChange(filters.page + 1)}
-            disabled={filters.page >= Math.ceil(totalCount / filters.page_size)}
-          >
-            Next
-          </UiButton>
-        </UiBox>
-      )}
+      <Menu anchorEl={menu?.anchor ?? null} open={Boolean(menu)} onClose={() => setMenu(undefined)}>
+        {menu?.campaign.status === "DRAFT" && <MenuItem onClick={() => { void handleLaunch(menu.campaign); setMenu(undefined); }}>Launch</MenuItem>}
+        {menu?.campaign.status === "RUNNING" && <MenuItem onClick={() => { void handlePause(menu.campaign); setMenu(undefined); }}>Pause</MenuItem>}
+        <MenuItem sx={{ color: "error.main" }} onClick={() => { if (menu) void handleDelete(menu.campaign); setMenu(undefined); }}>Delete</MenuItem>
+      </Menu>
 
-      {/* Create/Edit Modal */}
-      {(showCreateForm || editingCampaign) && (
-        <UiBox
-          sx={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            bg: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1300,
-            p: 2,
-            overflow: 'auto',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) { setShowCreateForm(false); setEditingCampaign(null); } }}
-        >
-          <UiBox sx={{ width: '100%', maxWidth: 700, maxHeight: '90vh', overflow: 'auto', bg: 'background.paper', borderRadius: 2, p: 3 }}>
-            <UiForm onSubmit={editingCampaign ? handleUpdate : handleCreate}>
-              <UiH3>{editingCampaign ? 'Edit Campaign' : 'New Campaign'}</UiH3>
-              <UiBox sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 2, mb: 2 }}>
-                <UiBox>
-                  <FormInput
-                    label="Campaign Name *"
-                    placeholder="Q1 Outreach - Manufacturing"
-                    value={editingCampaign?.name || ''}
-                    onChange={(e) => { /* handled by form */ }}
-                    required
-                    autoFocus
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormSelect
-                    label="Channel"
-                    value={editingCampaign?.channel || 'EMAIL'}
-                    onChange={(e) => { /* handled by form */ }}
-                    options={[
-                      { value: 'EMAIL', label: 'Email' },
-                      { value: 'LINKEDIN', label: 'LinkedIn' },
-                      { value: 'WHATSAPP', label: 'WhatsApp' },
-                    ]}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormSelect
-                    label="Email Template"
-                    value={formData.email_template}
-                    onChange={(e) => setFormData(prev => ({ ...prev, email_template: e.target.value }))}
-                    options={templates.map(t => ({ value: t.id, label: t.name }))}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormSelect
-                    label="Status"
-                    value={formData.status || 'DRAFT'}
-                    onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as CampaignStatus }))}
-                    options={CAMPAIGN_STATUS_OPTIONS}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    type="datetime-local"
-                    label="Start Date"
-                    value={formData.start_date ? formData.start_date.slice(0, 16) : ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, start_date: e.target.value }))}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    type="datetime-local"
-                    label="End Date"
-                    value={formData.end_date ? formData.end_date.slice(0, 16) : ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, end_date: e.target.value }))}
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    type="number"
-                    label="Max Emails/Day"
-                    value={formData.max_per_day}
-                    onChange={(e) => setFormData(prev => ({ ...prev, max_per_day: parseInt(e.target.value) || 0 }))}
-                    min="1"
-                    max="500"
-                  />
-                </UiBox>
-                <UiBox>
-                  <FormInput
-                    type="number"
-                    label="Delay Between Sends (seconds)"
-                    value={formData.delay_between_sends}
-                    onChange={(e) => setFormData(prev => ({ ...prev, delay_between_sends: parseInt(e.target.value) || 0 }))}
-                    min="60"
-                    max="3600"
-                  />
-                </UiBox>
-                <UiBox sx={{ gridColumn: '1 / -1' }}>
-                  <FormInput
-                    label="Target Audience"
-                    placeholder="Decision makers in manufacturing companies..."
-                    value={formData.target_audience}
-                    onChange={(e) => setFormData(prev => ({ ...prev, target_audience: e.target.value }))}
-                  />
-                </UiBox>
-                <UiBox sx={{ gridColumn: '1 / -1' }}>
-                  <FormInput
-                    label="Industry Focus"
-                    placeholder="Manufacturing, Technology, etc."
-                    value={formData.industry}
-                    onChange={(e) => setFormData(prev => ({ ...prev, industry: e.target.value }))}
-                  />
-                </UiBox>
-                <UiBox sx={{ gridColumn: '1 / -1' }}>
-                  <FormInput
-                    label="Location Focus"
-                    placeholder="Pune, Maharashtra, India"
-                    value={formData.location}
-                    onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
-                  />
-                </UiBox>
-                <UiBox sx={{ gridColumn: '1 / -1' }}>
-                  <FormTextarea
-                    label="Description"
-                    placeholder="Campaign description and goals..."
-                    value={formData.description}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                    rows={3}
-                  />
-                </UiBox>
-              </UiBox>
-              <UiBox sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-                <UiButton type="button" className="border" onClick={() => { setShowCreateForm(false); setEditingCampaign(null); }}>
-                  Cancel
-                </UiButton>
-                <UiButton type="submit" className="bg-primary">
-                  {editingCampaign ? 'Update Campaign' : 'Create Campaign'}
-                </UiButton>
-              </UiBox>
-            </UiForm>
-          </UiBox>
-        </UiBox>
-      )}
+      {editor && <CrmEditor title={editingCampaign ? "Edit campaign" : "Create campaign"} description={editingCampaign?.name} icon={Megaphone}
+        onClose={() => setEditor(false)} onSubmit={saveCampaign} busy={saving} submitLabel={editingCampaign ? "Save changes" : "Create campaign"}>
+        {formError && <Alert severity="error" sx={{ mb: 2 }}>{formError}</Alert>}
+        <CrmFieldset title="Campaign details"><Box sx={editorGrid}>
+          <Box sx={{ gridColumn: "1 / -1" }}><TextField fullWidth label="Campaign name" name="name" required autoFocus defaultValue={editingCampaign?.name ?? ""} slotProps={{ htmlInput: { maxLength: 200 } }} /></Box>
+          <TextField label="Channel" name="channel" select defaultValue={editingCampaign?.channel ?? "EMAIL"}>
+            {Object.entries(channels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+          </TextField>
+          <TextField label="Email template" name="email_template" select defaultValue={editingCampaign?.email_template ?? ""} slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}>
+            <MenuItem value="">No template</MenuItem>{templateOptions.map(({ id, name }) => <MenuItem key={id} value={id}>{name}</MenuItem>)}
+          </TextField>
+          <Box sx={{ gridColumn: "1 / -1" }}><TextField fullWidth label="Description" name="description" multiline minRows={2} defaultValue={editingCampaign?.description ?? ""} /></Box>
+        </Box></CrmFieldset>
+        <CrmFieldset title="Audience"><Box sx={editorGrid}>
+          <Box sx={{ gridColumn: "1 / -1" }}><TextField fullWidth label="Target audience" name="target_audience" defaultValue={editingCampaign?.target_audience ?? ""} /></Box>
+          <TextField label="Industry" name="industry" defaultValue={editingCampaign?.industry ?? ""} />
+          <TextField label="Location" name="location" defaultValue={editingCampaign?.location ?? ""} />
+        </Box></CrmFieldset>
+        <CrmFieldset title="Schedule and delivery"><Box sx={editorGrid}>
+          <TextField label="Start date" name="start_date" type="datetime-local" defaultValue={localDate(editingCampaign?.start_date)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField label="End date" name="end_date" type="datetime-local" defaultValue={localDate(editingCampaign?.end_date)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField label="Daily send limit" name="max_per_day" type="number" required defaultValue={editingCampaign?.max_per_day ?? 50} slotProps={{ htmlInput: { min: 1, max: 500, step: 1 } }} />
+          <TextField label="Delay between sends (seconds)" name="delay_between_sends" type="number" required defaultValue={editingCampaign?.delay_between_sends ?? 300} slotProps={{ htmlInput: { min: 60, max: 3600, step: 1 } }} />
+        </Box></CrmFieldset>
+      </CrmEditor>}
 
-      {/* Campaign Detail / Analytics Modal */}
-      {viewingCampaign && (
-        <UiBox
-          sx={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            bg: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1400,
-            p: 2,
-            overflow: 'auto',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) setViewingCampaign(null); }}
-        >
-          <UiBox sx={{ width: '100%', maxWidth: 1000, maxHeight: '90vh', overflow: 'auto', bg: 'background.paper', borderRadius: 2, p: 3 }}>
-            <UiBox sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
-              <UiH3>{viewingCampaign.name}</UiH3>
-              <UiButton variant="text" size="small" onClick={() => setViewingCampaign(null)}>
-                <X size={20} />
-              </UiButton>
-            </UiBox>
-
-            <UiTabs defaultValue="recipients" variant="fullWidth" sx={{ mb: 4 }}>
-              <UiTabList>
-                <UiTab value="recipients">
-                  <Users size={16} />
-                  Recipients ({recipients.length})
-                </UiTab>
-                <UiTab value="analytics">
-                  <BarChart3 size={16} />
-                  Analytics
-                </UiTab>
-              </UiTabList>
-
-              <UiTabPanel value="recipients">
-                {/* Recipient Filters */}
-                <UiBox sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>
-                  <UiSelect
-                    label="Status"
-                    placeholder="All Statuses"
-                    value={recipientFilters.status || ''}
-                    onChange={(e) => handleRecipientFilterChange('status', e.target.value)}
-                    options={Object.entries(RECIPIENT_STATUS_OPTIONS).map(([value, config]) => ({ value, label: config.label }))}
-                    style={{ minWidth: 200 }}
-                  />
-                  <UiInput
-                    label="Search"
-                    placeholder="Name, email..."
-                    value={recipientFilters.search || ''}
-                    onChange={(e) => handleRecipientFilterChange('search', e.target.value)}
-                    startIcon={<Search size={16} />}
-                    style={{ minWidth: 250 }}
-                  />
-                  <UiButton
-                    variant="outlined"
-                    startIcon={<Download size={16} />}
-                    onClick={() => { /* Export recipients */ }}
-                  >
-                    Export
-                  </UiButton>
-                </UiBox>
-
-                {/* Recipients Table */}
-                <UiBox sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
-                  <UiTable sx={{ minWidth: '100%' }}>
-                    <UiTableHead>
-                      <UiTableRow>
-                        <UiTh style={{ width: 48 }}>
-                          <input type="checkbox" aria-label="Select all" />
-                        </UiTh>
-                        <UiTh style={{ width: '20%' }}>Contact</UiTh>
-                        <UiTh style={{ width: '15%' }}>Company</UiTh>
-                        <UiTh style={{ width: '15%' }}>Email</UiTh>
-                        <UiTh style={{ width: '12%' }}>Status</UiTh>
-                        <UiTh style={{ width: '10%' }}>Sent</UiTh>
-                        <UiTh style={{ width: '10%' }}>Opened</UiTh>
-                        <UiTh style={{ width: '10%' }}>Action</UiTh>
-                      </UiTableRow>
-                    </UiTableHead>
-                    <UiTableBody>
-                      {recipientLoading && (
-                        <UiTableRow>
-                          <UiTd colSpan={8} style={{ textAlign: 'center', paddingTop: 16, paddingBottom: 16 }}>
-                            <UiText color="text.secondary">Loading recipients…</UiText>
-                          </UiTd>
-                        </UiTableRow>
-                      )}
-                      {!recipientLoading && recipients.length === 0 && (
-                        <UiTableRow>
-                          <UiTd colSpan={8} style={{ textAlign: 'center', paddingTop: 16, paddingBottom: 16 }}>
-                            <UiText color="text.secondary">No recipients added yet</UiText>
-                          </UiTd>
-                        </UiTableRow>
-                      )}
-                      {!recipientLoading && recipients.length > 0 && (
-                        recipients.map((recipient, i) => (
-                          <UiTableRow key={recipient.id} hover>
-                            <UiTd style={{ width: 48 }}>
-                              <input type="checkbox" />
-                            </UiTd>
-                            <UiTd>
-                              <UiBox sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                                <UiText variant="body2" weight="medium">
-                                  {recipient.lead_detail ? `${recipient.lead_detail.first_name} ${recipient.lead_detail.last_name}` : recipient.contact_detail ? `${recipient.contact_detail.first_name} ${recipient.contact_detail.last_name}` : 'Unknown'}
-                                </UiText>
-                                {recipient.lead_detail?.company_name && (
-                                  <UiText variant="caption" color="text.secondary">{recipient.lead_detail.company_name}</UiText>
-                                )}
-                              </UiBox>
-                            </UiTd>
-                            <UiTd>
-                              <UiText variant="body2" color="text.secondary">
-                                {recipient.lead_detail?.company_name || recipient.contact_detail?.company_name || '—'}
-                              </UiText>
-                            </UiTd>
-                            <UiTd>
-                              <UiText variant="body2">{recipient.lead_detail?.email || recipient.contact_detail?.email || '—'}</UiText>
-                            </UiTd>
-                            <UiTd>
-                              {(() => {
-                                const statusConfig = RECIPIENT_STATUS_OPTIONS[recipient.status] || { label: recipient.status, className: '' };
-                                return <UiBadge variant="outlined" className={statusConfig.className}>{statusConfig.label}</UiBadge>;
-                              })()}
-                            </UiTd>
-                            <UiTd>
-                              <UiText variant="body2" color="text.secondary">
-                                {recipient.sent_at ? format(new Date(recipient.sent_at), 'MMM d, HH:mm') : '—'}
-                              </UiText>
-                            </UiTd>
-                            <UiTd>
-                              <UiText variant="body2" color="text.secondary">
-                                {recipient.opened_at ? format(new Date(recipient.opened_at), 'MMM d, HH:mm') : '—'}
-                              </UiText>
-                            </UiTd>
-                            <UiTd>
-                              <UiBox sx={{ display: 'flex', gap: 1 }}>
-                                {recipient.status === 'PENDING' && (
-                                  <UiButton
-                                    variant="text"
-                                    size="small"
-                                    color="success"
-                                    startIcon={<Check size={14} />}
-                                    onClick={() => handleBulkApprove(viewingCampaign!.id, [recipient.id])}
-                                  >
-                                    Approve
-                                  </UiButton>
-                                )}
-                                {recipient.status === 'APPROVED' && (
-                                  <UiButton variant="text" size="small" color="warning">
-                                    Reschedule
-                                  </UiButton>
-                                )}
-                              </UiBox>
-                            </UiTd>
-                          </UiTableRow>
-                        ))
-                      )}
-                    </UiTableBody>
-                  </UiTable>
-                </UiBox>
-
-                {/* Bulk Actions */}
-                <UiBox sx={{ mt: 3, display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-                  <UiButton variant="outlined" onClick={() => handleBulkApprove(viewingCampaign!.id, recipients.filter(r => r.status === 'PENDING').map(r => r.id))}>
-                    Approve All Pending
-                  </UiButton>
-                </UiBox>
-              </UiTabPanel>
-
-              <UiTabPanel value="analytics">
-                <UiBox sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <UiCard sx={{ p: 3 }}>
-                    <UiH3 sx={{ mb: 3 }}>Campaign Performance</UiH3>
-                    <UiBox sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 3 }}>
-                      <MetricCard title="Total Recipients" value={recipients.length} icon={Users} color="primary" />
-                      <MetricCard title="Approved" value={recipients.filter(r => r.status === 'APPROVED').length} icon={Check} color="success" />
-                      <MetricCard title="Sent" value={recipients.filter(r => r.status === 'SENT' || r.status === 'DELIVERED').length} icon={Send} color="info" />
-                      <MetricCard title="Opened" value={recipients.filter(r => r.status === 'OPENED').length} icon={Mail} color="warning" />
-                      <MetricCard title="Replied" value={recipients.filter(r => r.status === 'REPLIED').length} icon={MessageSquare} color="success" />
-                      <MetricCard title="Bounced" value={recipients.filter(r => r.status === 'BOUNCED').length} icon={X} color="error" />
-                    </UiBox>
-                  </UiCard>
-
-                  <UiCard sx={{ p: 3 }}>
-                    <UiH3 sx={{ mb: 3 }}>Status Breakdown</UiH3>
-                    <UiBox sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-                      {Object.entries(RECIPIENT_STATUS_OPTIONS).map(([status, config]) => {
-                        const count = recipients.filter(r => r.status === status).length;
-                        if (count === 0) return null;
-                        return (
-                          <UiBox key={status} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 2, bg: 'background.default', borderRadius: 1 }}>
-                            <UiBadge variant="outlined" className={config.className}>{config.label}</UiBadge>
-                            <UiText variant="body1" weight="medium">{count}</UiText>
-                          </UiBox>
-                        );
-                      })}
-                    </UiBox>
-                  </UiCard>
-                </UiBox>
-              </UiTabPanel>
-            </UiTabs>
-          </UiBox>
-        </UiBox>
-      )}
-    </UiBox>
+      <Dialog open={Boolean(viewingCampaign)} onClose={() => setViewingCampaign(null)} fullWidth maxWidth="md" aria-labelledby="campaign-details-title"
+        slotProps={{ paper: { sx: { m: { xs: 1.5, sm: 3 }, width: { xs: "calc(100% - 24px)", sm: "100%" }, maxHeight: "calc(100dvh - 32px)" } } }}>
+        <DialogTitle id="campaign-details-title">{viewingCampaign?.name}</DialogTitle>
+        {viewingCampaign && <DialogContent dividers sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+          <Tabs value={detailTab} onChange={(_, value: "recipients" | "analytics") => setDetailTab(value)} aria-label="Campaign details" sx={{ mb: 2 }}>
+            <Tab value="recipients" label={`Recipients (${recipientTotal})`} id="campaign-recipients-tab" aria-controls="campaign-recipients-panel" />
+            <Tab value="analytics" label="Analytics" id="campaign-analytics-tab" aria-controls="campaign-analytics-panel" />
+          </Tabs>
+          {detailTab === "recipients" ? <Box role="tabpanel" id="campaign-recipients-panel" aria-labelledby="campaign-recipients-tab">
+            {recipientError && <Alert severity="error" sx={{ mb: 1.5 }}>{recipientError}</Alert>}
+            <Box sx={{ ...editorGrid, mb: 2 }}>
+              <TextField label="Search recipients" size="small" value={recipientFilters.search} onChange={(event) => handleRecipientFilterChange("search", event.target.value)} />
+              <TextField label="Recipient status" size="small" select value={recipientFilters.status || ""} onChange={(event) => handleRecipientFilterChange("status", event.target.value)}>
+                <MenuItem value="">All statuses</MenuItem>
+                {Object.entries(recipientLabels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+              </TextField>
+            </Box>
+            {writable && pending.length > 0 && !recipientLoading && <Button size="small" variant="outlined" sx={{ mb: 1 }}
+              onClick={() => void handleBulkApprove(viewingCampaign.id, pending.map(({ id }) => id))}>Approve pending on this page</Button>}
+            <UiTable sx={crmTable}>
+              <UiTableHead><UiTableRow><UiTh>Contact</UiTh><UiTh>Status</UiTh><UiTh>Delivery activity</UiTh>{writable && <UiTh>Action</UiTh>}</UiTableRow></UiTableHead>
+              <UiTableBody>
+                {!recipientLoading && recipients.length ? recipients.map((recipient) => {
+                  const contact = recipient.lead_detail ?? recipient.contact_detail;
+                  return <UiTableRow key={recipient.id}>
+                    <UiTd sx={{ overflowWrap: "anywhere" }}><Typography variant="subtitle2">{contact ? `${contact.first_name} ${contact.last_name}`.trim() : "Unknown contact"}</Typography>
+                      <Typography variant="body2" color="text.secondary">{[contact?.company_name, contact?.email].filter(Boolean).join(" · ")}</Typography></UiTd>
+                    <UiTd data-label="Status"><Chip size="small" variant="outlined" label={recipientLabels[recipient.status] ?? recipient.status} /></UiTd>
+                    <UiTd data-label="Delivery activity">
+                      {recipient.sent_at && <Typography variant="body2">Sent {format(new Date(recipient.sent_at), "MMM d, HH:mm")}</Typography>}
+                      {recipient.opened_at && <Typography variant="body2">Opened {format(new Date(recipient.opened_at), "MMM d, HH:mm")}</Typography>}
+                      {!recipient.sent_at && !recipient.opened_at && "—"}
+                    </UiTd>
+                    {writable && <UiTd>{recipient.status === "PENDING" && <Button size="small" onClick={() => void handleBulkApprove(viewingCampaign.id, [recipient.id])}>Approve</Button>}</UiTd>}
+                  </UiTableRow>;
+                }) : <UiTableRow><UiTd colSpan={writable ? 4 : 3}>
+                  <Typography variant="body2" color="text.secondary">{recipientLoading ? "Loading recipients…" : "No matching recipients."}</Typography>
+                </UiTd></UiTableRow>}
+              </UiTableBody>
+            </UiTable>
+            <TablePagination component="div" count={recipientTotal} rowsPerPage={recipientFilters.page_size} page={recipientFilters.page - 1}
+              onPageChange={(_, page) => setRecipientFilters((filters) => ({ ...filters, page: page + 1 }))}
+              onRowsPerPageChange={(event) => setRecipientFilters((filters) => ({ ...filters, page: 1, page_size: Number(event.target.value) }))}
+              rowsPerPageOptions={[25, 50, 100]} sx={{ "& .MuiTablePagination-toolbar": { flexWrap: "wrap" } }} />
+          </Box> : <Box role="tabpanel" id="campaign-analytics-panel" aria-labelledby="campaign-analytics-tab">
+            {analyticsError ? <Alert severity="error">Could not load campaign analytics.</Alert> : !analytics ? <Typography role="status">Loading campaign analytics…</Typography> : (
+              <>
+                <Box component="dl" sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(4, minmax(0, 1fr))" }, m: 0,
+                  "& > div": { p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1.5 },
+                  "& dt": { fontSize: 12, color: "text.secondary" }, "& dd": { m: 0, fontSize: 18, fontWeight: 700 },
+                }}>
+                  {[["Recipients", analytics.total_recipients], ["Approved", analytics.status_breakdown.APPROVED ?? 0], ["Sent", analytics.sent], ["Opened", analytics.opened],
+                    ["Replied", analytics.replied], ["Bounced", analytics.bounced], ["Failed", analytics.failed], ["Unsubscribed", analytics.unsubscribed],
+                    ["Delivery rate", `${analytics.delivery_rate}%`], ["Open rate", `${analytics.open_rate}%`], ["Click rate", `${analytics.click_rate}%`], ["Reply rate", `${analytics.reply_rate}%`],
+                    ["Bounce rate", `${analytics.bounce_rate}%`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                </Box>
+                <Typography component="h3" variant="subtitle2" sx={{ mt: 2, mb: 0.75 }}>Recipient status</Typography>
+                <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap" }}>
+                  {Object.entries(analytics.status_breakdown).filter(([, count]) => count > 0).map(([status, count]) => <Chip key={status} size="small" variant="outlined" label={`${recipientLabels[status] ?? status}: ${count}`} />)}
+                </Stack>
+              </>
+            )}
+          </Box>}
+        </DialogContent>}
+        <DialogActions><Button onClick={() => setViewingCampaign(null)}>Close</Button></DialogActions>
+      </Dialog>
+    </CrmPage>
   );
 }
-
-function MetricCard({ title, value, icon: Icon, color }: { title: string; value: number; icon: React.ElementType; color: string }) {
-  const COLOR_CLASSES: Record<string, string> = {
-    primary: 'bg-blue-50 text-blue-700 ring-blue-200',
-    success: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 ring-amber-200',
-    error: 'bg-rose-50 text-rose-700 ring-rose-200',
-    info: 'bg-sky-50 text-sky-700 ring-sky-200',
-  };
-  return (
-    <UiBox sx={{ textAlign: 'center', p: 2, bg: 'background.paper', borderRadius: 1 }}>
-      <UiBox
-        sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '50%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 1',
-          className: COLOR_CLASSES[color] || COLOR_CLASSES.primary,
-        }}
-      >
-        <Icon size={20} aria-hidden="true" />
-      </UiBox>
-      <UiText variant="h5" weight="bold">{value}</UiText>
-      <UiText variant="caption" color="text.secondary">{title}</UiText>
-    </UiBox>
-  );
-}
-
-import { MessageSquare, Users, Check, X, Mail, Search, Trash2, BarChart3, Download, Play, Pause } from "lucide-react";

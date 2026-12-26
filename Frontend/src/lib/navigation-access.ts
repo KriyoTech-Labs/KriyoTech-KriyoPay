@@ -14,6 +14,7 @@ export type NavigationAccess = {
   };
   branch_scope_enabled?: boolean;
   workspace_writable?: boolean;
+  healthcare_department_scoped?: boolean;
 };
 
 export const chatbotPath = "/ai-copilot/chat";
@@ -36,6 +37,9 @@ export const controlTowerSections = {
 
 // Keys are the same catalog keys used by Super Admin and API permissions.
 const features: Record<string, string> = {
+  "/healthcare": "healthcare",
+  "/healthcare/procurement": "po_grn_matching",
+  "/healthcare/insurance": "healthcare_claims",
   "/hr/dashboard": "hr_reports",
   "/hr/employees": "employee_management",
   "/hr/organization": "employee_management",
@@ -62,7 +66,7 @@ const features: Record<string, string> = {
   "/hr/helpdesk": "performance_review",
   "/hr/grievances": "performance_review",
   "/fleet": "fleet_management",
-  "/crm": "fleet_orders",
+  "/crm": "sales_analytics",
   "/quotations": "fleet_orders",
   "/control-tower": "control_tower",
   "/invoices": "invoice_upload",
@@ -94,6 +98,7 @@ const features: Record<string, string> = {
   "/crm/campaigns": "campaign_management",
   "/crm/activities": "email_tracking",
   "/crm/tasks": "campaign_automation",
+  "/crm/automation": "campaign_automation",
   "/crm/reports": "sales_analytics",
   "/crm/settings": "crm_integrations",
 };
@@ -144,6 +149,13 @@ const fleetModules: Record<string, string> = {
   "/settlements": "settlement_review",
 };
 const roles: Record<string, string[]> = {
+  "/healthcare": [...financeReaders, "APPROVER", "PURCHASE", "STORE"],
+  "/healthcare/revenue": [...financeReaders, "APPROVER"],
+  "/healthcare/import": [...financeReaders, "APPROVER"],
+  "/healthcare/procurement": [...financeReaders, "APPROVER", "PURCHASE", "STORE"],
+  "/healthcare/inventory": [...financeReaders, "PURCHASE", "STORE"],
+  "/healthcare/insurance": [...financeReaders, "APPROVER"],
+  "/healthcare/settings": ["OWNER"],
   "/hr": ["OWNER", "HR"],
   "/hr/leave": ["OWNER", "HR", "EMPLOYEE"],
   "/hr/attendance": ["OWNER", "HR", "EMPLOYEE"],
@@ -173,6 +185,7 @@ const roles: Record<string, string[]> = {
   "/crm/campaigns": salesRoles,
   "/crm/activities": salesRoles,
   "/crm/tasks": salesRoles,
+  "/crm/automation": salesRoles,
   "/crm/reports": salesRoles,
   "/crm/settings": salesRoles,
   "/crm/ai-agent/discovery": salesRoles,
@@ -330,6 +343,7 @@ export function canOpenWorkspacePage(
   return (
     (!access?.branch_scope_enabled ||
       scopedPages.has(path) ||
+      matchesRoute(path, "/healthcare") ||
       matchesRoute(path, "/products")) &&
     canShowNavigation(path, access)
   );
@@ -344,7 +358,14 @@ export function canShowNavigation(
   const rolePath = roleRoutes.find((route) => matchesRoute(path, route));
   const featurePath = matchFeatureRoute(path);
   if (path === "/account-security") return true;
+  if (matchesRoute(path, "/healthcare")) {
+    if (access.entitlements?.features?.healthcare?.enabled !== true) return false;
+    if (matchesRoute(path, "/healthcare/settings") && (access.branch_scope_enabled || access.healthcare_department_scoped)) return false;
+    if (matchesRoute(path, "/healthcare/inventory") && access.healthcare_department_scoped) return false;
+    if (matchesRoute(path, "/healthcare/procurement") && !isProductEnabled(access, "kriyoverify")) return false;
+  }
   if (access.role === "DRIVER" && path !== "/fleet/driver") return false;
+  if (matchesRoute(path, "/crm") && !isProductEnabled(access, "kriyocrm")) return false;
   if (
     matchesRoute(path, "/hr") &&
     !isProductEnabled(access, "kriyohr" as ProductSlug)

@@ -102,11 +102,11 @@ export function PerformanceChart({ dateRange = 30 }: PerformanceChartProps) {
         <UiTabPanel value="revenue">
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={data.sort((a, b) => parseFloat(b.revenue_won) - parseFloat(a.revenue_won))} layout="vertical" margin={{ top: 10, right: 30, left: 100, bottom: 0 }}>
-              <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${(v/100000).toFixed(1)}L`} />
+              <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${(Number(v)/100000).toFixed(1)}L`} />
               <YAxis type="category" dataKey="user_name" width={120} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" horizontal={false} />
               <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="revenue_won" fill="#10B981" radius={[0, 4, 4, 0]} name="Revenue Won" label={{ position: 'right', formatter: (v) => `₹${(v/100000).toFixed(1)}L`, fontSize: 11 }} />
+              <Bar dataKey="revenue_won" fill="#10B981" radius={[0, 4, 4, 0]} name="Revenue Won" label={{ position: 'right', formatter: (v) => `₹${(Number(v)/100000).toFixed(1)}L`, fontSize: 11 }} />
             </BarChart>
           </ResponsiveContainer>
         </UiTabPanel>
@@ -171,7 +171,7 @@ export function PerformanceChart({ dateRange = 30 }: PerformanceChartProps) {
                   .map((rep, index) => (
                     <UiTableRow key={rep.user_id} hover>
                       <UiTd>
-                        <UiBadge variant={index < 3 ? 'success' : 'default'} size="small">
+                        <UiBadge variant={index < 3 ? 'success' : 'outlined'} size="small">
                           #{index + 1}
                         </UiBadge>
                       </UiTd>
@@ -188,7 +188,7 @@ export function PerformanceChart({ dateRange = 30 }: PerformanceChartProps) {
                         <UiText variant="body2">{rep.opportunities_created}</UiText>
                       </UiTd>
                       <UiTd style={{ textAlign: 'right' }}>
-                        <UiBadge variant={rep.deals_won > 0 ? 'success' : 'default'} size="small">{rep.deals_won}</UiBadge>
+                        <UiBadge variant={rep.deals_won > 0 ? 'success' : 'outlined'} size="small">{rep.deals_won}</UiBadge>
                       </UiTd>
                       <UiTd style={{ textAlign: 'right' }}>
                         <UiText variant="body2" weight="medium">
@@ -202,7 +202,7 @@ export function PerformanceChart({ dateRange = 30 }: PerformanceChartProps) {
                         <UiBadge
                           variant={
                             rep.leads_created > 0 && rep.leads_qualified / rep.leads_created > 0.3 ? 'success' :
-                            rep.leads_created > 0 && rep.leads_qualified / rep.leads_created > 0.15 ? 'warning' : 'default'
+                            rep.leads_created > 0 && rep.leads_qualified / rep.leads_created > 0.15 ? 'warning' : 'outlined'
                           }
                           size="small"
                         >

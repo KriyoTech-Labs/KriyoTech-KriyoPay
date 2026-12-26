@@ -72,6 +72,7 @@ export type NavigationItem = {
 
 type NavigationGroup = { title: string; items: NavigationItem[] };
 const dispatchWriters = ["OWNER", "FINANCE", "FLEET", "PURCHASE"];
+const crmWriters = ["OWNER", "FINANCE", "FLEET", "SALES_MANAGER", "SALES_REP"];
 
 const NAV_GROUPS: NavigationGroup[] = [
   {
@@ -104,6 +105,21 @@ const NAV_GROUPS: NavigationGroup[] = [
         keywords: "pending review sign off",
       },
       { label: "Notifications", href: "/notifications", icon: Bell },
+      {
+        label: "Healthcare",
+        href: "/healthcare",
+        icon: Activity,
+        children: [
+          { label: "Overview", href: "/healthcare", icon: LayoutDashboard },
+          { label: "Revenue & Exceptions", href: "/healthcare/revenue", icon: CircleAlert },
+          { label: "Insurance & Claims", href: "/healthcare/insurance", icon: FileCheck2 },
+          { label: "Procurement", href: "/healthcare/procurement", icon: FileCheck2 },
+          { label: "Inventory Intelligence", href: "/healthcare/inventory", icon: BriefcaseBusiness },
+          { label: "Data Import", href: "/healthcare/import", icon: Files },
+          { label: "Reports", href: "/healthcare/reports", icon: ChartNoAxesColumn },
+          { label: "Department Access", href: "/healthcare/settings", icon: ShieldCheck },
+        ],
+      },
     ],
   },
   {
@@ -115,14 +131,15 @@ const NAV_GROUPS: NavigationGroup[] = [
         icon: UsersRound,
         children: [
           { label: "Sales Dashboard", href: "/crm", icon: LayoutDashboard },
-          { label: "Leads", href: "/crm/leads", icon: UsersRound },
-          { label: "Companies", href: "/crm/companies", icon: BriefcaseBusiness },
-          { label: "Contacts", href: "/crm/contacts", icon: UsersRound },
-          { label: "Opportunities", href: "/crm/opportunities", icon: ChartNoAxesColumn },
+          { label: "Leads", href: "/crm/leads", icon: UsersRound, action: { label: "New lead", query: "?new=1", roles: crmWriters } },
+          { label: "Companies", href: "/crm/companies", icon: BriefcaseBusiness, action: { label: "New company", query: "?new=1", roles: crmWriters } },
+          { label: "Contacts", href: "/crm/contacts", icon: UsersRound, action: { label: "New contact", query: "?new=1", roles: crmWriters } },
+          { label: "Opportunities", href: "/crm/opportunities", icon: ChartNoAxesColumn, action: { label: "New deal", query: "?new=1", roles: crmWriters } },
           { label: "AI Sales Agent", href: "/crm/ai-agent", icon: Sparkles },
           { label: "Campaigns", href: "/crm/campaigns", icon: Send },
-          { label: "Activities", href: "/crm/activities", icon: Clock3 },
-          { label: "Tasks & Follow-ups", href: "/crm/tasks", icon: Check },
+          { label: "Activities", href: "/crm/activities", icon: Clock3, action: { label: "Log CRM activity", query: "?new=1", roles: crmWriters } },
+          { label: "Tasks & Follow-ups", href: "/crm/tasks", icon: Check, action: { label: "New CRM task", query: "?new=1", roles: crmWriters } },
+          { label: "CRM Workflows", href: "/crm/automation", icon: Workflow },
           { label: "Reports & Analytics", href: "/crm/reports", icon: ChartNoAxesColumn },
           { label: "Sales Settings", href: "/crm/settings", icon: Settings2 },
           {
@@ -471,7 +488,7 @@ const NAV_GROUPS: NavigationGroup[] = [
       },
       {
         label: "People & HR",
-        href: "/hr/leave",
+        href: "/hr/dashboard",
         icon: UsersRound,
         children: [
           {
@@ -657,8 +674,13 @@ export function workspaceNavigation(access: NavigationAccess | null) {
       })),
     ]),
   );
-  const byPath = new Map(entries.map((entry) => [entry.item.href, entry]));
-  return { groups, entries, byPath };
+  const byPath = new Map<string, NavigationEntry>();
+  for (const entry of entries) {
+    const previous = byPath.get(entry.item.href);
+    const action = entry.item.action ?? previous?.item.action;
+    byPath.set(entry.item.href, action ? { ...entry, item: { ...entry.item, action } } : entry);
+  }
+  return { groups, entries: [...byPath.values()], byPath };
 }
 
 export type WorkspaceNavigation = ReturnType<typeof workspaceNavigation>;

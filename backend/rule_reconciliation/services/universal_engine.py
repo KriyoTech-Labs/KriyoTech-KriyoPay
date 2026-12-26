@@ -8,8 +8,10 @@ exception and audit services are used by all document types. No AI/ML.
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+import json
 from typing import Any, Dict, List, Optional, Tuple
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -93,7 +95,9 @@ class ExceptionManager:
         tenant, record: RuleReconciliation, execution: RuleRun,
         rule_checks: List[RuleCheck], actor: Optional[User] = None, branch=None,
     ) -> List[InvoiceException]:
-        created: List[ReconciliationException] = []
+        if record.invoice_id is None:
+            return []
+        created: List[InvoiceException] = []
         seen = set()
         for check in rule_checks:
             if check.status in {'PASS', 'SKIP'}:
@@ -102,8 +106,7 @@ class ExceptionManager:
             if key in seen:
                 continue
             seen.add(key)
-            exc_type = _map_exception_type(check.exception_code or check.rule_code)
-            exception = ReconciliationException.objects.create(
+            exception = InvoiceException.objects.create(
                 tenant=tenant,
                 branch=branch,
                 invoice=record.invoice,
@@ -289,7 +292,7 @@ class ReconciliationEngine:
                 totals=result.totals,
                 summary=result.summary,
                 comparison_rows=result.comparison_rows,
-                config_snapshot=context.config,
+                config_snapshot=json.loads(json.dumps(context.config, cls=DjangoJSONEncoder)),
                 triggered_by=user,
                 completed_at=timezone.now(),
             )

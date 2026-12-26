@@ -1,0 +1,8 @@
+.title { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; min-width: 0; overflow-wrap: anywhere; }
+.columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.55fr) minmax(0, .75fr); align-items: start; gap: 14px; }
+.properties { display: grid; gap: 10px; margin: 14px 0; }
+.properties dt { font-size: 11px; color: var(--crm-muted); }
+.properties dd { margin: 2px 0 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.notes { margin: 9px 0 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.related { grid-template-columns: minmax(0, 1fr) 15px !important; }
+@media (max-width: 1100px) { .columns { grid-template-columns: minmax(0, 1fr); } }

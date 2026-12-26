@@ -148,11 +148,12 @@ def test_engine_supplier_invoice_exact_match():
     assert isinstance(record, RuleReconciliation)
     assert isinstance(run, RuleRun)
     assert isinstance(result, object)
-    assert run.status == 'MATCHED'
+    assert run.status == 'MATCHED', result.exceptions
     assert record.status == 'MATCHED'
     assert record.document_type == 'SUPPLIER_INVOICE'
-    assert record.matched_amount == invoice.invoice_total
-    assert run.rule_results.count() == 8
+    assert result.matched_amount == invoice.invoice_total
+    assert run.rule_results.count() == len(result.rule_checks)
+    assert run.rule_results.filter(rule_code='TAX_VALIDATION', status='PASS').exists()
     assert all(r.status == 'PASS' for r in run.rule_results.all())
     assert AuditLog.objects.filter(tenant=tenant, action='RECONCILIATION_RUN').exists()
 

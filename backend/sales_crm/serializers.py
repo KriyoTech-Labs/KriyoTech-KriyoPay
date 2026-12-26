@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from accounts.models import Membership
 from .models import (
     Activity, Company, Contact, Lead, Opportunity, Task,
     SalesPipeline, SalesPipelineStage, SalesLeadSource, SalesLeadScore,
@@ -10,7 +11,7 @@ from .models import (
 
 
 class TenantSerializer(serializers.ModelSerializer):
-    def _validate_related_tenant(self, attrs, field, model):
+    def _validate_related_tenant(self, attrs, field):
         value = attrs.get(field)
         if value is not None and value.tenant_id != self.context['request'].tenant.id:
             raise serializers.ValidationError({field: 'Record must belong to this workspace.'})
@@ -18,9 +19,15 @@ class TenantSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        for field in ('company', 'lead', 'opportunity', 'contact', 'pipeline', 'campaign', 'email_template'):
+        for field in ('company', 'lead', 'opportunity', 'contact', 'pipeline', 'campaign', 'email_template', 'source_communication'):
             if field in self.fields:
-                self._validate_related_tenant(attrs, field, None)
+                self._validate_related_tenant(attrs, field)
+        for field in ('owner', 'assigned_to', 'from_user'):
+            user = attrs.get(field)
+            if user and not Membership.objects.filter(
+                tenant=self.context['request'].tenant, user=user, is_active=True,
+            ).exists():
+                raise serializers.ValidationError({field: 'Choose an active workspace member.'})
         return attrs
 
 
@@ -32,6 +39,8 @@ class CompanySerializer(TenantSerializer):
 
 
 class ContactSerializer(TenantSerializer):
+    company_name = serializers.CharField(source='company.name', read_only=True, default='')
+
     class Meta:
         model = Contact
         exclude = ['tenant']
@@ -39,6 +48,8 @@ class ContactSerializer(TenantSerializer):
 
 
 class LeadSerializer(TenantSerializer):
+    owner_name = serializers.CharField(source='owner.get_full_name', read_only=True, default='')
+
     class Meta:
         model = Lead
         exclude = ['tenant']
@@ -50,6 +61,10 @@ class LeadSerializer(TenantSerializer):
 
 
 class OpportunitySerializer(TenantSerializer):
+    company_name = serializers.CharField(source='company.name', read_only=True)
+    contact_name = serializers.CharField(source='contact.__str__', read_only=True, default='')
+    owner_name = serializers.CharField(source='owner.get_full_name', read_only=True, default='')
+
     class Meta:
         model = Opportunity
         exclude = ['tenant']
@@ -68,7 +83,7 @@ class TaskSerializer(TenantSerializer):
     class Meta:
         model = Task
         exclude = ['tenant']
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by']
 
 
 # Pipeline Serializers
@@ -82,6 +97,15 @@ class SalesPipelineStageSerializer(serializers.ModelSerializer):
 class SalesPipelineSerializer(TenantSerializer):
     stages = SalesPipelineStageSerializer(many=True, read_only=True)
 
+    def validate_is_default(self, enabled):
+        if enabled:
+            defaults = SalesPipeline.objects.filter(tenant=self.context['request'].tenant, is_default=True)
+            if self.instance:
+                defaults = defaults.exclude(pk=self.instance.pk)
+            if defaults.exists():
+                raise serializers.ValidationError('Clear the current default pipeline first.')
+        return enabled
+
     class Meta:
         model = SalesPipeline
         exclude = ['tenant']
@@ -89,10 +113,27 @@ class SalesPipelineSerializer(TenantSerializer):
 
 
 class SalesPipelineStageCreateSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        rows = SalesPipelineStage.objects.filter(
+            pipeline_id=self.context['view'].kwargs['pipeline_id'],
+            pipeline__tenant=self.context['request'].tenant,
+        )
+        if self.instance:
+            rows = rows.exclude(pk=self.instance.pk)
+        if 'name' in attrs and rows.filter(name__iexact=attrs['name']).exists():
+            raise serializers.ValidationError({'name': 'A stage with this name already exists.'})
+        if 'order' in attrs and rows.filter(order=attrs['order']).exists():
+            raise serializers.ValidationError({'order': 'This position is already in use.'})
+        for field in ('is_won', 'is_lost'):
+            if attrs.get(field) and rows.filter(**{field: True}).exists():
+                raise serializers.ValidationError({field: 'A closing stage already uses this outcome.'})
+        return attrs
+
     class Meta:
         model = SalesPipelineStage
-        fields = ['name', 'order', 'probability', 'is_won', 'is_lost', 'color']
+        fields = ['id', 'name', 'order', 'probability', 'is_won', 'is_lost', 'color']
         read_only_fields = ['id', 'created_at', 'updated_at']
+        extra_kwargs = {'probability': {'min_value': 0, 'max_value': 100}}
 
 
 # Lead Source Serializer
@@ -143,6 +184,19 @@ class SalesCampaignRecipientSerializer(serializers.ModelSerializer):
         model = SalesCampaignRecipient
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'unsubscribe_token']
+        extra_kwargs = {'campaign': {'required': False}}
+
+    def validate(self, attrs):
+        tenant = self.context['request'].tenant
+        for field in ('lead', 'contact'):
+            related = attrs.get(field)
+            if related and related.tenant_id != tenant.id:
+                raise serializers.ValidationError({field: 'Record must belong to this workspace.'})
+        campaign = attrs.get('campaign')
+        campaign_id = self.context['view'].kwargs['campaign_id']
+        if campaign and (campaign.pk != campaign_id or campaign.tenant_id != tenant.id):
+            raise serializers.ValidationError({'campaign': 'Choose the campaign from the URL.'})
+        return attrs
 
 
 class SalesCampaignSerializer(TenantSerializer):
@@ -219,6 +273,19 @@ class SalesSuppressionEntrySerializer(TenantSerializer):
 
 
 # Dashboard Serializers
+class DashboardScopeSerializer(serializers.Serializer):
+    owner = serializers.UUIDField(required=False)
+    pipeline = serializers.UUIDField(required=False)
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        start, end = attrs.get('start_date'), attrs.get('end_date')
+        if start and end and start > end:
+            raise serializers.ValidationError({'end_date': 'Choose an end date on or after the start date.'})
+        return attrs
+
+
 class DashboardMetricsSerializer(serializers.Serializer):
     total_leads = serializers.IntegerField()
     new_leads = serializers.IntegerField()

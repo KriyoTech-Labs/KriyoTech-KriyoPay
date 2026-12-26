@@ -121,6 +121,7 @@ LOCAL_APPS = [
     'fleet_billing',
     'commercial',
     'sales_crm',
+    'healthcare',
     'fleet_fuel',
     'fleet_marketplace',
     'fleet_ev',
@@ -349,6 +350,7 @@ CELERY_BROKER_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "healthcare-report-schedules": {"task": "healthcare.tasks.generate_due_reports", "schedule": 300.0},
     "billing-webhook-recovery": {"task": "admin_console.tasks.maintain_billing_webhooks", "schedule": 60.0},
     "invitation-delivery-recovery": {"task": "admin_console.tasks.maintain_invitation_deliveries", "schedule": 60.0},
     "invoice-workflow-maintenance": {"task": "invoices.tasks.maintain_invoice_workflows", "schedule": 60.0},

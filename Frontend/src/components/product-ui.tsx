@@ -14,6 +14,7 @@ import {
   type HTMLAttributes,
   type AnchorHTMLAttributes,
   type ReactNode,
+  type CSSProperties,
   useId,
 } from "react";
 import Box from "@mui/material/Box";
@@ -513,7 +514,7 @@ export const UiSelect = forwardRef<
   );
 });
 
-type TextProps = HTMLAttributes<HTMLElement> & { children?: ReactNode; variant?: TypographyProps['variant']; sx?: SxProps; weight?: TypographyProps['fontWeight'] };
+type TextProps = HTMLAttributes<HTMLElement> & { children?: ReactNode; variant?: TypographyProps['variant']; sx?: SxProps; weight?: CSSProperties['fontWeight'] };
 export function UiText({ className, variant = 'body2', sx, weight, ...props }: TextProps) {
   return (
     <Typography
@@ -529,6 +530,8 @@ export function UiSpan({
   className = "",
   children,
   color: _color,
+  variant,
+  weight,
   ...props
 }: TextProps) {
   if (className.includes("rounded-full") && !/\bgrid\b|\bh-\d/.test(className))
@@ -554,7 +557,7 @@ export function UiSpan({
           height: "auto",
           minHeight: 22,
           fontSize: 11,
-          fontWeight: 600,
+          fontWeight: weight ?? 600,
           "& .MuiChip-label": { px: 1, py: 0.3 },
         }}
       />
@@ -562,7 +565,7 @@ export function UiSpan({
   return (
     <Typography
       component="span"
-      variant="inherit"
+      variant={variant ?? "inherit"}
       className={className}
       {...props}
     >

@@ -90,6 +90,7 @@ class HasTenantMembership(BasePermission):
             or path.startswith("/api/v1/fleet/ready-to-bill")
             or path.startswith("/api/v1/fleet/customer-invoices")
             or path.startswith("/api/v1/sales/")
+            or path.startswith("/api/v1/healthcare/")
             or (normalized_path == "/api/v1/fleet/fuel-monitoring" and method in SAFE_METHODS)
             or normalized_path == "/api/v1/fleet/operating-kpis"
             or normalized_path == "/api/v1/fleet/delivery-operations"

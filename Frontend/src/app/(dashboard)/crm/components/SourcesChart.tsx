@@ -119,7 +119,7 @@ export function SourcesChart({ dateRange = 30, owner }: SourcesChartProps) {
                     paddingAngle={2}
                     dataKey="count"
                     nameKey="source"
-                    label={({ source, count, percent }) => `${source} ${(percent * 100).toFixed(1)}%`}
+                    label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(1)}%`}
                     labelLine={false}
                   >
                     {data.slice(0, 8).map((_, index) => (
@@ -209,7 +209,7 @@ export function SourcesChart({ dateRange = 30, owner }: SourcesChartProps) {
                       <UiBadge
                         variant={
                           item.conversion_rate > 20 ? 'success' :
-                          item.conversion_rate > 10 ? 'warning' : 'default'
+                          item.conversion_rate > 10 ? 'warning' : 'outlined'
                         }
                         size="small"
                       >

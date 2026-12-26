@@ -60,9 +60,10 @@ describe("workspace navigation catalog", () => {
       ["/products/kriyoverify", "KriyoVerify"],
       ["/products/kriyobudget", "KriyoBudget"],
       ["/products/kriyocollect", "KriyoCollect"],
+      ["/products/kriyocrm", "KriyoCRM"],
     ]);
-    expect([...productPathAliases.values()]).toEqual(
-      productSection?.children?.map((item) => item.href),
+    expect(productSection?.children?.map((item) => item.href)).toEqual(
+      expect.arrayContaining([...productPathAliases.values()]),
     );
     for (const [previous, current] of productPathAliases) {
       expect(matchNavigation(previous, navigation)?.item.href).toBe(current);

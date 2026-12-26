@@ -23,6 +23,18 @@ function access(
 }
 
 describe("workspace navigation access", () => {
+  it("opens the CRM dashboard with sales analytics access independently of Fleet", () => {
+    const crm = access({ sales_analytics: true, fleet_orders: false }, "SALES_REP");
+    expect(canShowNavigation("/crm", crm)).toBe(true);
+    expect(canShowNavigation("/crm", access({ fleet_orders: true }))).toBe(false);
+    expect(canShowNavigation("/crm", {
+      ...crm,
+      entitlements: {
+        ...crm.entitlements,
+        products: { kriyocrm: { enabled: false, source: "company" } },
+      },
+    })).toBe(false);
+  });
   it("shows eligible roles the chatbot entry and gates chat use on the entitlement", () => {
     const disabled = access({ ai_copilot: false });
     expect(canShowNavigation(chatbotPath, disabled)).toBe(true);

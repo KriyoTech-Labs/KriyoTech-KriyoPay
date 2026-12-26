@@ -66,8 +66,12 @@ class Me(APIView):
     def get(self, request):
         from admin_console.services import entitlements_for
         from accounts.workspace_access import workspace_is_operational
+        from healthcare.scope import department_scope
+        entitlements = entitlements_for(request.tenant, include_products=True)
         return Response({"id": str(request.user.id), "email": request.user.email, "name": request.user.get_full_name(), "tenant": request.tenant.name, "workspace_key": request.tenant.workspace_key, "role": request.membership.role,
-                         "entitlements": entitlements_for(request.tenant, include_products=True), "branch_scope_enabled": request.membership.branch_scope_enabled,
+                         "entitlements": entitlements, "branch_scope_enabled": request.membership.branch_scope_enabled,
+                         "healthcare_department_scoped": bool(entitlements["features"].get("healthcare", {}).get("enabled")
+                                                              and department_scope(request) is not None),
                          "workspace_writable": workspace_is_operational(request.tenant, request.subscription)})
 
 class MyWorkspaces(APIView):

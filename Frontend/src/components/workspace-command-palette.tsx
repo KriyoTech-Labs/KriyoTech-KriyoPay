@@ -28,7 +28,7 @@ import {
 import { apiFetch } from "@/lib/api";
 
 type SearchRecord = {
-  kind: "customer" | "invoice" | "order";
+  kind: keyof typeof destinations;
   id: string;
   label: string;
   detail: string;
@@ -52,6 +52,12 @@ const destinations = {
     category: "Transport Orders",
     context: "Supply Chain & Operations",
   },
+  "crm-lead": { entry: "/crm/leads", param: "", category: "Leads", context: "Sales & Customer Management" },
+  "crm-contact": { entry: "/crm/contacts", param: "", category: "Contacts", context: "Sales & Customer Management" },
+  "crm-company": { entry: "/crm/companies", param: "", category: "Companies", context: "Sales & Customer Management" },
+  "crm-opportunity": { entry: "/crm/opportunities", param: "", category: "Opportunities", context: "Sales & Customer Management" },
+  "crm-task": { entry: "/crm/tasks", param: "search", category: "CRM tasks", context: "Sales & Customer Management" },
+  "crm-activity": { entry: "/crm/activities", param: "search", category: "CRM activities", context: "Sales & Customer Management" },
 };
 type SearchEntry = NavigationEntry & {
   description?: string;
@@ -196,7 +202,9 @@ export default function WorkspaceCommandPalette({
             typeof record.label !== "string"
           )
             return [];
-          const href = `${destination.entry}?${destination.param}=${encodeURIComponent(record.id)}`;
+          const href = destination.param
+            ? `${destination.entry}?${destination.param}=${encodeURIComponent(destination.param === "search" ? record.label : record.id)}`
+            : `${destination.entry}/${encodeURIComponent(record.id)}`;
           return [
             {
               item: { href, label: record.label, icon: base.item.icon },

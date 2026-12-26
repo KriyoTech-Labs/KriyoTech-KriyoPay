@@ -18,6 +18,7 @@ from procurement.models import GRN, PurchaseOrder
 
 
 class WorkspaceRegisterPagination(PageNumberPagination):
+    page_size = 25
     page_size_query_param = "page_size"
     max_page_size = 50
 
